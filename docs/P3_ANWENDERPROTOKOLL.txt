@@ -1,0 +1,25 @@
+EWD Dashboard 0.3.0 – Anwenderprüfung mit synthetischen Testdateien
+
+Datum:
+Browser und Version:
+Testort: lokal / Netzlaufwerk (keinen vertraulichen Pfad eintragen)
+
+Für jeden Schritt „Bestanden“, „Fehlgeschlagen“ oder „Offen“ eintragen.
+Die genaue Reihenfolge und Sollwerte stehen in START_HIER.html.
+
+1. Getrennte Daten- und Ergebnisordner geöffnet:
+2. Vier Typen in je drei Wochen gespeichert:
+3. Identische Datei erkannt und fehlerhafte Datei abgewiesen:
+4. Fehlwoche, Zuordnung und gewichtete Vorschau geprüft:
+5. Verspäteten Stand und bestätigte Korrektur aufgenommen:
+6. Freigabe im zweiten Fenster geöffnet:
+7. Unterbrechung, bewusster Versionswechsel und Rückfall geprüft:
+8. Historie wieder geöffnet und in getrenntem Ordner wiederhergestellt:
+9. Lesbaren Bericht und technisches Protokoll gespeichert:
+
+Bestanden:      Fehlgeschlagen:      Offen:
+Ersatzweg mit Paketdatei, falls ausgeführt:
+Hinweise:
+
+Prüfen Sie die Berichte vor der Weitergabe. Fügen Sie keine echten
+Kundendaten, internen Pfade oder Zugangsangaben hinzu.

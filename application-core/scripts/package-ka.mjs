@@ -1,0 +1,85 @@
+import './build-ka.mjs';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const dist = join(root, 'dist/ka');
+const version = '0.3.0';
+const roles = ['workspace', 'results'];
+await mkdir(join(dist, '03_DATA'), { recursive: true });
+for (const [index, path] of ['03_DATA', '04_RELEASE'].entries()) {
+  await writeFile(join(dist, path, 'ewd-p2-ordner.json'), JSON.stringify({ format: 'ewd-p2-folder-1', role: roles[index] }));
+}
+
+const programs = ['START_HIER.html', '01_ADMIN/Admin.html', '01_ADMIN/P2-Admin.html',
+  '04_RELEASE/Dashboard.html', '04_RELEASE/P2-Dashboard.html'];
+const programInputs = Object.fromEntries(programs.map(name => [name, join(dist, name)]));
+const updateDoc = join(dist, '08_DOKUMENTATION/UPDATE.html');
+const measures = join(root, '../docs/P3_MESSUNGEN.json');
+const archive = (name, members, dirs) => {
+  const full = join(dist, name);
+  const code = [
+    'from pathlib import Path',
+    'import json, sys, zipfile',
+    'members, dirs = json.loads(sys.argv[2])',
+    'with zipfile.ZipFile(sys.argv[1], "w") as archive:',
+    '    for directory in dirs:',
+    '        info = zipfile.ZipInfo(directory + "/", (2026, 12, 3, 0, 0, 0))',
+    '        info.external_attr = (0o40755 << 16) | 0x10',
+    '        archive.writestr(info, b"")',
+    '    for member, location in members.items():',
+    '        info = zipfile.ZipInfo(member, (2026, 12, 3, 0, 0, 0))',
+    '        info.external_attr = 0o100644 << 16',
+    '        archive.writestr(info, Path(location).read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)',
+  ].join('\n');
+  execFileSync('python3', ['-c', code, full, JSON.stringify([members, dirs])], { stdio: 'inherit' });
+  return full;
+};
+const hash = data => createHash('sha256').update(data).digest('hex');
+async function withChecksums(entries, filename) {
+  const rows = [];
+  for (const [name, path] of Object.entries(entries)) rows.push(hash(await readFile(path)) + '  ' + name);
+  const file = join(dist, filename);
+  await writeFile(file, rows.join('\n') + '\n');
+  return { ...entries, 'SHA256SUMS.txt': file };
+}
+async function checksum(path, name) {
+  await writeFile(path + '.sha256', hash(await readFile(path)) + '  ' + name + '\n');
+}
+
+const update = 'EWD-Dashboard-' + version + '-Update.zip';
+const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDATE.html': updateDoc }, 'update-SHA256SUMS.txt'), []);
+await checksum(updatePath, update);
+
+const fixtures = join(root, 'fixtures/ka');
+async function* find(directory) {
+  const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  for (const entry of entries) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) yield* find(path);
+    else if (entry.isFile() && /\.csv$/.test(entry.name)) yield path;
+  }
+}
+const inputs = {
+  ...programInputs,
+  '03_DATA/ewd-p2-ordner.json': join(dist, '03_DATA/ewd-p2-ordner.json'),
+  '04_RELEASE/ewd-p2-ordner.json': join(dist, '04_RELEASE/ewd-p2-ordner.json'),
+  ['05_UPDATE/' + update]: updatePath,
+  ['05_UPDATE/' + update + '.sha256']: updatePath + '.sha256',
+  '08_DOKUMENTATION/UPDATE.html': updateDoc,
+  '08_DOKUMENTATION/ADR-002.md': join(root, '../docs/ADR-002.md'),
+  '08_DOKUMENTATION/ENTWICKLUNG.md': join(root, '../docs/P3_ENTWICKLUNG.md'),
+  '08_DOKUMENTATION/LIZENZEN.md': join(root, '../docs/P2_LIZENZEN.md'),
+  '08_DOKUMENTATION/TESTBERICHT.md': join(root, '../docs/P3_TESTBERICHT.md'),
+  '08_DOKUMENTATION/MESSUNGEN.json': measures,
+  '08_DOKUMENTATION/ANWENDERPROTOKOLL.txt': join(root, '../docs/P3_ANWENDERPROTOKOLL.txt'),
+};
+for await (const path of find(fixtures)) {
+  inputs['08_DOKUMENTATION/Testdaten/' + relative(fixtures, path).replaceAll('\\', '/')] = path;
+}
+const folders = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'];
+const name = 'EWD-Dashboard-' + version + '.zip';
+await checksum(archive(name, await withChecksums(inputs, 'install-SHA256SUMS.txt'), folders), name);

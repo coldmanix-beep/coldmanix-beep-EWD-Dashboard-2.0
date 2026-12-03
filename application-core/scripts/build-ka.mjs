@@ -1,0 +1,39 @@
+import './build.mjs';
+import { build } from 'esbuild';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const dist = 'dist/ka';
+const read = file => readFile(join(root, file), 'utf8');
+const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
+const target = ['chrome110', 'edge110'];
+async function bundle(name, define) {
+  const result = await build({ absWorkingDir: root, entryPoints: ['src/ka/' + name + '.ts'], bundle: true,
+    write: false, format: 'iife', target, define, legalComments: 'none' });
+  return result.outputFiles[0].text;
+}
+const worker = await bundle('worker');
+const programs = [
+  ['01_ADMIN/Admin.html', 'Admin.html', await bundle('admin', { __KA_WORKER__: JSON.stringify(worker) })],
+  ['04_RELEASE/Dashboard.html', 'Dashboard.html', await bundle('viewer')],
+  ['START_HIER.html', 'START_HIER.html', ''],
+  ['08_DOKUMENTATION/UPDATE.html', 'UPDATE.html', ''],
+];
+for (const [file, template, script] of programs) {
+  if (/<\/script/i.test(script)) throw new Error('JavaScript kann nicht eingebettet werden.');
+  await mkdir(join(root, dist, dirname(file)), { recursive: true });
+  const html = (await read('templates/ka/' + template)).replace('<!-- STYLE -->', () => '<style>\n' + css + '</style>')
+    .replace('<!-- SCRIPT -->', () => script ? '<script>\n' + script + '</script>' : '');
+  await writeFile(join(root, dist, file), html);
+}
+await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Admin.html'))
+  .replace('href="START_HIER.html"', 'href="../START_HIER.html"')
+  .replace('href="Dashboard.html"', 'href="../04_RELEASE/P2-Dashboard.html"'));
+await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
+  .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
+await build({
+  absWorkingDir: root, entryPoints: ['schema', 'forecast', 'analysis', 'ledger', 'publication'].map(file => 'src/ka/' + file + '.ts'),
+  bundle: true, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
+});

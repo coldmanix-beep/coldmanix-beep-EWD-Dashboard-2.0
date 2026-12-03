@@ -7,7 +7,12 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test test/core.test.cjs",
     "test:browser": "node --test test/browser.test.cjs",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "build:ka": "node scripts/build-ka.mjs",
+    "test:ka": "node --test test/ka-core.test.cjs",
+    "test:ka:browser": "node --test test/ka-browser.test.cjs",
+    "package:ka": "node scripts/package-ka.mjs",
+    "benchmark:ka": "node scripts/benchmark-ka.cjs"
   },
   "devDependencies": {
     "esbuild": "0.27.3",

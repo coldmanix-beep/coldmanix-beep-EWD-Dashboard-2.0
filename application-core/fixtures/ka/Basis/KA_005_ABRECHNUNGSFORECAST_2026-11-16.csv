@@ -1,0 +1,11 @@
+ANZAHL_VERTRAEGE;VERTRAGSBEGINN;VERTRAGSENDE;VERTRAGSART;VERTRAGSVERSION;FRIST;ABLESEART
+11;01.01.2026;31.12.2027;Testvertrag;001;30.11.2026;SYN-Ablesung
+20;01.01.2026;31.12.2027;Testvertrag;001;FIX zum 30.11.2026;SYN-Ablesung
+30;01.01.2026;31.12.2027;Testvertrag;001;SA zum 30.11.2026;SYN-Ablesung
+7;01.01.2026;31.12.2027;Testvertrag;001;zum Monatsende;SYN-Ablesung
+9;01.01.2026;31.12.2027;Testvertrag;001;unendlich;SYN-Ablesung
+4;01.01.2026;31.12.2027;Testvertrag;001;zum 29.02.;SYN-Ablesung
+3;01.01.2026;31.12.2027;Testvertrag;001;Sondertermin;SYN-Ablesung
+2;15.11.2026;31.12.2027;Testvertrag;001;zum Monatsende;SYN-Ablesung
+5;01.01.2026;31.12.4999;Testvertrag;001;31.12.4999;SYN-Ablesung
+1;01.01.2026;30.11.2026;Testvertrag;001;zum Monatsende;SYN-Ablesung

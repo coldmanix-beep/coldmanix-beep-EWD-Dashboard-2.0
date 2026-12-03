@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>EWD Dashboard · Kundenabrechnung</title><!-- STYLE --></head>
+<body><a class="skip" href="#content">Zum Inhalt</a>
+<header><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>EWD <span>Dashboard</span></strong><p>Anwenderbereich · 0.3.0 · Synthetische Kontrollwerte</p></div></div><a href="P2-Dashboard.html">P2-Ansicht öffnen</a></header>
+<div class="shell"><nav id="boards" aria-label="Fachboards"></nav><main id="content" tabindex="-1">
+<h1 id="title">Mainboard</h1>
+<div class="card"><h2>Freigegebenen Stand öffnen</h2><p id="active">Noch keine Freigabe geöffnet.</p>
+<div class="actions"><button id="folder" class="primary">Ergebnisordner öffnen</button><button id="refresh" disabled>Versionen suchen</button>
+<label>Version <select id="versions" class="versions" disabled></select></label><button id="switch" disabled>Gewählte Version anzeigen</button>
+<label>Ergebnispaket öffnen <input id="package" type="file" accept=".json,application/json"></label></div></div>
+<p class="status" id="status" role="status">Wählen Sie den freigegebenen Ordner 04_RELEASE oder eine Paketdatei.</p>
+<div class="card" id="filters" hidden><div class="filters"><label>Von Ausführungsdatum <input type="date" id="from"></label>
+<label>Bis Ausführungsdatum <input type="date" id="to"></label></div></div><div id="board"></div>
+</main></div><!-- SCRIPT --></body></html>

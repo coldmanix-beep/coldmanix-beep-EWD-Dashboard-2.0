@@ -1,0 +1,112 @@
+import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
+import type { Audit } from './analysis';
+
+const kinds = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
+type Kind = typeof kinds[number];
+const countKeys = ['deltaStock', 'matched001', 'matched006', 'multi', 'contractConflicts', 'unknownContract',
+  'dateChecks', 'invoiceMatches', 'invoiceConflicts', 'invoiceUnassigned', 'ageChecks'] as const;
+const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as const;
+type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
+export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
+  Record<typeof countKeys[number], number | null>;
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide' };
+export type Release = Draft & { schema: 'ewd-ka-release-1'; generation: number; id: string; at: string; rollbackOf: string | null };
+type Marker = { id: string; generation: number; sha256: string };
+const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
+const markerName = (release: Release) => 'ka-view-' + String(release.generation).padStart(7, '0') + '-' + release.id + '.ok.json';
+const fileName = (id: string) => 'ka-view-' + id + '.json';
+const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const maybeCount = (value: unknown) => value === null || count(value);
+const amount = (value: unknown) => typeof value === 'string' && /^\d{1,32}$/.test(value);
+const date = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+
+export function makeDraft(audit: Audit, layout: Draft['layout']): Draft {
+  return { month: audit.month, layout, rows: audit.series.map(({ execution, totals, deltaStock, links, forecast, ageChecks }) => ({
+    date: execution, totals, deltaStock, forecast, matched001: links.order001, matched006: links.order006,
+    multi: links.multi, contractConflicts: links.mismatch, unknownContract: links.unknownContract,
+    dateChecks: links.chronology, invoiceMatches: links.invoiceMatches, invoiceConflicts: links.invoiceConflicts,
+    invoiceUnassigned: links.invoiceUnassigned, ageChecks,
+  })) };
+}
+
+export function checkedDraft(value: unknown): Draft {
+  if (!isRecord(value) || !hasKeys(value, ['month', 'layout', 'rows']) || !isLayout(value.layout) ||
+      typeof value.month !== 'string' || !date(value.month + '-01') || !Array.isArray(value.rows) ||
+      !value.rows.length || value.rows.length > 5000) return fail('Es gibt keinen gültigen KA-Entwurf.');
+  let previous = '';
+  for (const row of value.rows) {
+    if (!isRecord(row) || !hasKeys(row, ['date', 'totals', 'forecast', ...countKeys]) || !date(row.date) ||
+        String(row.date) <= previous || !isRecord(row.totals) || !hasKeys(row.totals, kinds) ||
+        !Object.values(row.totals).every(maybeCount) || !countKeys.every(key => maybeCount(row[key]))) {
+      fail('Eine veröffentlichte Zeile hat ein ungültiges Aggregatformat.');
+    }
+    const forecast = row.forecast;
+    if (forecast !== null && (!isRecord(forecast) || !hasKeys(forecast, [...weightedKeys, 'infiniteRows', 'openRows']) ||
+        !weightedKeys.every(key => amount(forecast[key])) || !count(forecast.infiniteRows) || !count(forecast.openRows))) {
+      fail('Die veröffentlichte Vorschau hat ein ungültiges Aggregatformat.');
+    }
+    previous = String(row.date);
+  }
+  return value as Draft;
+}
+
+async function verify(marker: unknown, payload: string): Promise<Release> {
+  if (!isRecord(marker) || !hasKeys(marker, ['id', 'generation', 'sha256']) || !isId(marker.id) ||
+      !count(marker.generation) || !isHash(marker.sha256) || await digest(payload) !== marker.sha256) fail('Die Freigabe-Prüfsumme stimmt nicht.');
+  const value: unknown = JSON.parse(payload);
+  if (!isRecord(value) || !hasKeys(value, ['schema', 'id', 'generation', 'at', 'rollbackOf', 'month', 'layout', 'rows']) ||
+      value.schema !== 'ewd-ka-release-1' || value.id !== marker.id || value.generation !== marker.generation ||
+      Number(value.generation) < 1 || Number(value.generation) > 9999999 || typeof value.at !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value.at) ||
+      !(value.rollbackOf === null || isId(value.rollbackOf))) fail('Die veröffentlichte Versionsbeschreibung ist ungültig.');
+  checkedDraft({ month: value.month, layout: value.layout, rows: value.rows });
+  return value as Release;
+}
+
+export async function releases(folder: FileReader) {
+  const versions: Release[] = [];
+  let rejected = 0, highest = 0;
+  const occupied = new Map<number, number>();
+  for (const name of await folder.names()) {
+    const match = markerPattern.exec(name);
+    if (!match) continue;
+    const generation = Number(match[1]);
+    highest = Math.max(highest, generation);
+    occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
+    try {
+      const current = await verify(JSON.parse(await folder.read(name)), await folder.read(fileName(match[2])));
+      if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
+      versions.push(current);
+    } catch { rejected++; }
+  }
+  return { versions: versions.sort((a, b) => b.generation - a.generation),
+    highest, rejected, conflict: [...occupied.values()].some(value => value > 1) };
+}
+export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
+  checkedDraft(draft);
+  const release: Release = { ...draft, schema: 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
+  const payload = json(release);
+  const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
+  await verify(marker, payload);
+  return { payload, marker, release };
+}
+export async function publish(folder: FileWriter, draft: Draft, simulate = false, rollbackOf: string | null = null) {
+  const scan = await releases(folder);
+  if (scan.conflict) fail('Versionskonflikt. Die bisherige Freigabe bleibt erhalten.');
+  const built = await prepare(draft, scan.highest + 1, rollbackOf);
+  const name = fileName(built.release.id);
+  await folder.create(name, built.payload);
+  await verify(built.marker, await folder.read(name));
+  if (simulate) return null;
+  const current = await releases(folder);
+  if (current.conflict || current.highest !== scan.highest) fail('Der Ergebnisordner wurde geändert. Prüfen Sie die Versionsliste erneut.');
+  await folder.create(markerName(built.release), json(built.marker));
+  return verify(JSON.parse(await folder.read(markerName(built.release))), await folder.read(name));
+}
+export async function openPackage(text: string) {
+  const value: unknown = JSON.parse(text);
+  if (!isRecord(value) || !hasKeys(value, ['format', 'marker', 'payload']) || value.format !== 'ewd-ka-view-package-1' ||
+      typeof value.payload !== 'string') return fail('Wählen Sie ein veröffentlichtes KA-Ergebnispaket.');
+  return verify(value.marker, value.payload);
+}

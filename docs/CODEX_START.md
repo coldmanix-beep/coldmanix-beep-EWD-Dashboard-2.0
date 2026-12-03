@@ -1,0 +1,4 @@
+# Codex Startauftrag P0/P1
+Prüfe live Repository, main, Branches, offene PRs und Issues. Lies AGENTS.md und alle docs. Reviewe P0; verwende nach Freigabe main, andernfalls den geprüften Foundation-Branch als Basis und dokumentiere die Abhängigkeit. Keine eigenständige Zusammenführung mit main.
+Bearbeite ausschließlich P1 Technical Lab und Speicherbenchmark. Erstelle Offline-HTML, synthetische Fixtures, reproduzierbare Tests, Testanleitung für Firmenrechner, ZIP mit Prüfsummen, Benchmark und Bericht. Teste nur selbst erzeugte Dateien im ausdrücklich ausgewählten Testordner. Dokumentiere Ausführungsumgebung und nicht ausgeführte Tests. Keine produktiven Daten, keine Umgehung von Browserrichtlinien, keine endgültige Speicherwahl vor Firmentest. P2–P5 erst nach dokumentiertem Architektur-Gate.
+Lieferung über separaten Branch und PR; Projektstatus aktualisieren. Nicht bestandene Kriterien offen lassen.

@@ -3,32 +3,43 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>EWD Dashboard · KA-Administration</title><!-- STYLE --></head>
-<body>
+<body class="admin-app">
 <a class="skip" href="#content">Zum Inhalt</a>
-<header><div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>EWD <span>Dashboard</span></strong><p>Administration · KA Data Engine 0.3.0</p></div></div><div class="actions"><a href="../START_HIER.html">Anleitung</a><a href="P2-Admin.html">P2-Arbeitsbereich</a></div></header>
 <div class="shell">
-<nav aria-label="Administration">
+<nav id="admin-nav" aria-label="Administration">
+<div class="side-head"><a class="brand" href="#cockpit" aria-label="EWD Dashboard Cockpit"><span class="brand-mark" aria-hidden="true">ewd.</span><span class="nav-text"><strong>EWD Dashboard</strong><small>Administration</small></span></a></div>
+<div class="nav-links">
 <a href="#cockpit">Cockpit</a><a href="#import">Import Center</a><a href="#data">Data Manager</a>
 <a href="#analysis">KA-Validierung</a><a href="#performance">Performance Center</a><a href="#logs">Log Center</a>
-<a href="#release">Freigabe und Rückfall</a><a href="#layout">Boards und Layout</a>
+<a href="#release">Freigabe und Rückfall</a><a href="#layout">Boards und Layout</a></div>
+<div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
 </nav>
+<div class="main-frame">
+<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><span class="version-label">0.3.1</span></div></header>
 <main id="content" tabindex="-1">
 <p id="status" class="status" role="status">Bereit. Öffnen Sie zuerst den privaten Datenordner.</p>
 <section id="cockpit" data-panel>
-<h1>Ihr Arbeitsstand</h1><p class="lead">Übernehmen Sie Testexporte der Kundenabrechnung und stellen Sie geprüfte Ergebnisse bereit.</p>
-<div class="grid"><div class="card"><h2>Ordner einrichten</h2><p>1. Wählen Sie den geschützten Ordner <strong>03_DATA</strong>. 2. Wählen Sie getrennt <strong>04_RELEASE</strong> für die Ergebnisse. Der Importordner wird nur gelesen und kann später gewählt werden.</p>
-<div class="actions"><button id="data-folder" class="primary">Datenordner auswählen</button><button id="release-folder">Ergebnisordner auswählen</button><button id="memory">Ohne Datenordner testen</button></div><p id="folders"></p></div>
-<div class="card"><h2>Übersicht</h2><dl id="overview"></dl><a href="#import">Zum Import Center</a></div></div>
+<div class="hero"><div><p class="eyebrow">Kundenabrechnung · Testbetrieb</p><h1>Ihr Arbeitsstand</h1><p>Importieren, prüfen und freigeben. Alle Arbeitsdaten bleiben in Ihren ausgewählten Ordnern.</p><a class="button-link" href="#import">Zum Import Center <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></div>
+<div id="overview" class="metrics-strip" aria-label="Übersicht"></div>
+<div class="grid columns-12 cockpit-grid"><div class="card span-7"><h2>Ordner einrichten</h2><p>Wählen Sie <strong>03_DATA</strong> für den privaten Arbeitsstand und getrennt <strong>04_RELEASE</strong> für die freigegebenen Ergebnisse.</p>
+<div class="actions"><button id="data-folder" class="primary">Datenordner auswählen</button><button id="release-folder">Ergebnisordner auswählen</button><button id="memory" class="quiet">Ohne Datenordner testen</button></div><p id="folders" class="small"></p></div>
+<div class="card span-5"><h2>Vom Import zur Freigabe</h2><ol class="next-steps"><li><a href="#import">Quelle wählen und importieren</a></li><li><a href="#analysis">Stände und Zuordnungen prüfen</a></li><li><a href="#release">Entwurf speichern und veröffentlichen</a></li></ol></div></div>
 </section>
 <section id="import" data-panel hidden>
-<h1>Import Center</h1><p class="lead">Dateien erkennen, prüfen und bewusst in die Historie übernehmen.</p>
-<div class="card"><h2>Quelle wählen</h2><p>Wählen Sie <strong>02_IMPORT</strong> oder einzelne synthetische Dateien aus der Anleitung. Die Datei bleibt am Ursprungsort erhalten.</p>
-<div class="actions"><label>CSV-Dateien <input id="files" type="file" accept=".csv,text/csv" multiple></label><button id="source-folder">Importordner auswählen</button></div>
-<div class="table-scroll" id="queue"></div>
-<div class="filters"><label>Zu verarbeitende Datei <select id="selected"></select></label></div>
-<label><input id="correction" type="checkbox"> Anderen Stand für denselben Stichtag ausdrücklich als Korrektur übernehmen</label>
-<div class="actions"><button id="run" class="primary">Datei prüfen und speichern</button><button id="cancel" disabled>Import abbrechen</button></div>
-<label id="progress-label" for="progress">Warten auf Dateiauswahl</label><progress id="progress" max="1" value="0"></progress></div>
+<div class="page-head"><div><p class="eyebrow">Datenaufnahme</p><h1>Import Center</h1><p class="lead">Übernehmen Sie die CSV-Dateien eines Ordners in einem Sammellauf.</p></div></div>
+<div class="card import-source"><div><h2>Importquelle</h2><p>Mit „Ordner auswählen und importieren“ werden alle gültigen CSVs direkt unter <strong>02_IMPORT</strong> geprüft und übernommen. Unterordner werden ausgelassen. Quelldateien bleiben unverändert.</p></div>
+<div class="actions"><button id="source-folder" class="primary">Ordner auswählen und importieren</button><button id="cancel" disabled>Sammelimport abbrechen</button></div>
+<details class="toolbar-details"><summary>Vorschau, einzelne Dateien oder erneut prüfen</summary><div class="actions"><button id="preview-folder">Ordner nur ansehen</button><label>CSV-Dateien <input id="files" type="file" accept=".csv,text/csv" multiple></label><button id="run">Auswahl importieren</button><button id="refresh-source">Ordner aktualisieren und importieren</button></div></details></div>
+<div id="measure-card" class="card progress-card"><div class="section-head"><div><h2 id="batch-state">Bereit für eine Importquelle</h2><p id="batch-volume" class="small"></p></div><span class="clock" id="batch-elapsed" aria-label="Gemessene Dauer">—</span></div>
+<div id="batch-tiles" class="metrics-strip five" aria-label="Ergebnisübersicht"></div>
+<div class="phase"><label id="progress-label" for="progress" aria-live="polite">Warten auf Start</label><span id="phase-label"></span></div><progress id="progress" max="1" value="0"></progress></div>
+<div class="card conflict-card" id="conflict-panel" hidden><h2>Abweichenden Stand klären</h2><p>Für diesen Typ und Stichtag gibt es unterschiedliche Inhalte. Prüfen Sie fachlich, welche Datei gelten soll. Die Bestätigung gilt nur für die gewählte Datei.</p>
+<div class="actions"><label>Konfliktdatei <select id="conflict-file"></select></label><label class="inline"><input id="confirm-correction" type="checkbox"> Ausgewählten Stand ausdrücklich übernehmen</label><button id="confirm-conflict">Bestätigten Stand übernehmen</button></div></div>
+<div class="card"><div class="section-head"><h2>Dateien und Ergebnisse</h2><button id="batch-export">Importprotokoll speichern</button></div>
+<div class="filters"><label>Importlauf <select id="batch-history"></select></label><label>Suche <input type="search" id="file-search" placeholder="Typ, Name oder Datum"></label>
+<label>Ergebnis <select id="file-status"></select></label><label>Sortierung <select id="file-sort"><option value="">Ausführungsdatum</option><option value="duration">Längste Dauer</option><option value="size">Größte Datei</option></select></label></div>
+<div class="table-scroll scroll-region" id="queue" role="region" aria-label="Dateien des Importlaufs" tabindex="0"></div>
+<div class="actions pager"><button type="button" id="file-prev" disabled>Zurück</button><span id="file-page" class="small"></span><button type="button" id="file-next" disabled>Weiter</button></div></div>
 </section>
 <section id="data" data-panel hidden>
 <h1>Data Manager</h1><div class="card"><h2>Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
@@ -43,7 +54,7 @@
 </section>
 <section id="analysis" data-panel hidden>
 <h1>KA-Validierung</h1><p class="lead">Technische Kontrollwerte für synthetische Daten. Verknüpfungen zeigen Übereinstimmungen, keine Ursache für Abgänge.</p>
-<div class="card"><div class="filters"><label>Vorschaumonat <input id="month" type="month"></label><label>Fristart der Vorschau <select id="frist"><option value="">Alle</option><option>Standard</option><option>FIX</option><option>SA</option></select></label><button id="calculate" class="primary">Historie auswerten</button></div>
+<div class="card"><div class="filters"><div><label for="month">Vorschaumonat</label><div class="date-control"><input id="month" type="text" placeholder="MM.JJJJ" inputmode="numeric" maxlength="7" autocomplete="off"><button type="button" id="month-picker" aria-label="Monat aus Kalender wählen">▦</button></div></div><label>Fristart der Vorschau <select id="frist"><option value="">Alle</option><option>Standard</option><option>FIX</option><option>SA</option></select></label><button id="calculate" class="primary">Historie auswerten</button></div>
 <p id="gaps"></p><div class="table-scroll" id="audit"></div></div>
 <div class="card"><h2>Bestandswechsel und Qualität</h2><div class="table-scroll" id="quality"></div></div>
 <div class="card"><h2>Gelieferte Gruppen aus KA_003</h2><p>Gesellschaft und Sparte stammen direkt aus KA_003. Fehlende Zuordnungen bleiben unbekannt. Die Gruppierung wird nicht auf andere Exporte übertragen.</p><div class="table-scroll" id="dimensions"></div></div>
@@ -62,5 +73,5 @@
 <section id="layout" data-panel hidden>
 <h1>Boards und Layout</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
 <div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div></section>
-</main></div><!-- SCRIPT -->
+</main></div></div><!-- SCRIPT -->
 </body></html>

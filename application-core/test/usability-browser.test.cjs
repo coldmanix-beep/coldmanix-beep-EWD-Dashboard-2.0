@@ -1,0 +1,415 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const http = require('node:http');
+const os = require('node:os');
+const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright-core');
+const { csv, name, values } = require('../scripts/fixtures-ka.cjs');
+
+const dist = process.env.EWD_P31_DIST ?? join(__dirname, '../dist/ka');
+const old = process.env.EWD_P30_DIST;
+const snapshots = process.env.EWD_P31_SCREENSHOTS;
+const fixtureRoot = join(__dirname, '../fixtures/ka');
+const loopback = process.env.EWD_P31_MODE === 'loopback';
+
+async function environment() {
+  const profile = await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
+  const programs = new Map([
+    ['START_HIER.html', join(dist, 'START_HIER.html')], ['01_ADMIN/Admin.html', join(dist, '01_ADMIN/Admin.html')],
+    ['04_RELEASE/Dashboard.html', join(dist, '04_RELEASE/Dashboard.html')],
+    ['01_ADMIN/P2-Admin.html', join(dist, '01_ADMIN/P2-Admin.html')],
+    ['04_RELEASE/P2-Dashboard.html', join(dist, '04_RELEASE/P2-Dashboard.html')],
+    ['08_DOKUMENTATION/UPDATE.html', join(dist, '08_DOKUMENTATION/UPDATE.html')],
+  ]);
+  if (old) programs.set('old/01_ADMIN/Admin.html', join(old, '01_ADMIN/Admin.html'));
+  let base = pathToFileURL(dist + '/').href;
+  let server;
+  if (loopback) {
+    server = http.createServer(async (req, res) => {
+      const file = programs.get((req.url ?? '').slice(1));
+      if (!file) return res.writeHead(404).end();
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(await fs.readFile(file));
+    });
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    base = 'http://127.0.0.1:' + server.address().port + '/';
+  }
+  let context;
+  const external = [], errors = [];
+  return {
+    url: file => new URL(file, base).href, external, errors,
+    async launch(locale = 'en-US') {
+      context = await chromium.launchPersistentContext(profile, {
+        executablePath: process.env.EWD_CHROMIUM ?? '/usr/bin/chromium',
+        chromiumSandbox: true, offline: !loopback, locale, viewport: { width: 1366, height: 768 },
+      });
+      const observe = page => page.on('pageerror', error => errors.push(error.message));
+      context.on('page', observe);
+      context.pages().forEach(observe);
+      const accepted = new Set([...programs.keys()].map(file => new URL(file, base).href));
+      context.on('request', request => {
+        if (/^https?:/i.test(request.url()) && !accepted.has(request.url())) external.push(request.url());
+      });
+      if (loopback) {
+        await context.route(/^https?:/i, route => accepted.has(route.request().url()) ? route.continue() : route.abort());
+        // The browser-managed test directory stands in for the native chooser.
+        await context.addInitScript(() => {
+          window.picked = 0;
+          window.showDirectoryPicker = async ({ mode }) => {
+            window.picked++;
+            window.pickMode = mode;
+            if (window.pickFolder === 'blocked') throw new DOMException('Denied', 'NotAllowedError');
+            const root = await navigator.storage.getDirectory();
+            return root.getDirectoryHandle(window.pickFolder ?? 'data', { create: true });
+          };
+        });
+      }
+      return context;
+    },
+    async restart(locale) { await context.close(); context = undefined; return this.launch(locale); },
+    async close() {
+      await context?.close();
+      if (server) await new Promise(resolve => server.close(resolve));
+      await fs.rm(profile, { recursive: true, force: true });
+    },
+  };
+}
+
+async function fromDisk(directory) {
+  const path = join(fixtureRoot, directory);
+  return Promise.all((await fs.readdir(path)).map(async file => [file, await fs.readFile(join(path, file), 'utf8')]));
+}
+async function seed(page, directory, files) {
+  await page.evaluate(async ({ directory, files }) => {
+    const root = await navigator.storage.getDirectory();
+    const inner = await root.getDirectoryHandle(directory, { create: true });
+    for (const [file, text] of files) {
+      const stream = await (await inner.getFileHandle(file, { create: true })).createWritable();
+      await stream.write(text);
+      await stream.close();
+    }
+  }, { directory, files });
+}
+const panel = async (page, id) => {
+  await page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]').first().click();
+  await page.locator('#' + id + ' h1').waitFor();
+};
+const status = async (page, value) => {
+  try {
+    await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value, { timeout: 50000 });
+  } catch (error) {
+    throw new Error(value + ' · Anzeige: ' + await page.locator('#status').textContent(), { cause: error });
+  }
+};
+const click = async (page, id, result) => {
+  await page.locator('#' + id).click();
+  if (result) await status(page, result);
+};
+const choose = (page, directory) => page.evaluate(value => { window.pickFolder = value; }, directory);
+const download = async (page, id) => {
+  const event = page.waitForEvent('download');
+  await click(page, id);
+  return event;
+};
+async function details(page, selector) {
+  const summary = page.locator(selector);
+  if (!await summary.evaluate(node => node.parentElement.open)) await summary.click();
+}
+async function image(page, label) {
+  for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(size);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    if (snapshots) {
+      await fs.mkdir(snapshots, { recursive: true });
+      await page.screenshot({ path: join(snapshots, label + '-' + size.width + 'x' + size.height + '.png'),
+        fullPage: false, animations: 'disabled' });
+    }
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
+}
+async function savedBatch(page) {
+  const file = await download(page, 'batch-export');
+  return JSON.parse(await fs.readFile(await file.path(), 'utf8'));
+}
+async function findOption(page, id, label) {
+  const value = await page.locator('#' + id + ' option').filter({ hasText: label }).first().getAttribute('value');
+  await page.locator('#' + id).selectOption(value);
+}
+
+test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte Freigabe mit Rückfall', { timeout: 180000 }, async () => {
+  const env = await environment();
+  try {
+    let context = await env.launch('en-US');
+    const page = context.pages()[0];
+    await page.goto(env.url('START_HIER.html'));
+    assert.equal(await page.locator('ol > li').count(), 8);
+    await page.goto(env.url('01_ADMIN/Admin.html'));
+    if (!loopback) return;
+    assert.equal(await page.evaluate(() => navigator.language), 'en-US');
+    await click(page, 'nav-toggle');
+    assert.equal(await page.locator('#nav-toggle').getAttribute('aria-expanded'), 'false');
+    await page.locator('#nav-toggle').press('Enter');
+    assert.equal(await page.locator('#nav-toggle').getAttribute('aria-expanded'), 'true');
+    await click(page, 'data-folder', 'Datenordner geöffnet');
+    await choose(page, 'results');
+    await click(page, 'release-folder', 'Ergebnisordner geöffnet');
+
+    const basis = await fromDisk('Basis');
+    const mix = await fromDisk('Sammeltest');
+    await seed(page, 'Basis', basis);
+    await seed(page, 'Gemischt', mix);
+    await panel(page, 'import');
+    await choose(page, 'Basis');
+    const before = await page.evaluate(() => window.picked);
+    await click(page, 'source-folder', '12 übernommen');
+    assert.equal(await page.evaluate(() => window.picked), before + 1);
+    assert.equal(await page.evaluate(() => window.pickMode), 'read');
+    assert.equal(await page.locator('#queue tbody tr').count(), 12);
+    const first = await page.locator('#queue tbody tr').first().locator('td').allTextContents();
+    assert.equal(first[2], '02.11.2026');
+    assert.match(first[7], /^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2} M[ES]Z|^\d{2}\.\d{2}\.\d{4} .* MESZ/);
+    assert.match(first[8], /ms|s/);
+    await image(page, '03-Import-Ergebnis');
+    await panel(page, 'cockpit');
+    await image(page, '01-Cockpit');
+    await panel(page, 'import');
+    await click(page, 'source-folder', '12 Dubletten');
+    assert.equal(await page.locator('#queue .pill').filter({ hasText: 'Dublette' }).count(), 12);
+    const repeated = await savedBatch(page);
+    assert.equal(repeated.totals.successful, 0);
+
+    await choose(page, 'Gemischt');
+    await details(page, '.toolbar-details summary');
+    await click(page, 'preview-folder', 'Vorschau');
+    assert.equal(await page.locator('#queue .pill').filter({ hasText: 'Offen' }).count(), 6);
+    await click(page, 'run', 'Teilweise erfolgreich');
+    const mixed = await savedBatch(page);
+    assert.deepEqual([mixed.totals.successful, mixed.totals.duplicate, mixed.totals.conflicts,
+      mixed.totals.errors, mixed.totals.unsupported], [1, 1, 2, 1, 1]);
+    assert.doesNotMatch(JSON.stringify(mixed), /\.csv|SYN-V01/);
+    await page.locator('#file-status').selectOption('Fehler');
+    await page.locator('#queue details summary').click();
+    assert.match(await page.locator('#queue').textContent(), /Zeile 2, Spalte AbrechnungID/);
+    await image(page, '04-Import-Fehler');
+    await page.locator('#file-status').selectOption('');
+    await findOption(page, 'conflict-file', /16 \(1\)/);
+    await page.locator('#confirm-correction').check();
+    await click(page, 'confirm-conflict', '1 übernommen');
+    await panel(page, 'data');
+    assert.equal(await page.locator('#history tbody tr').count(), 14);
+    await findOption(page, 'entry', /16\.11\.2026.*Korrektur/);
+    await click(page, 'compare', '1 neu, 1 nicht mehr enthalten, 1 geändert');
+    await image(page, '05-Data-Manager');
+    const backup = await download(page, 'backup');
+    await panel(page, 'performance');
+    assert.match(await page.locator('#metrics').textContent(), /Datei gesamt/);
+    await image(page, '06-Performance');
+
+    await panel(page, 'analysis');
+    await page.locator('#month').fill('11.2026');
+    await page.locator('#frist').selectOption('FIX');
+    await click(page, 'calculate', '4 Stichtage ausgewertet');
+    assert.equal(await page.locator('#forecast tbody tr').first().locator('td').nth(2).textContent(), '20');
+    assert.match(await page.locator('#gaps').textContent(), /KW 46 \/ 2026/);
+    await page.locator('#frist').selectOption('');
+    await click(page, 'calculate', '4 Stichtage ausgewertet');
+    assert.equal(await page.locator('#forecast tbody tr').first().locator('td').nth(2).textContent(), '67');
+    await panel(page, 'release');
+    await click(page, 'draft', 'Entwurf separat gespeichert');
+    await click(page, 'publish', 'Version 1 veröffentlicht');
+
+    const viewer = await context.newPage();
+    await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+    await click(viewer, 'folder', 'private Datenordner darf nicht geöffnet werden');
+    await choose(viewer, 'results');
+    await click(viewer, 'folder', 'Freigaben geprüft');
+    assert.match(await viewer.locator('#active').textContent(), /23\.11\.2026/);
+    await viewer.getByRole('link', { name: 'Kundenabrechnung' }).click();
+    await viewer.locator('[data-widget="preview"]').waitFor();
+    assert.equal(await viewer.locator('canvas').count(), 1);
+    assert.match(await viewer.locator('[data-widget="preview"]').textContent(), /November 2026/);
+    await image(viewer, '07-KA-Viewer');
+    await viewer.locator('#from').fill('29.02.2026');
+    assert.match(await viewer.locator('#filter-note').textContent(), /gültigen Zeitraum/);
+    await viewer.locator('#from').fill('16.11.2026');
+    assert.equal(await viewer.locator('[data-widget="overview"] tbody tr').count(), 2);
+    await click(viewer, 'from-picker');
+    await viewer.getByRole('button', { name: '23.11.2026', exact: true }).press('Enter');
+    assert.equal(await viewer.locator('#from').inputValue(), '23.11.2026');
+    assert.equal(await viewer.locator('[data-widget="overview"] tbody tr').count(), 1);
+    await viewer.evaluate(() => { document.documentElement.style.zoom = '1.25'; });
+    assert.ok(await viewer.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+    await viewer.evaluate(() => { document.documentElement.style.zoom = ''; });
+    await details(viewer, '.version-tools summary');
+    await click(page, 'simulate', 'Unterbrechung simuliert');
+    await click(viewer, 'refresh', 'Versionsliste aktualisiert');
+    assert.equal(await viewer.locator('#versions option').count(), 1);
+    await click(page, 'publish', 'Version 2 veröffentlicht');
+    await click(viewer, 'refresh', 'Versionsliste aktualisiert');
+    assert.match(await viewer.locator('#active').textContent(), /Version 1/);
+    await findOption(viewer, 'versions', /^Version 2/);
+    await click(viewer, 'switch', 'Gewählte Version angezeigt');
+    await findOption(page, 'versions', /^Version 1/);
+    await click(page, 'rollback', 'Rückfall als Version 3');
+    await click(viewer, 'refresh', 'Versionsliste aktualisiert');
+    await findOption(viewer, 'versions', /^Version 3/);
+    await click(viewer, 'switch', 'Gewählte Version angezeigt');
+    assert.match(await viewer.locator('#active').textContent(), /Rückfall/);
+
+    const restore = await context.newPage();
+    await restore.goto(env.url('01_ADMIN/Admin.html'));
+    await choose(restore, 'restore');
+    await click(restore, 'data-folder', 'Datenordner geöffnet');
+    await panel(restore, 'data');
+    await restore.locator('#restore').setInputFiles(await backup.path());
+    await status(restore, '14 Stände wiederhergestellt');
+    await panel(page, 'logs');
+    const report = await download(page, 'report');
+    assert.match(await fs.readFile(await report.path(), 'utf8'), /Rückfall als Version 3/);
+
+    context = await env.restart('de-DE');
+    const restarted = context.pages()[0];
+    await restarted.goto(env.url('01_ADMIN/Admin.html'));
+    assert.equal(await restarted.evaluate(() => navigator.language), 'de-DE');
+    await click(restarted, 'data-folder', '14 gespeicherte Stände');
+    await panel(restarted, 'import');
+    const oldRun = await restarted.locator('#batch-history option').filter({ hasText: /Ordner.*6 Dateien/ }).first().getAttribute('value');
+    await restarted.locator('#batch-history').selectOption(oldRun);
+    await status(restarted, 'Gespeicherte Messwerte geladen');
+    assert.deepEqual(await savedBatch(restarted), mixed);
+    const sources = await restarted.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const mixed = await root.getDirectoryHandle('Gemischt');
+      const files = [];
+      for await (const [name, handle] of mixed.entries()) files.push([name, await (await handle.getFile()).text()]);
+      return files.sort((a, b) => a[0].localeCompare(b[0]));
+    });
+    assert.deepEqual(sources, mix.sort((a, b) => a[0].localeCompare(b[0])));
+    assert.deepEqual(env.errors, []);
+    assert.deepEqual(env.external, []);
+  } finally { await env.close(); }
+});
+
+test('Gemessener Batch mit drei Dateien von rund 2, 10 und 30 MB, Worker-Abbruch und Wiederanlauf', { timeout: 180000 }, async () => {
+  const env = await environment();
+  try {
+    const context = await env.launch('de-DE');
+    const page = context.pages()[0];
+    await page.goto(env.url('01_ADMIN/Admin.html'));
+    if (!loopback) return;
+    await click(page, 'data-folder', 'Datenordner geöffnet');
+    const big = [];
+    for (const [index, target] of [2_000_000, 10_000_000, 30_000_000].entries()) {
+      // Arrange the 30 MB file first by execution day so the running screenshot is reproducible.
+      const day = ['23', '16', '02'][index];
+      const row = i => values.invoice('SYN-R' + i.toString(36).padStart(6, '0'), 'SYN-A' + i.toString(36).padStart(6, '0'),
+        'SYN-V', day + '.11.2026', { EXPORT_GRUND: 'Synthetische Messzeile aus der Batch-Messung mit wiederholbaren Referenzdaten' });
+      const size = Buffer.byteLength(csv('KA_001', [row(0)])) - Buffer.byteLength(csv('KA_001', [])) + 1;
+      const text = csv('KA_001', Array.from({ length: Math.ceil(target / size) }, (_, i) => row(i)));
+      big.push([name('KA_001', '2026-11-' + day), text]);
+    }
+    await seed(page, 'Gross', big);
+    await panel(page, 'import');
+    await choose(page, 'Gross');
+    await click(page, 'source-folder');
+    await page.locator('#measure-card[data-phase="CSV-Zeilen prüfen"]').waitFor();
+    await click(page, 'cancel', 'abgebrochen');
+    const interrupted = await savedBatch(page);
+    assert.equal(interrupted.end.state, 'Abgebrochen');
+    assert.equal(interrupted.totals.successful, 0);
+    assert.equal(interrupted.totals.open, 2);
+    await click(page, 'source-folder');
+    if (snapshots) {
+      await page.waitForFunction(() => document.querySelector('#measure-card').hasAttribute('data-running') &&
+        document.querySelector('#progress').value >= 1);
+      await image(page, '02-Import-Laeuft');
+    }
+    await status(page, '3 übernommen');
+    const measurement = await savedBatch(page);
+    assert.equal(measurement.totals.successful, 3);
+    for (const file of measurement.files) assert.ok(file.ms > 0 && file.written > 0 && file.storedRead > 0 && file.acceptedRows > 0);
+    assert.deepEqual(measurement.files.map(file => Math.round(file.size / 1e6)), [30, 10, 2]);
+    if (process.env.EWD_P31_MEASUREMENTS) await fs.writeFile(process.env.EWD_P31_MEASUREMENTS, JSON.stringify({
+      environment: { browser: await page.evaluate(() => navigator.userAgent), engine: 'Chromium', os: 'Linux', source: 'loopback/OPFS', synthetic: true },
+      run: measurement,
+    }, null, 2) + '\n');
+    assert.deepEqual(env.errors, []);
+    assert.deepEqual(env.external, []);
+  } finally { await env.close(); }
+});
+
+test('P3-Altbestand ohne Batchmesswerte bleibt bytegleich und benutzbar', { timeout: 90000, skip: !old || !loopback }, async () => {
+  const env = await environment();
+  try {
+    const context = await env.launch();
+    const page = context.pages()[0];
+    await page.goto(env.url('old/01_ADMIN/Admin.html'));
+    await click(page, 'data-folder', 'Datenordner geöffnet');
+    await page.locator('nav a[href="#import"]').click();
+    const [[filename, contents]] = await fromDisk('Basis');
+    await page.locator('#files').setInputFiles({ name: filename, mimeType: 'text/csv', buffer: Buffer.from(contents) });
+    await click(page, 'run', 'Übernommen');
+    const capture = () => page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle('data');
+      const result = {};
+      for await (const [name, handle] of folder.entries()) {
+        if (/^ka-(index|part)-/.test(name)) result[name] = await (await handle.getFile()).text();
+      }
+      return result;
+    });
+    const data = await capture();
+    assert.equal(Object.keys(data).length, 2);
+    await page.goto(env.url('01_ADMIN/Admin.html'));
+    await click(page, 'data-folder', '1 gespeicherte Stände');
+    await panel(page, 'data');
+    assert.equal(await page.locator('#history tbody tr').count(), 1);
+    await panel(page, 'import');
+    assert.equal(await page.locator('#batch-history option').count(), 1);
+    assert.deepEqual(await capture(), data);
+    assert.deepEqual(env.errors, []);
+  } finally { await env.close(); }
+});
+
+test('Mehrfachdateiauswahl und manuelles Paket bleiben ohne Ordnerfreigabe nutzbar', { timeout: 90000 }, async () => {
+  const env = await environment();
+  try {
+    const context = await env.launch('en-US');
+    const page = context.pages()[0];
+    await page.goto(env.url('01_ADMIN/Admin.html'));
+    if (loopback) {
+      await choose(page, 'blocked');
+      await click(page, 'data-folder', 'nicht erlaubt');
+    }
+    await click(page, 'memory', 'Test im Fenster geöffnet');
+    await panel(page, 'import');
+    await details(page, '.toolbar-details summary');
+    const files = (await fromDisk('Basis')).slice(0, 2).map(([name, text]) =>
+      ({ name, mimeType: 'text/csv', buffer: Buffer.from(text) }));
+    await page.locator('#files').setInputFiles(files);
+    await click(page, 'run', '2 übernommen');
+    await panel(page, 'layout');
+    await page.locator('#layout-choice').selectOption('wide');
+    await click(page, 'layout-save', 'Layout für die aktiven Boards gespeichert');
+    await panel(page, 'analysis');
+    await page.locator('#month').fill('11.2026');
+    await click(page, 'calculate', '2 Stichtage ausgewertet');
+    await panel(page, 'release');
+    await click(page, 'draft', 'Entwurf separat gespeichert');
+    const packageFile = await download(page, 'manual');
+    const viewer = await context.newPage();
+    await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+    await details(viewer, '.version-tools summary');
+    await viewer.locator('#package').setInputFiles(await packageFile.path());
+    await status(viewer, 'Geprüftes Ergebnispaket geöffnet');
+    assert.equal(await viewer.locator('.widget[data-widget="overview"].span-12').count(), 1);
+    assert.deepEqual(env.errors, []);
+    assert.deepEqual(env.external, []);
+  } finally { await env.close(); }
+});

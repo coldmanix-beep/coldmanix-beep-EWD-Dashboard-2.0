@@ -58,4 +58,4 @@ export function download(name: string, text: string, type = 'application/json') 
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export const number = (value: number | null) => value === null ? 'Keine Daten' : value.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+export { number } from './locale';

@@ -1,0 +1,93 @@
+{
+  "environment": {
+    "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "engine": "Chromium",
+    "os": "Linux",
+    "source": "loopback/OPFS",
+    "synthetic": true
+  },
+  "run": {
+    "schema": "ewd-ka-batch-report-1",
+    "id": "00decc043ee04f2990f339a2b6859dd8",
+    "at": "2026-12-03T16:43:31.991Z",
+    "source": "Ordner",
+    "end": {
+      "ms": 5713.199999999255,
+      "state": "Beendet"
+    },
+    "files": [
+      {
+        "kind": "KA_001",
+        "execution": "2026-11-02",
+        "size": 30000454,
+        "state": "Übernommen",
+        "detail": "Partition und Importbeleg bestätigt.",
+        "readRows": 95847,
+        "validRows": 95847,
+        "acceptedRows": 95847,
+        "duplicates": 0,
+        "completedAt": "2026-12-03T16:43:36.129Z",
+        "importedAt": "2026-12-03T16:43:36.085Z",
+        "ms": 4113.300000000745,
+        "sourceRead": 30000454,
+        "storedRead": 839865,
+        "written": 839865,
+        "canConfirm": false
+      },
+      {
+        "kind": "KA_001",
+        "execution": "2026-11-16",
+        "size": 10000380,
+        "state": "Übernommen",
+        "detail": "Partition und Importbeleg bestätigt.",
+        "readRows": 31949,
+        "validRows": 31949,
+        "acceptedRows": 31949,
+        "duplicates": 0,
+        "completedAt": "2026-12-03T16:43:37.412Z",
+        "importedAt": "2026-12-03T16:43:37.350Z",
+        "ms": 1267,
+        "sourceRead": 10000380,
+        "storedRead": 280697,
+        "written": 280697,
+        "canConfirm": false
+      },
+      {
+        "kind": "KA_001",
+        "execution": "2026-11-23",
+        "size": 2000413,
+        "state": "Übernommen",
+        "detail": "Partition und Importbeleg bestätigt.",
+        "readRows": 6390,
+        "validRows": 6390,
+        "acceptedRows": 6390,
+        "duplicates": 0,
+        "completedAt": "2026-12-03T16:43:37.691Z",
+        "importedAt": "2026-12-03T16:43:37.674Z",
+        "ms": 266.30000000074506,
+        "sourceRead": 2000413,
+        "storedRead": 56810,
+        "written": 56810,
+        "canConfirm": false
+      }
+    ],
+    "totals": {
+      "detected": 3,
+      "total": 3,
+      "processed": 3,
+      "successful": 3,
+      "duplicate": 0,
+      "unsupported": 0,
+      "errors": 0,
+      "conflicts": 0,
+      "aborted": 0,
+      "uncertain": 0,
+      "open": 0,
+      "selectedBytes": 42001247,
+      "readBytes": 43178619,
+      "writtenBytes": 1177372,
+      "readRows": 134186,
+      "acceptedRows": 134186
+    }
+  }
+}

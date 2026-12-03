@@ -1,45 +1,23 @@
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText } from '../files';
-import { byId, element, number, options, status, table, userError } from '../ui';
+import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
-import { openPackage, releases, type Release, type PublicRow } from './publication';
+import { openPackage, releases, type Release } from './publication';
+import { date, time } from '../locale';
+import { dateField } from './date-field';
+import { overview, preview, quality, tiles } from './visuals';
 
 let reader: FileReader | undefined;
 let current: Release | undefined;
 let busy = false;
 const select = byId<HTMLSelectElement>('versions');
-const from = byId<HTMLInputElement>('from'), to = byId<HTMLInputElement>('to');
-const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
+const from = dateField('from', 'date'), to = dateField('to', 'date');
 
 for (const item of boards) {
   const link = element('a', item.label);
   link.href = '#' + item.id;
   byId('boards').append(link);
 }
-const fmt = (value: string | null | undefined) => value ?? 'Keine Daten';
-
-function charts(rows: PublicRow[]) {
-  const group = element('div', '', 'grid');
-  for (const kind of types) {
-    const card = element('div', '', 'card');
-    card.append(element('h3', kind));
-    const max = Math.max(1, ...rows.map(row => row.totals[kind] ?? 0));
-    for (const row of rows.slice(-8)) {
-      const value = row.totals[kind];
-      const label = element('p', row.date + ' · ' + number(value), 'small');
-      if (value !== null) {
-        const bar = element('span', '', 'bar');
-        bar.style.width = (value / max * 100) + '%';
-        bar.setAttribute('aria-hidden', 'true');
-        label.append(bar);
-      }
-      card.append(label);
-    }
-    group.append(card);
-  }
-  return group;
-}
-
 function render() {
   const board = boards.find(item => '#' + item.id === location.hash) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
@@ -51,41 +29,35 @@ function render() {
   byId('filters').hidden = !current || !board.widgets.length;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Testwerte.', 'card')); return; }
-  const visible = current.rows.filter(row => (!from.value || row.date >= from.value) && (!to.value || row.date <= to.value));
+  const start = from.value(), end = to.value();
+  if (start === null || end === null || start && end && start > end) {
+    byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
+    container.replaceChildren(element('p', 'Die Ansicht wartet auf einen gültigen Zeitraum.', 'card'));
+    return;
+  }
+  const visible = current.rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
+  byId('filter-note').textContent = start || end ? 'Zeitraum ' + (start ? date(start) : 'ab Beginn') + ' bis ' + (end ? date(end) : 'zuletzt') :
+    'Alle freigegebenen Ausführungsdaten.';
   if (!visible.length) { container.replaceChildren(element('p', 'Für diesen Zeitraum liegen keine erfassten Stände vor.', 'card')); return; }
-  const grid = element('div', '', 'grid' + (current.layout === 'wide' ? ' wide' : ''));
+  const grid = element('div', '', 'grid columns-12');
   for (const widget of board.widgets) {
-    const card = element('section', '', 'card' + (widget === 'overview' ? ' wide-card' : ''));
+    const span = widget === 'overview' ? current.layout === 'wide' ? 'span-12' : 'span-8' :
+      widget === 'preview' ? 'span-12' : current.layout === 'wide' ? 'span-12' : 'span-4';
+    const card = element('section', '', 'card widget ' + span);
     card.dataset.widget = widget;
     card.append(element('h2', widgets[widget]));
-    const scroll = element('div', '', 'table-scroll');
-    if (widget === 'overview') {
-      card.append(element('p', 'Die Balken zeigen bis zu acht der jüngsten gefilterten Stände. Die Tabelle enthält alle Stände des Zeitraums.', 'small'));
-      card.append(charts(visible));
-      table(scroll, ['Ausgeführt am', ...types, 'Rechnungen im Stand'], visible.map(row =>
-        [row.date, ...types.map(kind => number(row.totals[kind])), number(row.deltaStock)]), '');
-    } else if (widget === 'quality') {
-      card.append(element('p', 'Zuordnungen zeigen Übereinstimmungen. Ein fehlender Auftrag ist kein Erfolgsnachweis.', 'small'));
-      table(scroll, ['Ausgeführt am', '003 → 001', '003 → 006', 'Mehrfache Rechnungen', 'Vertrag abweichend', 'Altersabweichungen'],
-        visible.map(row => [row.date, number(row.matched001), number(row.matched006), number(row.multi),
-          number(row.contractConflicts), number(row.ageChecks)]), '');
-    } else {
-      card.append(element('p', 'Vorschau für ' + current.month + ' · Fachliche Randfälle bleiben separat.', 'small'));
-      table(scroll, ['Ausgeführt am', 'Verträge gewichtet', 'Vorschau', 'Unendlich (Zeilen / Gewicht)', 'Offen (Zeilen / Gewicht)'],
-        visible.map(row => [row.date, fmt(row.forecast?.weight), fmt(row.forecast?.regular),
-          row.forecast ? row.forecast.infiniteRows + ' / ' + row.forecast.infinite : 'Keine Daten',
-          row.forecast ? row.forecast.openRows + ' / ' + row.forecast.open : 'Keine Daten']), '');
-    }
-    card.append(scroll);
+    if (widget === 'overview') overview(card, visible);
+    if (widget === 'quality') quality(card, visible);
+    if (widget === 'preview') preview(card, visible, current.month);
     grid.append(card);
   }
-  container.replaceChildren(grid);
+  container.replaceChildren(tiles(visible.at(-1)!), grid);
 }
 
 function show(release: Release) {
   current = release;
-  byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + release.rows.at(-1)!.date +
-    (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
+  byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + date(release.rows.at(-1)!.date) +
+    ' · Freigegeben ' + time(release.at) + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
   render();
 }
 
@@ -149,6 +121,7 @@ bind('package', async () => {
 }, 'change');
 
 window.addEventListener('hashchange', render);
-from.addEventListener('change', render);
-to.addEventListener('change', render);
+for (const id of ['from', 'to']) byId(id).addEventListener('input', render);
+for (const id of ['from', 'to']) byId(id).addEventListener('change', render);
+byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); render(); });
 render();

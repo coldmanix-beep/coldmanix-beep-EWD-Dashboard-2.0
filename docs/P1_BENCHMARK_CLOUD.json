@@ -1,0 +1,267 @@
+{
+  "medium": "Arbeitsspeicher",
+  "rows": 312000,
+  "sqliteReadyMs": 125.59999999997672,
+  "samples": [
+    {
+      "partition": 2,
+      "expected": {
+        "count": 26000,
+        "sum": 129978000,
+        "idSum": 4055922000
+      },
+      "order": [
+        "partitions",
+        "sqlite"
+      ],
+      "partitions": {
+        "encodeMs": 870,
+        "writeMs": 30.699999999953434,
+        "readMs": 1.5,
+        "openMs": 6,
+        "queryMs": 0.5999999999767169,
+        "warmQueryMs": 0.5,
+        "writtenBytes": 31106247,
+        "readBytes": 2587856,
+        "result": {
+          "count": 26000,
+          "sum": 129978000,
+          "idSum": 4055922000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129978000,
+          "idSum": 4055922000
+        }
+      },
+      "sqlite": {
+        "encodeMs": 912.2999999999302,
+        "writeMs": 20,
+        "readMs": 26.70000000006985,
+        "openMs": 22.099999999976717,
+        "queryMs": 23.400000000023283,
+        "warmQueryMs": 19.099999999976717,
+        "writtenBytes": 33533952,
+        "readBytes": 33533952,
+        "result": {
+          "count": 26000,
+          "sum": 129978000,
+          "idSum": 4055922000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129978000,
+          "idSum": 4055922000
+        }
+      }
+    },
+    {
+      "partition": 7,
+      "expected": {
+        "count": 26000,
+        "sum": 130008000,
+        "idSum": 4056052000
+      },
+      "order": [
+        "sqlite",
+        "partitions"
+      ],
+      "sqlite": {
+        "encodeMs": 758.8000000000466,
+        "writeMs": 16.300000000046566,
+        "readMs": 18.099999999976717,
+        "openMs": 20.79999999993015,
+        "queryMs": 15.20000000006985,
+        "warmQueryMs": 19.29999999993015,
+        "writtenBytes": 33533952,
+        "readBytes": 33533952,
+        "result": {
+          "count": 26000,
+          "sum": 130008000,
+          "idSum": 4056052000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 130008000,
+          "idSum": 4056052000
+        }
+      },
+      "partitions": {
+        "encodeMs": 194.90000000002328,
+        "writeMs": 15.29999999993015,
+        "readMs": 1.099999999976717,
+        "openMs": 4.299999999930151,
+        "queryMs": 0.5,
+        "warmQueryMs": 0.2000000000698492,
+        "writtenBytes": 31106247,
+        "readBytes": 2587862,
+        "result": {
+          "count": 26000,
+          "sum": 130008000,
+          "idSum": 4056052000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 130008000,
+          "idSum": 4056052000
+        }
+      }
+    },
+    {
+      "partition": 0,
+      "expected": {
+        "count": 26000,
+        "sum": 129932000,
+        "idSum": 4055870000
+      },
+      "order": [
+        "partitions",
+        "sqlite"
+      ],
+      "partitions": {
+        "encodeMs": 233.59999999997672,
+        "writeMs": 14.900000000023283,
+        "readMs": 1.2000000000698492,
+        "openMs": 5.299999999930151,
+        "queryMs": 0.5,
+        "warmQueryMs": 0.40000000002328306,
+        "writtenBytes": 31106247,
+        "readBytes": 2587845,
+        "result": {
+          "count": 26000,
+          "sum": 129932000,
+          "idSum": 4055870000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129932000,
+          "idSum": 4055870000
+        }
+      },
+      "sqlite": {
+        "encodeMs": 855.8000000000466,
+        "writeMs": 20.5,
+        "readMs": 21.29999999993015,
+        "openMs": 24.70000000006985,
+        "queryMs": 23.400000000023283,
+        "warmQueryMs": 25.599999999976717,
+        "writtenBytes": 33533952,
+        "readBytes": 33533952,
+        "result": {
+          "count": 26000,
+          "sum": 129932000,
+          "idSum": 4055870000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129932000,
+          "idSum": 4055870000
+        }
+      }
+    },
+    {
+      "partition": 5,
+      "expected": {
+        "count": 26000,
+        "sum": 129952000,
+        "idSum": 4056000000
+      },
+      "order": [
+        "sqlite",
+        "partitions"
+      ],
+      "sqlite": {
+        "encodeMs": 769,
+        "writeMs": 17,
+        "readMs": 20.800000000046566,
+        "openMs": 20.699999999953434,
+        "queryMs": 18.300000000046566,
+        "warmQueryMs": 15.5,
+        "writtenBytes": 33533952,
+        "readBytes": 33533952,
+        "result": {
+          "count": 26000,
+          "sum": 129952000,
+          "idSum": 4056000000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129952000,
+          "idSum": 4056000000
+        }
+      },
+      "partitions": {
+        "encodeMs": 309.60000000009313,
+        "writeMs": 55,
+        "readMs": 8.899999999906868,
+        "openMs": 16.199999999953434,
+        "queryMs": 0.6999999999534339,
+        "warmQueryMs": 0.40000000002328306,
+        "writtenBytes": 31106247,
+        "readBytes": 2587849,
+        "result": {
+          "count": 26000,
+          "sum": 129952000,
+          "idSum": 4056000000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129952000,
+          "idSum": 4056000000
+        }
+      }
+    },
+    {
+      "partition": 10,
+      "expected": {
+        "count": 26000,
+        "sum": 129982000,
+        "idSum": 4056130000
+      },
+      "order": [
+        "partitions",
+        "sqlite"
+      ],
+      "partitions": {
+        "encodeMs": 314.9000000000233,
+        "writeMs": 17,
+        "readMs": 3.800000000046566,
+        "openMs": 7,
+        "queryMs": 0.5,
+        "warmQueryMs": 0.5,
+        "writtenBytes": 31106247,
+        "readBytes": 2613860,
+        "result": {
+          "count": 26000,
+          "sum": 129982000,
+          "idSum": 4056130000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129982000,
+          "idSum": 4056130000
+        }
+      },
+      "sqlite": {
+        "encodeMs": 854.7999999999302,
+        "writeMs": 33.5,
+        "readMs": 35.5,
+        "openMs": 21.400000000023283,
+        "queryMs": 22.800000000046566,
+        "warmQueryMs": 25.29999999993015,
+        "writtenBytes": 33533952,
+        "readBytes": 33533952,
+        "result": {
+          "count": 26000,
+          "sum": 129982000,
+          "idSum": 4056130000
+        },
+        "warm": {
+          "count": 26000,
+          "sum": 129982000,
+          "idSum": 4056130000
+        }
+      }
+    }
+  ]
+}

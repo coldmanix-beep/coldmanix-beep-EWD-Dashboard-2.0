@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>EWD Technical Lab</title>
+<style>
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #203022; background: #f0f5df; }
+body { margin: 0 auto; max-width: 62rem; padding: 2rem 1rem; }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); }
+section { margin: 1.2rem 0; padding: 1rem 1.3rem; background: white; border-radius: .65rem; }
+h2 { margin: 0 0 .65rem; font-size: 1.2rem; }
+button, select, input { font: inherit; margin: .2rem; padding: .5rem; border-radius: .35rem; border: 1px solid #546752; }
+button { background: #e7f2d3; color: #203022; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid #135b90; outline-offset: 3px; }
+output { display: block; min-height: 1.5em; margin: .7rem 0; }
+pre { margin: 0; max-height: 25rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
+table { width: 100%; text-align: left; border-collapse: collapse; }
+th, td { padding: .4rem; border-bottom: 1px solid #ced8c3; }
+</style>
+</head>
+<body>
+<header><h1>EWD Technical Lab</h1><p>P1 · Offline-Prüfung mit synthetischen Daten</p></header>
+<main>
+<section>
+<h2>Ordner und Veröffentlichung</h2>
+<p>Wählen Sie einen leeren, dafür vorgesehenen Testordner. Der Schreibtest erzeugt darin einen Ordner mit einer neuen Lauf-ID.</p>
+<button id="new-run">Testordner wählen und Lauf erstellen</button>
+<label for="run-id">Lauf-ID</label><input id="run-id" size="32" maxlength="32" spellcheck="false">
+<button id="reopen">Elternordner wählen und Lauf lesend öffnen</button>
+<button id="initial">Version 1 veröffentlichen</button>
+<button id="interrupt">Version 2 vor Freigabe abbrechen</button>
+<button id="recover">Neue Version 2 veröffentlichen</button>
+<button id="inspect">Versionen erneut prüfen</button>
+<button id="cleanup">Dateien dieses Laufs löschen</button>
+</section>
+<section>
+<h2>Offline-Funktionen</h2>
+<button id="worker">Worker und SQLite/WASM prüfen</button>
+<button id="cache-write">Cache-Testwert speichern</button>
+<button id="cache-read">Cache-Testwert lesen</button>
+<button id="cache-clear">Cache-Testwert löschen</button>
+</section>
+<section>
+<h2>Speicherbenchmark</h2>
+<label for="size">Synthetische Zeilen</label>
+<select id="size"><option value="1200">1.200</option><option value="24000">24.000</option><option value="312000">312.000 (ca. 30 MB JSON)</option></select>
+<button id="benchmark-memory">Im Arbeitsspeicher messen</button>
+<button id="benchmark-folder">Im geöffneten Testlauf messen</button>
+<div id="summary"></div>
+</section>
+<section>
+<h2>Manuelles Paket</h2>
+<button id="package-export">Synthetisches Paket herunterladen</button>
+<label for="package-import">Paket lokal prüfen</label>
+<input id="package-import" type="file" accept=".json,application/json">
+</section>
+<section>
+<h2>Prüfprotokoll</h2>
+<output id="status" role="status">Bereit</output>
+<button id="save-report">Protokoll als JSON speichern</button>
+<pre id="report"></pre>
+</section>
+</main>
+<!-- INLINE_LAB -->
+</body>
+</html>

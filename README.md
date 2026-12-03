@@ -25,3 +25,7 @@ Der Browsertest erwartet Chromium unter `/usr/bin/chromium`. `EWD_CHROMIUM` kann
 ## P2 Application Core 0.2.0
 
 Das [Offline-ZIP 0.2.0](application-core/delivery/EWD-Dashboard-0.2.0.zip) entpacken und **START_HIER.html** öffnen. Das Admin-Cockpit übernimmt synthetische CSV-Testaufträge, speichert einen Entwurf und veröffentlicht eine geprüfte Version. Das getrennte Dashboard zeigt die freigegebenen Kennzahlen. [Prüfsumme](application-core/delivery/EWD-Dashboard-0.2.0.zip.sha256) · [Entwicklung](docs/P2_ENTWICKLUNG.md) · [Testbericht](docs/P2_TESTBERICHT.md) · [ADR-001](docs/ADR-001.md)
+
+## P3 KA Data Engine 0.3.0
+
+Das [Offline-ZIP 0.3.0](application-core/delivery/EWD-Dashboard-0.3.0.zip) vollständig entpacken und **START_HIER.html** öffnen. Das Paket enthält die Betriebsordner, vier KA-Importe, eine geprüfte Historie, synthetische Prüfdateien und einen getrennten Anwenderbereich. [SHA-256](application-core/delivery/EWD-Dashboard-0.3.0.zip.sha256) · [Separates Programmupdate](application-core/delivery/EWD-Dashboard-0.3.0-Update.zip) · [Entwicklung](docs/P3_ENTWICKLUNG.md) · [ADR-002](docs/ADR-002.md) · [Testbericht](docs/P3_TESTBERICHT.md)

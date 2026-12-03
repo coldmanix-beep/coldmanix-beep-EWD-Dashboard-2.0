@@ -18,3 +18,11 @@ Die zusammenfassende Anwenderabnahme des Technical Lab 1.1.0 und die begrenzte E
 P2 basiert auf `92b904ba5f9feb4e606da93d73cd6317883dcf8b` aus PR #8. P0/P1 bleiben gestapelte Entwürfe. Der eigene Branch `p2/application-core` liefert die fünf Arbeitspakete von Issue #3 in einem ausführbaren ZIP. Das Paket deckt ausschließlich den synthetischen Integrationsnachweis ab. P1-Lab und dessen Artefakte wurden übernommen und regressionsgeprüft.
 
 [ADR-001](ADR-001.md) hält den vorläufigen Ordner- und Releasepfad und die offene Admin-Speicherarchitektur fest. [P2-Testbericht](P2_TESTBERICHT.md) trennt Cloud-Nachweise und Firmenabnahme. Auf dem Firmenrechner sind direkter `file://`-Start in Edge und Chrome, nativer Ordnerzugriff, SMB-Unterbrechung und Wiederanlauf, zehn unabhängige Leser und ACLs noch zu bestätigen. Produktivfreigabe, vollständige Adapter und fachliche Kennzahlen bleiben ausstehend.
+
+## P3 · KA Data Engine 0.3.0
+
+Für P2 wurde Edge lokal mit 12/12 Anwenderprüfungen gemeldet. Die drei übrigen Windows-Matrixzellen blieben offen. Die Freigabe betrifft die P3-Entwicklung ausschließlich mit synthetischen Daten. [Issue #3](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/issues/3#issuecomment-7383268491)
+
+P3.1–P3.5 liegen auf `p3/ka-data-engine`, ausgehend von PR #9 bei `55b8b73e3e07236275db77346fac3a833799e03a`. Das ZIP enthält die Betriebsordner, vier CSV-Verträge, versionierte Historie, die erste technische KA-Validierung und einen manuellen Updateweg. Der P2-Arbeitsbereich bleibt separat nutzbar. Die Entscheidung für komprimierte Partitionen ist vorläufig und stützt sich auf den synthetischen Vergleich in [ADR-002](ADR-002.md).
+
+[P3-Testbericht](P3_TESTBERICHT.md) trennt die automatisierten Nachweise von der offenen Firmenprüfung. Windows-Dateistart, Netzlaufwerk, ACLs, reale Unterbrechung sowie produktive und fachliche Abnahmen bleiben offen. P4 folgt nach dokumentiertem Gate. Main und die vorherigen Draft-PRs bleiben als bestehende Projektstände erhalten.

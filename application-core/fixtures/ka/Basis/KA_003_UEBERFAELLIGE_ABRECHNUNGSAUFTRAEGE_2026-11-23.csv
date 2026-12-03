@@ -1,0 +1,4 @@
+VertragFS;VertragID;VertragBeginn;VertragEnde;VertragVersion;Gesellschaft;Sparte;AbrechnungID;Rechnungsart;Abrechnungsmonat;Abrechnungsdatum;Überfällig Am;Überfällig IN Wochen;Abrechnungssperre;Fehlergrund;Überfälligkeit IN Tagen;Überfällig in Monaten
+SYN-FS;SYN-V03;01.01.2026;31.12.4999;0001;SYN-Süd;Wärme;SYN-A03;Test;2026-10;31.10.2026;01.11.2026;1,5;Nein;;1;0,1
+SYN-FS;SYN-V04;01.01.2026;31.12.4999;0001;SYN-Süd;Wärme;SYN-A04;Test;2026-10;31.10.2026;01.11.2026;1,5;Nein;;1;0,1
+SYN-FS;SYN-V06;01.01.2026;31.12.4999;0001;SYN-Süd;Wärme;SYN-A06;Test;2026-10;31.10.2026;01.11.2026;1,5;Nein;;1;0,1

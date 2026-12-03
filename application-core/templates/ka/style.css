@@ -1,0 +1,22 @@
+:root {
+  --ink: #1d2c22; --muted: #43574a; --edge: #dce5d8;
+  --deep: #2b5125; --paper: #fff; background: #f3f6f1;
+}
+header { border-top: 5px solid var(--green); }
+.brand { display: flex; align-items: center; gap: .75rem; }
+.brand-mark { width: .68rem; height: 2rem; background: var(--lime); border-radius: .2rem; }
+.brand strong { letter-spacing: -.025em; font-weight: 780; }
+.brand strong span { color: #355e2e; }
+header p { font-size: .9rem; }
+.shell > nav { background: #eaf1e4; padding-top: 1.65rem; }
+.lead { color: var(--muted); margin: -.25rem 0 1.3rem; }
+.card { box-shadow: 0 1px 3px #1d2c2208; padding: 1.15rem 1.3rem; }
+table { font-size: .92rem; }
+thead { background: #f0f5df; }
+tbody tr:nth-child(even) { background: #f7f9f4; }
+th, td { min-width: 5rem; }
+button.primary:hover:not(:disabled) { background: #20431b; }
+.actions a { display: inline-block; padding: .3rem .1rem; }
+.versions { min-width: 12rem; }
+.bar-track { background: #eef4e9; border-radius: .3rem; padding: 0; }
+.series-label { font-weight: 650; }

@@ -1,0 +1,127 @@
+{
+  "runtime": "v24.22.3",
+  "os": "linux",
+  "filesystem": "local temporary directory",
+  "sizes": [
+    {
+      "inputBytes": 2000448,
+      "rows": 6515,
+      "totalMs": 388.84818900000005,
+      "parseMs": 296.527013,
+      "saveMs": 84.93254100000007,
+      "verifiedReadBytes": 47814,
+      "persistedBytes": 47814
+    },
+    {
+      "inputBytes": 10000561,
+      "rows": 32574,
+      "totalMs": 1295.3951459999998,
+      "parseMs": 922.9732159999999,
+      "saveMs": 356.45550000000003,
+      "verifiedReadBytes": 234389,
+      "persistedBytes": 234389
+    },
+    {
+      "inputBytes": 30000383,
+      "rows": 97720,
+      "totalMs": 5504.934792,
+      "parseMs": 4508.985285,
+      "saveMs": 896.3988870000003,
+      "verifiedReadBytes": 700841,
+      "persistedBytes": 700841
+    }
+  ],
+  "history": {
+    "weeks": 12,
+    "growth": [
+      {
+        "weeks": 1,
+        "partitionedBytes": 52735,
+        "fullCopyBytes": 9587356
+      },
+      {
+        "weeks": 2,
+        "partitionedBytes": 105470,
+        "fullCopyBytes": 29003548
+      },
+      {
+        "weeks": 3,
+        "partitionedBytes": 158188,
+        "fullCopyBytes": 58248576
+      },
+      {
+        "weeks": 4,
+        "partitionedBytes": 210927,
+        "fullCopyBytes": 97322440
+      },
+      {
+        "weeks": 5,
+        "partitionedBytes": 263614,
+        "fullCopyBytes": 146225140
+      },
+      {
+        "weeks": 6,
+        "partitionedBytes": 316325,
+        "fullCopyBytes": 204956676
+      },
+      {
+        "weeks": 7,
+        "partitionedBytes": 369016,
+        "fullCopyBytes": 273517048
+      },
+      {
+        "weeks": 8,
+        "partitionedBytes": 421627,
+        "fullCopyBytes": 351906256
+      },
+      {
+        "weeks": 9,
+        "partitionedBytes": 474342,
+        "fullCopyBytes": 440124300
+      },
+      {
+        "weeks": 10,
+        "partitionedBytes": 527033,
+        "fullCopyBytes": 538171180
+      },
+      {
+        "weeks": 11,
+        "partitionedBytes": 579656,
+        "fullCopyBytes": 646046896
+      },
+      {
+        "weeks": 12,
+        "partitionedBytes": 632395,
+        "fullCopyBytes": 763751448
+      }
+    ],
+    "imports": 48,
+    "totalRows": 82992,
+    "partitioned": {
+      "storageBytes": 632395,
+      "writeMs": 852.3005209999956,
+      "writeReadBytes": 632395,
+      "restartMs": 103.81135799999902,
+      "restartBytes": 27003,
+      "queryMs": 905.1350770000026,
+      "queryBytes": 605392
+    },
+    "fullCopy": {
+      "storageBytes": 763751448,
+      "writeMs": 6949.222221,
+      "writeReadBytes": 763751448,
+      "restartMs": 337.56151300000056,
+      "restartBytes": 29486509,
+      "queryMs": 464.06173900000067,
+      "queryBytes": 0
+    },
+    "backup": {
+      "bytes": 629864,
+      "backupMs": 415.358994000002,
+      "restoreMs": 597.0812609999994,
+      "restoreBytes": 625165
+    },
+    "resultsEqual": true,
+    "finalInvoiceStock": 78180
+  }
+}

@@ -1,0 +1,23 @@
+EWD-Systemprüfung – Stand vor der Firmenprüfung mit Paket 1.1.0
+03.12.2026
+
+Was bereits gemeldet wurde
+
+Microsoft Edge auf einem Firmenrechner: 9 von 9 vereinfachten Prüfschritten
+bestanden. Das ist die Rückmeldung des Produktverantwortlichen für das bisherige
+P1-Paket. Er meldete keine Fehler. Konkrete Messzeiten und die vorherigen
+Prüfprotokolle liegen nicht vor. Die neue Paketversion wurde im Unternehmen
+noch nicht geprüft.
+
+Welche Prüfungen noch offen sind
+
+- Microsoft Edge auf dem Netzlaufwerk
+- Google Chrome auf dem Firmenrechner
+- Google Chrome auf dem Netzlaufwerk
+
+Bitte beginnen Sie mit Edge auf dem Netzlaufwerk. Entpacken Sie das Paket und
+öffnen Sie START_HIER.html. Nach der Prüfung erzeugt die Prüfseite einen
+lesbaren Bericht mit Ihren Ergebnissen und Messwerten sowie ein getrenntes
+technisches Protokoll. Prüfen Sie beide Dateien vor der Weitergabe.
+
+Die Entscheidung über die Speicherart folgt nach der betrieblichen Prüfung.

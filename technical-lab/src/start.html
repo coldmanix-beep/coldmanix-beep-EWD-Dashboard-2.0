@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EWD-Systemprüfung · Start hier · @@VERSION@@</title>
+<style>
+:root { font-family: system-ui, sans-serif; color: #203022; background: #f0f5df; }
+body { margin: 0 auto; padding: 1.5rem 1rem; max-width: 52rem; line-height: 1.55; }
+section { margin: 1rem 0; padding: 1rem 1.4rem; border-radius: .6rem; background: white; }
+h1, h2 { line-height: 1.2; }
+li { margin-block: .6rem; }
+a { color: #245c24; font-weight: 650; }
+a:focus-visible { outline: 3px solid #135b90; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<header><h1>EWD-Systemprüfung</h1><p>Anleitung für Testpaket <strong>@@VERSION@@</strong></p></header>
+<main>
+<section>
+<h2>Vorbereiten und öffnen</h2>
+<ol>
+<li>Klicken Sie im Windows-Explorer mit der rechten Maustaste auf <strong>EWD-Technical-Lab-@@VERSION@@.zip</strong> und wählen Sie <strong>Alle extrahieren</strong>. Öffnen Sie die Dateien aus dem entpackten Ordner.</li>
+<li>Prüfen Sie zunächst mit <strong>Microsoft Edge auf einem freigegebenen Netzlaufwerk</strong>. Legen Sie dafür den entpackten Ordner und einen separaten leeren Testordner auf dem Laufwerk ab. Für einen lokalen Test liegen beide Ordner auf diesem Rechner. Verwenden Sie ausschließlich die angebotenen Testdaten.</li>
+<li>Öffnen Sie <strong>EWD-Technical-Lab.html</strong> im vorgesehenen Browser. Falls ein anderer Browser startet, wählen Sie im Explorer für die Datei <strong>Öffnen mit</strong>. Diese Seite lässt sich anschließend über „Anleitung öffnen“ in der Prüfseite erneut aufrufen.</li>
+<li>Wählen Sie unter <strong>Testort</strong> „Auf diesem Rechner“ oder „Auf einem Netzlaufwerk“. <strong>Zum nächsten Schritt</strong> führt zu der nächsten offenen oder fehlgeschlagenen Prüfung.</li>
+</ol>
+<p><a href="EWD-Technical-Lab.html">EWD-Technical-Lab.html öffnen</a></p>
+</section>
+<section>
+<h2>Die neun Prüfschritte</h2>
+<ol>
+<li><strong>Rechenfunktion prüfen.</strong> Erwartet wird das Ergebnis <strong>42</strong>. Damit prüfen Sie die eingebaute Rechenfunktion.</li>
+<li><strong>Testordner auswählen.</strong> Wählen Sie den vorbereiteten leeren Ordner. Die Seite legt darin einen eigenen Ordner an und zeigt die Prüfnummer. Lassen Sie diese erste Prüfseite geöffnet.</li>
+<li><strong>Version 1 speichern.</strong> Die Seite soll „Aktuell gültig: Version 1“ anzeigen.</li>
+<li><strong>Parallel lesen.</strong> Öffnen Sie mit „Prüfseite ein zweites Mal öffnen“ einen weiteren Tab oder öffnen Sie dieselbe HTML-Datei in einem zweiten Fenster. Kopieren Sie die Prüfnummer aus der ersten Seite. Tragen Sie sie in der zweiten Seite unter Schritt 2 ein und wählen Sie unter Schritt 4 „Vorhandenen Testordner öffnen“. Wählen Sie denselben Ordner wie in Schritt 2 der ersten Seite, also den Ordner <em>oberhalb</em> des angelegten Testlaufs. In der zweiten Seite soll Version 1 erscheinen. Wählen Sie anschließend in der ersten Seite „Version 1 war im zweiten Fenster sichtbar“ oder „Lesen im zweiten Fenster ist fehlgeschlagen“.</li>
+<li><strong>Abbruch und Wiederanlauf.</strong> Klicken Sie in der ersten Seite auf „Speichern absichtlich abbrechen“. Wählen Sie in der zweiten Seite „Gespeicherte Version anzeigen“. Version 1 soll sichtbar bleiben. Wählen Sie in der ersten Seite „Version 2 speichern“ und aktualisieren Sie über „Gespeicherte Version anzeigen“ in der zweiten Seite. Dort soll jetzt Version 2 erscheinen. Bestätigen Sie den Befund in der ersten Seite über die passende Schaltfläche in Schritt 5.</li>
+<li><strong>Geschwindigkeit messen.</strong> Wählen Sie 1.200 Zeilen und klicken Sie zuerst „Im Arbeitsspeicher messen“, danach „Im Testordner messen“. Beide Messungen melden nach fünf Runden ein Ergebnis. Wiederholen Sie beide Messungen bei Bedarf mit 24.000 und 312.000 Zeilen. Speichern Sie bei gesonderten Messläufen das technische Protokoll je Durchlauf. Die Zeiten helfen später beim Vergleich der Speicherarten.</li>
+<li><strong>Eigene Testdateien entfernen.</strong> Klicken Sie auf der ersten Seite auf diese Schaltfläche, solange sie noch offen ist. Unbekannte oder veränderte Dateien bleiben stehen. Falls die Prüfseite versehentlich geschlossen wurde, lassen Sie Dateien liegen, deren Herkunft unklar ist, und halten Sie die ausstehende Bereinigung im Bericht fest.</li>
+<li><strong>Testwert und Prüfstand merken.</strong> Klicken Sie darauf und warten Sie die Bestätigung ab. Schließen Sie alle Fenster dieses Browsers. Öffnen Sie dieselbe HTML-Datei im selben Profil am selben Ort. Wählen Sie oben „Nach Browser-Neustart fortsetzen“, dann „Testwert nach Neustart lesen“ und „Testwert entfernen“. So prüfen Sie, ob der Browser den Wert über den Neustart hinweg behält. Führen Sie diesen Schritt in einem Prüflauf zur gleichen Zeit aus.</li>
+<li><strong>Testdatei herunterladen.</strong> Wählen Sie anschließend unter „Heruntergeladene Testdatei auswählen“ dieselbe Datei <strong>ewd-synthetisches-paket.json</strong> aus Ihrem Downloadordner. Die Seite soll melden, dass die Datei vollständig und lesbar ist. Dieser Schritt kann bei gesperrtem Ordnerzugriff einzeln durchgeführt werden.</li>
+</ol>
+</section>
+<section>
+<h2>Ergebnisse lesen und zurückgeben</h2>
+<ul>
+<li><strong>Bestanden:</strong> Alle erforderlichen Teilschritte haben das erwartete Ergebnis.</li>
+<li><strong>Fehlgeschlagen:</strong> Eine Aktion wurde blockiert oder lieferte ein unerwartetes Ergebnis. Unter dem Schritt steht, was Sie versuchen können.</li>
+<li><strong>Offen:</strong> Mindestens ein Teilschritt wurde noch nicht vollständig geprüft.</li>
+</ul>
+<p>Wählen Sie „Lesbaren Prüfbericht speichern“ und „Technisches Protokoll speichern“. Die Dateien heißen <strong>EWD-Pruefbericht-@@VERSION@@.txt</strong> und <strong>EWD-Technisches-Protokoll-@@VERSION@@.json</strong>. Prüfen Sie beide vor der Weitergabe und geben Sie sie über den intern vereinbarten Weg an die zuständige Person. Geben Sie je Browser und Testort einen getrennten Bericht ab.</p>
+<p>Wenn der Ordnerzugriff gesperrt ist, lassen Sie die Einstellungen des Browsers unverändert. Führen Sie Schritt 9 aus und berichten Sie, welche Schritte fehlgeschlagen oder offen sind. Bei einem Fehler beim Öffnen, auch wenn keine Prüfseite angezeigt wird, melden Sie den Browser, den Testort und die angezeigte Fehlermeldung.</p>
+<p>Die vertiefte Prüfung von Dateirechten, echten Verbindungsabbrüchen und veränderten Testdateien ist im Paket getrennt für technische Verantwortliche dokumentiert.</p>
+</section>
+</main>
+</body>
+</html>

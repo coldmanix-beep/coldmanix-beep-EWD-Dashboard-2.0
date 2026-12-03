@@ -1,0 +1,15 @@
+# REDTEAM-Review zu PR #1
+
+Basis war `main` (`fe4650437a1ce8ba7dff98ff57a43aa62373a9e4`). Geprüft wurde der gesamte Foundation-Baum am PR-Kopf `fadd86bf9f3abc133dba7656be9c7a3e2c4aab9f`, einschließlich der acht geänderten Dateien und des geerbten README. PR #1 war offen und hatte noch keine Reviews. Die Ergänzungen liegen im P1-Branch. Die KA_005-Fachentscheidung bleibt als Quelle für P3/P4 bestehen.
+
+| Priorität | Befund | Ergänztes Kriterium |
+|---|---|---|
+| Hoch | Ein abgebrochener Schreibvorgang oder ein verfrüht sichtbarer Release-Zeiger kann die letzte gültige Version verdrängen. Netzlaufwerke können Daten und Verzeichniseinträge verzögert sichtbar machen. | Jede Version erhält eine eindeutige ID, eine Nutzlast und einen zuletzt geschriebenen Integritätsmarker. Leser akzeptieren ausschließlich passende Versionen. Bei beschädigter neuer Version bleibt die ältere prüfbar. Abbruch vor dem Marker und Gleichstand zweier gültiger Generationen prüfen. |
+| Hoch | Ein Pfad oder eine UI-Rolle beweist keine Schreibberechtigung. Durch wiederverwendete Namen könnten Tests fremde Dateien überschreiben oder löschen. | Explizite Auswahl, eindeutiger eigener Unterordner, kein rekursives Löschen, nur dokumentiert erzeugte Dateien mit unverändertem Hash löschen. Lesetests mit separatem Handle und realen ACLs. P1 erteilt keine produktive Berechtigung. |
+| Hoch | Verfügbarkeit von Ordnerdialog, Worker, WASM und Cache ist vom tatsächlichen Browser, Profil, Dateipfad und Unternehmensrichtlinien abhängig. | Jede Kombination aus Firmen-Edge/Chrome und freigegebenem Netzpfad separat prüfen. Cache nach vollständigem Browserneustart vergleichen. Sperren protokollieren und manuelles Paket prüfen. |
+| Mittel | Speichervergleiche können unterschiedliche Zeilen, Abfrageergebnisse, Dateigrößen oder Cache-Zustände vergleichen. | Identische deterministische Zeilen pro Format, feste Abfragereferenz, Reihenfolge wechseln, Rohwerte, Schreib-/Lesebytes, getrennte Phasen, Median/p95 und Grenzen der Messung festhalten. |
+| Mittel | Unklare parallele Sitzungen vermischen Verbraucherlast, Leser-Konsistenz und Schreibkonflikte. | Ein aktiver Schreiber, separate Leser, 1→1→2 als erwartete Folge. Bei gleicher höchster gültiger Generation automatische Auswahl aussetzen. Zwei Schreiber sind kein freigegebener Betrieb. |
+| Mittel | SHA-256 entdeckt Inkonsistenzen, beweist aber keine Herkunft oder Berechtigung. Ein Commit-Marker allein beweist weder SMB-Dauerhaftigkeit noch ACLs. | Prüfsummen für Integrität verwenden. Herkunft, SMB-Semantik bei echten Fehlerfällen und Rollen mit Unternehmensfreigabe bzw. Firmentest abnehmen. |
+| Mittel | Die Fristregeln für KA_005 lassen Teilmonate, 29.02., Vertragsende und Sonderfristen offen. | Diese Fälle bleiben offene fachliche Entscheidungen für P3/P4. P1 verwendet ausschließlich fachneutrale synthetische Zeilen. |
+
+Die Basis ist für den begrenzten P1-Versuch geeignet. Die betriebliche Speicherwahl und der Start von P2–P5 bleiben am Architektur-Gate.

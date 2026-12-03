@@ -1,0 +1,1727 @@
+{
+  "schemaVersion": "1.0-draft",
+  "boardId": "KA",
+  "gridColumns": 12,
+  "registry": [
+    {
+      "id": "KA-W001",
+      "title": "Rechnungsoutput gesamt",
+      "section": "output",
+      "metricRef": "KA-W001",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W002",
+      "title": "Output aktuelle KW",
+      "section": "output",
+      "metricRef": "KA-W002",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W003",
+      "title": "Output aktueller Monat",
+      "section": "output",
+      "metricRef": "KA-W003",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W004",
+      "title": "Wochenentwicklung",
+      "section": "output",
+      "metricRef": "KA-W004",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W005",
+      "title": "Monatsentwicklung",
+      "section": "output",
+      "metricRef": "KA-W005",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W006",
+      "title": "Jahresvergleich",
+      "section": "output",
+      "metricRef": "KA-W006",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W007",
+      "title": "Rechnungsarten",
+      "section": "output",
+      "metricRef": "KA-W007",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W008",
+      "title": "Sparte",
+      "section": "output",
+      "metricRef": "KA-W008",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W009",
+      "title": "Output Gesellschaft",
+      "section": "output",
+      "metricRef": "KA-W009",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W010",
+      "title": "Output Vertragsversion",
+      "section": "output",
+      "metricRef": "KA-W010",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W011",
+      "title": "Rechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-W011",
+      "renderer": "histogram",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W012",
+      "title": "Rechnungsvolumen Euro",
+      "section": "output",
+      "metricRef": "KA-W012",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W013",
+      "title": "Gutschriften/Forderungen",
+      "section": "output",
+      "metricRef": "KA-W013",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W014",
+      "title": "Vordatierte gebuchte Rechnungen",
+      "section": "output",
+      "metricRef": "KA-W014",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W015",
+      "title": "Latenzquantile nach Segment",
+      "section": "output",
+      "metricRef": "KA-W015",
+      "renderer": "boxPlot",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W020",
+      "title": "Rueckstand gesamt",
+      "section": "backlog",
+      "metricRef": "KA-W020",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W021",
+      "title": "Neu ueberfaellig",
+      "section": "backlog",
+      "metricRef": "KA-W021",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W022",
+      "title": "Aus Bestand entfallen",
+      "section": "backlog",
+      "metricRef": "KA-W022",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W023",
+      "title": "Bestandsentwicklung",
+      "section": "backlog",
+      "metricRef": "KA-W023",
+      "renderer": "line",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W024",
+      "title": "Bestandsbewegung",
+      "section": "backlog",
+      "metricRef": "KA-W024",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W025",
+      "title": "Alter und Fristueberschreitung",
+      "section": "backlog",
+      "metricRef": "KA-W025",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W026",
+      "title": "Fehlerursachen",
+      "section": "backlog",
+      "metricRef": "KA-W026",
+      "renderer": "pareto",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W027",
+      "title": "Fehlerursachen Verlauf",
+      "section": "backlog",
+      "metricRef": "KA-W027",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W028",
+      "title": "Abrechnungssperren",
+      "section": "backlog",
+      "metricRef": "KA-W028",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W029",
+      "title": "Rueckstand Sparte",
+      "section": "backlog",
+      "metricRef": "KA-W029",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W030",
+      "title": "Rueckstand Rechnungsarten roh/Mapping",
+      "section": "backlog",
+      "metricRef": "KA-W030",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W031",
+      "title": "Rueckstand Zustaendigkeit",
+      "section": "backlog",
+      "metricRef": "KA-W031",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W032",
+      "title": "Alter und Fehlerursache",
+      "section": "backlog",
+      "metricRef": "KA-W032",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W033",
+      "title": "Bestandsprognose",
+      "section": "backlog",
+      "metricRef": "KA-W033",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W034",
+      "title": "Woechentliche Fehlerbewegungen",
+      "section": "backlog",
+      "metricRef": "KA-W034",
+      "renderer": "divergingStackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W035",
+      "title": "Fehlerentwicklung je KW",
+      "section": "backlog",
+      "metricRef": "KA-W035",
+      "renderer": "multiLine",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W036",
+      "title": "Fehlerwechsel",
+      "section": "backlog",
+      "metricRef": "KA-W036",
+      "renderer": "transitionMatrix",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W037",
+      "title": "Nettoveraenderung Fehlercode",
+      "section": "backlog",
+      "metricRef": "KA-W037",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W038",
+      "title": "Abarbeitung je Fehlergrund (Buchungsindiz separat)",
+      "section": "backlog",
+      "metricRef": "KA-W038",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W039",
+      "title": "Wiederkehrende Rueckstaende",
+      "section": "backlog",
+      "metricRef": "KA-W039",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W040",
+      "title": "Nicht gebuchte Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W040",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W041",
+      "title": "Fehlerhafte Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W041",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W042",
+      "title": "Status Prognose",
+      "section": "booking",
+      "metricRef": "KA-W042",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W043",
+      "title": "Buchungsbereite Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W043",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W044",
+      "title": "Statusentwicklung",
+      "section": "booking",
+      "metricRef": "KA-W044",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W045",
+      "title": "Fehlergruppen",
+      "section": "booking",
+      "metricRef": "KA-W045",
+      "renderer": "pareto",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W046",
+      "title": "Alter ungebuchter Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W046",
+      "renderer": "histogram",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W047",
+      "title": "Fehler Gesellschaft",
+      "section": "booking",
+      "metricRef": "KA-W047",
+      "renderer": "bar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W048",
+      "title": "Fehler Sparte",
+      "section": "booking",
+      "metricRef": "KA-W048",
+      "renderer": "bar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W049",
+      "title": "Ungebuchtes Rechnungsvolumen",
+      "section": "booking",
+      "metricRef": "KA-W049",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W050",
+      "title": "Bestandsbewegungen",
+      "section": "booking",
+      "metricRef": "KA-W050",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W051",
+      "title": "Statusuebergaenge",
+      "section": "booking",
+      "metricRef": "KA-W051",
+      "renderer": "transitionMatrix",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W052",
+      "title": "Entwurf und sonstige Bearbeitungsstatus",
+      "section": "booking",
+      "metricRef": "KA-W052",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W060",
+      "title": "Abrechnungsforecast 12 Monate (Stichtage)",
+      "section": "forecast",
+      "metricRef": "KA-W060",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W061",
+      "title": "Forecast Sparte",
+      "section": "forecast",
+      "metricRef": "KA-W061",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W062",
+      "title": "Forecast Vertragsversion",
+      "section": "forecast",
+      "metricRef": "KA-W062",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W063",
+      "title": "Ablesearten",
+      "section": "forecast",
+      "metricRef": "KA-W063",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W064",
+      "title": "Vertragsbeendigungen (keine automatische Schlussrechnung)",
+      "section": "forecast",
+      "metricRef": "KA-W064",
+      "renderer": "line",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W065",
+      "title": "Historischer und zukuenftiger Plan-Ist",
+      "section": "forecast",
+      "metricRef": "KA-W065",
+      "renderer": "cohortComparison",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "cohort_comparison",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W066",
+      "title": "Erwarteter manueller Aufwand (Szenario)",
+      "section": "forecast",
+      "metricRef": "KA-W066",
+      "renderer": "line",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W067",
+      "title": "Personalbedarf je Monat",
+      "section": "forecast",
+      "metricRef": "KA-W067",
+      "renderer": "bar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W068",
+      "title": "Kapazitaetsluecke",
+      "section": "forecast",
+      "metricRef": "KA-W068",
+      "renderer": "divergingBar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W069",
+      "title": "Rueckstandssimulation",
+      "section": "forecast",
+      "metricRef": "KA-W069",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W070",
+      "title": "Saisonale Arbeitsbelastung",
+      "section": "forecast",
+      "metricRef": "KA-W070",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W071",
+      "title": "Monatlich wiederkehrende Termine",
+      "section": "forecast",
+      "metricRef": "KA-W071",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W072",
+      "title": "Kohortenerfuellung und Restmenge",
+      "section": "forecast",
+      "metricRef": "KA-W072",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "cohort_comparison",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W073",
+      "title": "Nicht terminierbare/mehrdeutige Planmengen",
+      "section": "forecast",
+      "metricRef": "KA-W073",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W074",
+      "title": "Erwarteter Rechnungsausgang (Latenzverteilung)",
+      "section": "forecast",
+      "metricRef": "KA-W074",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W075",
+      "title": "Bedingte Restlaufzeit nach Alter/Fehler",
+      "section": "forecast",
+      "metricRef": "KA-W075",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    },
+    {
+      "id": "KA-W076",
+      "title": "Manuelle Faelle und Bearbeitungszeit",
+      "section": "forecast",
+      "metricRef": "KA-W076",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed"
+    }
+  ],
+  "layouts": {
+    "output": [
+      {
+        "widgetId": "KA-W001",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W002",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W003",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W004",
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W005",
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W006",
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W007",
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W008",
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W009",
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W010",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W011",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W012",
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W013",
+        "x": 6,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W014",
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W015",
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      }
+    ],
+    "backlog": [
+      {
+        "widgetId": "KA-W020",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W021",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W022",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W023",
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W024",
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W025",
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W026",
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W027",
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W028",
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W029",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W030",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W031",
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W032",
+        "x": 6,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W033",
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W034",
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W035",
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W036",
+        "x": 6,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W037",
+        "x": 0,
+        "y": 32,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W038",
+        "x": 6,
+        "y": 32,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W039",
+        "x": 0,
+        "y": 36,
+        "w": 6,
+        "h": 4
+      }
+    ],
+    "booking": [
+      {
+        "widgetId": "KA-W040",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W041",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W042",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W043",
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W044",
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W045",
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W046",
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W047",
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W048",
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W049",
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W050",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W051",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W052",
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      }
+    ],
+    "forecast": [
+      {
+        "widgetId": "KA-W060",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W061",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W062",
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W063",
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W064",
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W065",
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W066",
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W067",
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W068",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W069",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W070",
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W071",
+        "x": 6,
+        "y": 20,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W072",
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W073",
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W074",
+        "x": 0,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W075",
+        "x": 6,
+        "y": 28,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W076",
+        "x": 0,
+        "y": 32,
+        "w": 6,
+        "h": 4
+      }
+    ],
+    "overview": [
+      {
+        "widgetId": "KA-W001",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W020",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W041",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W060",
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "widgetId": "KA-W005",
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W023",
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W034",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      {
+        "widgetId": "KA-W065",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      }
+    ]
+  },
+  "notice": "Conceptual seed. Metric implementation per FACHKONZEPT_KA.md; no runtime binding or data bundled."
+}

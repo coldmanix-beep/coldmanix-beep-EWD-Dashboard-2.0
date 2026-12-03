@@ -32,3 +32,8 @@ P3.1–P3.5 liegen auf `p3/ka-data-engine`, ausgehend von PR #9 bei `55b8b73e3e0
 Für P3 0.3.0 meldete der Produktverantwortliche Chrome lokal mit **10/10** Anwenderprüfungen. Rohprotokolle, Edge lokal, beide Netzlaufwerkszellen und das betriebliche Update blieben offen. [Rückmeldung in PR #10](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/pull/10)
 
 0.3.1 basiert auf dem geprüften Kopf `e5cbd6367513af2f289d3f7a8e01bc6a419f92e7`. Das Paket bietet Sammelimport mit persistenter Messhistorie, deutsches Anzeigeformat und ein neues BI-Design. Historie, Releases und Betriebsordner bleiben kompatibel. Neue Messbelege liegen getrennt im privaten Bereich. Build, Tests und offene Firmenprüfungen stehen im [P3.1-Testbericht](P31_TESTBERICHT.md). P4 ist in Issue #5 vorbereitet und bleibt bis zur dokumentierten Zwischenabnahme ausstehend.
+
+
+## P4 · Fachkonzept KA 1.0 (Spezifikation)
+
+Fachabstimmung am 03.12.2026 übernommen: [Fachkonzept](fachboards/kundenabrechnung/FACHKONZEPT_KA.md), [Umsetzungsauftrag](fachboards/kundenabrechnung/GITHUB_UMSETZUNGSAUFTRAG.md), [Widget-Katalog](fachboards/kundenabrechnung/widget_registry_KA.json). Grundlage ist P3.1/PR #12 bei 35794fa5b3863d5506e1db4a456d0bf94b25f2c9. Die begrenzte P4A-Freigabe in Issue #5 bleibt maßgeblich; P4B nach fachlichem Feedback. Admin-Layoutausbau als neue Zielanforderung, für P4A weiterhin codebasiert. 65 konzeptionelle Widgets; keine produktive Implementierung, keine Laufzeitabnahme in diesem Spezifikations-PR. Produktive Kontrollwerte bleiben lokal. Keine bestehenden Programmdateien geändert.

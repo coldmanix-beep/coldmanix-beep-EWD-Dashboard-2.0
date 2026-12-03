@@ -1,0 +1,51 @@
+{
+  "notice": "Ausschließlich synthetische, frei erfundene Testdaten; keine Unternehmenswerte.",
+  "snapshot": "2027-12-31",
+  "horizon": {
+    "from": "2028-01-01",
+    "to": "2028-03-31"
+  },
+  "rows": [
+    {
+      "ANZAHL_VERTRAEGE": 2,
+      "VERTRAGSBEGINN": "2028-01-01",
+      "VERTRAGSENDE": "2028-02-29",
+      "FRIST": "zum Monatsende"
+    },
+    {
+      "ANZAHL_VERTRAEGE": 3,
+      "VERTRAGSBEGINN": "2027-01-01",
+      "VERTRAGSENDE": "2029-01-01",
+      "FRIST": "zum 31.03."
+    },
+    {
+      "ANZAHL_VERTRAEGE": 4,
+      "VERTRAGSBEGINN": "2027-01-01",
+      "VERTRAGSENDE": "2029-01-01",
+      "FRIST": "FIX zum 31.03."
+    },
+    {
+      "ANZAHL_VERTRAEGE": 5,
+      "VERTRAGSBEGINN": "2027-01-01",
+      "VERTRAGSENDE": "2029-01-01",
+      "FRIST": "SA zum 31.03."
+    },
+    {
+      "ANZAHL_VERTRAEGE": 7,
+      "VERTRAGSBEGINN": "2027-01-01",
+      "VERTRAGSENDE": "2029-01-01",
+      "FRIST": "unendlich"
+    }
+  ],
+  "expected": {
+    "byDate": {
+      "2028-01-31": 2,
+      "2028-02-29": 2,
+      "2028-03-31": 12
+    },
+    "monthly": 4,
+    "annual": 12,
+    "total": 16,
+    "nonSchedulableWeight": 7
+  }
+}

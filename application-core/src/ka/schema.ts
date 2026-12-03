@@ -134,25 +134,30 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   const seen = new Map<string, number>();
   let duplicates = 0, readRows = 0;
   progress('CSV-Zeilen prüfen', 0, text.length);
-  for (const { fields, line, offset } of csv) {
-    if (fields.length === 1 && fields[0] === '') continue;
-    if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
-    const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
-    const key = rowKey(id.kind, row);
-    if (definition.key && !key?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');
-    if (id.kind === 'KA_005' && (row[0] === null || BigInt(row[0]) < 0n || BigInt(row[0]) > BigInt(Number.MAX_SAFE_INTEGER))) {
-      fail('Zeile ' + line + ', Spalte ANZAHL_VERTRAEGE: Verwenden Sie eine nichtnegative ganze Anzahl im unterstützten Bereich.');
+  try {
+    for (const { fields, line, offset } of csv) {
+      if (fields.length === 1 && fields[0] === '') continue;
+      if (++readRows > 1_000_000) fail('Höchstens eine Million CSV-Zeilen pro Import.');
+      if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
+      const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
+      const key = rowKey(id.kind, row);
+      if (definition.key && !key?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');
+      if (id.kind === 'KA_005' && (row[0] === null || BigInt(row[0]) < 0n || BigInt(row[0]) > BigInt(Number.MAX_SAFE_INTEGER))) {
+        fail('Zeile ' + line + ', Spalte ANZAHL_VERTRAEGE: Verwenden Sie eine nichtnegative ganze Anzahl im unterstützten Bereich.');
+      }
+      const previous = seen.get(key);
+      if (previous !== undefined) {
+        if (JSON.stringify(rows[previous]) !== JSON.stringify(row)) fail('Zeile ' + line + ': Widersprüchliche Zeilen für denselben ' + (definition.key ?? 'Forecast-Gruppenschlüssel') + '.');
+        duplicates++;
+      } else {
+        seen.set(key, rows.length);
+        rows.push(row);
+      }
+      if (readRows % 2048 === 0) progress('CSV-Zeilen prüfen', offset, text.length);
     }
-    const previous = seen.get(key);
-    if (previous !== undefined) {
-      if (JSON.stringify(rows[previous]) !== JSON.stringify(row)) fail('Zeile ' + line + ': Widersprüchliche Zeilen für denselben ' + (definition.key ?? 'Forecast-Gruppenschlüssel') + '.');
-      duplicates++;
-    } else {
-      seen.set(key, rows.length);
-      rows.push(row);
-    }
-    if (++readRows > 1_000_000) fail('Höchstens eine Million CSV-Zeilen pro Import.');
-    if (readRows % 2048 === 0) progress('CSV-Zeilen prüfen', offset, text.length);
+  } catch (error) {
+    progress('CSV-Zeilen gezählt', readRows, 0);
+    throw error;
   }
   progress('CSV-Zeilen prüfen', text.length, text.length);
   return { partition: { ...id, rows }, hash, bytes: input.byteLength, readRows, duplicates };

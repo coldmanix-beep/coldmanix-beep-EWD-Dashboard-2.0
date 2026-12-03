@@ -26,3 +26,9 @@ Für P2 wurde Edge lokal mit 12/12 Anwenderprüfungen gemeldet. Die drei übrige
 P3.1–P3.5 liegen auf `p3/ka-data-engine`, ausgehend von PR #9 bei `55b8b73e3e07236275db77346fac3a833799e03a`. Das ZIP enthält die Betriebsordner, vier CSV-Verträge, versionierte Historie, die erste technische KA-Validierung und einen manuellen Updateweg. Der P2-Arbeitsbereich bleibt separat nutzbar. Die Entscheidung für komprimierte Partitionen ist vorläufig und stützt sich auf den synthetischen Vergleich in [ADR-002](ADR-002.md).
 
 [P3-Testbericht](P3_TESTBERICHT.md) trennt die automatisierten Nachweise von der offenen Firmenprüfung. Windows-Dateistart, Netzlaufwerk, ACLs, reale Unterbrechung sowie produktive und fachliche Abnahmen bleiben offen. P4 folgt nach dokumentiertem Gate. Main und die vorherigen Draft-PRs bleiben als bestehende Projektstände erhalten.
+
+## P3.1 · Bedienung und Sammelimport 0.3.1
+
+Für P3 0.3.0 meldete der Produktverantwortliche Chrome lokal mit **10/10** Anwenderprüfungen. Rohprotokolle, Edge lokal, beide Netzlaufwerkszellen und das betriebliche Update blieben offen. [Rückmeldung in PR #10](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/pull/10)
+
+0.3.1 basiert auf dem geprüften Kopf `e5cbd6367513af2f289d3f7a8e01bc6a419f92e7`. Das Paket bietet Sammelimport mit persistenter Messhistorie, deutsches Anzeigeformat und ein neues BI-Design. Historie, Releases und Betriebsordner bleiben kompatibel. Neue Messbelege liegen getrennt im privaten Bereich. Build, Tests und offene Firmenprüfungen stehen im [P3.1-Testbericht](P31_TESTBERICHT.md). P4 ist in Issue #5 vorbereitet und bleibt bis zur dokumentierten Zwischenabnahme ausstehend.

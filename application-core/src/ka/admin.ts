@@ -1,13 +1,18 @@
 import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
 import { directoryPicker, readText } from '../files';
 import { chooseWritable, type FolderWriter } from '../write-files';
-import { byId, download, element, number, options, status, table, userError } from '../ui';
+import { byId, download, element, options, status, table, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
+import { rowKey, types, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { Fristart } from './forecast';
+import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
+import { BatchJournal, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
+import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
+import { dateField } from './date-field';
+import { initShell } from './shell';
 
 declare const __KA_WORKER__: string;
 const select = (id: string) => byId<HTMLSelectElement>(id);
@@ -15,7 +20,6 @@ const input = (id: string) => byId<HTMLInputElement>(id);
 const button = (id: string) => byId<HTMLButtonElement>(id);
 const values = (items: readonly string[]): [string, string][] => items.map(value => [value, value]);
 
-type QueueEntry = { file: File; guess: ReturnType<typeof identity>; rows: number | null; state: string };
 type Saved = { draft: Draft; fingerprint: string };
 type Phase = { phase: string; done: number; total: number };
 
@@ -34,13 +38,27 @@ let unreadableLogs = 0;
 let memory = false;
 let busy = false;
 let cancel: (() => void) | undefined;
-let files: QueueEntry[] = [];
+let files: Item[] = [];
+let measured: Item[] = [];
+let activeBatch: BatchSnapshot | undefined;
+let batchList: BatchInfo[] = [];
+let previousBatch: BatchSnapshot | undefined;
+let batchJournal: BatchJournal | undefined;
+let folderSource: Awaited<ReturnType<typeof directoryPicker>> | undefined;
+let stopped = false;
+let abortRequested = false;
+let batchRunning = false;
+let elapsed: number | null = null;
+let filePage = 0;
+const monthField = dateField('month', 'month');
+initShell();
 
 function navigate() {
   const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(location.hash) ? location.hash : '#cockpit'));
   if (!panel) return;
+  byId('breadcrumb').textContent = panel.querySelector('h1')?.textContent ?? '';
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach(node => { node.hidden = node !== panel; });
-  document.querySelectorAll<HTMLAnchorElement>('nav a').forEach(anchor => {
+  document.querySelectorAll<HTMLAnchorElement>('.nav-links a').forEach(anchor => {
     if (anchor.hash === '#' + panel.id) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
   });
@@ -61,13 +79,11 @@ function worker<T>(task: unknown, progress: (phase: Phase) => void, cancellable 
       instance?.terminate();
       URL.revokeObjectURL(url);
       cancel = undefined;
-      button('cancel').disabled = true;
     };
     try { instance = new Worker(url); }
     catch (error) { stop(); reject(error); return; }
     if (cancellable) {
       cancel = () => { stop(); reject(new DOMException('Abbruch', 'AbortError')); };
-      button('cancel').disabled = false;
     }
     instance.onmessage = ({ data }) => {
       if (data.progress) { progress(data.progress); return; }
@@ -80,7 +96,12 @@ function worker<T>(task: unknown, progress: (phase: Phase) => void, cancellable 
     catch (error) { stop(); reject(error); }
   });
 }
-button('cancel').addEventListener('click', () => cancel?.());
+button('cancel').addEventListener('click', () => {
+  abortRequested = true;
+  button('cancel').disabled = true;
+  byId('progress-label').textContent = 'Abbruch angefordert. Eine begonnene Speicherung wird geprüft.';
+  cancel?.();
+});
 
 function renderLogs() {
   const severity = select('severity').value;
@@ -88,9 +109,9 @@ function renderLogs() {
   options(select('phase'), [['', 'Alle'], ...values([...new Set(journal.map(item => item.phase))].sort())]);
   table(byId('logs-table'), ['Vorgang', 'Zeit', 'Stufe', 'Phase', 'Meldung'],
     journal.filter(item => (!severity || item.outcome === severity) && (!phase || item.phase === phase)).slice(-100).reverse()
-      .map(item => [item.id.slice(0, 8), item.time.slice(0, 19).replace('T', ' '), item.outcome, item.phase, item.message]), 'Keine Meldungen.');
+      .map(item => [item.id.slice(0, 8), time(item.time), item.outcome, item.phase, localeMessage(item.message)]), 'Keine Meldungen.');
   table(byId('metrics'), ['Phase', 'Zeit (ms)', 'Gelesen (Byte)', 'Geschrieben (Byte)', 'Zeilen', 'Zeilen/s'],
-    journal.slice(-100).reverse().map(item => [item.phase, number(item.ms), item.read, item.written, item.rows,
+    journal.slice(-100).reverse().map(item => [item.phase, number(item.ms), number(item.read), number(item.written), number(item.rows),
       item.rows && item.ms > 0 ? number(item.rows * 1000 / item.ms) : '–']), 'Noch keine Messungen.');
   const groups = new Map<string, { event: Log; times: number[] }>();
   for (const event of journal) {
@@ -104,7 +125,7 @@ function renderLogs() {
     [...groups.values()].map(({ event, times }) => {
       times.sort((a, b) => a - b);
       const percentile = (fraction: number) => times.length >= 20 ? number(times[Math.ceil(times.length * fraction) - 1]) : 'Noch zu wenige';
-      return [event.phase, event.read, event.written, event.rows, times.length, percentile(.5), percentile(.95)];
+      return [event.phase, number(event.read), number(event.written), number(event.rows), number(times.length), percentile(.5), percentile(.95)];
     }), 'Noch keine vergleichbaren Messungen.');
 }
 select('severity').addEventListener('change', renderLogs);
@@ -117,31 +138,35 @@ function render() {
     'Privater Datenordner fehlt.') + (releaseFolder ? ' Ergebnisordner verbunden.' : ' Noch kein Ergebnisordner verbunden.');
   const summary: [string, string | number][] = [
     ['Aktive Exportstände', active.length], ['Historische Versionen', all.length],
-    ['Letzter Import', all.at(-1)?.importedAt.slice(0, 19).replace('T', ' ') ?? 'Noch keiner'],
+    ['Letzter Import', all.length ? time(all.at(-1)?.importedAt) : 'Noch keiner'],
     ['Freigabe', foundVersions?.versions[0] ? 'Version ' + foundVersions.versions[0].generation : 'Noch keine geprüft'],
   ];
-  byId('overview').replaceChildren(...summary.flatMap(([label, value]) => [element('dt', label), element('dd', String(value))]));
-  table(byId('queue'), ['Datei', 'Typ', 'Ausgeführt am', 'Gelesene Zeilen', 'Status'],
-    files.map(item => [item.file.name, item.guess?.kind ?? 'Nicht erkannt', item.guess?.execution ?? '–', item.rows ?? '–', item.state]), 'Wählen Sie Dateien.');
+  byId('workspace-badge').textContent = ledger ? memory ? 'Probelauf im Fenster' : 'Datenordner verbunden' : 'Datenordner fehlt';
+  byId('overview').replaceChildren(...summary.map(([label, value]) => {
+    const card = element('div', '', 'metric');
+    card.append(element('span', label, 'metric-label'), element('strong', typeof value === 'number' ? number(value) : value));
+    return card;
+  }));
+  renderImport();
   table(byId('inventory'), ['Typ', 'Erfasste Wochen', 'Fehlende Wochen', 'Letzter Import', 'Partitionsgröße (Byte)', 'Zeilendubletten'],
     types.map(kind => {
       const current = active.filter(entry => entry.kind === kind);
       const historical = all.filter(entry => entry.kind === kind);
       const storage = [...new Map(historical.map(entry => [entry.payloadHash, entry.storedBytes])).values()].reduce((a, b) => a + b, 0);
-      return [kind, new Set(current.map(entry => week(entry.execution))).size, weekGaps(current.map(entry => entry.execution)).length,
-        historical.at(-1)?.importedAt.slice(0, 19).replace('T', ' ') ?? '–', storage, current.reduce((sum, entry) => sum + entry.duplicates, 0)];
+      return [kind, number(new Set(current.map(entry => week(entry.execution))).size), number(weekGaps(current.map(entry => entry.execution)).length),
+        historical.length ? time(historical.at(-1)?.importedAt) : '—', number(storage), number(current.reduce((sum, entry) => sum + entry.duplicates, 0))];
     }), '');
   const activeIds = new Set(active.map(entry => entry.id));
-  table(byId('history'), ['Typ', 'Ausgeführt am', 'Importzeit (UTC)', 'Zeilen', 'Version', 'Prüfsumme (Anfang)'],
-    all.slice(-300).reverse().map(entry => [entry.kind, entry.execution, entry.importedAt.slice(0, 19).replace('T', ' '),
-      entry.rows, activeIds.has(entry.id) ? entry.previous ? 'Aktive Korrektur' : 'Aktiv' : 'Historisch', entry.hash.slice(0, 10)]), 'Noch keine Importe.');
+  table(byId('history'), ['Typ', 'Ausgeführt am', 'Importzeit (MEZ/MESZ)', 'Zeilen', 'Version', 'Prüfsumme (Anfang)'],
+    all.slice(-300).reverse().map(entry => [entry.kind, date(entry.execution), time(entry.importedAt),
+      number(entry.rows), activeIds.has(entry.id) ? entry.previous ? 'Aktive Korrektur' : 'Aktiv' : 'Historisch', entry.hash.slice(0, 10)]), 'Noch keine Importe.');
   options(select('entry'), [...all].reverse().map(entry => [entry.id,
-    entry.kind + ' · ' + entry.execution + ' · ' + (activeIds.has(entry.id) ? entry.previous ? 'Korrektur · ' : 'Aktiv · ' : 'Historisch · ') +
+    entry.kind + ' · ' + date(entry.execution) + ' · ' + (activeIds.has(entry.id) ? entry.previous ? 'Korrektur · ' : 'Aktiv · ' : 'Historisch · ') +
     entry.id.slice(0, 6)]));
   options(select('versions'), (foundVersions?.versions ?? []).map(item => [item.id, 'Version ' + item.generation]));
   table(byId('release-history'), ['Version', 'Erstellt', 'Stände', 'Herkunft'],
-    (foundVersions?.versions ?? []).map(item => [item.generation, item.at.slice(0, 19).replace('T', ' '),
-      item.rows.length, item.rollbackOf ? 'Rückfall' : 'Freigabe']), 'Keine geprüfte Version gefunden.');
+    (foundVersions?.versions ?? []).map(item => [item.generation, time(item.at),
+      number(item.rows.length), item.rollbackOf ? 'Rückfall' : 'Freigabe']), 'Keine geprüfte Version gefunden.');
   byId('release-status').textContent = (draft ? draft.fingerprint === fingerprint() && draft.draft.layout === layout ?
     'Geprüfter Entwurf gespeichert.' : 'Daten oder Layout wurden geändert. Werten Sie erneut aus und speichern Sie den Entwurf.' :
     'Noch kein gespeicherter Entwurf.') + (foundVersions?.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
@@ -181,33 +206,77 @@ function action(id: string, label: string, fn: (track: (event: EventLog) => void
       }
     }
     status(message, outcome !== 'Info');
-    if (id === 'run') byId('progress-label').textContent = outcome === 'Info' ? 'Prüfung abgeschlossen.' : 'Prüfung ohne bestätigte Übernahme beendet.';
     for (const control of controls) control.disabled = false;
     busy = false;
     render();
   });
 }
 
+function renderImport() {
+  const snapshot = previousBatch ?? activeBatch;
+  const live = previousBatch ? null : measured.length ? measured : files;
+  const resultRows = previousBatch?.results ?? (live ?? []).map(item => item.result);
+  const metrics = resultRows;
+  if (previousBatch && !batchRunning) {
+    const bar = byId<HTMLProgressElement>('progress');
+    bar.max = resultRows.length || 1;
+    bar.value = totals(resultRows).processed;
+    byId('progress-label').textContent = 'Gespeicherte Messwerte';
+    byId('phase-label').textContent = '';
+  }
+  fileTable(displayRows(live, resultRows), select('file-sort').value, input('file-search').value, select('file-status').value, filePage);
+  importSummary(metrics, snapshot?.end ?? null, elapsed, batchRunning, Boolean(snapshot));
+  byId('conflict-panel').hidden = !files.some(item => item.conflictHash) || Boolean(previousBatch);
+  options(select('conflict-file'), files.flatMap((item, index): [string, string][] => item.conflictHash ?
+    [[String(index), item.file.name + ' · ' + date(item.meta.execution)]] : []));
+  byId('measure-card').toggleAttribute('data-running', batchRunning);
+}
+for (const id of ['file-sort', 'file-status', 'file-search']) byId(id).addEventListener(id === 'file-search' ? 'input' : 'change', () => {
+  filePage = 0;
+  renderImport();
+});
+button('file-prev').addEventListener('click', () => { filePage--; renderImport(); });
+button('file-next').addEventListener('click', () => { filePage++; renderImport(); });
+options(select('file-status'), [['', 'Alle Ergebnisse'], ...values(states)]);
 function updateQueue(items: File[]) {
-  files = items.filter(file => /\.csv$/i.test(file.name)).sort((a, b) => a.name.localeCompare(b.name)).map(file => {
-    const guess = identity(file.name);
-    return { file, guess, rows: null, state: guess ? 'Bereit' : 'Dateiname prüfen' };
-  });
-  options(select('selected'), files.map((item, index) => [String(index), item.file.name]), '0');
-  render();
+  files = queue(items);
+  measured = [];
+  activeBatch = undefined;
+  previousBatch = undefined;
+  elapsed = null;
+  select('batch-history').value = '';
+  resetProgress();
+  renderImport();
+}
+function resetProgress() {
+  filePage = 0;
+  const bar = byId<HTMLProgressElement>('progress');
+  bar.max = 1;
+  bar.value = 0;
+  byId('progress-label').textContent = 'Warten auf Start';
+  byId('phase-label').textContent = '';
 }
 input('files').addEventListener('change', () => {
-  updateQueue(Array.from(input('files').files ?? []));
+  folderSource = undefined;
+  try { updateQueue(Array.from(input('files').files ?? [])); }
+  catch (error) { status(userError(error), true); }
   input('files').value = '';
 });
-action('source-folder', 'Importordner öffnen', async () => {
-  const chosen = await directoryPicker('read');
+async function scanFolder(folder: Awaited<ReturnType<typeof directoryPicker>>) {
   const incoming = [];
-  for await (const [name, handle] of chosen.entries()) {
-    if (/\.csv$/i.test(name) && handle.kind === 'file') incoming.push(await (handle as FileSystemFileHandle).getFile());
+  for await (const [name, handle] of folder.entries()) {
+    if (/\.csv$/i.test(name) && handle.kind === 'file') {
+      if (incoming.length >= 2000) fail('Wählen Sie einen Ordner mit höchstens 2.000 CSV-Dateien.');
+      incoming.push(await (handle as FileSystemFileHandle).getFile());
+    }
   }
   updateQueue(incoming);
-  return incoming.length + ' CSV-Datei(en) ausgewählt.';
+}
+action('preview-folder', 'Importordner ansehen', async () => {
+  const chosen = await directoryPicker('read');
+  folderSource = chosen;
+  await scanFolder(chosen);
+  return number(files.length) + ' CSV-Dateien in der Vorschau. „Auswahl importieren“ startet den Lauf.';
 }, 'click', false);
 
 const draftPattern = /^ka-draft-[0-9]{13}-[a-f0-9]{32}\.json$/;
@@ -230,8 +299,22 @@ async function connect(folder: FileWriter) {
   const log = await next.logs();
   const settings = await next.settings();
   const existingDraft = await loadDraft(folder);
+  const measurements = new BatchJournal(folder);
+  const recent = await measurements.list();
+  const lastBatch = recent[0] && await measurements.open(recent[0]);
   ledger = next;
   privateFolder = folder;
+  batchJournal = measurements;
+  batchList = recent;
+  stopped = false;
+  files = [];
+  measured = [];
+  folderSource = undefined;
+  activeBatch = undefined;
+  previousBatch = lastBatch;
+  elapsed = null;
+  refreshHistory(lastBatch?.info.id);
+  resetProgress();
   layout = settings.layout;
   select('layout-choice').value = layout;
   policies = settings.policies;
@@ -241,7 +324,7 @@ async function connect(folder: FileWriter) {
   audit = undefined;
   auditFingerprint = '';
   for (const id of ['audit', 'gaps', 'quality', 'forecast', 'dimensions', 'comparison', 'policy-result']) byId(id).textContent = '';
-  input('month').value = next.active().at(-1)?.execution.slice(0, 7) ?? new Date().toISOString().slice(0, 7);
+  monthField.set(next.active().at(-1)?.execution.slice(0, 7) ?? new Date().toISOString().slice(0, 7));
   readPolicy();
   return next;
 }
@@ -279,49 +362,140 @@ action('release-folder', 'Ergebnisordner öffnen', async () => {
   return 'Ergebnisordner geöffnet.';
 }, 'click', false);
 
-action('run', 'Import', async track => {
-  const index = select('selected').value;
-  const chosen = index === '' ? undefined : files[Number(index)];
-  if (!chosen?.guess) return fail('Wählen Sie eine CSV mit erkennbarem KA-Dateinamen.');
-  const active = requireLedger();
-  let phase = '', started = performance.now(), parsedRows = 0;
-  const progress = byId<HTMLProgressElement>('progress');
-  const boundary = (next: string, read = 0, written = 0) => {
-    if (phase) track({ phase, ms: performance.now() - started, read, written, rows: parsedRows, outcome: 'Info', message: phase + ' beendet.' });
-    phase = next;
-    started = performance.now();
+function refreshHistory(id?: string) {
+  batchChoices(batchList.map(info => [info.id, time(info.at) + ' · ' + info.source + ' · ' + number(info.files.length) + ' Dateien']), id);
+}
+action('batch-history', 'Importlauf öffnen', async () => {
+  const info = batchList.find(run => run.id === select('batch-history').value);
+  previousBatch = info && await batchJournal!.open(info);
+  elapsed = null;
+  resetProgress();
+  return info ? 'Gespeicherte Messwerte geladen.' : 'Aktuelle Auswahl geöffnet.';
+}, 'change', false);
+
+function requireImport() {
+  if (stopped) fail('Öffnen Sie den Datenordner erneut. Der letzte Import wurde an einer Speicherprüfung angehalten.');
+  return requireLedger();
+}
+async function runBatch(items: Item[], source: BatchInfo['source'], track: (event: EventLog) => void,
+    override?: { hash: string; correction: boolean }) {
+  const store = requireImport();
+  if (!items.length) return fail('Es wurden keine CSV-Dateien ausgewählt.');
+  previousBatch = undefined;
+  measured = items;
+  for (const item of items) item.result = pending(item.meta);
+  activeBatch = undefined;
+  const bar = byId<HTMLProgressElement>('progress');
+  const started = performance.now();
+  bar.max = items.length;
+  bar.value = 0;
+  abortRequested = false;
+  batchRunning = true;
+  elapsed = 0;
+  button('cancel').disabled = false;
+  let activePhase = '';
+  let details: { index: number; phase: string; started: number } | undefined;
+  const endPhase = (read = 0, written = 0, rows = 0) => {
+    if (details) track({ phase: details.phase, ms: performance.now() - details.started, read, written, rows, outcome: 'Info',
+      message: details.phase + ' beendet.' });
   };
-  chosen.state = 'Wird geprüft';
-  render();
+  const timer = window.setInterval(() => {
+    elapsed = performance.now() - started;
+    byId('batch-elapsed').textContent = number(elapsed / 1000) + ' s';
+  }, 250);
+  renderImport();
   try {
-    const selection = await worker<{ parsed: Parsed; payload: string }>({ file: chosen.file }, ({ phase: next, done, total }) => {
-      if (next !== phase) boundary(next, phase === 'Datei lesen' ? chosen.file.size : 0);
-      byId('progress-label').textContent = next + (total ? ' · ' + number(done) + ' von ' + number(total) : ' …');
-      if (total) { progress.max = total; progress.value = done; }
-      else progress.removeAttribute('value');
-    }, true);
-    parsedRows = selection.parsed.readRows;
-    chosen.rows = parsedRows;
-    boundary('Stand speichern');
-    const before = { ...active.io };
-    byId('progress-label').textContent = 'Geprüften Stand speichern …';
-    progress.removeAttribute('value');
-    const result = await active.import(selection.parsed, input('correction').checked, selection.payload);
-    boundary('', active.io.read - before.read, active.io.written - before.written);
-    input('correction').checked = false;
-    progress.max = 1;
-    progress.value = 1;
-    if (result.state === 'duplicate') { chosen.state = 'Dublette'; return 'Identischer Inhalt bereits gespeichert. Der Stand bleibt unverändert.'; }
-    chosen.state = result.state === 'late' ? 'Verspätet übernommen' : result.state === 'correction' ? 'Korrektur übernommen' : 'Übernommen';
-    if (!input('month').value) input('month').value = result.entry.execution.slice(0, 7);
-    return result.entry.kind + ' · ' + result.entry.rows + ' Zeilen. ' + chosen.state +
-      (result.entry.duplicates ? ' · ' + result.entry.duplicates + ' identische Zeilen zusammengefasst.' : '.');
+    const result = await execute(items, source, {
+      ledger: store, journal: batchJournal!,
+      parse: (file, onPhase) => worker({ file }, onPhase, true),
+      progress: (index, step) => {
+        if (step.phase === 'CSV-Zeilen gezählt') return;
+        byId('progress-label').textContent = 'Datei ' + number(index + 1) + ' von ' + number(items.length);
+        const phase = step.phase + (step.total ? ' · ' + number(step.done) + ' / ' + number(step.total) : '');
+        byId('phase-label').textContent = phase;
+        if (activePhase !== step.phase || details?.index !== index) {
+          endPhase();
+          details = { phase: step.phase, index, started: performance.now() };
+          activePhase = step.phase;
+          byId('measure-card').dataset.phase = step.phase;
+        }
+        if (items[index].result.state !== 'Läuft') {
+          items[index].result.state = 'Läuft';
+          renderImport();
+        }
+      },
+      result: (index, item) => {
+        endPhase(item.storedRead, item.written, item.readRows ?? 0);
+        details = undefined;
+        activePhase = '';
+        bar.value = index + 1;
+        track({ phase: 'Datei gesamt', ms: item.ms ?? 0, read: item.sourceRead + item.storedRead, written: item.written,
+          rows: item.readRows ?? 0, outcome: item.state === 'Fehler' || item.state === 'Speicherung prüfen' ? 'Fehler' :
+            item.state === 'Konflikt' || item.state === 'Abgebrochen' ? 'Warnung' : 'Info',
+          message: [item.kind ?? 'CSV', item.execution ? date(item.execution) : '', item.state + '. ' + item.detail].filter(Boolean).join(' · ') });
+        renderImport();
+      },
+      begun: info => {
+        activeBatch = { info, results: [], end: null };
+        batchList.unshift(info);
+        refreshHistory();
+      },
+      aborted: () => abortRequested,
+    }, override);
+    activeBatch = result;
+    stopped = result.end.state === 'Angehalten';
+    if (stopped) fail('Import angehalten. Öffnen Sie den Datenordner erneut und prüfen Sie die gespeicherten Stände.');
+    const sum = totals(result.results);
+    const counters = number(sum.successful) + ' übernommen · ' + number(sum.duplicate) + ' Dubletten · ' +
+      number(sum.errors) + ' Fehler · ' + number(sum.conflicts) + ' Konflikte · ' + number(sum.open) + ' offen.';
+    if (result.end.state === 'Abgebrochen') return 'Sammelimport abgebrochen. ' + counters;
+    if (sum.successful && (sum.errors || sum.conflicts || sum.unsupported)) return 'Teilweise erfolgreich. ' + counters;
+    return 'Sammellauf beendet. ' + counters;
   } catch (error) {
-    chosen.state = error instanceof DOMException && error.name === 'AbortError' ? 'Abgebrochen' : 'Nicht übernommen';
-    progress.max = 1; progress.value = 0;
+    stopped = true;
     throw error;
+  } finally {
+    window.clearInterval(timer);
+    batchRunning = false;
+    elapsed = null;
+    button('cancel').disabled = true;
+    byId('progress-label').textContent = stopped ? 'Speicherung prüfen' : abortRequested ? 'Abbruch bestätigt' : 'Dateien geprüft';
+    byId('phase-label').textContent = '';
+    delete byId('measure-card').dataset.phase;
+    renderImport();
   }
+}
+action('source-folder', 'Sammelimport', async track => {
+  requireImport();
+  const selected = await directoryPicker('read');
+  folderSource = selected;
+  await scanFolder(selected);
+  return runBatch(files, 'Ordner', track);
 });
+action('run', 'Sammelimport', track => runBatch(files, folderSource ? 'Ordner' : 'Dateiauswahl', track));
+action('refresh-source', 'Importordner aktualisieren', async track => {
+  requireImport();
+  if (!folderSource) return fail('Wählen Sie zuerst einen Importordner.');
+  await scanFolder(folderSource);
+  return runBatch(files, 'Ordner', track);
+});
+action('confirm-conflict', 'Abweichenden Stand prüfen', async track => {
+  const selected = files[Number(select('conflict-file').value)];
+  if (previousBatch || !selected?.conflictHash || !input('confirm-correction').checked) {
+    return fail('Wählen Sie eine Konfliktdatei und bestätigen Sie die Übernahme.');
+  }
+  const store = requireImport();
+  const correction = store.active().some(entry => entry.kind === selected.meta.kind && entry.execution === selected.meta.execution);
+  const hash = selected.conflictHash;
+  input('confirm-correction').checked = false;
+  return runBatch([selected], 'Bestätigung', track, { hash, correction });
+});
+action('batch-export', 'Importbericht bereitstellen', () => {
+  const current = previousBatch ?? activeBatch;
+  if (!current) return fail('Wählen Sie zuerst einen gespeicherten Importlauf.');
+  download('EWD-KA-Sammelimport.json', copyInfo(current.info, current.results, current.end));
+  return 'Technischer Importbericht steht zum Herunterladen bereit.';
+}, 'click', false);
 
 action('compare', 'Historischen Stand vergleichen', async () => {
   const store = requireLedger();
@@ -336,15 +510,15 @@ action('compare', 'Historischen Stand vergleichen', async () => {
   const added = [...latest.keys()].filter(key => !prior.has(key)).length;
   const removed = [...prior.keys()].filter(key => !latest.has(key)).length;
   const changed = [...latest].filter(([key, row]) => prior.has(key) && prior.get(key) !== row).length;
-  const message = 'Vergleich ' + previous.execution + ' → ' + current.execution + ' · ' +
-    added + ' neu, ' + removed + ' nicht mehr enthalten, ' + changed + ' geändert.';
+  const message = 'Vergleich ' + date(previous.execution) + ' → ' + date(current.execution) + ' · ' +
+    number(added) + ' neu, ' + number(removed) + ' nicht mehr enthalten, ' + number(changed) + ' geändert.';
   byId('comparison').textContent = message;
   return message;
 });
 action('backup', 'Sicherung erstellen', async () => {
   const store = requireLedger();
   if (!store.entries.length) return fail('Übernehmen Sie zuerst eine Testdatei.');
-  download('EWD-KA-Historie-0.3.0.json', await store.backup());
+  download('EWD-KA-Historie-0.3.1.json', await store.backup());
   return 'Geprüfte Sicherung steht zum Herunterladen bereit.';
 });
 action('restore', 'Sicherung wiederherstellen', async () => {
@@ -365,7 +539,7 @@ function showPolicy(policy: Policy) {
   const lastPerWeek = new Map(active.map(entry => [week(entry.execution), entry.id]));
   const planned = active.filter(entry => cutoff && week(entry.execution) < cutoff ||
     policy.granularity === 'weekly' && lastPerWeek.get(week(entry.execution)) !== entry.id);
-  byId('policy-result').textContent = planned.length + ' aktive Stände wären für eine Archivprüfung vorzumerken.';
+  byId('policy-result').textContent = number(planned.length) + ' aktive Stände wären für eine Archivprüfung vorzumerken.';
 }
 action('policy-save', 'Aufbewahrung planen', async () => {
   const weeks = Number(input('policy-weeks').value);
@@ -397,34 +571,35 @@ action('layout-save', 'Layout speichern', async () => {
 function viewAudit(current: Audit) {
   const missing = types.filter(kind => current.gaps[kind].length);
   byId('gaps').textContent = missing.length ? 'Fehlende Wochen ab Montag: ' +
-    missing.map(kind => kind + ' ' + current.gaps[kind].join(', ')).join(' · ') : 'Keine Lücke zwischen erfassten Wochen erkannt.';
-  const txt = (value: string | null) => value ?? 'Keine Daten';
+    missing.map(kind => kind + ' ' + current.gaps[kind].map(isoWeek).join(', ')).join(' · ') : 'Keine Lücke zwischen erfassten Wochen erkannt.';
   table(byId('audit'), ['Erfasst am', ...types, 'Rechnungen im Stand', 'Neu', 'Geändert', 'Gesamtrechnung (bekannte Beträge)'],
-    current.series.map(row => [row.execution, ...types.map(kind => number(row.totals[kind])), number(row.deltaStock),
-      number(row.newInvoices), number(row.changedInvoices), txt(row.amounts)]), 'Keine erfassten Stände.');
+    current.series.map(row => [date(row.execution), ...types.map(kind => number(row.totals[kind])), number(row.deltaStock),
+      number(row.newInvoices), number(row.changedInvoices), money(row.amounts)]), 'Keine erfassten Stände.');
   table(byId('quality'), ['Erfasst am', 'Voriger KA_003-Stand', '003 Zu / Ab', '003 Fehler / Sperrwechsel', 'Voriger KA_006-Stand', '006 Zu / Ab',
     '006 Statuswechsel', '003→001', '003→006', 'Mehrfachtreffer', 'Vertrag abweichend / fehlt', 'Datum prüfen',
     '001 ↔ 006 Rechnungs-ID', 'Widerspruch / ohne Treffer', 'Aufträge ohne Treffer', 'Altersabweichungen'],
-    current.series.map(row => [row.execution, txt(row.orderChanges?.previous ?? null),
+    current.series.map(row => [date(row.execution), date(row.orderChanges?.previous),
       [row.orderChanges?.in, row.orderChanges?.out].map(x => number(x ?? null)).join(' / '),
       [row.orderChanges?.statusChanges, row.orderChanges?.blocks].map(x => number(x ?? null)).join(' / '),
-      txt(row.unpostedChanges?.previous ?? null), [row.unpostedChanges?.in, row.unpostedChanges?.out].map(x => number(x ?? null)).join(' / '),
+      date(row.unpostedChanges?.previous), [row.unpostedChanges?.in, row.unpostedChanges?.out].map(x => number(x ?? null)).join(' / '),
       number(row.unpostedChanges?.statusChanges ?? null), number(row.links.order001), number(row.links.order006), number(row.links.multi),
       number(row.links.mismatch) + ' / ' + number(row.links.unknownContract), number(row.links.chronology), number(row.links.invoiceMatches),
       number(row.links.invoiceConflicts) + ' / ' + number(row.links.invoiceUnassigned), number(row.links.noMatch), number(row.ageChecks)]), 'Keine geprüften Stände.');
   table(byId('dimensions'), ['Erfasst am', 'Gelieferte Gesellschaft', 'Gelieferte Sparte', 'Testaufträge'],
-    current.series.flatMap(row => row.dimensions.map(group => [row.execution, group.company ?? 'Unbekannt',
-      group.sector ?? 'Unbekannt', group.count])), 'In KA_003 sind keine Testgruppen vorhanden.');
+    current.series.flatMap(row => row.dimensions.map(group => [date(row.execution), group.company ?? 'Unbekannt',
+      group.sector ?? 'Unbekannt', number(group.count)])), 'In KA_003 sind keine Testgruppen vorhanden.');
   table(byId('forecast'), ['Erfasst am', 'Gewicht', 'Monatsvorschau', 'Davon Monatsende', 'Unendlich (Zeilen / Gewicht)', 'Offen (Zeilen / Gewicht)'],
     current.series.filter(row => row.forecast).map(row => {
       const result = row.forecast!;
-      return [row.execution, result.weight, result.regular, result.monthEnd, result.infiniteRows + ' / ' + result.infinite,
-        result.openRows + ' / ' + result.open];
+      return [date(row.execution), exactCount(result.weight), exactCount(result.regular), exactCount(result.monthEnd),
+        number(result.infiniteRows) + ' / ' + exactCount(result.infinite), number(result.openRows) + ' / ' + exactCount(result.open)];
     }), 'Noch kein Forecast-Export vorhanden.');
 }
 action('calculate', 'Analyse', async track => {
   const store = requireLedger();
   const active = store.active();
+  const period = monthField.value();
+  if (!period) fail('Geben Sie einen gültigen Vorschaumonat im Format MM.JJJJ ein.');
   if (!active.length) return fail('Übernehmen Sie zuerst KA-Dateien.');
   const started = performance.now(), read = store.io.read;
   let readMs = 0, index = 0;
@@ -438,7 +613,7 @@ action('calculate', 'Analyse', async track => {
       instance!.onerror = () => reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.'));
       instance!.postMessage(task);
     });
-    await send({ month: input('month').value, filter: select('frist').value as Fristart | '' });
+    await send({ month: period, filter: select('frist').value as Fristart | '' });
     while (index < active.length) {
       const execution = active[index].execution;
       const partitions: Partition[] = [];
@@ -467,6 +642,7 @@ action('calculate', 'Analyse', async track => {
 });
 
 function requireDraft() {
+  requireImport();
   if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
@@ -474,7 +650,7 @@ function requireDraft() {
 }
 action('draft', 'Entwurf speichern', async () => {
   if (!audit || auditFingerprint !== fingerprint() || audit.filter !== '' ||
-      audit.month !== input('month').value || select('frist').value !== '') {
+      audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
   const saved = { fingerprint: auditFingerprint, draft: checkedDraft(makeDraft(audit, layout)) };
@@ -515,10 +691,22 @@ action('rollback', 'Rückfall', async () => {
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });
+function readableBatch(batch: BatchSnapshot) {
+  const sum = totals(batch.results);
+  return ['Importlauf ' + time(batch.info.at) + ' · ' + (batch.end?.state ?? 'Unterbrochen'),
+    number(sum.successful) + ' übernommen · ' + number(sum.duplicate) + ' Dubletten · ' + number(sum.errors) +
+      ' Fehler · ' + number(sum.conflicts) + ' Konflikte · ' + number(sum.open) + ' offen',
+    'Dateigröße ' + bytes(sum.selectedBytes) + ' · Gelesene Zeilen ' + number(sum.readRows),
+    ...batch.results.map(item => (item.kind ?? 'CSV') + ' · ' + (item.execution ? date(item.execution) : '—') + ' · ' +
+      bytes(item.size) + ' · ' + item.state + ' · ' + localeMessage(item.detail)), ''];
+}
 action('report', 'Bericht bereitstellen', () => {
-  const summary = journal.slice(-60).map(entry => entry.time.slice(0, 19) + ' · ' + entry.outcome + ' · ' + entry.message);
-  download('EWD-KA-Pruefbericht-0.3.0.txt', '\ufeff' + [
-    'EWD Dashboard 0.3.0 · Lesbarer Prüfbericht · Testdaten',
+  const summary = journal.slice(-60).map(entry => time(entry.time) + ' · ' + entry.outcome + ' · ' + localeMessage(entry.message));
+  download('EWD-KA-Pruefbericht-0.3.1.txt', '\ufeff' + [
+    'EWD Dashboard 0.3.1 · Lesbarer Prüfbericht · Testdaten',
+    'Browser: ' + (navigator.userAgent.includes('Edg/') ? 'Microsoft Edge' : navigator.userAgent.includes('Chrome/') ? 'Chrome / Chromium' : 'Anderer Browser'),
+    'Speicher: ' + (memory ? 'Fenster' : 'ausgewählter Ordner'),
+    ...(previousBatch || activeBatch ? readableBatch((previousBatch ?? activeBatch)!) : []),
     'Geöffnete Historienstände: ' + (ledger?.entries.length ?? 0),
     'Letzte geprüfte Freigabe: ' + (foundVersions?.versions[0]?.generation ?? 'Keine'),
     'Fehler im Protokoll: ' + journal.filter(item => item.outcome === 'Fehler').length,
@@ -527,7 +715,7 @@ action('report', 'Bericht bereitstellen', () => {
   return 'Lesbarer Bericht steht zum Herunterladen bereit.';
 }, 'click', false);
 action('technical', 'Protokoll bereitstellen', () => {
-  download('EWD-KA-Technisches-Protokoll-0.3.0.json', json({ version: '0.3.0', protocol: location.protocol,
+  download('EWD-KA-Technisches-Protokoll-0.3.1.json', json({ version: '0.3.1', protocol: location.protocol,
     browser: navigator.userAgent, medium: memory ? 'Fenster' : 'Ausgewählter Ordner', unreadableLogs, events: journal }));
   return 'Technisches Protokoll steht zum Herunterladen bereit.';
 }, 'click', false);

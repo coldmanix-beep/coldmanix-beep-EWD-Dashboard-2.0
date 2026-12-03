@@ -1,3 +1,4 @@
+import { date as displayDate, time } from './locale';
 import { boards, widgets } from './boards';
 import { companies, sectors, fail, type FileReader, type Filter, type VerifiedRelease } from './contracts';
 import { readResultsFolder, readText } from './files';
@@ -44,12 +45,12 @@ function render() {
 
 function show(release: VerifiedRelease) {
   current = release;
-  const dates: [string, string][] = [all, ...release.partitions.map(({ date }): [string, string] => [date, date])];
+  const dates: [string, string][] = [all, ...release.partitions.map(({ date }): [string, string] => [date, displayDate(date)])];
   options(getSelect('from'), dates);
   options(getSelect('to'), dates);
   const last = release.partitions.at(-1)!.date;
   const { manifest } = release;
-  byId('data-state').textContent = 'Geöffnet: Version ' + manifest.generation + ' · Daten bis ' + last +
+  byId('data-state').textContent = 'Geöffnet: Version ' + manifest.generation + ' · Daten bis ' + displayDate(last) +
     (manifest.rollbackOf ? ' · Rückfall auf einen früheren Datenstand' : '');
   render();
 }
@@ -61,7 +62,7 @@ function warnings(scan: Awaited<ReturnType<typeof scanReleases>>) {
 }
 function fillVersions(scan: Awaited<ReturnType<typeof scanReleases>>) {
   options(getSelect('version'), scan.valid.map(({ manifest }): [string, string] => [manifest.id,
-    'Version ' + manifest.generation + ' · ' + manifest.created.slice(0, 10) + ' · ' + manifest.id.slice(0, 6)]),
+    'Version ' + manifest.generation + ' · ' + time(manifest.created) + ' · ' + manifest.id.slice(0, 6)]),
   current?.manifest.id);
 }
 

@@ -1,3 +1,4 @@
+import { date, time } from './locale';
 import { boards, widgets } from './boards';
 import { fail, isLayout, json, type Partition } from './contracts';
 import { directoryPicker, readText } from './files';
@@ -67,7 +68,7 @@ function render() {
   const latest = scan?.valid[0]?.manifest;
   const latestManual = manualSequence();
   overview([
-    ['Testaufträge', rowCount], ['Stichtage', dates.size], ['Letzter Import', last ? new Date(last.at).toLocaleString('de-DE') : 'Noch kein Import'],
+    ['Testaufträge', rowCount], ['Stichtage', dates.size], ['Letzter Import', last ? time(last.at) : 'Noch kein Import'],
     ['Entwurf', data.draft ? 'Gespeichert · ' + data.draft.partitions.length + ' Stichtag(e)' : 'Noch kein Entwurf'],
     ['Freigabe', scan?.conflicted ? 'Versionskonflikt' :
       latest ? 'Version ' + latest.generation : latestManual ? 'Manuelles Paket ' + latestManual : 'Noch keine Freigabe'],
@@ -77,8 +78,8 @@ function render() {
     ' ' + sizeOnDisk.versions + ' gespeicherte Stände · ' + number(sizeOnDisk.bytes) + ' Byte.' : '') :
     'Ohne Arbeitsordner bleibt der Stand in diesem Fenster. Für später „Arbeitsstand sichern“ wählen.';
   table(byId('data-table'), ['Importiert', 'Zeilen', 'Dateigröße', 'Stichtage', 'Prüfsumme (Anfang)'],
-    data.imports.map(batch => [new Date(batch.at).toLocaleString('de-DE'), batch.rows.length, number(batch.bytes) + ' Byte',
-      batch.dates.join(', '), batch.hash.slice(0, 12)]), 'Noch keine Testdateien übernommen.');
+    data.imports.map(batch => [time(batch.at), batch.rows.length, number(batch.bytes) + ' Byte',
+      batch.dates.map(date).join(', '), batch.hash.slice(0, 12)]), 'Noch keine Testdateien übernommen.');
   table(byId('performance-table'), ['Vorgang', 'Phase', 'Laufzeit (ms)', 'Zeilen', 'Byte', 'Zeilen/s'],
     data.metrics.slice(-100).reverse().map(metric => [metric.operation.slice(0, 8), metric.phase, number(metric.ms), metric.rows,
       metric.bytes, metric.ms > 0 && metric.rows ? number(metric.rows * 1000 / metric.ms) : '–']), 'Noch keine Messungen.');
@@ -94,7 +95,7 @@ function render() {
     'Version ' + manifest.generation + ' · ' + manifest.id.slice(0, 6)]));
   table(byId('versions'), ['Version', 'Erstellt', 'Stichtage', 'Herkunft'],
     (scan?.valid ?? []).map(({ manifest, partitions }) => [manifest.generation,
-      new Date(manifest.created).toLocaleString('de-DE'), partitions.length,
+      time(manifest.created), partitions.length,
       manifest.rollbackOf ? 'Rückfall auf ' + manifest.rollbackOf.slice(0, 8) : 'Veröffentlichung']), 'Noch keine gültigen Versionen gefunden.');
   renderLogs();
 }
@@ -104,7 +105,7 @@ function renderLogs() {
   options(select('phase'), [['', 'Alle'], ...[...new Set(data.events.map(entry => entry.phase))].sort()
     .map((phase): [string, string] => [phase, phase])]);
   table(byId('log-table'), ['Zeit', 'Vorgang', 'Schweregrad', 'Phase', 'Meldung'],
-    allowed.slice(-100).reverse().map(entry => [new Date(entry.time).toLocaleString('de-DE'), entry.operation.slice(0, 8),
+    allowed.slice(-100).reverse().map(entry => [time(entry.time), entry.operation.slice(0, 8),
       entry.severity, entry.phase, entry.message]), 'Keine Meldungen für diese Auswahl.');
 }
 for (const id of ['severity', 'phase']) select(id).addEventListener('change', renderLogs);
@@ -395,13 +396,13 @@ bind('rollback', 'Veröffentlichung', async op => {
 });
 bind('report', 'Organisation', () => {
   const events = data.events.slice(-40).map(entry => [
-    new Date(entry.time).toLocaleString('de-DE'), entry.severity, entry.phase, entry.message,
+    time(entry.time), entry.severity, entry.phase, entry.message,
   ].join(' · '));
   const measurements = data.metrics.slice(-25).map(metric => metric.phase + ' · ' + number(metric.ms) +
     ' ms · ' + metric.rows + ' Zeilen · ' + number(metric.bytes) + ' Byte');
   download('EWD-Pruefbericht-0.2.0.txt', '\ufeff' + [
     'EWD Dashboard 0.2.0 · Prüfbericht mit synthetischen Testdaten',
-    'Erstellt: ' + new Date().toLocaleString('de-DE'),
+    'Erstellt: ' + time(new Date().toISOString()),
     'Erfasste Vorgänge: ' + data.events.length,
     'Freigegebene Version im Ergebnisordner: ' + (scan?.conflicted ? 'Konflikt' : scan?.valid[0]?.manifest.generation ?? 'Keine geprüft'),
     'Fehler: ' + data.events.filter(entry => entry.severity === 'Fehler').length,

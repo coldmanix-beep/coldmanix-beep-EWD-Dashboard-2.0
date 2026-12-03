@@ -167,7 +167,7 @@ test('Offline-Build, getrennter Admin/Viewer, Speicherung, Abbruch, Versionen, L
     await stock(viewer, 2);
     const filterTestMs = performance.now() - filterStart;
     assert.deepEqual(await viewer.locator('[data-widget="table"] tbody tr').last().locator('td').allTextContents(),
-      ['2026-11-23', '2026-11-16', '2', '0', '1']);
+      ['23.11.2026', '16.11.2026', '2', '0', '1']);
     await viewer.getByRole('link', { name: 'Kundenabrechnung' }).click();
     await stock(viewer, 2);
     await viewer.getByRole('link', { name: 'Fachboard 2', exact: true }).click();

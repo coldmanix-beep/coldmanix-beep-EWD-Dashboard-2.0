@@ -34,6 +34,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
 await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
-  absWorkingDir: root, entryPoints: ['schema', 'forecast', 'analysis', 'ledger', 'publication'].map(file => 'src/ka/' + file + '.ts'),
+  absWorkingDir: root, entryPoints: Object.fromEntries([...['schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch']
+    .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts']]),
   bundle: true, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

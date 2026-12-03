@@ -1,0 +1,23 @@
+EWD Dashboard 0.3.1 – Prüfung mit synthetischen Testdateien
+
+Datum:
+Browser und Version:
+Testort: Lokal / Netzlaufwerk (keinen vertraulichen Pfad eintragen)
+
+Pro Schritt „Bestanden“, „Fehlgeschlagen“ oder „Offen“ notieren.
+Schaltflächen und Sollwerte stehen in START_HIER.html.
+
+1. Daten- und Ergebnisordner getrennt verbunden:
+2. Basisordner einmal gewählt, zwölf übernommen, Wiederholung zwölf Dubletten:
+3. Mischordner verarbeitet, Fehler und Konflikte getrennt:
+4. Einzelne Korrektur bestätigt, 13 aktive und 14 historische Stände:
+5. Importabbruch oder schneller Dublettenlauf, Messwerte wieder geöffnet:
+6. KA-Vorschau und Version 1 im Anwenderfenster geprüft:
+7. Unterbrechung, bewusster Versionswechsel und Rückfall geprüft:
+8. Sicherung/Neustart und Berichte geprüft:
+
+Bestanden:      Fehlgeschlagen:      Offen:
+Ersatzweg und Beobachtungen:
+
+Bitte Berichte vor der Weitergabe prüfen. Keine echten Kundendaten,
+internen Pfade oder Zugangsinformationen aufnehmen.

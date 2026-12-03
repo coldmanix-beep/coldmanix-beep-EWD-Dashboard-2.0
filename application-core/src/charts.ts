@@ -1,3 +1,4 @@
+import { date } from './locale';
 import type { BoardLayout, WidgetDefinition } from './contracts';
 import type { Series } from './kpi';
 import { element, number, table } from './ui';
@@ -47,7 +48,7 @@ function drawSeries(series: Series) {
     if (show) {
       context.fillStyle = '#46564b';
       context.textAlign = index === 0 ? 'left' : index === series.length - 1 ? 'right' : 'center';
-      context.fillText(point.date, x(index), 221);
+      context.fillText(date(point.date), x(index), 221);
     }
   });
   return canvas;
@@ -58,7 +59,7 @@ function bars(series: Series, key: 'stock' | 'arrivals' | 'departures', color = 
   const max = Math.max(1, ...series.map(point => point[key] ?? 0));
   for (const point of series) {
     const value = point[key];
-    const label = element('p', point.date + ' · ' + number(value), 'small');
+    const label = element('p', date(point.date) + ' · ' + number(value), 'small');
     if (value !== null) {
       const bar = element('span', '', 'bar ' + color);
       bar.setAttribute('aria-hidden', 'true');
@@ -79,7 +80,7 @@ export function renderWidgets(container: HTMLElement, definitions: readonly Widg
     card.append(element('h2', widget.title));
     if (widget.id === 'stock') {
       card.append(element('p', number(current?.stock ?? null), 'big'), element('p',
-        current ? 'Letzter gewählter Stichtag ' + current.date : 'Wählen Sie einen Zeitraum mit Testdaten.', 'small'));
+        current ? 'Letzter gewählter Stichtag ' + date(current.date) : 'Wählen Sie einen Zeitraum mit Testdaten.', 'small'));
     } else if (widget.id === 'series') {
       card.append(drawSeries(series));
     } else if (widget.id === 'bars') {
@@ -90,7 +91,7 @@ export function renderWidgets(container: HTMLElement, definitions: readonly Widg
     } else {
       const scroll = element('div', '', 'table-scroll');
       table(scroll, ['Stichtag', 'Vergleichsstichtag', 'Bestand', 'Zugänge', 'Abgänge'],
-        series.map(point => [point.date, point.previous ?? 'Keine Daten', number(point.stock),
+        series.map(point => [date(point.date), date(point.previous), number(point.stock),
           number(point.arrivals), number(point.departures)]), 'Für diese Auswahl liegen keine Testdaten vor.');
       card.append(scroll);
     }

@@ -16,7 +16,7 @@ const inputs = {
   'LICENSE-sql.js.txt': 'node_modules/sql.js/LICENSE',
   'AUTHORS-sql.js.txt': 'node_modules/sql.js/AUTHORS',
   'ARCHITEKTUR.md': '../docs/P1_ARCHITEKTUR.md',
-  'BENCHMARK-CLOUD.json': '../docs/P1_BENCHMARK_CLOUD.json',
+  'P1_BENCHMARK_CLOUD.json': '../docs/P1_BENCHMARK_CLOUD.json',
   'source/package.json': 'package.json',
   'source/package-lock.json': 'package-lock.json',
   'source/src/core.js': 'src/core.js',

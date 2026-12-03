@@ -8,6 +8,7 @@ Stand 03.12.2026 (Europe/Berlin). Testdaten wurden deterministisch im Lab erzeug
 | Chromium mit Sandbox und `file://` | Blockiert, Funktionstest nicht ausgeführt | Browser startete mit aktiver Sandbox nach Freigabe auf Host-Ebene. Navigation endete mit `ERR_BLOCKED_BY_ADMINISTRATOR`. Cloud-Richtlinie blieb aktiv. |
 | Chromium mit Sandbox am lokalen Testursprung | Pass (1 Integrationstest) | Worker führt SQLite/WASM-Abfrage mit Ergebnis 42 aus. Beide Kandidaten liefern bei 312.000 Zeilen die erwarteten Ergebnisse. Export/Import funktionieren, verändertes Paket wird abgelehnt. Derselbe Cache-Testwert wurde nach Browserneustart gefunden und danach gelöscht. Keine externen HTTP(S)-Anfragen beobachtet. |
 | Dateiadapter im Chromium-Integrationstest | Pass im browserinternen Testordner (OPFS) | Schreib-/Lesetest über separate Tabs, Versionen 1→1→2, Rückfallversion, verweigerte Schreibaktion im Leser, fünf Ordnerbenchmark-Durchläufe bei 1.200 Zeilen und Entfernung von 19 eigenen Dateien. |
+| Offline-ZIP und Prüfsummen | Pass | ZIP-Integrität, innere und äußere SHA-256-Prüfsummen und bytegleicher Wiederholungsbuild geprüft. Enthaltene HTML entspricht dem getesteten Build. |
 | Nativer Ordnerdialog, Edge/Chrome unter Windows, SMB, ACLs und echter Publikationsabbruch | Nicht ausgeführt | Firmenrechner, Netzlaufwerk und freigegebene Test-ACLs stehen für diese Cloud-Prüfung nicht zur Verfügung. |
 
 ## Speichervergleich im Chromium-RAM-Referenzlauf

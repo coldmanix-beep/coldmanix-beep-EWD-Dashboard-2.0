@@ -1,0 +1,26 @@
+EWD Dashboard 0.2.0 – Protokoll für die Prüfung auf dem Firmenrechner
+
+Datum:
+Browser und Version:
+Testort: Lokal / Netzlaufwerk (bitte keinen internen Pfad eintragen)
+
+Für jeden Schritt aus START_HIER.html „Bestanden“, „Fehlgeschlagen“ oder
+„Offen“ eintragen. Markieren Sie „Offen“, falls Sie zum Beispiel wegen
+einer Richtlinie nur den Ersatzweg mit einer Paketdatei prüfen konnten.
+
+1. Privaten Arbeitsordner geöffnet:
+2. Drei Stichtage importiert, doppelte Datei erkannt:
+3. Geprüften Entwurf als Version 1 veröffentlicht:
+4. Version 1 im Anwenderfenster geöffnet und gefiltert:
+5. Fehlerprobe abgewiesen, Version 1 bleibt sichtbar:
+6. Veröffentlichung absichtlich abgebrochen, Version 1 bleibt gültig:
+7. Genau nach Auswahl ist Version 2 im Anwenderfenster sichtbar:
+8. Rückfall als Version 3 geöffnet, Stand wieder wie Version 1:
+9. Lesbaren Bericht und technisches Protokoll gespeichert:
+
+Ersatzweg mit der Paketdatei, falls ausgeführt:
+Fehler oder Hinweise:
+Bestanden:      Fehlgeschlagen:      Offen:
+
+Bitte beide exportierten Dateien vor der Weitergabe prüfen. Keine echten
+Kundendaten, internen Pfade oder Zugangsangaben in die Prüfdateien schreiben.

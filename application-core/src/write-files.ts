@@ -1,0 +1,38 @@
+import { fail, type FileWriter } from './contracts';
+import { asReader, directoryPicker, roleText, roleFile, type Directory } from './files';
+
+export type FolderWriter = FileWriter & { directory: Directory; fileBytes(name: string): Promise<number> };
+
+export async function chooseWritable(role: 'workspace' | 'results', other?: Directory): Promise<FolderWriter> {
+  const directory = await directoryPicker('readwrite');
+  if (other && (await directory.resolve(other) !== null || await other.resolve(directory) !== null)) {
+    fail('Arbeitsordner und Ergebnisordner dürfen nicht ineinander liegen. Wählen Sie zwei getrennte Ordner.');
+  }
+  const reader = asReader(directory, role === 'workspace' ? 192 * 1024 * 1024 : 128 * 1024);
+  const writer: FolderWriter = {
+    ...reader,
+    directory,
+    async fileBytes(name) { return (await (await directory.getFileHandle(name)).getFile()).size; },
+    async create(name, text) {
+      for await (const [entry] of directory.entries()) {
+        if (entry === name) fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
+      }
+      const handle = await directory.getFileHandle(name, { create: true });
+      const writable = await handle.createWritable();
+      try {
+        await writable.write(text);
+        await writable.close();
+      } catch (error) {
+        await writable.abort().catch(() => {});
+        throw error;
+      }
+    },
+  };
+  const entries = [];
+  for await (const [name] of directory.entries()) entries.push(name);
+  if (!entries.length) await writer.create(roleFile, roleText(role));
+  else if (!entries.includes(roleFile) || await writer.read(roleFile) !== roleText(role)) {
+    fail('Wählen Sie einen leeren Testordner oder einen Ordner derselben Art. Arbeits- und Ergebnisordner müssen getrennt sein.');
+  }
+  return writer;
+}

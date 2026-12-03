@@ -21,3 +21,7 @@ npm run package
 ```
 
 Der Browsertest erwartet Chromium unter `/usr/bin/chromium`. `EWD_CHROMIUM` kann auf ein vorhandenes Browserprogramm zeigen. Der Standardtest lädt `file://`. Der ergänzende Modus `EWD_LAB_TEST_MODE=loopback` prüft mit einem Testserver auf 127.0.0.1 und blockiert externe Anfragen. Dieser Modus dient der Entwicklung. Die ausgelieferte Datei startet ohne Server.
+
+## P2 Application Core 0.2.0
+
+Das [Offline-ZIP 0.2.0](application-core/delivery/EWD-Dashboard-0.2.0.zip) entpacken und **START_HIER.html** öffnen. Das Admin-Cockpit übernimmt synthetische CSV-Testaufträge, speichert einen Entwurf und veröffentlicht eine geprüfte Version. Das getrennte Dashboard zeigt die freigegebenen Kennzahlen. [Prüfsumme](application-core/delivery/EWD-Dashboard-0.2.0.zip.sha256) · [Entwicklung](docs/P2_ENTWICKLUNG.md) · [Testbericht](docs/P2_TESTBERICHT.md) · [ADR-001](docs/ADR-001.md)

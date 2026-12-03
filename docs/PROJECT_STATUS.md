@@ -1,0 +1,2 @@
+# Projektstatus
+Erneute Vorkonfiguration 03.12.2026. Dieses Repository ist eine neue Projektgrundlage; vorheriges Repository nicht erreichbar. KA-Pilot mit KA_001/003/005/006. Projektvorgaben aus dem Chat übernommen, Forecast-Fachentscheidung dokumentiert. Kein Quellcode, keine betrieblichen Tests abgeschlossen. P0 zur Prüfung; P1 Technical Lab als nächster Auftrag. Speichertechnologie nach Firmenrechner-Test entscheiden. Keine produktiven Quelldaten in GitHub.

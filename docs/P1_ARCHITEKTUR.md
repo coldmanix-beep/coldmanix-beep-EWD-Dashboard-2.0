@@ -19,3 +19,9 @@
 5. Median und p95 per linearer Interpolation anzeigen. Fünf Wiederholungen sind ein Lab-Signal, kein stabiler Produktions-p95. Für die Abnahme mehrere getrennte Batches je Zielumgebung aufzeichnen.
 
 Die Performanceziele aus ACCEPTANCE.md bleiben Ziele für den späteren Pilot. Weder Board-Rendering noch produktive Importlogik gehören zum Lab. Vor der Speicherentscheidung müssen die Windows-/Edge-/Chrome-Matrix, das echte Netzlaufwerk, Wiederanlauf, Rollen/ACLs und der manuelle Rückfall bewertet werden. P2–P5 beginnen nach dokumentiertem Gate.
+
+## P1.1 · Geführte Prüfung und Wiederaufnahme
+
+Die Oberfläche leitet den Status aus den erforderlichen Aktionen ab. Ein neu erstellter Testordner setzt die Bewertung der ordnerbezogenen Schritte auf den neuen Lauf. Bei der Geschwindigkeitsprüfung wird dieselbe Zeilenzahl in beiden Messmedien erwartet. Die Aussagen über das zweite Fenster und den Neustart werden im Protokoll als Anwenderbestätigungen geführt; der technische Nachweis zum Neustart ist die wieder gelesene Test-ID.
+
+Das Merken des Testwerts speichert Test-ID, Paketversion, ausgewählten Testort und bisherige Prüfereignisse gemeinsam mit dem synthetischen Testwert in IndexedDB. Die ausdrückliche Wiederaufnahme in einer frischen Seite prüft Paketversion und Test-ID. Pfade, Dateihandles und Schreibberechtigungen werden dabei nicht übernommen. „Testwert entfernen“ löscht den Testwert und den gemerkten Prüfstand. Pro Browserprofil und Datei ist für die Neustartprüfung ein aktiver Prüfstand vorgesehen.

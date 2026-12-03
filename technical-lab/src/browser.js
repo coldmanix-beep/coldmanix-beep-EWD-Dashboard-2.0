@@ -8,25 +8,36 @@ const records = [];
 let active;
 let busy = false;
 
-function record(check, outcome, details) {
-  records.push({ at: new Date().toISOString(), check, outcome, details });
-  $('status').textContent = check + ' · ' + outcome;
-  $('report').textContent = JSON.stringify({ environment, records }, null, 2);
+function makeRecord(action, check, outcome, details) {
+  return { at: new Date().toISOString(), action, check, outcome, details };
 }
 
-function bind(id, check, fn, event = 'click') {
+function technicalReport() {
+  return { version: LAB_VERSION, environment: { ...environment, testPlace: $('test-place').value }, records };
+}
+
+function record(entry) {
+  records.push(entry);
+  $('status').textContent = entry.check + ' · ' + entry.outcome;
+  $('report').textContent = JSON.stringify(technicalReport(), null, 2);
+  $('guide-action').textContent = entryText(entry);
+  renderGuide();
+}
+
+function bind(id, check, fn, event = 'click', action = id) {
   $(id).addEventListener(event, async () => {
     if (busy) return;
     busy = true;
-    const controls = [...document.querySelectorAll('button, input, select')];
+    const controls = [...document.querySelectorAll('button, input, select')].filter(control => !control.disabled);
     for (const control of controls) control.disabled = true;
     $('status').textContent = check + ' läuft …';
+    $('guide-action').textContent = 'Die Prüfung läuft. Bitte warten.';
     try {
-      record(check, 'Pass', await fn());
+      record(makeRecord(action, check, 'Pass', await fn()));
     } catch (error) {
       // Browser exceptions can contain full local paths.
       const message = error.constructor === Error ? error.message : error.name;
-      record(check, 'Fail', message);
+      record(makeRecord(action, check, 'Fail', message));
     } finally {
       busy = false;
       for (const control of controls) control.disabled = false;
@@ -167,6 +178,25 @@ bind('inspect', 'Gültige Versionen geprüft', async () => {
   return result;
 });
 
+bind('reader-pass', 'Zweites Fenster laut Anwender geprüft', async () => {
+  const run = requireRun(true);
+  requirePass((await releaseState(run)).current === 1, 'Version 1 im eigenen Testlauf erforderlich');
+  return { source: 'Anwenderbestätigung', observed: [1] };
+}, 'click', 'reader-observation');
+bind('reader-fail', 'Lesetest laut Anwender fehlgeschlagen', () => {
+  throw new Error('Anwender meldet Fehler beim Lesen im zweiten Fenster');
+}, 'click', 'reader-observation');
+
+bind('release-pass', 'Versionsfolge laut Anwender geprüft', async () => {
+  const run = requireRun(true);
+  const state = await releaseState(run);
+  requirePass(run.interrupted && state.current === 2 && state.valid.includes(1), 'Abbruch und beide gültigen Versionen erforderlich');
+  return { source: 'Anwenderbestätigung', observed: [1, 2] };
+}, 'click', 'release-observation');
+bind('release-fail', 'Versionsfolge laut Anwender fehlgeschlagen', () => {
+  throw new Error('Anwender meldet abweichende Versionsfolge im zweiten Fenster');
+}, 'click', 'release-observation');
+
 bind('cleanup', 'Eigene Testdateien gelöscht', async () => {
   const run = requireRun(true);
   const names = await run.store.list();
@@ -240,21 +270,49 @@ async function cacheTransaction(mode, operation) {
   }
 }
 
+const checkpointKey = 'guide-checkpoint';
+let resumedId;
+
 bind('cache-write', 'Cache-Testwert gespeichert', async () => {
   const packet = await makePackage(newId(), 1);
-  await cacheTransaction('readwrite', store => store.put(packet, 'synthetic'));
-  return { testId: (await openPackage(packet)).id };
+  const details = { testId: (await openPackage(packet)).id };
+  const entry = makeRecord('cache-write', 'Cache-Testwert gespeichert', 'Pass', details);
+  await cacheTransaction('readwrite', store => {
+    store.put(packet, 'synthetic');
+    return store.put({ version: LAB_VERSION, testPlace: $('test-place').value, testId: details.testId, records: [...records, entry] }, checkpointKey);
+  });
+  resumedId = undefined;
+  return details;
+});
+
+bind('resume-checks', 'Prüfstand nach Nutzer-Neustart wieder geöffnet', async () => {
+  requirePass(!active && !records.some(entry => entry.outcome === 'Pass'), 'Wiederaufnahme erfordert ein frisches Fenster');
+  const checkpoint = await cacheTransaction('readonly', store => store.get(checkpointKey));
+  requirePass(checkpoint?.version === LAB_VERSION, 'Kein Prüfstand für diese Paketversion gespeichert');
+  const packet = await cacheTransaction('readonly', store => store.get('synthetic'));
+  requirePass((await openPackage(packet)).id === checkpoint.testId, 'Testwert und Prüfstand stimmen nicht überein');
+  resumedId = checkpoint.testId;
+  $('test-place').value = checkpoint.testPlace;
+  records.unshift(...checkpoint.records);
+  focusStep('cache');
+  return { source: 'Neustart vom Anwender angegeben' };
 });
 
 bind('cache-read', 'Cache-Testwert gelesen', async () => {
   const packet = await cacheTransaction('readonly', store => store.get('synthetic'));
   requirePass(packet, 'Cache-Testwert fehlt');
-  return { testId: (await openPackage(packet)).id };
+  const { id } = await openPackage(packet);
+  requirePass(!resumedId || resumedId === id, 'Gemerkter Testwert wurde durch einen anderen Lauf ersetzt');
+  return { testId: id };
 });
 
 bind('cache-clear', 'Cache-Testwert gelöscht', async () => {
-  await cacheTransaction('readwrite', store => store.delete('synthetic'));
+  await cacheTransaction('readwrite', store => {
+    store.delete(checkpointKey);
+    return store.delete('synthetic');
+  });
   requirePass(!await cacheTransaction('readonly', store => store.get('synthetic')), 'Cache-Testwert ist weiterhin vorhanden');
+  resumedId = undefined;
 });
 
 function summaryTable(samples) {
@@ -262,7 +320,7 @@ function summaryTable(samples) {
   const metrics = [['encodeMs', 'Aufbereiten'], ['writeMs', 'Schreiben'], ['readMs', 'Lesen'], ['openMs', 'Öffnen'],
     ['queryMs', 'Erste Abfrage'], ['warmQueryMs', 'Warme Abfrage']];
   for (const [index, cells] of [
-    ['Millisekunden', 'Partitionen Median / p95', 'SQLite Median / p95'],
+    ['Millisekunden', 'Dateien in Gruppen', 'Datenbankdatei'],
     ...metrics.map(([key, title]) => [title, ...['partitions', 'sqlite'].map(name => {
       const values = samples.map(sample => sample[name][key]);
       return [0.5, 0.95].map(f => percentile(values, f).toFixed(2)).join(' / ');
@@ -275,27 +333,41 @@ function summaryTable(samples) {
       row.append(cell);
     }
   }
+  const caption = table.createCaption();
+  caption.textContent = 'Mittlere Messung / Grenze für ungefähr 95 % der Werte';
   $('summary').replaceChildren(table);
 }
 
 async function runBenchmark(store, medium) {
-  const start = performance.now();
-  const SQL = await loadSql();
-  const sqliteReadyMs = performance.now() - start;
-  const rows = fixture(Number($('size').value));
+  $('measure-progress').hidden = false;
+  $('measure-bar').value = 0;
+  $('progress-label').textContent = 'Messung wird vorbereitet …';
   $('summary').replaceChildren();
-  const samples = await benchmark(SQL, rows, store, 5, (finished, total) => {
-    $('status').textContent = 'Benchmark · ' + finished + ' / ' + total;
-  });
-  summaryTable(samples);
-  return { medium, rows: rows.length, sqliteReadyMs, samples };
+  try {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const start = performance.now();
+    const SQL = await loadSql();
+    const sqliteReadyMs = performance.now() - start;
+    const rows = fixture(Number($('size').value));
+    const samples = await benchmark(SQL, rows, store, 5, (finished, total) => {
+      $('measure-bar').value = finished;
+      $('progress-label').textContent = finished + ' von ' + total + ' Messrunden fertig';
+      $('status').textContent = 'Benchmark · ' + finished + ' / ' + total;
+    });
+    summaryTable(samples);
+    return { medium, rows: rows.length, sqliteReadyMs, samples };
+  } catch (error) {
+    $('progress-label').textContent = 'Messung konnte nicht abgeschlossen werden.';
+    throw error;
+  }
 }
 
 bind('benchmark-memory', 'Speicherbenchmark', () => runBenchmark(memoryStore(), 'Arbeitsspeicher'));
 bind('benchmark-folder', 'Ordnerbenchmark', () => runBenchmark(requireRun(true).store, 'Ausgewählter Testordner'));
 
-function download(name, value) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
+function download(name, value, type = 'application/json') {
+  const bytes = type === 'application/json' ? JSON.stringify(value, null, 2) : value;
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
@@ -311,18 +383,34 @@ bind('package-export', 'Manuelles Paket erzeugt', async () => {
 
 bind('package-import', 'Manuelles Paket geprüft', async () => {
   const file = $('package-import').files[0];
+  $('package-import').value = '';
   requirePass(file && file.size <= 4096, 'Synthetische JSON-Paketdatei bis 4096 Byte wählen');
   let packet;
   try {
     packet = JSON.parse(await file.text());
   } catch {
     throw new Error('Paket enthält ungültiges JSON');
-  } finally {
-    $('package-import').value = '';
   }
-  return openPackage(packet);
+  return { ...await openPackage(packet), sha256: packet.sha256 };
 }, 'change');
 
 bind('save-report', 'Prüfprotokoll erzeugt', () => {
-  download('ewd-technical-lab-protokoll.json', { environment, records });
+  download('EWD-Technisches-Protokoll-' + LAB_VERSION + '.json', technicalReport());
 });
+
+bind('save-user-report', 'Lesbarer Prüfbericht erzeugt', () => {
+  download('EWD-Pruefbericht-' + LAB_VERSION + '.txt', '\ufeff' + readableReport(), 'text/plain;charset=utf-8');
+});
+
+$('next-step').addEventListener('click', () => {
+  if (!$('test-place').value) {
+    $('test-place').focus();
+    return;
+  }
+  const next = suggestedStep(guideResults());
+  if (next) focusStep(next.id);
+  else $('save-user-report').focus();
+});
+
+$('test-place').addEventListener('change', renderGuide);
+renderGuide();

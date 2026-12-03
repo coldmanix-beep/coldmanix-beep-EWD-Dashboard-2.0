@@ -7,3 +7,7 @@ Vorläufige Performanceziele: warmes Board <=1s, Standardfilter <=300ms, Kaltsta
 ## Technische Kriterien für P1
 
 Der Prüflauf trennt Browser-Protokoll und Host, Cache-Status, Berechtigungsmodus und Messmedium. Integritätsmarker und Nutzlast müssen übereinstimmen, bevor ein Leser eine Version akzeptiert. Unterbrochene, fehlerhafte und uneindeutige Veröffentlichungen müssen im Protokoll erkennbar sein. Eigene Testdateien im gewählten Ordner anhand Laufkennung und Integrität prüfen, bevor sie entfernt werden. Bei einem Konflikt zwischen Ordnerzugriff und Unternehmensrichtlinien das manuelle Paket ausführen und die Speicherentscheidung offen lassen. Details in P0_REDTEAM.md, P1_ARCHITEKTUR.md und P1_FIRMENRECHNER.md.
+
+## Anwenderprüfung ab P1.1
+
+`START_HIER.html` muss aus dem entpackten Testpaket ohne Internet lesbar sein. Sie beschreibt die neun Schritte, erwartete Ergebnisse und die Rückgabe des lesbaren Berichts und des technischen Protokolls. Die Oberfläche zeigt den nächsten Schritt und den Messfortschritt. Manuelle Rückmeldungen, automatisierte Testläufe und ausstehende Matrixzellen werden getrennt geführt.

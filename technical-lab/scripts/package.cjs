@@ -5,13 +5,18 @@ const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
+const { version } = require('../package.json');
+const archiveName = 'EWD-Technical-Lab-' + version + '.zip';
 
 require('./build.cjs');
 
 const inputs = {
+  'START_HIER.html': 'dist/START_HIER.html',
+  'ANWENDERSTAND.txt': '../docs/P1_1_ANWENDERSTAND.txt',
   'EWD-Technical-Lab.html': 'dist/EWD-Technical-Lab.html',
-  'FIRMENRECHNER.md': '../docs/P1_FIRMENRECHNER.md',
-  'TESTBERICHT.md': '../docs/P1_TESTBERICHT.md',
+  'TECHNISCHE-PRUEFANLEITUNG.md': '../docs/P1_FIRMENRECHNER.md',
+  'P1.1-TECHNISCHER-TESTBERICHT.md': '../docs/P1_1_TESTBERICHT.md',
+  'P1-REFERENZTESTBERICHT.md': '../docs/P1_TESTBERICHT.md',
   'SYNTHETISCH.json': 'fixtures/synthetic-25.json',
   'LICENSE-sql.js.txt': 'node_modules/sql.js/LICENSE',
   'AUTHORS-sql.js.txt': 'node_modules/sql.js/AUTHORS',
@@ -19,6 +24,8 @@ const inputs = {
   'P1_BENCHMARK_CLOUD.json': '../docs/P1_BENCHMARK_CLOUD.json',
   'source/package.json': 'package.json',
   'source/package-lock.json': 'package-lock.json',
+  'source/src/guide.js': 'src/guide.js',
+  'source/src/start.html': 'src/start.html',
   'source/src/core.js': 'src/core.js',
   'source/src/browser.js': 'src/browser.js',
   'source/src/offline.html': 'src/offline.html',
@@ -33,7 +40,7 @@ const manifest = Object.entries(inputs).map(([name, file]) =>
 fs.writeFileSync(path.join(root, 'dist/SHA256SUMS.txt'), manifest);
 inputs['SHA256SUMS.txt'] = 'dist/SHA256SUMS.txt';
 
-const archive = path.join(root, 'dist/EWD-Technical-Lab.zip');
+const archive = path.join(root, 'dist', archiveName);
 const createZip = [
   'import json, sys, zipfile',
   'from pathlib import Path',
@@ -49,5 +56,5 @@ const result = spawnSync('python3', ['-c', createZip, archive, JSON.stringify(in
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 const digest = sha256(fs.readFileSync(archive));
-fs.writeFileSync(archive + '.sha256', digest + '  EWD-Technical-Lab.zip\n');
+fs.writeFileSync(archive + '.sha256', digest + '  ' + archiveName + '\n');
 console.log(digest + '  ' + path.relative(root, archive));

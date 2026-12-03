@@ -19,49 +19,140 @@ output { display: block; min-height: 1.5em; margin: .7rem 0; }
 pre { margin: 0; max-height: 25rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
 table { width: 100%; text-align: left; border-collapse: collapse; }
 th, td { padding: .4rem; border-bottom: 1px solid #ced8c3; }
+details.step { margin: .75rem 0; border: 1px solid #c5d3b8; border-radius: .55rem; background: white; }
+details.step > summary { padding: .8rem 1rem; font-weight: 650; cursor: pointer; }
+.step-body { padding: 0 1rem 1rem; }
+.step-result { border-left: .25rem solid #aebba4; padding-left: .6rem; }
+[data-state="Bestanden"] { color: #275b25; }
+[data-state="Fehlgeschlagen"] { color: #90362b; }
+.step-state { float: right; font-size: .9rem; margin-left: .65rem; }
+button.primary { background: #275b25; color: white; }
+progress { display: block; width: min(100%, 28rem); height: 1rem; accent-color: #548826; }
+.table-scroll { overflow-x: auto; }
+input, select { max-width: 100%; box-sizing: border-box; }
+#status, #report { font-family: ui-monospace, monospace; }
+@media (max-width: 34rem) {
+  .step-state { display: block; float: none; margin: .25rem 0 0 1.15rem; }
+}
 </style>
 </head>
 <body>
-<header><h1>EWD Technical Lab</h1><p>P1 · Offline-Prüfung mit synthetischen Daten</p></header>
+<header><h1>EWD-Systemprüfung</h1><p>Testpaket <strong>@@VERSION@@</strong> · Nur mit erfundenen Testdaten</p></header>
 <main>
-<section>
-<h2>Ordner und Veröffentlichung</h2>
-<p>Wählen Sie einen leeren, dafür vorgesehenen Testordner. Der Schreibtest erzeugt darin einen Ordner mit einer neuen Lauf-ID.</p>
-<button id="new-run">Testordner wählen und Lauf erstellen</button>
-<label for="run-id">Lauf-ID</label><input id="run-id" size="32" maxlength="32" spellcheck="false">
-<button id="reopen">Elternordner wählen und Lauf lesend öffnen</button>
-<button id="initial">Version 1 veröffentlichen</button>
-<button id="interrupt">Version 2 vor Freigabe abbrechen</button>
-<button id="recover">Neue Version 2 veröffentlichen</button>
-<button id="inspect">Versionen erneut prüfen</button>
-<button id="cleanup">Dateien dieses Laufs löschen</button>
+<section aria-labelledby="start-title">
+<h2 id="start-title">Prüfung starten</h2>
+<p>Wählen Sie, wo diese HTML-Datei und der Testordner liegen. Verwenden Sie für die Prüfung einen leeren, freigegebenen Ordner.</p>
+<label for="test-place">Testort</label>
+<select id="test-place"><option value="">Bitte auswählen</option><option value="local">Auf diesem Rechner</option><option value="network">Auf einem Netzlaufwerk</option></select>
+<p><a href="START_HIER.html" target="_blank" rel="noopener">Anleitung öffnen</a>
+<button id="resume-checks" type="button">Nach Browser-Neustart fortsetzen</button></p>
+<p id="guide-counts" role="status">0 bestanden · 0 fehlgeschlagen · 9 offen</p>
+<p id="guide-next">Wählen Sie zuerst den Testort.</p>
+<button type="button" class="primary" id="next-step">Zum nächsten Schritt</button>
+<p id="guide-action" role="status"></p>
 </section>
-<section>
-<h2>Offline-Funktionen</h2>
-<button id="worker">Worker und SQLite/WASM prüfen</button>
-<button id="cache-write">Cache-Testwert speichern</button>
-<button id="cache-read">Cache-Testwert lesen</button>
-<button id="cache-clear">Cache-Testwert löschen</button>
-</section>
-<section>
-<h2>Speicherbenchmark</h2>
-<label for="size">Synthetische Zeilen</label>
-<select id="size"><option value="1200">1.200</option><option value="24000">24.000</option><option value="312000">312.000 (ca. 30 MB JSON)</option></select>
+<details class="step" id="step-offline" open>
+<summary>1. Ohne Internet rechnen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Dieser Test zeigt, ob die eingebaute Rechenfunktion im Hintergrund starten kann. Bei Erfolg sehen Sie das Prüfergebnis 42.</p>
+<button id="worker">Rechenfunktion prüfen</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-folder">
+<summary>2. Testordner auswählen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Damit prüfen Sie, ob der Browser nach Ihrer Freigabe einen eigenen Ordner für die Testdateien anlegen darf. Wählen Sie den vorbereiteten leeren Ordner.</p>
+<button id="new-run">Testordner auswählen</button>
+<label for="run-id">Prüfnummer</label><input id="run-id" size="32" maxlength="32" spellcheck="false">
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-first">
+<summary>3. Erste Testversion speichern <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Version 1 dient als sichere Ausgangsversion. Sie soll beim späteren Abbruch erhalten bleiben.</p>
+<button id="initial">Version 1 speichern</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-reader">
+<summary>4. In einem zweiten Fenster lesen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>So prüfen Sie, ob ein zweites Fenster dieselben Daten lesen kann. Kopieren Sie die Prüfnummer aus Schritt 2. Öffnen Sie die Prüfseite erneut und tragen Sie dort unter Schritt 2 dieselbe Prüfnummer ein. Wählen Sie hier „Vorhandenen Testordner öffnen“ und dann den übergeordneten Ordner aus Schritt 2.</p>
+<p>Wechseln Sie zur ersten Seite zurück und bestätigen Sie dort, welches Ergebnis Sie im zweiten Fenster gesehen haben.</p>
+<a href="" target="_blank" rel="noopener">Prüfseite ein zweites Mal öffnen</a>
+<button id="reopen">Vorhandenen Testordner öffnen</button>
+<button id="reader-pass">Version 1 war im zweiten Fenster sichtbar</button>
+<button id="reader-fail">Lesen im zweiten Fenster ist fehlgeschlagen</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-release">
+<summary>5. Abbruch und Wiederanlauf prüfen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Eine unvollständige Version soll die bisherige Version nicht verdrängen. Klicken Sie in der ersten Seite auf „Speichern absichtlich abbrechen“. Prüfen Sie in der zweiten Seite über „Gespeicherte Version anzeigen“, dass Version 1 sichtbar bleibt. Speichern Sie dann in der ersten Seite Version 2 und prüfen Sie erneut in der zweiten Seite. Jetzt soll dort Version 2 erscheinen.</p>
+<button id="interrupt">Speichern absichtlich abbrechen</button>
+<button id="recover">Version 2 speichern</button>
+<button id="inspect">Gespeicherte Version anzeigen</button>
+<button id="release-pass">Im zweiten Fenster war erst Version 1, dann Version 2 sichtbar</button>
+<button id="release-fail">Versionswechsel im zweiten Fenster ist fehlgeschlagen</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-measure">
+<summary>6. Geschwindigkeit messen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Die Messung vergleicht zwei Speicherarten mit denselben Testdaten. Beginnen Sie mit 1.200 Zeilen und verwenden Sie dieselbe Größe für beide Messungen. Größere Mengen dauern länger.</p>
+<label for="size">Anzahl der Testzeilen</label>
+<select id="size"><option value="1200">1.200</option><option value="24000">24.000</option><option value="312000">312.000 (großer Test)</option></select>
 <button id="benchmark-memory">Im Arbeitsspeicher messen</button>
-<button id="benchmark-folder">Im geöffneten Testlauf messen</button>
-<div id="summary"></div>
-</section>
-<section>
-<h2>Manuelles Paket</h2>
-<button id="package-export">Synthetisches Paket herunterladen</button>
-<label for="package-import">Paket lokal prüfen</label>
+<button id="benchmark-folder">Im Testordner messen</button>
+<div id="measure-progress" hidden>
+<label id="progress-label" for="measure-bar">Messung wird vorbereitet …</label>
+<progress id="measure-bar" max="5" value="0"></progress>
+</div>
+<div class="table-scroll" id="summary"></div>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-cleanup">
+<summary>7. Eigene Testdateien entfernen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Damit prüfen Sie, ob die erstellten Testdateien wieder entfernt werden können. Führen Sie den Schritt auf der ersten Seite aus, bevor Sie den Browser schließen.</p>
+<button id="cleanup">Eigene Testdateien entfernen</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-cache">
+<summary>8. Nach dem Browser-Neustart weiterlesen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Der Browser soll einen Testwert nach einem Neustart wiederfinden. Speichern Sie den Testwert. Schließen Sie alle Fenster dieses Browsers. Öffnen Sie dieselbe HTML-Datei am selben Ort und im selben Browserprofil erneut. Klicken Sie oben auf „Nach Browser-Neustart fortsetzen“. Lesen Sie danach den Testwert und entfernen Sie ihn.</p>
+<button id="cache-write">Testwert und Prüfstand merken</button>
+<button id="cache-read">Testwert nach Neustart lesen</button>
+<button id="cache-clear">Testwert entfernen</button>
+<p class="step-result"></p>
+</div>
+</details>
+<details class="step" id="step-package">
+<summary>9. Heruntergeladene Testdatei wieder öffnen <span class="step-state"></span></summary>
+<div class="step-body">
+<p>Damit prüfen Sie den Ersatzweg für den Fall, dass der Browser keinen Ordnerzugriff erlaubt. Laden Sie die Testdatei herunter und wählen Sie danach dieselbe Datei aus dem Downloadordner aus.</p>
+<button id="package-export">Testdatei herunterladen</button>
+<label for="package-import">Heruntergeladene Testdatei auswählen</label>
 <input id="package-import" type="file" accept=".json,application/json">
-</section>
-<section>
-<h2>Prüfprotokoll</h2>
-<output id="status" role="status">Bereit</output>
-<button id="save-report">Protokoll als JSON speichern</button>
+<p class="step-result"></p>
+</div>
+</details>
+<section aria-labelledby="report-title">
+<h2 id="report-title">Ergebnisse weitergeben</h2>
+<p>Der Prüfbericht ist als Text lesbar. Das technische Protokoll enthält Einzelmessungen und technische Angaben für die Auswertung. Prüfen Sie beide Dateien vor der Weitergabe.</p>
+<button id="save-user-report">Lesbaren Prüfbericht speichern</button>
+<button id="save-report">Technisches Protokoll speichern</button>
+<details><summary>Technisches Protokoll anzeigen</summary>
+<output id="status">Bereit</output>
 <pre id="report"></pre>
+</details>
 </section>
 </main>
 <!-- INLINE_LAB -->

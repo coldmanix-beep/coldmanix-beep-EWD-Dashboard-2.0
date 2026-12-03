@@ -8,7 +8,7 @@ Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisi
 
 ## P1 Technical Lab
 
-Das [Offline-ZIP](technical-lab/delivery/EWD-Technical-Lab.zip) enthält eine ausführbare HTML-Datei, synthetische Beispieldaten, Prüfsummen und die Prüfanleitung. Nach dem Entpacken die HTML auf dem Testrechner öffnen. [SHA-256 für das ZIP](technical-lab/delivery/EWD-Technical-Lab.zip.sha256) · [Prüfanleitung](docs/P1_FIRMENRECHNER.md) · [Testbericht](docs/P1_TESTBERICHT.md)
+Das [Offline-ZIP 1.1.0](technical-lab/delivery/EWD-Technical-Lab-1.1.0.zip) entpacken und mit **START_HIER.html** beginnen. Das Paket enthält die Prüfseite, synthetische Testdaten, die Anwenderanleitung, den technischen Testbericht und Prüfsummen. [SHA-256 für das ZIP](technical-lab/delivery/EWD-Technical-Lab-1.1.0.zip.sha256) · [Technische Prüfanleitung](docs/P1_FIRMENRECHNER.md) · [P1.1-Testbericht](docs/P1_1_TESTBERICHT.md)
 
 Entwicklung im Ordner `technical-lab` mit Node.js 24 und Python 3 für die ZIP-Erzeugung.
 

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>EWD Dashboard · Administration</title>
+<!-- STYLE --></head>
+<body>
+<a class="skip" href="#content">Zum Inhalt</a>
+<header><div><strong>EWD Dashboard</strong><p>Administration · Version @@VERSION@@ · Synthetische Testdaten</p></div><a href="START_HIER.html">Anleitung</a></header>
+<div class="shell">
+<nav aria-label="Administration">
+<a href="#cockpit" data-panel>Cockpit</a><a href="#import" data-panel>Import Center</a>
+<a href="#data" data-panel>Data Manager</a><a href="#performance" data-panel>Performance Center</a>
+<a href="#logs" data-panel>Log Center</a><a href="#release" data-panel>Release / Update</a>
+<a href="#studio" data-panel>Widget Studio</a><a href="#designer" data-panel>Board Designer</a>
+</nav>
+<main id="content" tabindex="-1">
+<p class="status" id="status" role="status">Die Anwendung wird geladen …</p>
+<section id="cockpit" data-module>
+<h1>Admin-Cockpit</h1>
+<div class="card"><h2>Datenstand</h2><dl id="overview"></dl></div>
+<div class="card"><h2>Demonstration starten</h2><p>Wählen Sie unter Data Manager einen privaten Arbeitsordner. Öffnen Sie dann das Import Center und wählen Sie die erste Beispieldatei aus.</p>
+<div class="actions"><a href="#data">Zum Data Manager</a><a href="#import">Zum Import Center</a><a href="Dashboard.html" target="_blank" rel="noopener">Anwenderbereich öffnen</a></div></div>
+</section>
+<section id="import" data-module hidden>
+<h1>Import Center</h1>
+<div class="card"><h2>Testdatei auswählen</h2><p>Verwenden Sie nur CSV-Dateien aus dem Beispielordner. Der Import erwartet die Zuordnung Stichtag, Testauftrag, Gesellschaft und Sparte.</p>
+<div class="actions"><label>CSV-Dateien <input id="csv-input" type="file" accept=".csv,text/csv" multiple></label><button id="source-folder">Ordner mit Beispieldateien auswählen</button></div>
+<div class="actions"><label>Ausgewählte Datei <select id="csv-queue"><option>Keine Datei ausgewählt</option></select></label><button id="import-run" class="primary">Datei prüfen und übernehmen</button><button id="cancel" disabled>Import abbrechen</button></div>
+<label id="progress-label" for="progress">Warten auf Dateiauswahl</label><progress id="progress" max="1" value="0"></progress>
+</div></section>
+<section id="data" data-module hidden>
+<h1>Data Manager</h1>
+<div class="card"><h2>Privater Arbeitsstand</h2><p>Wählen Sie einen leeren privaten Arbeitsordner. Der Ergebnisordner für Anwender muss getrennt sein. Alternativ können Sie eine Arbeitsstand-Sicherung herunterladen und später wieder öffnen.</p>
+<div class="actions"><button id="workspace-folder" class="primary">Privaten Arbeitsordner auswählen</button><button id="backup">Arbeitsstand sichern</button><label>Sicherung wieder öffnen <input id="restore" type="file" accept=".json,application/json"></label></div>
+<p id="store-status"></p></div>
+<div class="card"><h2>Importierte Testbestände</h2><div class="table-scroll" id="data-table"></div></div>
+</section>
+<section id="performance" data-module hidden>
+<h1>Performance Center</h1>
+<div class="card"><h2>Gemessene Vorgänge</h2><p>Vergleichen Sie Laufzeiten bei gleichen Zeilen- und Dateigrößen. Median und p95 erscheinen ab 20 vergleichbaren Messungen.</p><div class="table-scroll" id="performance-table"></div></div>
+<div class="card"><h2>Vergleich nach Phase und Datenmenge</h2><div class="table-scroll" id="comparison-table"></div></div>
+</section>
+<section id="logs" data-module hidden>
+<h1>Log Center</h1>
+<div class="card">
+<div class="filters"><label>Schweregrad <select id="severity"><option value="">Alle</option><option>Info</option><option>Warnung</option><option>Fehler</option></select></label>
+<label>Phase <select id="phase"><option value="">Alle</option></select></label></div>
+<div class="actions"><button id="report">Lesbaren Bericht speichern</button><button id="log-export">Technisches Protokoll speichern</button></div>
+<div class="table-scroll" id="log-table"></div></div>
+</section>
+<section id="release" data-module hidden>
+<h1>Release / Update Center</h1>
+<div class="card"><h2>Entwurf und Veröffentlichung</h2><p>Speichern und prüfen Sie zuerst den Entwurf. Die Veröffentlichung legt eine neue unveränderliche Version mit Testkennzahlen an.</p>
+<div class="actions"><button id="draft">Entwurf speichern</button><button id="validate">Entwurf prüfen</button><button id="results-folder">Ergebnisordner auswählen</button></div>
+<div class="actions"><button id="publish" class="primary">Entwurf veröffentlichen</button><button id="simulate">Veröffentlichung absichtlich unterbrechen</button><button id="manual">Ergebnispaket herunterladen</button></div>
+<p id="release-status"></p></div>
+<div class="card"><h2>Freigegebene Versionen</h2><p>Für den Rückfall wählen Sie einen früheren intakten Datenstand. Die Anwendung legt daraus eine neue Freigabe an und erhält die bisherigen Versionen.</p>
+<div class="actions"><button id="refresh">Versionen prüfen</button><label>Version für Rückfall <select id="rollback-version"></select></label><button id="rollback">Rückfall veröffentlichen</button></div>
+<div class="table-scroll" id="versions"></div></div>
+</section>
+<section id="studio" data-module hidden>
+<h1>Widget Studio</h1>
+<div class="card"><h2>Gemeinsame Bausteine</h2><p>Das Mainboard und das Board Kundenabrechnung verwenden dieselben Bausteindefinitionen. Freies Erstellen und Bearbeiten von Bausteinen ist für eine spätere Ausbaustufe vorgesehen.</p><ul id="widgets"></ul></div>
+</section>
+<section id="designer" data-module hidden>
+<h1>Board Designer</h1>
+<div class="card"><h2>Layout für die aktiven Boards</h2><p>Die Einstellung wird im Arbeitsstand gespeichert. Ein danach gespeicherter Entwurf übernimmt sie in die nächste Veröffentlichung.</p>
+<div class="actions"><label>Darstellung <select id="layout"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="save-layout">Layout speichern</button></div>
+<p>Freies Verschieben und Skalieren folgt in einer späteren Ausbaustufe.</p></div>
+</section>
+</main>
+</div>
+<!-- SCRIPT -->
+</body></html>

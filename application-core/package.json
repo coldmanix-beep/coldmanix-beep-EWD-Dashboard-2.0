@@ -1,0 +1,17 @@
+{
+  "name": "ewd-application-core",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/core.test.cjs",
+    "test:browser": "node --test test/browser.test.cjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "playwright-core": "1.61.1",
+    "typescript": "5.9.3"
+  }
+}

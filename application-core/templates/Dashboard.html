@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>EWD Dashboard · Anwenderbereich</title>
+<!-- STYLE --></head>
+<body>
+<a class="skip" href="#content">Zum Inhalt</a>
+<header><div><strong>EWD Dashboard</strong><p>Anwenderbereich · Version @@VERSION@@ · Synthetische Testdaten</p></div><a href="START_HIER.html">Anleitung</a></header>
+<div class="shell">
+<nav id="boards" aria-label="Fachboards"></nav>
+<main id="content" tabindex="-1">
+<h1 id="board-title">Mainboard</h1>
+<div class="card">
+<h2>Datenstand öffnen</h2>
+<p id="data-state">Es ist noch keine freigegebene Version geöffnet.</p>
+<div class="actions"><button id="open-results" class="primary">Ergebnisordner öffnen</button><button id="refresh-results" disabled>Versionen suchen</button>
+<label>Version <select id="version" disabled></select></label><button id="switch-version" disabled>Gewählte Version anzeigen</button>
+<label>Ergebnispaket öffnen <input id="open-package" type="file" accept=".json,application/json"></label></div>
+</div>
+<p id="status" class="status" role="status">Wählen Sie einen Ergebnisordner oder ein veröffentlichtes Ergebnispaket.</p>
+<div id="filters" class="card" hidden>
+<h2>Ansicht filtern</h2>
+<div class="filters">
+<label>Von Stichtag <select id="from"></select></label><label>Bis Stichtag <select id="to"></select></label>
+<label>Gesellschaft <select id="company"></select></label><label>Sparte <select id="sector"></select></label>
+</div></div>
+<div id="board"></div>
+</main></div>
+<!-- SCRIPT -->
+</body></html>

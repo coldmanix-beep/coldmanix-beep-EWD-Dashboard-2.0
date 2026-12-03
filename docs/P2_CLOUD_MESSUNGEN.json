@@ -1,0 +1,235 @@
+{
+  "version": "0.2.0",
+  "environment": {
+    "date": "2026-12-03",
+    "os": "Linux Debian 13",
+    "chromium": "156.0.8078.79",
+    "origin": "loopback",
+    "networkStorage": false
+  },
+  "small": {
+    "coldTestMs": 1086.0331840000001,
+    "filterTestMs": 40.69912999999997,
+    "note": "Playwright end-to-end wall clock on Cloud loopback",
+    "measurements": [
+      {
+        "operation": "038cfb818f5b4c5bb715407ae687cb4d",
+        "phase": "Lesen",
+        "ms": 56.700000000186265,
+        "bytes": 635,
+        "rows": 0
+      },
+      {
+        "operation": "038cfb818f5b4c5bb715407ae687cb4d",
+        "phase": "Datei prüfen",
+        "ms": 3.7000000001862645,
+        "bytes": 635,
+        "rows": 0
+      },
+      {
+        "operation": "038cfb818f5b4c5bb715407ae687cb4d",
+        "phase": "Ergebnisse berechnen",
+        "ms": 1.8999999994412065,
+        "bytes": 635,
+        "rows": 18
+      },
+      {
+        "operation": "038cfb818f5b4c5bb715407ae687cb4d",
+        "phase": "Import",
+        "ms": 62.299999999813735,
+        "bytes": 635,
+        "rows": 18
+      },
+      {
+        "operation": "038cfb818f5b4c5bb715407ae687cb4d",
+        "phase": "Arbeitsstand speichern",
+        "ms": 21.5,
+        "bytes": 3375,
+        "rows": 0
+      },
+      {
+        "operation": "4464a4eadf8642fb9b6ab9dcd0549f02",
+        "phase": "Lesen",
+        "ms": 18.700000000186265,
+        "bytes": 635,
+        "rows": 0
+      },
+      {
+        "operation": "4464a4eadf8642fb9b6ab9dcd0549f02",
+        "phase": "Arbeitsstand speichern",
+        "ms": 10.200000000186265,
+        "bytes": 4222,
+        "rows": 0
+      },
+      {
+        "operation": "b63180bac0c2495b9b5a996f656da5a7",
+        "phase": "Arbeitsstand speichern",
+        "ms": 27.700000000186265,
+        "bytes": 4609,
+        "rows": 0
+      },
+      {
+        "operation": "7d926a54ff8a41f8b5bf54c8e86b5ab5",
+        "phase": "Ergebnisse berechnen",
+        "ms": 54.90000000037253,
+        "bytes": 0,
+        "rows": 18
+      },
+      {
+        "operation": "7d926a54ff8a41f8b5bf54c8e86b5ab5",
+        "phase": "Arbeitsstand speichern",
+        "ms": 16.899999999441206,
+        "bytes": 6596,
+        "rows": 0
+      },
+      {
+        "operation": "11b7c22e42bc4a17a204488d39376cae",
+        "phase": "Arbeitsstand speichern",
+        "ms": 31.299999999813735,
+        "bytes": 6961,
+        "rows": 0
+      },
+      {
+        "operation": "9a21d6401e6d499891eab1913187992c",
+        "phase": "Arbeitsstand speichern",
+        "ms": 22.90000000037253,
+        "bytes": 7388,
+        "rows": 0
+      },
+      {
+        "operation": "8b5522bf1301428bb28a5b7ebe3f7e5f",
+        "phase": "Arbeitsstand speichern",
+        "ms": 6.2999999998137355,
+        "bytes": 7814,
+        "rows": 0
+      },
+      {
+        "operation": "b6dcc7e296834dcca591c99d4d313939",
+        "phase": "Veröffentlichung",
+        "ms": 45.700000000186265,
+        "bytes": 1120,
+        "rows": 0
+      },
+      {
+        "operation": "b6dcc7e296834dcca591c99d4d313939",
+        "phase": "Arbeitsstand speichern",
+        "ms": 8.399999999441206,
+        "bytes": 8281,
+        "rows": 0
+      },
+      {
+        "operation": "1463d80fd2164acd916847ffeb41f676",
+        "phase": "Lesen",
+        "ms": 17.299999999813735,
+        "bytes": 71,
+        "rows": 0
+      },
+      {
+        "operation": "1463d80fd2164acd916847ffeb41f676",
+        "phase": "Arbeitsstand speichern",
+        "ms": 9.700000000186265,
+        "bytes": 9127,
+        "rows": 0
+      },
+      {
+        "operation": "3bf2ab9c24d34adda24ebb4d0a86d346",
+        "phase": "Lesen",
+        "ms": 56.5,
+        "bytes": 269,
+        "rows": 0
+      },
+      {
+        "operation": "3bf2ab9c24d34adda24ebb4d0a86d346",
+        "phase": "Datei prüfen",
+        "ms": 1,
+        "bytes": 269,
+        "rows": 0
+      },
+      {
+        "operation": "3bf2ab9c24d34adda24ebb4d0a86d346",
+        "phase": "Ergebnisse berechnen",
+        "ms": 1.2999999998137355,
+        "bytes": 269,
+        "rows": 25
+      },
+      {
+        "operation": "3bf2ab9c24d34adda24ebb4d0a86d346",
+        "phase": "Import",
+        "ms": 58.799999999813735,
+        "bytes": 269,
+        "rows": 7
+      },
+      {
+        "operation": "3bf2ab9c24d34adda24ebb4d0a86d346",
+        "phase": "Arbeitsstand speichern",
+        "ms": 8.900000000372529,
+        "bytes": 11342,
+        "rows": 0
+      },
+      {
+        "operation": "b732129d21d74718a664dfa86cc03453",
+        "phase": "Arbeitsstand speichern",
+        "ms": 61.39999999944121,
+        "bytes": 11749,
+        "rows": 0
+      },
+      {
+        "operation": "7d906101a6c548c1a108438047055ef7",
+        "phase": "Ergebnisse berechnen",
+        "ms": 53.60000000055879,
+        "bytes": 0,
+        "rows": 25
+      },
+      {
+        "operation": "7d906101a6c548c1a108438047055ef7",
+        "phase": "Arbeitsstand speichern",
+        "ms": 12.899999999441206,
+        "bytes": 12760,
+        "rows": 0
+      },
+      {
+        "operation": "adf41bd3952d46528663ca75bbf948c2",
+        "phase": "Arbeitsstand speichern",
+        "ms": 7.699999999254942,
+        "bytes": 13424,
+        "rows": 0
+      },
+      {
+        "operation": "0173a24249ac4a95b28e9083a641797b",
+        "phase": "Veröffentlichung",
+        "ms": 63,
+        "bytes": 1488,
+        "rows": 0
+      },
+      {
+        "operation": "0173a24249ac4a95b28e9083a641797b",
+        "phase": "Arbeitsstand speichern",
+        "ms": 6.900000000372529,
+        "bytes": 13875,
+        "rows": 0
+      },
+      {
+        "operation": "ee3d8e3f2f0647c19a85d8a46acff784",
+        "phase": "Veröffentlichung",
+        "ms": 120.5,
+        "bytes": 0,
+        "rows": 0
+      },
+      {
+        "operation": "ee3d8e3f2f0647c19a85d8a46acff784",
+        "phase": "Arbeitsstand speichern",
+        "ms": 11.299999999813735,
+        "bytes": 14597,
+        "rows": 0
+      }
+    ]
+  },
+  "bulk": {
+    "note": "Worker CSV import, no disk persistence, Cloud loopback",
+    "operation": "aafeb1960fee4042b6683c9b0f58f38a",
+    "phase": "Import",
+    "ms": 5798.399999999441,
+    "bytes": 30155037,
+    "rows": 815000
+  }
+}

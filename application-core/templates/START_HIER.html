@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EWD Dashboard · Start hier · @@VERSION@@</title>
+<!-- STYLE --></head>
+<body>
+<header><div><strong>EWD Dashboard</strong><p>Version @@VERSION@@ · Synthetische Testdaten</p></div></header>
+<main id="content">
+<h1>Hier beginnen</h1>
+<div class="card">
+<h2>Anwendung öffnen</h2>
+<p>Öffnen Sie das ZIP im Explorer und wählen Sie „Alle extrahieren“. Öffnen Sie diese Seite aus dem entpackten Ordner in Microsoft Edge oder Google Chrome. Sie benötigen keine Installation.</p>
+<div class="actions"><a href="Admin.html" target="_blank" rel="noopener">Administration öffnen</a><a href="Dashboard.html" target="_blank" rel="noopener">Anwenderbereich öffnen</a></div>
+<p>Legen Sie zwei getrennte leere Testordner an, etwa „Privater Arbeitsordner“ und „Ergebnisse“. Wählen Sie ausschließlich freigegebene Testorte und die Beispiel-Dateien aus dem Paket. Verwenden Sie dieselben Ordner, wenn Sie einen begonnenen Prüflauf fortsetzen.</p>
+</div>
+<div class="card">
+<h2>Neun Schritte zum Ausprobieren</h2>
+<ol>
+<li><strong>Arbeitsordner öffnen.</strong> In der Administration unter Data Manager „Privaten Arbeitsordner auswählen“ anklicken. Den privaten Testordner auswählen. Im Cockpit steht danach, dass er verbunden ist.</li>
+<li><strong>Erste Daten übernehmen.</strong> Im Import Center unter „CSV-Dateien“ die Datei <strong>Beispiele/01-Drei-Stichtage.csv</strong> wählen. „Datei prüfen und übernehmen“ anklicken. Erwartet: 18 Testaufträge an drei Stichtagen. Wiederholen Sie den Import derselben Datei. Der Hinweis auf die Dublette erscheint, der Bestand bleibt gleich.</li>
+<li><strong>Entwurf speichern und veröffentlichen.</strong> Unter Release / Update „Entwurf speichern“ und „Entwurf prüfen“ anklicken. Über „Ergebnisordner auswählen“ den zweiten Testordner wählen. Anschließend „Entwurf veröffentlichen“ anklicken. Erwartet: Version 1.</li>
+<li><strong>Version im zweiten Fenster öffnen.</strong> Im Anwenderbereich „Ergebnisordner öffnen“ wählen und den Ergebnisordner auswählen. Erwartet: Version 1 und am letzten Stichtag sechs Testaufträge. Mit Gesellschaft „TEST-NORD“ und Sparte „STROM“ sehen Sie zwei. Mainboard und Kundenabrechnung zeigen dieselbe Auswahl.</li>
+<li><strong>Fehlerhaften Import prüfen.</strong> In der Administration <strong>Beispiele/03-Fehlerprobe.csv</strong> wählen und „Datei prüfen und übernehmen“ anklicken. Die Datei enthält ein ungültiges Datum und wird abgewiesen. Im Anwenderbereich bleibt Version 1 geöffnet.</li>
+<li><strong>Veröffentlichung unterbrechen.</strong> <strong>Beispiele/02-Neuer-Stichtag.csv</strong> importieren und den Entwurf erneut speichern. Unter Release / Update „Veröffentlichung absichtlich unterbrechen“ anklicken. Im Anwenderbereich „Versionen suchen“ anklicken. Nur Version 1 ist freigegeben.</li>
+<li><strong>Neue Version bewusst öffnen.</strong> Jetzt in der Administration „Entwurf veröffentlichen“ anklicken. Im Anwenderbereich erneut „Versionen suchen“ anklicken. Die Ansicht bleibt auf Version 1. In der Liste „Version“ Version 2 wählen und „Gewählte Version anzeigen“ anklicken. Ohne Filter sehen Sie sieben Testaufträge am letzten Stichtag.</li>
+<li><strong>Auf den früheren Stand zurückgehen.</strong> In der Administration unter „Version für Rückfall“ Version 1 wählen und „Rückfall veröffentlichen“ anklicken. Im Anwenderbereich „Versionen suchen“ wählen und anschließend Version 3 über „Gewählte Version anzeigen“ öffnen. Erwartet: wieder sechs Testaufträge ohne Filter und ein Rückfallhinweis.</li>
+<li><strong>Ergebnisse sichern.</strong> Im Log Center „Lesbaren Bericht speichern“ und „Technisches Protokoll speichern“ wählen. Diese Dateien heißen <strong>EWD-Pruefbericht-0.2.0.txt</strong> und <strong>EWD-Technisches-Protokoll-0.2.0.json</strong>. Prüfen Sie beide Dateien und geben Sie sie über den intern vereinbarten Weg weiter.</li>
+</ol>
+</div>
+<div class="card">
+<h2>Wenn der Ordnerzugriff gesperrt ist</h2>
+<p>Bearbeiten Sie den Import im Fenster und wählen Sie im Data Manager „Arbeitsstand sichern“. Diese private Sicherung können Sie dort unter „Sicherung wieder öffnen“ später laden. Halten Sie sie getrennt von den Ergebnissen für Anwender.</p>
+<p>Speichern und prüfen Sie den Entwurf. Wählen Sie „Ergebnispaket herunterladen“. Im Anwenderbereich wählen Sie unter „Ergebnispaket öffnen“ die heruntergeladene Datei aus. Sie enthält nur freigegebene Ergebnisse. Bewahren Sie das frühere Ergebnispaket auf, um es bei Bedarf erneut zu öffnen. Der Ablauf mit gemeinsamem Ordner und Rückfallversion bleibt dann als offen vermerkt.</p>
+</div>
+<div class="card">
+<h2>Wenn etwas nicht klappt</h2>
+<ul><li>Ordner gesperrt: Freigabe und Pfad prüfen oder den beschriebenen Paketweg verwenden. Browserregeln gelten weiter.</li>
+<li>Eine Version fehlt: Im Anwenderbereich „Versionen suchen“ anklicken. Bei einer Warnung bleibt die geöffnete Version sichtbar. Die Meldung an die Administration weitergeben.</li>
+<li>Arbeitsstand nach Neustart fehlt: Denselben privaten Arbeitsordner erneut auswählen oder die eigene Sicherung öffnen. Das Ergebnis des letzten Tests im lesbaren Bericht festhalten.</li></ul>
+</div>
+</main></body></html>

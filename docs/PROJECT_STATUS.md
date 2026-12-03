@@ -10,3 +10,11 @@ Paket 1.1.0 liefert eine geführte Offline-Prüfung mit neun Schritten, START_HI
 **Anwender-Rückmeldung vom 03.12.2026 zum bisherigen P1-Paket:** Microsoft Edge lokal 9/9 vereinfachte Schritte bestanden. Edge Netzlaufwerk, Chrome lokal und Chrome Netzlaufwerk jeweils 0/9 geprüft. Zusammen 9/36 gemeldet. Die Ergebnisse stammen vom Produktverantwortlichen. Rohprotokolle, konkrete Laufzeiten und eine unabhängige Reproduktion stehen aus. [Rückmeldung in Issue #2](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/issues/2#issuecomment-7377821494)
 
 Als Nächstes Edge mit HTML und Testordner auf dem freigegebenen Netzlaufwerk ausführen. Danach Chrome lokal und auf dem Netzlaufwerk. Das Architektur-Gate und die Speicherwahl bleiben offen. P2 ist ausstehend.
+
+## P2 · Application Core 0.2.0
+
+Die zusammenfassende Anwenderabnahme des Technical Lab 1.1.0 und die begrenzte Entwicklungsfreigabe für P2 wurden nach den oben genannten Einzelmeldungen erteilt. Einzelprotokolle und eine unabhängig reproduzierte Windows-Matrix fehlen. [Freigabe in Issue #2](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/issues/2#issuecomment-7378360396)
+
+P2 basiert auf `92b904ba5f9feb4e606da93d73cd6317883dcf8b` aus PR #8. P0/P1 bleiben gestapelte Entwürfe. Der eigene Branch `p2/application-core` liefert die fünf Arbeitspakete von Issue #3 in einem ausführbaren ZIP. Das Paket deckt ausschließlich den synthetischen Integrationsnachweis ab. P1-Lab und dessen Artefakte wurden übernommen und regressionsgeprüft.
+
+[ADR-001](ADR-001.md) hält den vorläufigen Ordner- und Releasepfad und die offene Admin-Speicherarchitektur fest. [P2-Testbericht](P2_TESTBERICHT.md) trennt Cloud-Nachweise und Firmenabnahme. Auf dem Firmenrechner sind direkter `file://`-Start in Edge und Chrome, nativer Ordnerzugriff, SMB-Unterbrechung und Wiederanlauf, zehn unabhängige Leser und ACLs noch zu bestätigen. Produktivfreigabe, vollständige Adapter und fachliche Kennzahlen bleiben ausstehend.

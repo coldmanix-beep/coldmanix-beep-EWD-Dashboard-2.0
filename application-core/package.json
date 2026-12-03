@@ -10,7 +10,7 @@
     "package": "node scripts/package.mjs",
     "build:ka": "node scripts/build-ka.mjs",
     "test:ka": "node --test test/ka-core.test.cjs",
-    "test:ka:browser": "node --test test/ka-browser.test.cjs",
+    "test:ka:browser": "node scripts/test-ka-baseline.cjs",
     "package:ka": "node scripts/package-ka.mjs",
     "benchmark:ka": "node scripts/benchmark-ka.cjs",
     "test:031": "node --test test/usability-core.test.cjs",

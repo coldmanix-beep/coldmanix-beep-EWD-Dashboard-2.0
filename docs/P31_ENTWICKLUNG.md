@@ -11,7 +11,7 @@ npm run test:031:browser
 npm run package:ka
 ```
 
-Der Browserlauf lädt standardmäßig `file://`. Der Modus `EWD_P31_MODE=loopback` verwendet eine lokale Testadresse und Chromiums OPFS als Testadapter für die Ordnerwahl. `EWD_P31_DIST` zeigt auf einen entpackten Build, `EWD_P30_DIST` auf das vorhandene ZIP 0.3.0 nach dem Entpacken. `EWD_P31_SCREENSHOTS` und `EWD_P31_MEASUREMENTS` sind optionale Pfade für die Browseraufnahmen und Messwerte. Für den Mischordner `node scripts/fixtures-031.cjs` im App-Ordner ausführen. Regressionen der ursprünglichen Pakete verwenden die P1-, P2- und P3-Runner.
+Der Browserlauf lädt standardmäßig `file://`. Der Modus `EWD_P31_MODE=loopback` verwendet eine lokale Testadresse und Chromiums OPFS als Testadapter für die Ordnerwahl. `EWD_P31_DIST` zeigt auf einen entpackten Build, `EWD_P30_DIST` auf das vorhandene ZIP 0.3.0 nach dem Entpacken. `EWD_P31_SCREENSHOTS` und `EWD_P31_MEASUREMENTS` sind optionale Pfade für die Browseraufnahmen und Messwerte. Für den Mischordner `node scripts/fixtures-031.cjs` im App-Ordner ausführen. Regressionen der ursprünglichen Pakete verwenden die P1-, P2- und P3-Runner. `npm run test:ka:browser` entpackt standardmäßig das gespeicherte 0.3.0-ZIP und prüft diesen Stand. Für die Cloud den Modus `EWD_P3_MODE=loopback` wählen. `npm run test:031:browser` prüft die aktuelle Anwendung. `EWD_P3_DIST` kann für den Alt-Runner auf ein anderes bereits entpacktes 0.3.0-Paket zeigen.
 
 ## Sammellauf
 

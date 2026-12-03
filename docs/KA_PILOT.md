@@ -1,0 +1,16 @@
+# KA Foundation Pilot 0.1
+## Rahmenbedingungen
+Windows Edge und Chrome, Start per Doppelklick auf HTML (file://), keine Installation, eigene EXE, Server oder Internet im Produktivbetrieb. Einheitliches Netzlaufwerk (z. B. S:), ein aktiver Admin mit Vertretung, bis zehn lesende Anwender. Windows-ACLs vor Produktivbetrieb beantragen und testen; UI-Rollen sind keine Sicherheitsgrenze. Lokaler Cache nur freigegebene nicht personenbezogene Ergebnisse. Expliziter Ordnerdialog; manueller Paketimport/-export als Rückfalllösung, keine Sicherheitsumgehung.
+## Architektur-Gate
+Zunächst eigenständiges Technical Lab: file://, Lesen/Schreiben/Wiederöffnen/Löschen nur eigener Testdateien, Worker/WASM, Cache/Neustart, unterbrochene Veröffentlichung, Netzlaufwerk und parallele Sitzungen. Vergleich partitionierter Dateien und WASM-Speicher; keine endgültige Speicherwahl vor betrieblichem Test.
+## Pilot
+KA_001 Rechnungsoutput: Rechnungs-ID, Auftrags-ID, Vertrags-ID, Anlage-/Rechnungsdatum, Exportgrund, überlappende Zeitfenster und Änderungen.
+KA_003 überfällige Aufträge: Snapshot, Auftrags-ID, Vertrag, Alter und Fehlergrund, Mengenvergleich.
+KA_006 nicht gebuchte Rechnungen: Snapshot, Rechnungs-/Auftrags-/Vertrags-ID, Status und Fehler.
+KA_005 Forecast: gewichteter Snapshot, sechs beschreibende Dimensionen, ANZAHL_VERTRAEGE; keine individuelle Vertrags-ID und keine Gesellschaftsspalte. Siehe KA_005_RULES.md.
+SQL-Exporte standardmäßig montags für Vorwoche (ISO-KW, Mo 00:00 bis exklusiv Folgemo 00:00), aber je Import tatsächliche Zeitfenster und Datumsrollen prüfen. Ausführung, Import, Stichtag, Ereignis, Berichtszeitraum, Veröffentlichung getrennt. Keine künstlichen Tageswerte bei Wochenständen.
+Verknüpfe KA_003 mit KA_001/006 über Auftrags-ID, prüfe Vertrags-ID, Kardinalität und zeitliche Abdeckung; KA_001/006 über Rechnungs-ID. Kein Erfolg allein aus fehlendem Datensatz ableiten. Unbekannte, widersprüchliche und nicht zugeordnete Fälle sichtbar lassen. Kein Einzelvertragsjoin mit KA_005. Fachliche Details und KPI-Freigaben später durch Analysten.
+## Oberfläche
+Separate Admin- und Viewer-Einstiege; Admin Cockpit, Import, Data Manager, Performance, Logs, Widget Studio, Board Designer, Release/Update Center. Mainboard und KA-Fachboard funktional, sechs übrige Fachboards vorbereitet ohne fiktive Kennzahlen. Einheitliche Zeit-/Gesellschafts-/Sparten-/Versionsfilter je nach Datenabdeckung. KPI-Kacheln, Zeitreihen, gestapelte Balken, Wasserfall, Fehlergründe, Schnittmengen und gewichtete Fristverteilung. Widgets verschiebbar, skalierbar und wiederverwendbar. CI-Tokens laut Manual: #548826, #f0f5df, #99c455, #80756f, #f39325, #ea543c, #4084c5. KPI-Logik nicht in Widgets.
+## Persistenz
+Versionierte Import Registry, gestufte Validierung, Inhaltshash, Typ/Stichtag, explizite Korrektur gleicher Stichtage, verspätete Importe, separate Entwürfe und unveränderliche Releases mit Integritätsmanifest und Rollback. Ausreichende normalisierte Berechnungsgrundlagen und Verdichtungen vor Löschung sichern. Historische Neuberechnung nur mit erhaltenen Feldern. Logs ohne personenbezogene Daten: Phasenlaufzeiten, Bytes/Zeilen/Rate, Version, Warnungen und Fehler; Importfortschritt sichtbar. Code/Konfiguration/Daten getrennt versionieren. Synthetische mehrwöchige Fixtures mit Dubletten, Statuskonflikten, Lücken und Join-Sonderfällen.

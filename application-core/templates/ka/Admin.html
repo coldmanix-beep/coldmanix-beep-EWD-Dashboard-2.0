@@ -136,6 +136,18 @@
 <label>Merkmal <select id="mapping-dimension"></select></label><label>Quellwert <input id="mapping-raw" maxlength="512" autocomplete="off"></label>
 <label>Gruppe <select id="mapping-target"></select></label><label class="inline"><input id="mapping-confirm" type="checkbox"> Intern fachlich zur Anzeige freigegeben</label>
 <button id="mapping-save">Zuordnung speichern</button></div><div class="table-scroll" id="mapping-list"></div></div>
+<div class="card"><h2>Rechnungsbeträge</h2>
+<p id="finance-state"></p>
+<p>Prüfen Sie die Zuordnung mit Ihrer lokalen Abrechnung. Guthaben und Forderungen bleiben getrennt. Abweichende Vorzeichen und unbekannte oder fehlende Werte bleiben außerhalb der veröffentlichten Beträge.</p>
+<div class="filters"><label>Basis in Euro <select id="finance-basis"><option value="GESAMTRECHNUNG">Gesamtrechnung (Brutto-Vorschlag)</option><option value="GESAMTSUMME">Gesamtsumme (Netto-Vorschlag)</option></select></label>
+<label>Originaltext Forderung <input id="finance-receivable" maxlength="128" autocomplete="off"></label>
+<label>Vorzeichen Forderung <select id="finance-receivable-sign"><option value="positive">Positiv</option><option value="negative">Negativ</option></select></label>
+<label>Originaltext Guthaben <input id="finance-credit" maxlength="128" autocomplete="off"></label>
+<label>Vorzeichen Guthaben <select id="finance-credit-sign"><option value="positive">Positiv</option><option value="negative">Negativ</option></select></label>
+<label class="inline"><input id="finance-zero" type="checkbox"> Nullbeträge in den Durchschnitt einbeziehen</label></div>
+<div class="actions"><button id="finance-preview">Originalbeträge lokal prüfen</button><button id="finance-draft">Regelentwurf speichern</button></div><div class="table-scroll" id="finance-preview-table"></div>
+<label class="inline"><input id="finance-confirm" type="checkbox"> Ich bestätige die fachliche Entscheidung für den gespeicherten Stand und die Währung Euro.</label>
+<div class="actions"><button id="finance-approve">Gespeicherten Entwurf freigeben</button><button id="finance-withdraw">Freigabe zurückziehen</button></div></div>
 <div class="card"><h2>Lokaler Referenzabgleich</h2><p>Vergleichen Sie eine Zahl der lokalen Originalauswertung für denselben Quelltag und dieselbe Definition. Das Programm legt die Abweichung im privaten Datenordner ab.</p>
 <div class="filters"><label>Prüfgröße <select id="review-metric"></select></label><label>Exporttyp bei Zeilenprüfung <select id="review-kind"></select></label>
 <label>Kontrollwert <input id="review-expected" type="number" step="1" min="0"></label>

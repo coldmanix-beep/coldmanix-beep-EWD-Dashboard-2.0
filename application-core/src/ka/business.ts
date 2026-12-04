@@ -1,20 +1,21 @@
+import type { Finance } from './finance';
 import type { Mapping } from './mappings';
 import { week } from './analysis';
 import { removedBookings } from './relations';
-import { bookedTransitions, departureEvidence, invoiceRegister, outputByDate } from './output';
+import { bookedTransitions, departureEvidence, invoiceRegister, outputByDate, outputPeriods } from './output';
 import { expectedOutput, monthKey, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff,
   type PlanChoice, type StaffPlan } from './planning';
 import { cell, type Partition } from './schema';
 import type { Point } from './kpi';
 import type { SnapshotPoint } from './snapshots';
 
-export type ModelOptions = { planChoice?: PlanChoice; planDate?: string; asOf?: string; mappings?: Mapping[]; staffPlans?: StaffPlan[] };
+export type ModelOptions = { planChoice?: PlanChoice; planDate?: string; asOf?: string; mappings?: Mapping[]; staffPlans?: StaffPlan[]; finance?: Finance; financeRevision?: number };
 type Plan = { date: string; part: Partition };
 const oneMonth = (period: string) => [period + '-01', plusDays(shiftMonth(period, 1) + '-01', -1)] as const;
 const finite = (n: number) => Number.isSafeInteger(n) ? n : null;
 
 export function businessSession(options: ModelOptions = {}) {
-  const invoices = invoiceRegister(options.mappings);
+  const invoices = invoiceRegister(options.mappings, options.finance);
   const plans: Plan[] = [];
   const originalPlans = new Map<string, Partition>();
   let previousOrders: Partition | undefined;
@@ -73,7 +74,7 @@ export function businessSession(options: ModelOptions = {}) {
       }
     },
     finish(backlog: SnapshotPoint[]) {
-      if (!asOf) return { output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], transitions: [] };
+      if (!asOf) return { outputWeek: [], outputMonth: [], outputYear: [], output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], transitions: [] };
       const hasInvoices = Boolean(invoices.observed());
       const invoice = outputByDate(invoices.rows(), asOf);
       const output: Point[] = [...invoice.dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, values]) => ({
@@ -89,6 +90,7 @@ export function businessSession(options: ModelOptions = {}) {
         return sum + Math.abs(actual - origin.forecast);
       }, 0) / evaluated.length : null;
       const stats = hasInvoices ? [{ date: asOf, values: {
+        ...invoices.coverage(), financeRevision: options.finance?.status === 'approved' ? options.financeRevision ?? null : null,
         future: invoice.future, invoiceStock: invoice.stock, confirmedOutput, missingDate: invoice.missingDate, missingBis: invoice.missingBis,
         negativeLag: invoice.negativeLag, lagMismatch: invoice.lagMismatch, p50: invoice.latency.p50, p75: invoice.latency.p75,
         p90: invoice.latency.p90, mean: invoice.latency.mean, samples: invoice.latency.count, backtests: evaluated.length, mae,
@@ -151,7 +153,7 @@ export function businessSession(options: ModelOptions = {}) {
         }
       }
       const quality = [...evidence].map(([date, values]) => ({ date, values }));
-      return { output, created, invoiceStats: stats, forecast, scenario, quality, transitions };
+      return { ...outputPeriods(invoices.rows(), asOf, options.finance?.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, transitions };
     },
   };
 }

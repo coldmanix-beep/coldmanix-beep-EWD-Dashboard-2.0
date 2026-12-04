@@ -3,13 +3,14 @@ import type { Facet } from './kpi';
 import { profileLabel, readScope } from './profiles';
 import { permittedFolders, rememberFolders } from './handle-store';
 import { renderGrid, renderWidget, type Granularity } from './kpi-view';
-import { defaultWidgets, primarySource, sections, standardLayouts, type Section } from './widget-config';
+import { defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releases, type Release } from './publication';
-import { date, time } from '../locale';
+import { date, isoWeek, month, time } from '../locale';
+import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
 import { overview, preview, quality, tiles } from './visuals';
 
@@ -21,6 +22,25 @@ let current: Release | undefined;
 let busy = false;
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
+const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
+
+function calendarChoices(release: Release) {
+  const points = Object.values(release.kpi?.series ?? {}).flat();
+  const keys = new Set(points.map(point => point.date));
+  const distinct = (items: string[]) => [...new Set(items)].sort().reverse();
+  const dates = [...keys];
+  const years = distinct(dates.map(day => day.slice(0, 4)));
+  const months = distinct(dates.map(day => day.slice(0, 7)));
+  const weeks = distinct(dates.map(day => {
+    const match = /^KW (\d{2}) \/ (\d{4})$/.exec(isoWeek(day))!;
+    return match[2] + '-W' + match[1];
+  }));
+  options(calendar[0], [['', 'Alle Jahre'], ...years.map(value => [value, value] as [string, string])], calendar[0].value);
+  options(calendar[1], [['', 'Alle Monate'], ...months.map(value => [value, month(value, true)] as [string, string])], calendar[1].value);
+  options(calendar[2], [['', 'Alle Wochen'], ...weeks.map(value => [value, 'KW ' + value.slice(6) + ' / ' + value.slice(0, 4)] as [string, string])],
+    calendar[2].value);
+}
+
 
 for (const item of boards) {
   const link = element('a', item.label);
@@ -47,40 +67,71 @@ function render() {
   byId('filters').hidden = !current || !board.widgets.length;
   byId('output-granularity').hidden = section !== 'output';
   byId('category-filter').hidden = !section || !current?.kpi;
+  byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
-  const start = from.value(), end = to.value();
-  if (start === null || end === null || start && end && start > end) {
+  const manualStart = from.value(), manualEnd = to.value();
+  if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
     byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
     container.replaceChildren(element('p', 'Die Ansicht wartet auf einen gültigen Zeitraum.', 'card'));
     return;
   }
+  const [year, selectedMonth, selectedWeek] = section ? calendar.map(control => control.value) : ['', '', ''];
+  const range = calendarRange(manualStart, manualEnd, year, selectedMonth, selectedWeek);
+  if (!range || range.start && range.end && range.start > range.end) {
+    byId('filter-note').textContent = 'Die gewählten Zeitfilter haben keinen gemeinsamen Zeitraum.';
+    container.replaceChildren();
+    return;
+  }
+  const reportCutoff = section === 'output' ? current.kpi?.series.invoiceStats?.at(-1)?.date : undefined;
+  const outputYear = reportCutoff && !range.start && !range.end && current.kpi?.series.outputYear?.length ?
+    current.kpi.series.outputYear.at(-1)?.date : undefined;
+  const start = outputYear ?? range.start;
+  const end = reportCutoff && (!range.end || range.end > reportCutoff) ? reportCutoff : range.end;
+  const strictStart = Boolean(year || selectedMonth || selectedWeek);
   if (current.kpi && section) {
-    byId('filter-note').textContent = 'Zeitrollen je Kennzahl stehen unter „Werte und Berechnung“. Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ' +
+    byId('filter-note').textContent = (reportCutoff ? 'Rechnungsdatum bis ' + date(reportCutoff) + '. ' +
+      (outputYear ? 'Standardansicht für ' + outputYear.slice(0, 4) + '. ' : '') +
+      (reportCutoff.slice(5) === '12-31' ? 'Die Jahressummen zeigen den beobachteten Umfang. ' :
+        'Das jüngste Berichtsjahr ist nur bis zum Stichtag berücksichtigt. ') : '') + 'Zeitrollen je Kennzahl stehen unter „Werte und Berechnung“. ' + (strictStart ?
+      'Bestandskacheln zeigen den letzten Stand im gewählten Zeitraum. ' : 'Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ') +
       'Der Gruppenfilter verwendet freigegebene Einzelaggregate. Fehlende Unterstützung steht an der jeweiligen Kennzahl.';
     const report = current.kpi;
     const custom = current.design?.boards[section];
-    const items = custom ?? defaultWidgets(section);
-    const bucket = byId<HTMLSelectElement>('output-cadence').value as Granularity;
+    const advancedOutput = section === 'output' && Boolean(report.series.outputYear?.length);
+    const items = custom ?? (advancedOutput ? outputLayout : defaultWidgets(section));
+    const bucket = (byId<HTMLSelectElement>('output-cadence').value || (advancedOutput ? 'week' : '')) as Granularity;
     const chosen = byId<HTMLSelectElement>('category-choice').value;
     const [dimension, key] = chosen.split('/');
     const facet: Facet | undefined = chosen ? { dimension: dimension as Dimension, code: key } : undefined;
     const exportAllowed = !current.pilot;
-    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed);
+    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed, strictStart);
     const supplement = {
-      overview: ['KA-Q-JOIN'], output: ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
+      overview: ['KA-Q-JOIN'], output: advancedOutput ? [] : ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
       forecast: ['KA-Q-LAG'], booking: ['KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
     };
     const relationships = element('div', '', 'bi-context');
-    relationships.append(...supplement[section].map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed)));
+    relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart)));
+    const secondary = advancedOutput ? outputDetails.map(section => {
+      const detail = element('details', '', 'card bi-more output-detail');
+      detail.append(element('summary', section.title));
+      detail.addEventListener('toggle', () => {
+        if (!detail.open || detail.querySelector('.kpi-card')) return;
+        const stack = element('div', '', 'output-detail-stack');
+        stack.append(...section.ids.filter(id => !items.some(item => item.widgetId === id))
+          .map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart)));
+        detail.append(stack);
+      });
+      return detail;
+    }) : [];
     const extras = standardLayouts[section].filter(item => !items.some(existing => existing.widgetId === item.widgetId))
       .map((item, index) => ({ ...item, x: (index % 2) * 6, y: Math.floor(index / 2) * 4, w: 6, h: 4 }));
     const more = element('details', '', 'card bi-more');
     more.append(element('summary', 'Weitere Kennzahlen (' + extras.length + ')'));
     more.addEventListener('toggle', () => {
-      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed));
+      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed, strictStart));
     });
-    container.replaceChildren(grid, relationships, ...(extras.length ? [more] : []));
+    container.replaceChildren(grid, ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     return;
   }
   if (board.id === 'main' && current.weekly) {
@@ -114,6 +165,7 @@ function render() {
 
 function show(release: Release) {
   current = release;
+  calendarChoices(release);
   const releases = new Set(Object.values(release.kpi?.series ?? {}).flatMap(points => points.flatMap(point =>
     Object.keys(point.values).filter(field => field.startsWith('m_')).map(field => field.split('_').slice(1, 3).join('/')))));
   options(byId<HTMLSelectElement>('category-choice'), [['', 'Alle freigegebenen Ergebnisse'],
@@ -237,6 +289,7 @@ window.addEventListener('focus', async () => {
     }
   } catch { /* Keep the opened version. The refresh button offers a deliberate retry. */ }
 });
+calendar.forEach(control => control.addEventListener('change', render));
 byId('category-choice').addEventListener('change', render);
 byId('output-cadence').addEventListener('change', render);
 void restoreViewer();
@@ -252,5 +305,5 @@ for (const id of ['from', 'to']) {
   byId(id).addEventListener('input', renderDates);
   byId(id).addEventListener('change', renderDates);
 }
-byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
+byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); calendar.forEach(control => { control.value = ''; }); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
 render();

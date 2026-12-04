@@ -124,6 +124,15 @@ for (const name of (await readdir(intakeDocs)).filter(name => name.endsWith('.pn
 inputs['08_DOKUMENTATION/P42_PRUEFBERICHT.md'] = join(root, '../docs/P42_PRUEFBERICHT.md');
 inputs['08_DOKUMENTATION/P42_TESTPROTOKOLL.txt'] = join(root, '../docs/P42_TESTPROTOKOLL.txt');
 inputs['08_DOKUMENTATION/P41_WIDGET_ABDECKUNG.md'] = join(root, '../docs/P41_WIDGET_ABDECKUNG.md');
+if (version !== '0.4.2') {
+  for (const name of ['P43_PRUEFBERICHT.md', 'P43_WIDGET_ABDECKUNG.md', 'P43_TESTPROTOKOLL.txt']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const outputCaptures = join(root, '../docs/P43_SCREENSHOTS');
+  for (const name of (await readdir(outputCaptures)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P43_SCREENSHOTS/' + name] = join(outputCaptures, name);
+  }
+}
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
   inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);
 }

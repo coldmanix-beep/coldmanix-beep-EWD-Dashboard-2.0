@@ -1,13 +1,15 @@
 import { facetField, targets, type Dimension } from './mappings';
+import type { OutputPeriod } from './output';
 import { ageLabels, safeStatus } from './snapshots';
 
-export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks';
+export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | OutputPeriod;
 export type Kpi = {
   source: Dataset; version: number; unit: string; period: 'stock' | 'flow'; measure: string;
   reducer: 'latest' | 'sum' | 'series'; fields: readonly (readonly [string, string])[];
   note: string;
   bucket?: 'week' | 'month' | 'quarter' | 'year';
   window?: 'week' | 'month';
+  group?: { dimension: 'company' | 'version'; metrics: Kpi['fields'] };
 };
 const dimensions = (prefix: string, labels: readonly string[]) => labels.map((label, index) => [prefix + index, label] as const);
 const groupLabels = ['Ohne Fehlergrund', 'Fehlergrund ohne freigegebene Klasse'] as const;
@@ -74,6 +76,13 @@ const issueCount = [['issued', 'Gebuchte Rechnungen']] as const;
 
 const mapped = (dimension: Dimension, metric: string): Kpi['fields'] =>
   Object.entries(targets[dimension]).map(([code, label]) => [facetField(dimension, code, metric), label]);
+const groupOutput = (dimension: 'company' | 'version', metrics: Kpi['fields'], unit: string, note: string): Kpi => ({
+  ...measure('outputYear', metrics.flatMap(([field]) => mapped(dimension, field)), 'latest', unit,
+    note + ' Angezeigt werden ausschließlich lokal zugeordnete Gruppen. Gruppen-Vertragszahlen können sich überschneiden.', { period: 'flow' }),
+  group: { dimension, metrics },
+});
+const amountFields = [['receivableCents', 'Forderungen'], ['creditCents', 'Guthaben'], ['volumeCents', 'Rechnungsvolumen']] as const;
+const populationFields = [['issued', 'Rechnungen'], ['contracts', 'Verträge']] as const;
 export const businessKpis: Record<string, Kpi> = {
   'KA-W001': output(issueCount, 'sum'),
   'KA-W002': output(issueCount, 'sum', undefined, 'week'),
@@ -150,6 +159,44 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-Q-CREATED': measure('created', [['created', 'Rechnungen nach Anlagezeitpunkt']], 'series', 'Rechnungen',
     'Anlagezeitpunkt von Rechnungen aus dem am Stichtag bekannten KA_001-Bestand. Getrennt von gebuchtem Output nach Rechnungsdatum.',
     { period: 'flow', bucket: 'month' }),
+  'KA-Q-OUTPUT-INPUTS': invoiceStats([['baseFiles', 'BASE'], ['deltaFiles', 'DELTA'], ['unknownDelivery', 'Abweichender Exporttyp'],
+    ['financeRevision', 'Freigegebener Regelstand']],
+    'Exporte / Regelstand', 'Gezählt werden gespeicherte aktive KA_001-Exporte pro Ausführungstag. Der Regelstand gibt die lokal verwendete Betragsrevision an. Die Exportart allein bestätigt keine vollständige Jahresabdeckung.'),
+  'KA-Q-OUTPUT-RECEIVABLE': measure('outputYear', [['receivableCents', 'Forderungsvolumen']], 'latest', 'EUR',
+    'Summe gültiger Forderungsbeträge nach der lokal freigegebenen Definition.', { period: 'flow' }),
+  'KA-Q-OUTPUT-CREDIT': measure('outputYear', [['creditCents', 'Guthabenvolumen']], 'latest', 'EUR',
+    'Summe gültiger Gutschriftbeträge als positive Betragsgröße nach der lokal freigegebenen Definition.', { period: 'flow' }),
+  'KA-Q-OUTPUT-VOLUME': measure('outputYear', [['volumeCents', 'Rechnungsvolumen']], 'latest', 'EUR',
+    'Summe der eingeschlossenen Forderungs- und Guthabenbeträge vor Saldierung. Die Summe misst keinen Umsatz.', { period: 'flow' }),
+  'KA-Q-OUTPUT-AVERAGE': measure('outputYear', [['averageCents', 'Durchschnittlicher Betrag']], 'latest', 'EUR',
+    'Rechnungsvolumen je Rechnung mit gültigem eingeschlossenem Betrag. Das Ergebnis wird auf Cent angezeigt.', { period: 'flow' }),
+  'KA-Q-OUTPUT-COVERAGE': measure('outputYear', [['financeCount', 'Mit eingeschlossenem Betrag'], ['excluded', 'Ausgeschlossen'],
+    ['unclassified', 'Ohne bestätigte Zuordnung']], 'latest', 'Rechnungen',
+    'Abdeckung der lokal freigegebenen Betragsregel. Fehlende, ungenaue und nicht zur Vorzeichenregel passende Werte sind ausgeschlossen.', { period: 'flow' }),
+  'KA-Q-OUTPUT-COMPANY-AMOUNTS': groupOutput('company', amountFields.slice(0, 2), 'EUR',
+    'Vergleicht Forderungen und Guthaben pro Gesellschaft.'),
+  'KA-Q-OUTPUT-COMPANY-COUNTS': groupOutput('company', [['receivableCount', 'Forderungsrechnungen'],
+    ['creditCount', 'Guthabenrechnungen']], 'Rechnungen', 'Zeigt die Anzahl der gültigen Rechnungen mit bestätigter Betragsklassifikation.'),
+  'KA-Q-OUTPUT-COMPANY-TABLE': groupOutput('company', [...populationFields, ...amountFields, ['averageCents', 'Ø Betrag']],
+    'Rechnungen / EUR', 'Zeigt die je Gesellschaft beobachteten Rechnungen und Vertrags-IDs.'),
+  'KA-Q-OUTPUT-VERSION-TABLE': groupOutput('version', [...populationFields, ...amountFields, ['mean', 'Ø Latenz in Tagen']],
+    'Rechnungen / EUR / Tage', 'Zeigt die je Vertragsversion beobachteten Rechnungen und Vertrags-IDs.'),
+  'KA-Q-OUTPUT-CONTRACTS': measure('outputYear', [['contracts', 'Verträge mit gebuchter Rechnung']], 'latest', 'Verträge',
+    'Vertrags-IDs werden je vollständig ausgewähltem Kalenderjahr bis zum Berichtsstichtag genau einmal gezählt. Leere IDs fehlen in der Zahl.', { period: 'flow' }),
+  'KA-Q-OUTPUT-LAG-MEDIAN': measure('outputYear', [['median', 'Median der Abrechnungslatenz']], 'latest', 'Tage',
+    'Median der nicht negativen Abrechnungslatenzen. Bei gerader Anzahl Mittel der beiden mittleren Werte. Basis ist ein Kalenderjahr bis zum Berichtsstichtag.', { period: 'flow' }),
+  'KA-Q-OUTPUT-LAG-MEAN': measure('outputYear', [['mean', 'Durchschnitt der Abrechnungslatenz']], 'latest', 'Tage',
+    'Nicht negative Tage zwischen BIS und Rechnungsdatum, dividiert durch die Zahl gültiger Latenzen. Basis ist ein Kalenderjahr bis zum Berichtsstichtag.', { period: 'flow' }),
+  'KA-Q-OUTPUT-HISTOGRAM': measure('outputYear', dimensions('lag', ['0–7 Tage', '8–28 Tage', '29–60 Tage', '61–90 Tage',
+    'Über 90 Tage']), 'latest', 'Rechnungen', 'Jede gültige Latenz zählt in genau einer Klasse. Negative und unbekannte Werte stehen in der Wochentabelle.',
+  { period: 'flow' }),
+  'KA-Q-OUTPUT-LAG-TREND': measure('outputWeek', [['median', 'Median'], ['mean', 'Durchschnitt']], 'series', 'Tage',
+    'Bezugsdatum ist das Rechnungsdatum. Auf Wochenränder zugeschnittene Wochen bleiben für diese Kennzahl offen.', { period: 'flow' }),
+  'KA-Q-OUTPUT-LAG-WEEKS': measure('outputWeek', [['issued', 'Gebuchte Rechnungen'], ['contracts', 'Verträge'],
+    ['withoutContract', 'Ohne Vertrags-ID'], ['validLag', 'Gültige Latenzen'], ['median', 'Median in Tagen'],
+    ['mean', 'Durchschnitt in Tagen'], ['over30', 'Über 30 Tage'], ['over60', 'Über 60 Tage'], ['over90', 'Über 90 Tage'],
+    ['invalidLag', 'Ungültige Latenzen'], ['negativeLag', 'Davon negativ'], ['lagMismatch', 'Abweichung vom Export']],
+  'series', 'Rechnungen / Tage', 'Ausreißergrenzen überlappen. Wochenränder müssen vollständig ausgewählt sein.', { period: 'flow' }),
   'KA-Q-LAG': invoiceStats([['samples', 'Trainingsfälle'], ['p50', 'P50'], ['p75', 'P75'], ['p90', 'P90'], ['mean', 'Mittelwert'],
     ['negativeLag', 'Negativer Abstand'], ['lagMismatch', 'Abweichung vom Export'], ['missingBis', 'Ohne BIS'],
     ['missingDate', 'Ohne Rechnungsdatum'], ['backtests', 'Ausgewertete Modellläufe'], ['mae', 'Mittlerer absoluter Fehler']],

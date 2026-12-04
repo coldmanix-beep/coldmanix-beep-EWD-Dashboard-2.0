@@ -63,3 +63,7 @@ Betriebliche und fachliche Abnahmen bleiben offen. P5 bleibt gesperrt.
 ## P3.3 · Ein-Ordner-Import 0.4.2
 
 Issue #19 startet auf dem Stand von PR #18. Der Entwicklungsbranch `p4/ka-refinement` ergänzt den Stammordnerzugriff, verifizierte Rohdateiarchivierung und einen Lauf ohne ursprüngliche CSVs zur Überprüfung der Quellenunabhängigkeit. Automatisierte Nachweise und offene betriebliche Prüfungen stehen im [Prüfbericht](P42_PRUEFBERICHT.md). Weitere Lieferstufen von Issue #19 werden separat geprüft. P5 bleibt gesperrt.
+
+## P4.2 · Rechnungsoutput 0.4.3
+
+Der Entwicklungsstand zeigt Vertrags-Distinct-Zahlen, Latenzen, die wöchentliche Auswertung und lokal bestätigte Betragskennzahlen. Die ursprünglichen 65 Widget-IDs bleiben registriert. Die Betragsfreigabe wird aus der privaten, versionierten Konfiguration gelesen. Offene Kreuz- und Zeitvergleiche sowie betriebliche Prüfungen stehen im [Prüfbericht](P43_PRUEFBERICHT.md). [Widget-Abdeckung](P43_WIDGET_ABDECKUNG.md)

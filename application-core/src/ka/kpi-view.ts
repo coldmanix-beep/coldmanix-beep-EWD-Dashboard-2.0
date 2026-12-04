@@ -1,5 +1,6 @@
-import { categoricalChart, trendChart, waterfallChart } from './charts';
-import { date, isoWeek, number } from '../locale';
+import { facetField, targets } from './mappings';
+import { groupChart, categoricalChart, trendChart, waterfallChart } from './charts';
+import { date, euroCents, isoWeek, number } from '../locale';
 import { download, element, table } from '../ui';
 import { week, weekGaps } from './analysis';
 import { facetAvailable, kpis, pointsFor, type Point, type Report, type Facet } from './kpi';
@@ -7,6 +8,7 @@ import type { Kpi } from './kpi-catalog';
 import { availability, registry, title, type Placement } from './widget-config';
 
 function displayValue(field: string, value: number | null | undefined) {
+  if (field.endsWith('Cents')) return euroCents(value);
   if (field === 'retrospective' && value != null) return value ? 'Ja' : 'Nein';
   if (field === 'planVersion' && value != null) {
     const s = String(value).padStart(8, '0');
@@ -15,11 +17,24 @@ function displayValue(field: string, value: number | null | undefined) {
   return number(value);
 }
 function displayDate(point: Point, definition: Kpi) {
-  if (definition.bucket === 'week') return isoWeek(point.date) + ' · ' + date(point.date);
+  if (definition.bucket === 'week' || definition.source === 'outputWeek') return isoWeek(point.date) + ' · ' + date(point.date);
   if (definition.bucket === 'year') return point.date.slice(0, 4);
   return date(point.date);
 }
+function groupRows(point: Point, group: NonNullable<Kpi['group']>) {
+  return Object.entries(targets[group.dimension]).map(([code, label]) => ({
+    label, values: group.metrics.map(([field]) => point.values[facetField(group.dimension, code, field)] ?? null),
+  })).filter(group => group.values.some(value => value !== null));
+}
 function tabular(points: Point[], definition: Kpi) {
+  if (definition.group) {
+    const { metrics } = definition.group;
+    return {
+      headers: [definition.group.dimension === 'company' ? 'Gesellschaft' : 'Vertragsversion', ...metrics.map(([, label]) => label)],
+      rows: points.length ? groupRows(points.at(-1)!, definition.group).map(row => [row.label,
+        ...row.values.map((value, i) => displayValue(metrics[i][0], value))]) : [],
+    };
+  }
   const weekly = definition.source === 'backlog' || definition.source === 'booking';
   return {
     headers: ['Datum', ...(weekly ? ['Abstand in Tagen'] : []), ...definition.fields.map(([, label]) => label)],
@@ -34,6 +49,33 @@ function valueTable(points: Point[], definition: Kpi) {
   section.setAttribute('aria-label', 'Tabellenwerte');
   const { headers, rows } = tabular(points, definition);
   table(section, headers, rows, 'Für diese Auswahl fehlen Daten.');
+  if (definition.source === 'outputWeek' && points.length > 1) {
+    const body = section.querySelector('tbody')!;
+    const original = [...body.rows];
+    const raw = [...points].reverse();
+    let chosen = 0, ascending = false;
+    const columns = [...section.querySelectorAll('th')];
+    columns.forEach((column, index) => {
+      const button = element('button', headers[index], 'table-sort');
+      button.type = 'button';
+      column.replaceChildren(button);
+      button.addEventListener('click', () => {
+        ascending = chosen === index ? !ascending : true;
+        chosen = index;
+        const field = index > 0 ? definition.fields[index - 1][0] : null;
+        const sorted = original.map((row, i) => ({ row, point: raw[i] })).sort((a, b) => {
+          if (!field) return (ascending ? 1 : -1) * a.point.date.localeCompare(b.point.date);
+          const x = a.point.values[field], y = b.point.values[field];
+          if (x == null || y == null) return Number(x == null) - Number(y == null);
+          return (ascending ? 1 : -1) * (x - y);
+        });
+        body.append(...sorted.map(item => item.row));
+        columns.forEach(heading => heading.removeAttribute('aria-sort'));
+        column.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+      });
+    });
+    columns[0].setAttribute('aria-sort', 'descending');
+  }
   return section;
 }
 
@@ -84,7 +126,7 @@ const barsModes = new Set(['bar', 'groupedBar', 'stackedBar', 'divergingBar', 'd
 export type Granularity = Kpi['bucket'];
 const bucketLabel: Record<NonNullable<Granularity>, string> = { week: 'Kalenderwoche', month: 'Monat', quarter: 'Quartal', year: 'Jahr' };
 
-export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true) {
+export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false) {
   const card = element('section', '', 'card kpi-card');
   card.dataset.kpi = id;
   const heading = element('h2', title(id));
@@ -105,28 +147,31 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     card.append(element('p', 'Diese Kennzahl hat für die gewählte Gruppe keine freigegebene Filtergrundlage.', 'small'));
     return card;
   }
-  const points = pointsFor(report, definition, start, end, undefined, facet);
+  const points = pointsFor(report, definition, start, end, undefined, facet, strictStart);
   const latest = points.findLast(point => definition.fields.some(([field]) => point.values[field] != null));
   if (!latest) {
-    card.append(element('p', 'Keine Daten für die gewählte Auswahl.', 'small'), element('p', definition.note, 'small'));
+    const missingFinance = definition.fields.some(([field]) => field.endsWith('Cents') || field === 'financeCount') &&
+      !report.series[definition.source]?.some(point => Object.hasOwn(point.values, 'financeCount'));
+    card.append(element('p', missingFinance ? 'Die veröffentlichte Betragsdefinition fehlt.' :
+      'Keine Daten für die gewählte Auswahl.', 'small'), element('p', definition.note, 'small'));
     return card;
   }
   const source = registry[id]?.sources.join(' · ') ?? ({
-    created: 'KA_001', joins: 'KA_003 · KA_006', orderLinks: 'KA_003 · KA_006', bookingLinks: 'KA_006 · KA_001',
+    outputWeek: 'KA_001', outputMonth: 'KA_001', outputYear: 'KA_001', created: 'KA_001', joins: 'KA_003 · KA_006', orderLinks: 'KA_003 · KA_006', bookingLinks: 'KA_006 · KA_001',
     invoiceStats: 'KA_001', backlog: 'KA_003',
   } as Partial<Record<Kpi['source'], string>>)[definition.source] ?? '';
   card.append(element('p', source + ' · ' + definition.unit + ' · ' + date(latest.date), 'small bi-source'));
   if (definition.reducer !== 'series' && definition.fields.length === 1) {
     card.classList.add('bi-tile');
-    card.append(element('strong', number(latest.values[definition.measure]), 'kpi-value'));
+    card.append(element('strong', displayValue(definition.measure, latest.values[definition.measure]), 'kpi-value'));
     const aggregateTrend = definition.reducer === 'sum'
       ? { ...definition, reducer: 'series' as const, window: undefined, bucket: definition.window ?? 'week' as const }
       : { ...definition, reducer: 'series' as const };
-    const trend = pointsFor(report, aggregateTrend, start, end, undefined, facet);
+    const trend = pointsFor(report, aggregateTrend, start, end, undefined, facet, strictStart);
     const prior = definition.reducer === 'latest' && trend.filter(point => point.values[definition.measure] != null).at(-2);
     if (prior) {
       const difference = latest.values[definition.measure]! - prior.values[definition.measure]!;
-      card.append(element('p', (difference > 0 ? '+' : '') + number(difference) + ' zum Stand ' + date(prior.date), 'bi-delta'));
+      card.append(element('p', (difference > 0 ? '+' : '') + displayValue(definition.measure, difference) + ' zum Stand ' + date(prior.date), 'bi-delta'));
     }
     const weekly = aggregateTrend.bucket === 'week' || ['backlog', 'booking'].includes(definition.source);
     const spark = tileTrend(trend, definition.measure, weekly);
@@ -134,6 +179,10 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
       const caption = aggregateTrend.bucket ? 'Verlauf je ' + bucketLabel[aggregateTrend.bucket] : 'Verlauf je Beobachtung';
       card.append(element('span', caption, 'small'), spark);
     }
+  } else if (definition.group && renderer === 'groupedBar') {
+    card.append(groupChart(groupRows(latest, definition.group), definition.group.metrics, definition.unit));
+  } else if (definition.group) {
+    // The grouped values are shown in the table below.
   } else if (renderer === 'transitionMatrix') {
     card.append(matrix(points, definition));
   } else if (renderer === 'waterfall' && (definition.source === 'backlog' || definition.source === 'booking')) {
@@ -152,6 +201,8 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     }
     card.append(breakdown);
   }
+  const hasTable = renderer === 'table';
+  if (hasTable) card.append(valueTable(points, definition));
   const detail = element('details', '', 'data-disclosure');
   detail.append(element('summary', 'Werte und Berechnung'), element('p', definition.note, 'small'));
   if (missing) detail.append(element('p', missing.reason, 'small'));
@@ -169,7 +220,7 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     download(id + '.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   });
   detail.addEventListener('toggle', () => {
-    if (detail.open && !detail.querySelector('table')) detail.insertBefore(valueTable(points, definition),
+    if (!hasTable && detail.open && !detail.querySelector('table')) detail.insertBefore(valueTable(points, definition),
       exportAllowed ? exportButton : null);
   });
   if (exportAllowed) detail.append(exportButton);
@@ -177,10 +228,10 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   return card;
 }
 
-export function renderGrid(layout: Placement[], report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true) {
+export function renderGrid(layout: Placement[], report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false) {
   const grid = element('div', '', 'kpi-grid');
   for (const item of [...layout].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const card = renderWidget(item.widgetId, report, start, end, bucket, facet, exportAllowed);
+    const card = renderWidget(item.widgetId, report, start, end, bucket, facet, exportAllowed, strictStart);
     card.style.gridColumn = (item.x + 1) + ' / span ' + item.w;
     card.style.gridRow = (item.y + 1) + ' / span ' + item.h;
     grid.append(card);
@@ -189,9 +240,10 @@ export function renderGrid(layout: Placement[], report: Report, start = '', end 
 }
 
 export function renderCatalog(target: HTMLElement) {
-  const rows = Object.entries(registry).map(([id, widget]) => {
+  const items = Object.entries(registry).map(([id, widget]) => [id, widget.sources] as const);
+  const rows = items.map(([id, sources]) => {
     const definition = kpis[id], missing = availability(id);
-    return [id, title(id), widget.sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
+    return [id, title(id), sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
       missing?.type ?? 'Berechnet', [definition?.note, missing?.reason].filter(Boolean).join(' ')];
   });
   table(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');

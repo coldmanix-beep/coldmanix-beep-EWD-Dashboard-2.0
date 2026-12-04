@@ -100,7 +100,7 @@ test('Gewichtete Latenz, getrennte Modellhorizonte und null Kapazität', () => {
 });
 
 test('65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich Rückfall', async () => {
-  assert.equal(Object.keys(registry).length, 65);
+  assert.equal(Object.keys(registry).filter(id => id.startsWith('KA-W')).length, 65);
   for (const [id, widget] of Object.entries(registry)) {
     assert.equal(widget.metricRef, id);
     assert.ok(kpis[id] || availability(id), id);
@@ -124,4 +124,76 @@ test('65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich R
   assert.equal(rollback.generation, 3);
   assert.deepEqual(rollback.design, layout);
   assert.throws(() => checkedDraft({ ...makeDraft(audit, 'wide', report, layout), privateData: 'SYN' }), /keinen gültigen/);
+});
+
+test('Kalenderfilter schneiden Datumsgrenzen inklusive ISO-Woche 53 und Schaltjahr', () => {
+  const { calendarRange } = core('calendar-filter');
+  assert.deepEqual(calendarRange('', '', '2021', '', '2020-W53'), { start: '2021-01-01', end: '2021-01-03' });
+  assert.equal(calendarRange('', '', '', '', '2021-W53'), null);
+  assert.deepEqual(calendarRange('', '', '2028', '2028-02', ''), { start: '2028-02-01', end: '2028-02-29' });
+  assert.deepEqual(calendarRange('2028-03-01', '', '2028', '2028-02', ''), { start: '2028-03-01', end: '2028-02-29' });
+});
+
+test('Wochen- und Jahresoutput entdoppeln Verträge und berechnen Latenz aus derselben Population', () => {
+  const { outputPeriods } = core('output');
+  const template = { knownAt: '2021-01-06', booked: true, invoiceType: 1, facets: [['company', 'a']], originalLag: null };
+  const make = (date, bis, contract, props = {}) => ({ ...template, date, bis, contract, ...props });
+  const result = outputPeriods([
+    make('2020-12-29', '2020-12-28', 'SYN-A'),
+    make('2021-01-01', '2020-11-30', 'SYN-A'),
+    make('2021-01-02', '2020-10-01', 'SYN-B'),
+    make('2021-01-02', null, null, { facets: [] }),
+    make('2021-01-03', '2021-01-04', 'SYN-C', { originalLag: 3 }),
+    make('2021-01-04', '2021-01-02', 'SYN-A'),
+    make('2021-01-10', '2021-01-01', 'SYN-FUTURE'),
+    make('2021-01-03', '2021-01-01', 'SYN-UNBOOKED', { booked: false }),
+  ], '2021-01-08');
+  const first = result.outputWeek[0];
+  assert.equal(first.date, '2020-12-28');
+  assert.deepEqual([first.values.issued, first.values.contracts, first.values.withoutContract,
+    first.values.validLag, first.values.invalidLag, first.values.negativeLag, first.values.lagMismatch], [5, 3, 1, 3, 2, 1, 1]);
+  assert.deepEqual([first.values.median, first.values.mean, first.values.over30, first.values.over60, first.values.over90],
+    [32, 42, 2, 1, 1]);
+  assert.equal(first.values.m_company_a_issued, 4);
+  const year = result.outputYear.find(point => point.date === '2021-01-01');
+  assert.equal(year.values.contracts, 3);
+  assert.equal(year.values.median, 32);
+  assert.equal(year.values.windowEnd, 20210108);
+  const report = { version: 1, series: result };
+  assert.equal(pointsFor(report, kpis['KA-Q-OUTPUT-LAG-WEEKS'], '2021-01-01', '2021-01-08').length, 1);
+  assert.equal(pointsFor(report, kpis['KA-Q-OUTPUT-LAG-WEEKS'], '2020-12-28', '2021-01-03')[0].values.contracts, 3);
+  assert.doesNotMatch(JSON.stringify(result), /SYN-/);
+});
+
+test('Betragsdefinition veröffentlicht exakte Cent nur nach Fachfreigabe und lässt abweichende Vorzeichen offen', async () => {
+  const { minorUnits, amountFor, financeSettings, saveFinance } = core('finance');
+  const { outputPeriods } = core('output');
+  const { euroCents } = core('locale');
+  const files = new Map();
+  const folder = { async read(name) { return files.get(name); }, async names() { return [...files.keys()]; },
+    async create(name, text) { assert.ok(!files.has(name)); files.set(name, text); } };
+  const draft = { version: 1, status: 'draft', currency: 'EUR', basis: 'GESAMTRECHNUNG', receivable: 'FORDERUNG_SYN',
+    credit: 'CREDIT_SYN', receivableSign: 'positive', creditSign: 'negative', includeZero: false };
+  const initial = await saveFinance(folder, draft, []);
+  assert.equal((await financeSettings(folder)).approved, undefined);
+  assert.equal(amountFor(draft, 'CREDIT_SYN', '-0.10').state, 'pending');
+  assert.equal(minorUnits('1.234'), null);
+  assert.equal(minorUnits('1.230000000000'), 123n);
+  assert.equal(minorUnits('-1234567890123456.10'), -123456789012345610n);
+  const updated = await saveFinance(folder, { ...draft, status: 'approved' }, initial.names);
+  const invoice = { date: '2021-01-03', knownAt: '2021-01-06', booked: true, invoiceType: 1, facets: [],
+    originalLag: null, bis: null, contract: null };
+  const rows = [['FORDERUNG_SYN', '0.20'], ['CREDIT_SYN', '-0.10'], ['CREDIT_SYN', '0.10'], ['CREDIT_SYN', null],
+    ['STORNO_SYN', '-0.12'], ['FORDERUNG_SYN', '0.00'], ['FORDERUNG_SYN', '0.021']].map(([label, amount]) =>
+    ({ ...invoice, financial: amountFor(updated.approved, label, amount) }));
+  assert.equal(outputPeriods(rows, '2021-01-08').outputYear[0].values.volumeCents, undefined);
+  const result = outputPeriods(rows, '2021-01-08', true).outputYear[0].values;
+  assert.deepEqual([result.receivableCents, result.creditCents, result.volumeCents, result.financeCount, result.averageCents,
+    result.excluded, result.unclassified], [20, 10, 30, 2, 15, 4, 1]);
+  assert.match(euroCents(result.volumeCents), /^0,30\s€$/);
+  assert.match(euroCents(Number.MAX_SAFE_INTEGER), /^90\.071\.992\.547\.409,91\s€$/);
+  assert.doesNotMatch(JSON.stringify(result), /SYN/);
+  const withdrawn = await saveFinance(folder, { ...draft, status: 'withdrawn' }, updated.names);
+  assert.equal(withdrawn.approved, undefined);
+  await assert.rejects(saveFinance(folder, draft, initial.names), /geändert/);
 });

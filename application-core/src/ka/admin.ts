@@ -1,3 +1,4 @@
+import { financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
@@ -20,7 +21,7 @@ import { byId, download, element, options, status, table, userError } from '../u
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
+import { cell, identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
@@ -49,7 +50,8 @@ let weeklyRun: WeekRun | undefined;
 let weekAbort: AbortController | undefined;
 let mappingFiles: string[] = [];
 let mappingRules: Mapping[] = [];
-const analysisConfiguration = () => json([modelFiles, mappingFiles]);
+let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined };
+const analysisConfiguration = () => json([modelFiles, mappingFiles, finance.names]);
 
 const profile = () => select('profile-mode').value as Profile;
 
@@ -220,7 +222,7 @@ function render() {
 
 type EventLog = Omit<Log, 'id' | 'time'>;
 const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
-  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'week-save-policy', 'policy-save', 'system-backup']);
+  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
 function action(id: string, label: string, fn: (track: (event: EventLog) => void) => Promise<string> | string, event = 'click', log = true) {
@@ -410,6 +412,7 @@ async function connect(folder: FileWriter) {
   const settings = await next.settings();
   const boardSettings = await readBoardSettings(folder);
   const mapping = await readMappings(folder);
+  const financeRules = await financeSettings(folder);
   const existingDraft = await loadDraft(folder);
   const measurements = new BatchJournal(folder);
   const recent = await measurements.list();
@@ -434,6 +437,9 @@ async function connect(folder: FileWriter) {
   staffPlans = boardSettings.staffPlans;
   mappingFiles = mapping.names;
   mappingRules = mapping.rules;
+  finance = financeRules;
+  byId('finance-preview-table').replaceChildren();
+  displayFinance();
   displayMapping();
   designer.load(design.boards);
   displayStaff();
@@ -978,7 +984,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
   const earliest = store.active()[0]?.execution;
   if (asOf === null || asOf && earliest && asOf < earliest) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
   const result = await computeAnalysis(store, period, select('frist').value as Fristart | '',
-    { planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules }, referenceFilter, undefined,
+    { planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
     (done, total) => status('Gespeicherte Stände werden gelesen · ' + number(done) + ' / ' + number(total)));
   track({ phase: 'Partitionen lesen', ms: result.readMs, read: result.bytes, written: 0,
     rows: result.rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -1014,6 +1020,9 @@ action('reference-filter', 'KA_003-Vorschau', track => {
 
 async function requireDraft() {
   await requireImport().assertUnchanged();
+  if (json((await financeSettings(privateFolder!)).names) !== json(finance.names)) {
+    return fail('Die Betragsdefinition wurde geändert. Verbinden Sie den Ordner erneut und werten Sie den Stand aus.');
+  }
   if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || draft.model !== analysisConfiguration()) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
@@ -1102,6 +1111,87 @@ action('technical', 'Protokoll bereitstellen', () => {
 }, 'click', false);
 navigate();
 render();
+
+function displayFinance() {
+  const definition = finance.latest;
+  byId('finance-state').textContent = !definition ? 'Die finanziellen Kennzahlen warten auf eine Betragsdefinition.' :
+    'Regelstand ' + number(finance.names.length) + ' · ' + ({
+      draft: 'Entwurf zur Prüfung', approved: 'Fachlich bestätigt', withdrawn: 'Freigabe zurückgezogen',
+    })[definition.status];
+  if (!definition) return;
+  select('finance-basis').value = definition.basis;
+  select('finance-receivable-sign').value = definition.receivableSign;
+  select('finance-credit-sign').value = definition.creditSign;
+  input('finance-receivable').value = definition.receivable;
+  input('finance-credit').value = definition.credit;
+  input('finance-zero').checked = definition.includeZero;
+}
+
+action('finance-preview', 'Betragsspalte lokal prüfen', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const field = select('finance-basis').value;
+  const rows = new Map<string, { category: string | null; amount: string | null; booked: boolean }>();
+  for (const entry of store.active().filter(entry => entry.kind === 'KA_001')) {
+    for (const row of (await store.load(entry)).rows) {
+      rows.set(rowKey('KA_001', row), { category: cell('KA_001', row, 'Gutschrift/Forderung'),
+        amount: cell('KA_001', row, field), booked: cell('KA_001', row, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht' });
+    }
+  }
+  await store.assertUnchanged();
+  const category = new Map<string, { count: number; pos: bigint; neg: bigint; zero: number; invalid: number }>();
+  for (const row of rows.values()) {
+    if (!row.booked) continue;
+    const label = row.category?.trim() || 'Ohne Bezeichnung';
+    const group = category.get(label) ?? { count: 0, pos: 0n, neg: 0n, zero: 0, invalid: 0 };
+    category.set(label, group);
+    const amount = minorUnits(row.amount);
+    group.count++;
+    if (amount === null) group.invalid++;
+    else if (amount > 0n) group.pos += amount;
+    else if (amount < 0n) group.neg += amount;
+    else group.zero++;
+  }
+  const format = (cents: bigint) => {
+    const magnitude = (cents < 0n ? -cents : cents).toString().padStart(3, '0');
+    return money((cents < 0n ? '-' : '') + magnitude.slice(0, -2) + '.' + magnitude.slice(-2));
+  };
+  table(byId('finance-preview-table'), ['Originalbezeichnung', 'Gebuchte Rechnungen', 'Positive Summe',
+    'Negative Summe', 'Nullbeträge', 'Fehlend oder genauer als Cent'],
+  [...category].map(([label, group]) => [label, number(group.count), format(group.pos), format(group.neg),
+    number(group.zero), number(group.invalid)]), 'Keine gebuchten Rechnungen im lokalen Bestand.');
+  return 'Private Vorschau bereit.';
+}, 'click', false);
+
+function proposedFinance(): Finance {
+  return { version: 1, status: 'draft', currency: 'EUR', basis: select('finance-basis').value as Finance['basis'],
+    receivable: input('finance-receivable').value.trim(), credit: input('finance-credit').value.trim(),
+    receivableSign: select('finance-receivable-sign').value as Finance['receivableSign'],
+    creditSign: select('finance-credit-sign').value as Finance['creditSign'], includeZero: input('finance-zero').checked };
+}
+function financeAction(id: string, state: Finance['status']) {
+  action(id, 'Betragsdefinition versionieren', async () => {
+    await requireImport().assertUnchanged();
+    if (state === 'draft') {
+      // Preview drafts are private. Editing an active rule creates a new, unapproved revision.
+      finance = await saveFinance(privateFolder!, proposedFinance(), finance.names);
+    } else {
+      const current = finance.latest;
+      if (!current || (state === 'approved' && current.status !== 'draft')) return fail('Speichern Sie zuerst einen neuen Regelentwurf.');
+      if (state === 'approved' && json(current) !== json(proposedFinance())) {
+        return fail('Die Eingabefelder wurden geändert. Speichern Sie den geprüften Regelentwurf erneut.');
+      }
+      if (!input('finance-confirm').checked) return fail('Bestätigen Sie den fachlichen Prüfschritt.');
+      finance = await saveFinance(privateFolder!, { ...current, status: state }, finance.names);
+    }
+    input('finance-confirm').checked = false;
+    displayFinance();
+    return 'Betragsdefinition versioniert gespeichert.';
+  });
+}
+financeAction('finance-draft', 'draft');
+financeAction('finance-approve', 'approved');
+financeAction('finance-withdraw', 'withdrawn');
 
 function displayMapping() {
   table(byId('mapping-list'), ['Exporttyp', 'Merkmal', 'Quellwert (privat)', 'Freigegebene Gruppe'], mappingRules.map(rule =>
@@ -1267,7 +1357,8 @@ async function launchWeek(mode: 'initial' | 'weekly') {
     const boardSettings = await readBoardSettings(workspace);
     const settings = await store.settings();
     const mapping = await readMappings(workspace);
-    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names]);
+    const financial = await financeSettings(workspace);
+    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names, financial.names]);
     const controller = new AbortController();
     const signal = controller.signal;
     weekAbort = controller;
@@ -1293,7 +1384,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
         },
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
-          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names]) !== matching) {
+          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names]) !== matching) {
             fail('Die Einstellungen wurden während des Wochenlaufs geändert. Starten Sie erneut.');
           }
         },
@@ -1306,7 +1397,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
-          { planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules }, undefined, abortSignal,
+          { planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);

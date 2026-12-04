@@ -447,7 +447,10 @@ test('P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle bere
       await admin.locator('#ref-sector').selectOption('Wärme');
       await click(admin, 'reference-filter', 'private KA_003-Vorschau');
       await panel(admin, 'catalog');
-      assert.equal(await admin.locator('#kpi-catalog tbody tr').count(), 65);
+      assert.equal(await admin.locator('#kpi-catalog tbody tr').filter({ hasText: /KA-W\d{3}/ }).count(), 65);
+      if (await admin.locator('.version-label').textContent() === '0.4.3') {
+        assert.equal(await admin.locator('#kpi-catalog tbody tr').filter({ hasText: 'KA-Q-OUTPUT-' }).count(), 16);
+      }
       await image(admin, 'P4-KPI-Katalog');
       await panel(admin, 'release');
       await click(admin, 'draft', 'Entwurf separat gespeichert');
@@ -886,5 +889,83 @@ test('0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang ern
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
       t.diagnostic(JSON.stringify({ archiveMs, emptyMs, files: incoming.length }));
+    } finally { await env.close(); }
+  });
+
+test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilter über Sideboards',
+  { skip: !process.env.EWD_P43_BROWSER || !loopback, timeout: 120000 }, async () => {
+    const env = await environment();
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      const original = await fromDisk('Wochenlauf/Erstimport');
+      await seed(admin, 'source', original);
+      for (const [folder, action, result] of [['data', 'data-folder', 'Datenordner geöffnet'],
+        ['results', 'release-folder', 'Ergebnisordner geöffnet'], ['source', 'week-source', 'Eingangsordner verbunden']]) {
+        await choose(admin, folder);
+        await click(admin, action, result);
+      }
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      const volume = viewer.locator('[data-kpi="KA-Q-OUTPUT-VOLUME"]');
+      await volume.waitFor();
+      assert.match(await volume.textContent(), /Betragsdefinition fehlt/);
+
+      await panel(admin, 'catalog');
+      await click(admin, 'finance-preview', 'Private Vorschau bereit');
+      assert.match(await admin.locator('#finance-preview-table').textContent(), /Forderung/);
+      await admin.locator('#finance-receivable').fill('Forderung');
+      await admin.locator('#finance-credit').fill('Gutschrift');
+      await admin.locator('#finance-credit-sign').selectOption('negative');
+      await click(admin, 'finance-draft', 'Betragsdefinition versioniert gespeichert');
+      assert.match(await admin.locator('#finance-state').textContent(), /Entwurf/);
+      await admin.locator('#finance-confirm').check();
+      await click(admin, 'finance-approve', 'Betragsdefinition versioniert gespeichert');
+      assert.match(await admin.locator('#finance-state').textContent(), /bestätigt/);
+      await admin.locator('#mapping-dimension').selectOption('company');
+      await admin.locator('#mapping-raw').fill('SYN-LIEFERANT');
+      await admin.locator('#mapping-target').selectOption('a');
+      await admin.locator('#mapping-confirm').check();
+      await click(admin, 'mapping-save', 'Zuordnung versioniert gespeichert');
+
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-initial', 'Version 2 automatisch veröffentlicht');
+      await details(viewer, '.version-tools summary');
+      await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
+      await findOption(viewer, 'versions', /^Version 2/);
+      await click(viewer, 'switch', 'Gewählte Version angezeigt');
+      await viewer.locator('.version-tools summary').click();
+      assert.match(await volume.locator('.kpi-value').textContent(), /€$/);
+      await viewer.locator('#board .bi-plot canvas').first().waitFor();
+      await image(viewer, '01-Rechnungsoutput');
+      await viewer.locator('[data-kpi="KA-W005"]').evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await image(viewer, '03-Output-je-Woche');
+
+      await viewer.getByText('Gesellschaften und Rechnungsbeträge', { exact: true }).click();
+      const companies = viewer.locator('[data-kpi="KA-Q-OUTPUT-COMPANY-TABLE"]');
+      assert.match(await companies.textContent(), /Gesellschaft A/);
+      assert.doesNotMatch(await companies.textContent(), /SYN-LIEFERANT/);
+      await viewer.locator('[data-kpi="KA-Q-OUTPUT-COMPANY-AMOUNTS"]').evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await image(viewer, '02-Gesellschaften');
+      await viewer.getByText('Latenzen je Kalenderwoche', { exact: true }).click();
+      const trend = viewer.locator('[data-kpi="KA-Q-OUTPUT-LAG-WEEKS"]');
+      const sort = trend.getByRole('button', { name: 'Median in Tagen' });
+      await sort.click();
+      assert.equal(await sort.locator('..').getAttribute('aria-sort'), 'ascending');
+      await viewer.locator('#calendar-year').selectOption('2028');
+      await viewer.getByRole('link', { name: 'Überfällige Abrechnungsaufträge', exact: true }).click();
+      assert.equal(await viewer.locator('#calendar-year').inputValue(), '2028');
+      await viewer.locator('#reset-filters').click();
+      assert.equal(await viewer.locator('#calendar-year').inputValue(), '');
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
     } finally { await env.close(); }
   });

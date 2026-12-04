@@ -12,6 +12,7 @@ const { csv, name, values } = require('../scripts/fixtures-ka.cjs');
 
 const dist = process.env.EWD_P31_DIST ?? join(__dirname, '../dist/ka');
 const old = process.env.EWD_P30_DIST;
+const previous = process.env.EWD_P4_PREVIOUS;
 const snapshots = process.env.EWD_P31_SCREENSHOTS;
 const fixtureRoot = join(__dirname, '../fixtures/ka');
 const loopback = process.env.EWD_P31_MODE === 'loopback';
@@ -26,6 +27,7 @@ async function environment() {
     ['08_DOKUMENTATION/UPDATE.html', join(dist, '08_DOKUMENTATION/UPDATE.html')],
   ]);
   if (old) programs.set('old/01_ADMIN/Admin.html', join(old, '01_ADMIN/Admin.html'));
+  if (previous) programs.set('previous/01_ADMIN/Admin.html', join(previous, '01_ADMIN/Admin.html'));
   let base = pathToFileURL(dist + '/').href;
   let server;
   if (loopback) {
@@ -586,6 +588,66 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       await click(viewer, 'folder', 'Freigaben geprüft');
       assert.equal(await outputValue.textContent(), '10');
       assert.match(await viewer.locator('#active').textContent(), /Layout 0 · Rückfall/);
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });
+
+test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe bytegleich',
+  { skip: !previous || !loopback, timeout: 100000 }, async () => {
+    const env = await environment();
+    const registry = page => page.evaluate(async () => {
+      const storage = await navigator.storage.getDirectory();
+      const directory = await storage.getDirectoryHandle('data');
+      const files = [];
+      for await (const [name, handle] of directory.entries()) {
+        if (!/^ka-(index|part|policy|batch)-/.test(name)) continue;
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await (await handle.getFile()).arrayBuffer()));
+        files.push([name, Array.from(hash).join('.')]);
+      }
+      return files.sort(([a], [b]) => a.localeCompare(b));
+    });
+    try {
+      const context = await env.launch('en-US');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('previous/01_ADMIN/Admin.html'));
+      await seed(admin, 'source', await fromDisk('Basis'));
+      await choose(admin, 'data');
+      await click(admin, 'data-folder', 'Datenordner geöffnet');
+      await choose(admin, 'results');
+      await click(admin, 'release-folder', 'Ergebnisordner geöffnet');
+      await panel(admin, 'import');
+      await choose(admin, 'source');
+      await click(admin, 'source-folder', '12 übernommen');
+      await panel(admin, 'analysis');
+      await click(admin, 'calculate', '3 Stichtage ausgewertet');
+      await panel(admin, 'release');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 1 veröffentlicht');
+      const before = await registry(admin);
+      assert.ok(before.length >= 24);
+
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.0/);
+      await choose(admin, 'data');
+      await click(admin, 'data-folder', '12 gespeicherte Stände');
+      await choose(admin, 'results');
+      await click(admin, 'release-folder', 'Ergebnisordner geöffnet');
+      assert.deepEqual(await registry(admin), before);
+      await panel(admin, 'analysis');
+      await click(admin, 'calculate', '3 Stichtage ausgewertet');
+      await panel(admin, 'release');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 2 veröffentlicht');
+      assert.deepEqual(await registry(admin), before);
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await details(viewer, '.version-tools summary');
+      await findOption(viewer, 'versions', /^Version 1/);
+      await click(viewer, 'switch', 'Gewählte Version angezeigt');
+      assert.match(await viewer.locator('#active').textContent(), /Version 1/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }

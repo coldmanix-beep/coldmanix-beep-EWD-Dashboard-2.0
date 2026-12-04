@@ -26,10 +26,10 @@
     "rawBytes": 72500907,
     "rows": 1216,
     "storedBytes": 433816,
-    "generateAndParseMs": 16213,
-    "storeMs": 7719,
-    "backupMs": 799,
-    "restoreMs": 612,
+    "generateAndParseMs": 17685,
+    "storeMs": 10165,
+    "backupMs": 917,
+    "restoreMs": 1135,
     "comment": "Ein einzelner Testlauf. Synthetische, stark komprimierbare Textfelder und parallel laufende Browserregressionen."
   },
   "openExternal": [
@@ -39,5 +39,14 @@
     "Fachliche Abnahme",
     "Produktive Datenfreigabe"
   ],
-  "p5": "gesperrt"
+  "p5": "gesperrt",
+  "p4Browser": {
+    "alphaArchivePassed": 5,
+    "finalArchivePassed": 6,
+    "separateUpdateFrom032Passed": 1,
+    "separateUpdateFromAlphaPassed": 1,
+    "directFileStartCloud": "ERR_BLOCKED_BY_ADMINISTRATOR",
+    "offlineModeExercisedForFinalBoard": true
+  },
+  "githubActions": "Zugriff auf Actions-Berechtigungen durch GitHub-Integration verweigert, HTTP 403. Tests aus dem Arbeitsstand ausgeführt."
 }

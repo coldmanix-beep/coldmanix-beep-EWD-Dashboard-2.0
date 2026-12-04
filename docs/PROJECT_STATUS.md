@@ -59,3 +59,19 @@ Firmenrechner, ACL/Netzlaufwerk und fachliche Abnahmen bleiben offen. Es gibt ke
 Issue #17 folgt auf PR #16 bei `b2530e12ad5af353bbee9a35445e5644bd4200ec`. Die neue Lieferung umfasst den automatisierten Wochenlauf mit Pflichtprüfungen und vier Sideboards unter Kundenabrechnung. Das Paket bereitet den geschützten lokalen Pilot und den lokalen Referenzabgleich vor. Die automatisierten Nachweise nutzen synthetische Daten. [Entwicklung](P41_ENTWICKLUNG.md) · [Prüfbericht](P41_PRUEFBERICHT.md) · [Widget-Abdeckung](P41_WIDGET_ABDECKUNG.md)
 
 Betriebliche und fachliche Abnahmen bleiben offen. P5 bleibt gesperrt.
+
+## P3.3 · Ein-Ordner-Import 0.4.2
+
+Issue #19 startet auf dem Stand von PR #18. Der Entwicklungsbranch `p4/ka-refinement` ergänzt den Stammordnerzugriff, verifizierte Rohdateiarchivierung und einen Lauf ohne ursprüngliche CSVs zur Überprüfung der Quellenunabhängigkeit. Automatisierte Nachweise und offene betriebliche Prüfungen stehen im [Prüfbericht](P42_PRUEFBERICHT.md). Weitere Lieferstufen von Issue #19 werden separat geprüft. P5 bleibt gesperrt.
+
+## P4.2 · Rechnungsoutput 0.4.3
+
+Der Entwicklungsstand zeigt Vertrags-Distinct-Zahlen, Latenzen, die wöchentliche Auswertung und lokal bestätigte Betragskennzahlen. Die ursprünglichen 65 Widget-IDs bleiben registriert. Die Betragsfreigabe wird aus der privaten, versionierten Konfiguration gelesen. Offene Kreuz- und Zeitvergleiche sowie betriebliche Prüfungen stehen im [Prüfbericht](P43_PRUEFBERICHT.md). [Widget-Abdeckung](P43_WIDGET_ABDECKUNG.md)
+
+## P4.3 · Bestandsansichten 0.4.4
+
+KA_003 und KA_006 zeigen beobachtete Stichtage, Bestandsdifferenzen, bestätigte Fehlerklassen, Statusbilanzen und unterschiedliche betriebliche Gruppierungen. KA_003 ergänzt die Planmonatstabelle aus gelieferten Planmonaten. Fachlich und technisch offene Punkte stehen im [Prüfbericht](P44_PRUEFBERICHT.md) und in der [Widget-Abdeckung](P44_WIDGET_ABDECKUNG.md).
+
+## P4.4 · Forecast und eingefrorene Prognose 0.4.5
+
+Die Lieferung ergänzt Termin- und Vertragsgewicht, Spitzenperioden, Auswertung der gelieferten Fristlogik, genehmigungsabhängige Gruppierungen und eingefrorene Prognosebelege. Der Bestandsvergleich nutzt später gespeicherte Ist-Beobachtungen derselben ISO-Woche. Der [Prüfbericht](P45_PRUEFBERICHT.md) hält fachlich, technisch und betrieblich offene Arbeiten getrennt. P5 und die Produktivfreigabe bleiben gesperrt.

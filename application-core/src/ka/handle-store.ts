@@ -1,6 +1,6 @@
 import type { Directory } from '../files';
 import type { Profile } from './profiles';
-type Folders = { data?: Directory; source?: Directory; results?: Directory };
+type Folders = { root?: Directory; data?: Directory; source?: Directory; results?: Directory };
 
 async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {

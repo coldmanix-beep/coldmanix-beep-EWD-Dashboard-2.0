@@ -1,5 +1,6 @@
 import { version } from './build-ka.mjs';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
@@ -116,6 +117,48 @@ for (const name of ['P41_ENTWICKLUNG.md', 'P41_CHANGELOG.md', 'P41_PRUEFBERICHT.
 const currentCaptures = join(root, '../docs/P41_SCREENSHOTS');
 for (const name of (await readdir(currentCaptures)).filter(name => name.endsWith('.png')).sort()) {
   inputs['08_DOKUMENTATION/P41_SCREENSHOTS/' + name] = join(currentCaptures, name);
+}
+const intakeDocs = join(root, '../docs/P42_SCREENSHOTS');
+for (const name of (await readdir(intakeDocs)).filter(name => name.endsWith('.png')).sort()) {
+  inputs['08_DOKUMENTATION/P42_SCREENSHOTS/' + name] = join(intakeDocs, name);
+}
+inputs['08_DOKUMENTATION/P42_PRUEFBERICHT.md'] = join(root, '../docs/P42_PRUEFBERICHT.md');
+inputs['08_DOKUMENTATION/P42_TESTPROTOKOLL.txt'] = join(root, '../docs/P42_TESTPROTOKOLL.txt');
+inputs['08_DOKUMENTATION/P41_WIDGET_ABDECKUNG.md'] = join(root, '../docs/P41_WIDGET_ABDECKUNG.md');
+if (version !== '0.4.2') {
+  for (const name of ['P43_PRUEFBERICHT.md', 'P43_WIDGET_ABDECKUNG.md', 'P43_TESTPROTOKOLL.txt']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const outputCaptures = join(root, '../docs/P43_SCREENSHOTS');
+  for (const name of (await readdir(outputCaptures)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P43_SCREENSHOTS/' + name] = join(outputCaptures, name);
+  }
+}
+if (version === '0.4.4' || version === '0.4.5') {
+  for (const name of ['P44_PRUEFBERICHT.md', 'P44_WIDGET_ABDECKUNG.md', 'P44_TESTPROTOKOLL.txt']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const snapshots = join(root, '../docs/P44_SCREENSHOTS');
+  for (const name of (await readdir(snapshots)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P44_SCREENSHOTS/' + name] = join(snapshots, name);
+  }
+}
+if (version === '0.4.5') {
+  const require = createRequire(import.meta.url);
+  const { registry, availability } = require(join(dist, 'test/widget-config.cjs'));
+  const { kpis } = require(join(dist, 'test/kpi.cjs'));
+  const catalog = join(dist, '08_DOKUMENTATION/KA_WIDGET_KATALOG.json');
+  const widgets = Object.values(registry).map(widget => ({ ...widget, definition: kpis[widget.id] ?? null,
+    ...(availability(widget.id) ? { qualification: availability(widget.id) } : {}) }));
+  await writeFile(catalog, JSON.stringify({ program: version, widgets }, null, 2) + '\n');
+  inputs['08_DOKUMENTATION/KA_WIDGET_KATALOG.json'] = catalog;
+  for (const name of ['P45_PRUEFBERICHT.md', 'P45_WIDGET_ABDECKUNG.md', 'P45_TESTPROTOKOLL.txt', 'P45_PERFORMANCE.json']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const projections = join(root, '../docs/P45_SCREENSHOTS');
+  for (const name of (await readdir(projections)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P45_SCREENSHOTS/' + name] = join(projections, name);
+  }
 }
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
   inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);

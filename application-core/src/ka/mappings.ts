@@ -3,19 +3,21 @@ import { seal, unseal } from './ledger';
 import { cell, type Row } from './schema';
 
 export const dimensionLabels = { sector: 'Sparte', company: 'Gesellschaft', version: 'Vertragsversion',
-  invoice: 'Rechnungsart', error: 'Fehlerklasse' } as const;
+  invoice: 'Rechnungsart', meter: 'Ableseart', error: 'Fehlerklasse' } as const;
 export type Dimension = keyof typeof dimensionLabels;
-export type Mappable = 'KA_001' | 'KA_003' | 'KA_006';
+export type Mappable = 'KA_001' | 'KA_003' | 'KA_005' | 'KA_006';
 export const targets: Record<Dimension, Record<string, string>> = {
   sector: { strom: 'Strom', gas: 'Gas' },
   company: { a: 'Gesellschaft A', b: 'Gesellschaft B', c: 'Gesellschaft C', d: 'Gesellschaft D' },
   version: { a: 'Vertragsversion A', b: 'Vertragsversion B', c: 'Vertragsversion C', d: 'Vertragsversion D' },
   invoice: { jva: 'JVA', sr: 'SR', turnus: 'Turnusrechnung', schluss: 'Schlussrechnung' },
+  meter: { a: 'Ablesegruppe A', b: 'Ablesegruppe B', c: 'Ablesegruppe C', d: 'Ablesegruppe D' },
   error: { a: 'Fehlerklasse A', b: 'Fehlerklasse B', c: 'Fehlerklasse C', d: 'Fehlerklasse D' },
 };
 export const mappingColumns: Record<Mappable, Partial<Record<Dimension, string>>> = {
   KA_001: { sector: 'VERTRAGSART', company: 'LIEFERANT', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART' },
-  KA_003: { sector: 'Sparte', company: 'Gesellschaft', version: 'VertragVersion', invoice: 'Rechnungsart', error: 'Fehlergrund' },
+  KA_003: { sector: 'Sparte', company: 'Gesellschaft', version: 'VertragVersion', invoice: 'Rechnungsart', meter: 'Ableseart', error: 'Fehlergrund' },
+  KA_005: { sector: 'VERTRAGSART', version: 'VERTRAGSVERSION', meter: 'ABLESEART' },
   KA_006: { sector: 'VERTRAGSART', company: 'LIEFERANT', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART', error: 'FEHLERGRUND' },
 };
 export type Mapping = { kind: Mappable; dimension: Dimension; raw: string; code: string };

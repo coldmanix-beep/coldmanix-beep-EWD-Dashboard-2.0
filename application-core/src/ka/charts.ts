@@ -2,7 +2,7 @@ import { init, use, type EChartsCoreOption, type EChartsType } from 'echarts/cor
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { date, number } from '../locale';
+import { date, euroCents, isoWeek, number } from '../locale';
 import { element, options } from '../ui';
 import { week } from './analysis';
 import type { Point } from './kpi';
@@ -39,11 +39,11 @@ function activate(target: HTMLElement, config: EChartsCoreOption, action?: (inde
 
 const numeric = (value: number | null | undefined) => value == null ? null : value;
 const months = (point: Point, definition: Kpi) =>
-  definition.bucket === 'year' ? point.date.slice(0, 4) : date(point.date);
+  definition.bucket === 'year' ? point.date.slice(0, 4) : definition.source === 'outputWeek' ? isoWeek(point.date) : date(point.date);
 const sourceTitle = (source: string, unit: string) => [source, unit].filter(Boolean).join(' · ');
 const textValue = (value: unknown) => typeof value === 'number' ? number(value) : 'Keine Daten';
 
-export function trendChart(points: Point[], definition: Kpi, mode: string, source: string) {
+export function trendChart(points: Point[], definition: Kpi, mode: string, source: string, choose?: (point: Point) => void) {
   const box = element('div', '', 'bi-plot');
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', definition.fields.map(([, label]) => label).join(', ') + '. Einzelwerte stehen unter Werte und Berechnung.');
@@ -69,10 +69,19 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   inspector.addEventListener('change', () => inspect(Number(inspector.value)));
   label.append(inspector);
   details.append(label, readout);
+  if (choose) {
+    const apply = element('button', 'Zeitraum übernehmen');
+    apply.type = 'button';
+    apply.addEventListener('click', () => {
+      const point = points[Number(inspector.value)];
+      if (point) choose(point);
+    });
+    details.append(apply);
+  }
   inspect(points.length - 1);
 
   const observed = points.flatMap((point, index) => {
-    const weekly = definition.source === 'backlog' || definition.source === 'booking' || definition.bucket === 'week';
+    const weekly = definition.source === 'backlog' || definition.source === 'booking' || definition.source === 'outputWeek' || definition.bucket === 'week';
     if (weekly && index && Date.parse(week(point.date)) - Date.parse(week(points[index - 1].date)) > 7 * 86400000) {
       return [{ label: 'Lücke vor ' + dates[index], point: null }, { label: dates[index], point }];
     }
@@ -93,9 +102,29 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
     series,
   }, index => {
     const point = observed[index]?.point;
-    if (point) inspect(points.indexOf(point));
+    if (point) {
+      inspect(points.indexOf(point));
+      choose?.(point);
+    }
   });
   return [box, details];
+}
+
+export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string) {
+  const box = element('div', '', 'bi-plot');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', 'Gruppenvergleich. Die einzelnen Werte stehen unter Werte und Berechnung.');
+  const formatter = (value: unknown) =>
+    typeof value === 'number' && unit === 'EUR' ? euroCents(value) : textValue(value);
+  activate(box, {
+    grid: { left: 100, right: 24, top: 24, bottom: 76 },
+    legend: { type: 'scroll', bottom: 0 },
+    tooltip: { renderMode: 'richText', trigger: 'axis', valueFormatter: formatter },
+    xAxis: { type: 'category', data: rows.map(row => row.label), axisLabel: { width: 110, overflow: 'truncate' } },
+    yAxis: { type: 'value', axisLabel: { formatter } },
+    series: fields.map(([, name], index) => ({ type: 'bar', name, data: rows.map(row => row.values[index]) })),
+  });
+  return box;
 }
 
 export function categoricalChart(point: Point, definition: Kpi, mode: string, source: string) {

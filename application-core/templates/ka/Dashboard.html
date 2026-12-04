@@ -15,8 +15,14 @@
 <div class="viewer-tools"><div id="filters" hidden><div class="filters">
 <div><label for="from">Zeitraum von</label><div class="date-control"><input type="text" id="from" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="from-picker" aria-label="Von-Datum aus Kalender wählen">▦</button></div></div>
 <div><label for="to">Zeitraum bis</label><div class="date-control"><input type="text" id="to" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="to-picker" aria-label="Bis-Datum aus Kalender wählen">▦</button></div></div>
+<div id="ka-calendar-filters" class="filters" hidden>
+<label>Jahr <select id="calendar-year"><option value="">Alle Jahre</option></select></label>
+<label>Monat <select id="calendar-month"><option value="">Alle Monate</option></select></label>
+<label>ISO-Kalenderwoche <select id="calendar-week"><option value="">Alle Wochen</option></select></label>
+</div>
 <div id="output-granularity" hidden><label>Output gruppieren <select id="output-cadence"><option value="">Je Diagramm</option><option value="week">Kalenderwoche</option><option value="month">Monat</option><option value="quarter">Quartal</option><option value="year">Jahr</option></select></label></div>
 <label id="category-filter" hidden>Gruppe <select id="category-choice"><option value="">Alle freigegebenen Ergebnisse</option></select></label>
+<label id="stock-compare-field" hidden>Vergleichsstand <select id="stock-compare"><option value="">Kein Vergleich</option></select></label>
 <button id="reset-filters">Zeitraum zurücksetzen</button></div><p id="filter-note" class="small" role="status"></p></div>
 <details class="version-tools"><summary>Versionen und Paketdatei</summary><div class="actions"><button id="refresh" disabled>Versionen suchen</button>
 <label>Version <select id="versions" class="versions" disabled></select></label><button id="switch" disabled>Gewählte Version anzeigen</button>

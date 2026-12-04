@@ -1,3 +1,4 @@
+import { facetField, lookupMappings, type Mapping } from './mappings';
 import { fail, hasKeys, isRecord } from '../contracts';
 import { deadline, type Fristart } from './forecast';
 import { cell, isoDate, type Row } from './schema';
@@ -19,13 +20,18 @@ const safe = (value: number) => {
   return value;
 };
 
-export function schedule(rows: Row[], from: string, to: string) {
+export function schedule(rows: Row[], from: string, to: string, config: { details?: boolean; mappings?: Mapping[] } = {}) {
   if (!isoDate(from) || !isoDate(to) || from > to || days(to, from) > 3700) fail('Wählen Sie einen gültigen Prognosezeitraum.');
   const result = new Map<string, Term>();
-  let open = 0, infinite = 0;
+  const detailed = config.details !== false;
+  const approved = lookupMappings(config.mappings ?? []);
+  let open = 0, infinite = 0, contractWeight = 0;
+  const byDay = new Map<string, Record<string, number>>();
+  const byRule = new Map<string, { rows: number; weight: number; made: number; status: string }>();
   const terminations = new Map<string, number>();
   for (const row of rows) {
-    const rule = deadline(cell('KA_005', row, 'FRIST'));
+    const raw = cell('KA_005', row, 'FRIST');
+    const rule = deadline(raw);
     const weight = Number(cell('KA_005', row, 'ANZAHL_VERTRAEGE'));
     const start = dateOnly(cell('KA_005', row, 'VERTRAGSBEGINN'));
     const end = dateOnly(cell('KA_005', row, 'VERTRAGSENDE'));
@@ -34,10 +40,44 @@ export function schedule(rows: Row[], from: string, to: string) {
       const month = monthKey(end);
       terminations.set(month, safe((terminations.get(month) ?? 0) + weight));
     }
+    const quality = detailed ? (() => {
+      const status = rule.mode === 'invalid' ? 'Unendlich / ungültig' : rule.mode === 'open' ? 'Fachregel offen' :
+        !usable ? 'Vertragsgrenzen offen' : 'Terminierbare Frist';
+      const key = JSON.stringify([raw ?? '', status]);
+      const stats = byRule.get(key) ?? { rows: 0, weight: 0, made: 0, status };
+      byRule.set(key, stats);
+      stats.rows++;
+      stats.weight = safe(stats.weight + weight);
+      return stats;
+    })() : undefined;
     if (rule.mode === 'invalid') { infinite = safe(infinite + weight); continue; }
     if (!usable || rule.mode === 'open') { open = safe(open + weight); continue; }
+    let emitted = false;
+    const groups = detailed ? approved('KA_005', row) : [];
     const add = (date: string) => {
       if (date < from || date > to || date < start || date > end) return;
+      emitted = true;
+      if (quality) {
+        quality.made = safe(quality.made + weight);
+        const group = byDay.get(date) ?? { scheduled: 0, annualRule: 0, monthlyRule: 0, singleRule: 0,
+          fixedRule: 0, specialRule: 0, standardRule: 0 };
+        byDay.set(date, group);
+        const frequency = rule.mode === 'annual' ? 'annualRule' : rule.mode === 'month-end' ? 'monthlyRule' : 'singleRule';
+        const flavor = rule.art === 'FIX' ? 'fixedRule' : rule.art === 'SA' ? 'specialRule' : 'standardRule';
+        for (const metric of ['scheduled', frequency, flavor]) {
+          group[metric] = safe(group[metric] + weight);
+          for (const [dimension, code] of groups) {
+            const field = facetField(dimension, code, metric);
+            group[field] = safe((group[field] ?? 0) + weight);
+          }
+        }
+        for (const dimension of ['sector', 'version', 'meter']) {
+          if (!groups.some(([key]) => key === dimension)) {
+            const field = 'unknown_' + dimension;
+            group[field] = safe((group[field] ?? 0) + weight);
+          }
+        }
+      }
       const key = date + '/' + rule.art + '/' + rule.mode;
       const prior = result.get(key);
       result.set(key, { date, flavor: rule.art, monthly: rule.mode === 'month-end', weight: safe(weight + (prior?.weight ?? 0)) });
@@ -51,8 +91,9 @@ export function schedule(rows: Row[], from: string, to: string) {
     } else {
       for (let month = monthKey(from); month <= monthKey(to); month = shiftMonth(month, 1)) add(monthEnd(month));
     }
+    if (emitted) contractWeight = safe(contractWeight + weight);
   }
-  return { terms: [...result.values()].sort((a, b) => a.date.localeCompare(b.date)), open, infinite, terminations };
+  return { byDay, contractWeight, byRule, terms: [...result.values()].sort((a, b) => a.date.localeCompare(b.date)), open, infinite, terminations };
 }
 
 export type PlanChoice = 'first' | 'before' | 'current' | 'fixed';
@@ -108,16 +149,23 @@ export function expectedOutput(terms: Term[], model: ReturnType<typeof distribut
 
 export type StaffPlan = {
   month: string; cases: number; minutes: number; hoursPerFte: number; availableFte: number;
-  arrivals: number; departures: number;
+  arrivals: number; departures: number; risk?: { weeks: number; cases: number };
 };
 export function checkedStaff(value: unknown): StaffPlan {
   const keys = ['cases', 'minutes', 'hoursPerFte', 'availableFte', 'arrivals', 'departures'];
-  if (!isRecord(value) || !hasKeys(value, ['month', ...keys]) || typeof value.month !== 'string' ||
+  if (!isRecord(value) || !hasKeys(value, ['month', ...keys, ...(Object.hasOwn(value, 'risk') ? ['risk'] : [])]) || typeof value.month !== 'string' ||
       !isoDate(value.month + '-01') || keys.some(key => typeof value[key] !== 'number' ||
         !Number.isFinite(value[key]) || Number(value[key]) < 0 || Number(value[key]) > 1_000_000_000) ||
       !Number.isSafeInteger(value.cases) || !Number.isSafeInteger(value.arrivals) || !Number.isSafeInteger(value.departures) ||
       Number(value.hoursPerFte) > 744 || Number(value.availableFte) > 10000) {
     return fail('Geben Sie einen gültigen Monat und vollständige, nichtnegative Szenariowerte ein.');
+  }
+  if (Object.hasOwn(value, 'risk')) {
+    if (!isRecord(value.risk) || !hasKeys(value.risk, ['weeks', 'cases']) ||
+        !Number.isSafeInteger(value.risk.weeks) || Number(value.risk.weeks) < 1 || Number(value.risk.weeks) > 5000 ||
+        !Number.isSafeInteger(value.risk.cases) || Number(value.risk.cases) < 1 || Number(value.risk.cases) > 1_000_000_000) {
+      return fail('Geben Sie beide Mindestwerte für vergleichbare Wochen und beobachtete Fälle ein.');
+    }
   }
   return value as StaffPlan;
 }

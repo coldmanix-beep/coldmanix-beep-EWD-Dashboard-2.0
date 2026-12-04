@@ -65,3 +65,13 @@ export function message(text: string) {
   return text.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?\b|\b\d{4}-\d{2}-\d{2}\b/g,
     value => value.includes('T') ? time(value) : date(value));
 }
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+export function euroCents(value: number | null | undefined) {
+  if (value == null) return missing;
+  const rounded = Math.round(Math.abs(value));
+  const digits = BigInt(rounded).toString().padStart(3, '0');
+  // Keep the cents exact when the integer part approaches the safe-number limit.
+  const formatted = euro.formatToParts(BigInt(digits.slice(0, -2)));
+  return (value < 0 ? '−' : '') + formatted.map(part => part.type === 'fraction' ? digits.slice(-2) : part.value).join('');
+}

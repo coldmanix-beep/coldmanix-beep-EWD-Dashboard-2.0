@@ -1,3 +1,6 @@
+import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
+import { financeSettings, minorUnits, saveFinance, type Finance } from './finance';
+import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
@@ -19,13 +22,14 @@ import { byId, download, element, options, status, table, userError } from '../u
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
+import { cell, identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
+import { pickPlan, plusDays, schedule, shiftMonth } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -41,12 +45,15 @@ type Phase = { phase: string; done: number; total: number };
 
 let ledger: KaLedger | undefined;
 let sourceHandle: Directory | undefined;
+let rootHandle: Directory | undefined;
+let archiveHandle: Directory | undefined;
 let pilotScope: Scope | null = null;
 let weeklyRun: WeekRun | undefined;
 let weekAbort: AbortController | undefined;
 let mappingFiles: string[] = [];
 let mappingRules: Mapping[] = [];
-const analysisConfiguration = () => json([modelFiles, mappingFiles]);
+let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined };
+const analysisConfiguration = () => json([modelFiles, mappingFiles, finance.names]);
 
 const profile = () => select('profile-mode').value as Profile;
 
@@ -179,6 +186,7 @@ function render() {
     ['Freigabe', foundVersions?.versions[0] ? 'Version ' + foundVersions.versions[0].generation : 'Noch keine geprüft'],
   ];
   select('profile-mode').disabled = Boolean(ledger);
+  byId('root-status').textContent = rootHandle ? 'Stammordner verbunden · ' + profileLabel(profile()) : 'Stammordner fehlt.';
   byId('week-folders').textContent = (sourceHandle ? 'Eingang verbunden' : 'Eingang fehlt') + ' · ' +
     (privateHandle ? 'Datenordner verbunden' : 'Datenordner fehlt') + ' · ' + (releaseFolder ? 'Ergebnisse verbunden' : 'Ergebnisordner fehlt');
   byId('workspace-badge').textContent = ledger ? memory ? 'Probelauf im Fenster' : 'Datenordner verbunden' : 'Datenordner fehlt';
@@ -216,7 +224,7 @@ function render() {
 
 type EventLog = Omit<Log, 'id' | 'time'>;
 const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
-  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'week-save-policy', 'policy-save', 'system-backup']);
+  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
 function action(id: string, label: string, fn: (track: (event: EventLog) => void) => Promise<string> | string, event = 'click', log = true) {
@@ -337,7 +345,7 @@ async function compatibleDirectories(a: Directory | undefined, b: Directory | un
 function selectedProfile() {
   byId('profile-label').textContent = profileLabel(profile());
   byId('profile-hint').textContent = profile() === 'pilot' ?
-    'Wählen Sie getrennte Ordner im intern genehmigten, geschützten Firmenbereich. Ergebnisse und Berichte bleiben dort.' :
+    'Wählen Sie den Dashboard-Stammordner im intern genehmigten, geschützten Firmenbereich. Ergebnisse und Berichte bleiben dort.' :
     'Verwenden Sie für diesen Betriebsstand ausschließlich synthetische Dateien.';
 }
 select('profile-mode').addEventListener('change', selectedProfile);
@@ -355,6 +363,7 @@ async function openWorkspace(folder: FolderWriter, provision: boolean) {
   const next = await connect(folder);
   pilotScope = scope;
   privateHandle = folder.directory;
+  rootHandle = archiveHandle = undefined;
   memory = false;
   select('profile-mode').disabled = true;
   weeklyRun = await latestRun(folder).catch(() => undefined);
@@ -377,6 +386,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
     return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   }
   releaseFolder = selected;
+  rootHandle = archiveHandle = undefined;
   foundVersions = scan;
 }
 async function readTextHandle(folder: Directory, name: string) {
@@ -404,6 +414,8 @@ async function connect(folder: FileWriter) {
   const settings = await next.settings();
   const boardSettings = await readBoardSettings(folder);
   const mapping = await readMappings(folder);
+  const financeRules = await financeSettings(folder);
+  const frozen = await savedFrozen(folder);
   const existingDraft = await loadDraft(folder);
   const measurements = new BatchJournal(folder);
   const recent = await measurements.list();
@@ -428,6 +440,11 @@ async function connect(folder: FileWriter) {
   staffPlans = boardSettings.staffPlans;
   mappingFiles = mapping.names;
   mappingRules = mapping.rules;
+  finance = financeRules;
+  byId('freeze-state').textContent = number(frozen.items.length) + ' Prognosen im geschützten Datenordner.';
+  byId('frist-audit-table').replaceChildren();
+  byId('finance-preview-table').replaceChildren();
+  displayFinance();
   displayMapping();
   designer.load(design.boards);
   displayStaff();
@@ -471,6 +488,7 @@ action('memory', 'Test im Fenster starten', async () => {
     },
   });
   privateHandle = undefined;
+  rootHandle = archiveHandle = undefined;
   weeklyRun = undefined;
   memory = true;
   select('profile-mode').disabled = true;
@@ -482,17 +500,84 @@ action('release-folder', 'Ergebnisordner öffnen', async () => {
   return 'Ergebnisordner geöffnet.';
 }, 'click', false);
 
+const childNames = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'] as const;
+async function rootChildren(root: Directory) {
+  const handles = new Map<string, Directory>();
+  for (const name of childNames) {
+    try { handles.set(name, await root.getDirectoryHandle(name) as Directory); }
+    catch (error) {
+      if (error instanceof DOMException && ['NotFoundError', 'TypeMismatchError'].includes(error.name)) {
+        return fail('Im Stammordner fehlt der Unterordner ' + name + '. Prüfen Sie die Paketstruktur.');
+      }
+      throw error;
+    }
+  }
+  for (const [name, handle] of handles) {
+    const path = await root.resolve(handle);
+    if (path?.length !== 1 || path[0] !== name) return fail('Die Ordnerrolle ' + name + ' ist nicht eindeutig.');
+  }
+  return handles;
+}
+async function connectRoot(root: Directory, provision = false) {
+  const dirs = await rootChildren(root);
+  const data = openWriter(dirs.get('03_DATA')!, 192 * 1024 * 1024);
+  const results = openWriter(dirs.get('04_RELEASE')!, 8 * 1024 * 1024);
+  if (!(await data.names()).includes(roleFile) || await data.read(roleFile) !== roleText('workspace') ||
+      !(await results.names()).includes(roleFile) || await results.read(roleFile) !== roleText('results')) {
+    return fail('Die Kennzeichnungen von 03_DATA und 04_RELEASE fehlen oder stimmen nicht. Verwenden Sie die vollständige Paketstruktur.');
+  }
+  let scope = await readScope(data);
+  const existingResultScope = await readScope(results);
+  if (profile() === 'pilot' && provision && !existingResultScope) {
+    const programs = ['Dashboard.html', 'P2-Dashboard.html'];
+    if ((await results.names()).some(name => name !== roleFile && !programs.includes(name))) {
+      return fail('Für die Einrichtung benötigt der Echtdatenpilot einen neuen Ergebnisordner.');
+    }
+    scope ??= await initPilot(data);
+    await initPilot(results, scope.id, programs);
+  }
+  if (profile() === 'pilot' && !scope) return fail('Der Stammordner ist noch nicht als Echtdatenpilot eingerichtet.');
+  if (profile() === 'synthetic' && scope) return fail('Wählen Sie für diesen Stammordner das lokale Pilotprofil.');
+  await checkScope(results, scope);
+  const scan = await releases(results);
+  if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Die Freigaben gehören zu einem anderen Betriebsprofil.');
+  await connect(data);
+  select('profile-mode').disabled = true;
+  privateHandle = data.directory;
+  releaseFolder = results;
+  foundVersions = scan;
+  pilotScope = scope;
+  rootHandle = root;
+  sourceHandle = dirs.get('02_IMPORT');
+  archiveHandle = dirs.get('06_ARCHIV');
+  memory = false;
+  weeklyRun = await latestRun(data).catch(() => undefined);
+  const settings = await savedPolicy(data).catch(() => undefined);
+  displayWeekPolicy(settings?.policy ?? defaultWeekPolicy);
+  displayWeek();
+  return 'Stammordner verbunden. Starten Sie den Wochenimport.';
+}
+action('dashboard-root', 'Stammordner verbinden', async () => {
+  const pilot = profile() === 'pilot';
+  const root = await directoryPicker('readwrite');
+  if (pilot && !confirm('Liegt dieser Dashboard-Ordner vollständig im intern genehmigten, geschützten Firmenbereich?')) {
+    return 'Die Einrichtung des lokalen Echtdatenpiloten wurde abgebrochen.';
+  }
+  return connectRoot(root, pilot);
+}, 'click', false);
+
 action('week-source', 'Eingangsordner verbinden', async () => {
   const folder = await directoryPicker('read');
   await compatibleDirectories(folder, privateHandle);
   await compatibleDirectories(folder, releaseFolder?.directory);
   sourceHandle = folder;
+  rootHandle = archiveHandle = undefined;
   return 'Eingangsordner verbunden. Sie können den Wochenlauf starten.';
 }, 'click', false);
 action('week-remember', 'Browser-Freigaben speichern', async () => {
   if (!input('remember-consent').checked) return fail('Bestätigen Sie zuerst, dass dauerhaft gespeicherte Ordnerzugriffe erlaubt sind.');
   if (!privateHandle || !sourceHandle || !releaseFolder) return fail('Verbinden Sie zuerst alle drei Ordner.');
-  await rememberFolders(profile(), { data: privateHandle, source: sourceHandle, results: releaseFolder.directory });
+  await rememberFolders(profile(), rootHandle ? { root: rootHandle } : { data: privateHandle, source: sourceHandle, results: releaseFolder.directory });
   return 'Ordnerzugriffe hinterlegt. Sie gelten im Browser, solange dessen Berechtigung erteilt ist.';
 }, 'click', false);
 action('week-forget', 'Browser-Freigaben vergessen', async () => {
@@ -503,6 +588,7 @@ action('week-forget', 'Browser-Freigaben vergessen', async () => {
 async function reconnect() {
   const folders = await permittedFolders(profile());
   if (!folders) return 'Keine gespeicherten Ordnerzugriffe für dieses Betriebsprofil.';
+  if (folders.root && !rootHandle) return connectRoot(folders.root);
   if (!privateHandle && folders.data) {
     const workspace = openWriter(folders.data, 192 * 1024 * 1024);
     if (await workspace.read(roleFile) !== roleText('workspace')) return fail('Der gespeicherte Datenordner ist nicht mehr gültig.');
@@ -540,7 +626,7 @@ const archiveProgress = (done: number, total: number) => status(number(done) + '
 action('system-backup', 'Vollständige Sicherung', async () => {
   requireLedger().assertReadableHistory();
   if (!releaseFolder) return fail('Öffnen Sie zuerst unter Cockpit den Ergebnisordner, damit seine Freigaben mitgesichert werden.');
-  const folder = await chooseSeparate([privateHandle, releaseFolder.directory], 'readwrite');
+  const folder = await chooseSeparate([privateHandle, releaseFolder.directory, sourceHandle, archiveHandle], 'readwrite');
   const files = await fullBackup(privateFolder!, releaseFolder, openWriter(folder, archiveLimit), __KA_VERSION__, archiveProgress);
   await saveWeeklyValue(privateFolder!, 'backup', { at: new Date().toISOString(), files,
     latestEntry: requireLedger().entries.at(-1)?.id ?? null });
@@ -791,9 +877,9 @@ action('layout-save', 'Layout speichern', async () => {
 
 function displayStaff() {
   table(byId('staff-versions'), ['Monat', 'Fälle', 'Minuten je Fall', 'Produktive Stunden je Stelle',
-    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche'], staffPlans.map(item =>
+    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche', 'Mindestwochen', 'Mindestfälle'], staffPlans.map(item =>
     [date(item.month + '-01'), number(item.cases), number(item.minutes), number(item.hoursPerFte),
-      number(item.availableFte), number(item.arrivals), number(item.departures)]), 'Noch keine Szenario-Eingaben vorhanden.');
+      number(item.availableFte), number(item.arrivals), number(item.departures), number(item.risk?.weeks), number(item.risk?.cases)]), 'Noch keine Szenario-Eingaben vorhanden.');
 }
 
 action('designer-save', 'Board-Entwurf speichern', async () => {
@@ -806,7 +892,9 @@ action('designer-save', 'Board-Entwurf speichern', async () => {
 action('staff-save', 'Szenario speichern', async () => {
   requireLedger().assertReadableHistory();
   const fields = ['cases', 'minutes', 'hoursPerFte', 'availableFte', 'arrivals', 'departures'];
-  const plan = checkedStaff({ month: staffMonth.value(), ...Object.fromEntries(fields.map(field => {
+  const weeks = input('staff-risk-weeks'), cases = input('staff-risk-cases');
+  const risk = weeks.value !== '' || cases.value !== '' ? { weeks: weeks.valueAsNumber, cases: cases.valueAsNumber } : undefined;
+  const plan = checkedStaff({ month: staffMonth.value(), ...(risk ? { risk } : {}), ...Object.fromEntries(fields.map(field => {
     const control = input('staff-' + field);
     return [field, control.value === '' ? null : control.valueAsNumber];
   })) });
@@ -903,7 +991,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
   const earliest = store.active()[0]?.execution;
   if (asOf === null || asOf && earliest && asOf < earliest) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
   const result = await computeAnalysis(store, period, select('frist').value as Fristart | '',
-    { planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules }, referenceFilter, undefined,
+    { planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
     (done, total) => status('Gespeicherte Stände werden gelesen · ' + number(done) + ' / ' + number(total)));
   track({ phase: 'Partitionen lesen', ms: result.readMs, read: result.bytes, written: 0,
     rows: result.rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -937,8 +1025,53 @@ action('reference-filter', 'KA_003-Vorschau', track => {
 });
 
 
+action('frist-audit', 'Fristen im Plan prüfen', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const end = reportDate.value();
+  const period = monthField.value();
+  if (!period || end === null) return fail('Wählen Sie einen gültigen Vorschaumonat und Berichtsstichtag.');
+  const available = store.active().filter(entry => entry.kind === 'KA_005' && (!end || entry.execution <= end));
+  const choice = select('plan-choice').value as PlanChoice;
+  const cutoff = end || available.at(-1)?.execution;
+  const selected = cutoff ? pickPlan(available.map(entry => ({ date: entry.execution, entry })), cutoff, period, choice,
+    planDate.value() ?? '')?.entry : undefined;
+  if (!selected) return fail('Zu dieser Auswahl ist kein gespeicherter KA_005-Plan vorhanden.');
+  const partition = await store.load(selected);
+  const report = schedule(partition.rows, period + '-01', plusDays(shiftMonth(period, 12) + '-01', -1));
+  await store.assertUnchanged();
+  table(byId('frist-audit-table'), ['Originalfrist', 'Verarbeitungsstatus', 'Quellzeilen', 'Vertragsgewicht', 'Gewicht erzeugter Termine'],
+    [...report.byRule].map(([key, stats]) => [JSON.parse(key)[0] || 'Leer', stats.status, number(stats.rows), number(stats.weight),
+      number(stats.made)]), 'Keine Fristwerte gespeichert.');
+  return 'Private Fristprüfung aus Plan vom ' + date(selected.execution) + ' bereit.';
+}, 'click', false);
+
+action('freeze-projection', 'Prognose einfrieren', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const day = audit?.series.at(-1)?.execution;
+  if (!day || !reference || audit?.filter !== '' || auditInputs !== optionsFingerprint() || auditFingerprint !== fingerprint()) {
+    return fail('Werten Sie zuerst den aktuellen Stand mit allen Fristarten aus.');
+  }
+  const calculation = freezeProjection(reference.report, day);
+  const archive = {
+    label: input('freeze-title').value.trim(), program: __KA_VERSION__, observedAsOf: day, requestedAsOf: reportDate.value(),
+    input: store.active().filter(entry => entry.execution <= day).map(entry => ({ kind: entry.kind, execution: entry.execution, partition: entry.payloadHash })),
+    plan: { choice: select('plan-choice').value, fixed: planDate.value() },
+    model: modelFiles, finance: finance.names, mapping: mappingFiles, staffPlans, population: 'unfiltered',
+    training: reference.training, kpi: Object.fromEntries(Object.entries(kpis).map(([id, definition]) => [id, definition.version])),
+  };
+  const quantity = await saveFrozen(privateFolder!, calculation, archive);
+  draft = undefined;
+  input('freeze-title').value = '';
+  byId('freeze-state').textContent = number(quantity) + ' Prognosen im geschützten Datenordner.';
+  return 'Prognose eingefroren. Veröffentlichen Sie einen neuen Entwurf oder starten Sie den Wochenimport.';
+});
 async function requireDraft() {
   await requireImport().assertUnchanged();
+  if (json((await financeSettings(privateFolder!)).names) !== json(finance.names)) {
+    return fail('Die Betragsdefinition wurde geändert. Verbinden Sie den Ordner erneut und werten Sie den Stand aus.');
+  }
   if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || draft.model !== analysisConfiguration()) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
@@ -950,7 +1083,9 @@ action('draft', 'Entwurf speichern', async () => {
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
-  const saved = { fingerprint: auditFingerprint, model: analysisConfiguration(), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design), ...(pilotScope ? { pilot: true } : {}) }) };
+  const projections = await savedFrozen(privateFolder!);
+  const saved = { fingerprint: auditFingerprint, model: analysisConfiguration(), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design),
+    ...(projections.items.length ? { frozen: projections.items } : {}), ...(pilotScope ? { pilot: true } : {}) }) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
   await privateFolder!.create(name, text);
@@ -990,7 +1125,7 @@ action('rollback', 'Rückfall', async () => {
   const earlier = state.versions.find(item => item.id === select('versions').value);
   if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
-    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}),
+    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}), ...(earlier.frozen ? { frozen: earlier.frozen } : {}),
     ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
@@ -1027,6 +1162,87 @@ action('technical', 'Protokoll bereitstellen', () => {
 }, 'click', false);
 navigate();
 render();
+
+function displayFinance() {
+  const definition = finance.latest;
+  byId('finance-state').textContent = !definition ? 'Die finanziellen Kennzahlen warten auf eine Betragsdefinition.' :
+    'Regelstand ' + number(finance.names.length) + ' · ' + ({
+      draft: 'Entwurf zur Prüfung', approved: 'Fachlich bestätigt', withdrawn: 'Freigabe zurückgezogen',
+    })[definition.status];
+  if (!definition) return;
+  select('finance-basis').value = definition.basis;
+  select('finance-receivable-sign').value = definition.receivableSign;
+  select('finance-credit-sign').value = definition.creditSign;
+  input('finance-receivable').value = definition.receivable;
+  input('finance-credit').value = definition.credit;
+  input('finance-zero').checked = definition.includeZero;
+}
+
+action('finance-preview', 'Betragsspalte lokal prüfen', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const field = select('finance-basis').value;
+  const rows = new Map<string, { category: string | null; amount: string | null; booked: boolean }>();
+  for (const entry of store.active().filter(entry => entry.kind === 'KA_001')) {
+    for (const row of (await store.load(entry)).rows) {
+      rows.set(rowKey('KA_001', row), { category: cell('KA_001', row, 'Gutschrift/Forderung'),
+        amount: cell('KA_001', row, field), booked: cell('KA_001', row, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht' });
+    }
+  }
+  await store.assertUnchanged();
+  const category = new Map<string, { count: number; pos: bigint; neg: bigint; zero: number; invalid: number }>();
+  for (const row of rows.values()) {
+    if (!row.booked) continue;
+    const label = row.category?.trim() || 'Ohne Bezeichnung';
+    const group = category.get(label) ?? { count: 0, pos: 0n, neg: 0n, zero: 0, invalid: 0 };
+    category.set(label, group);
+    const amount = minorUnits(row.amount);
+    group.count++;
+    if (amount === null) group.invalid++;
+    else if (amount > 0n) group.pos += amount;
+    else if (amount < 0n) group.neg += amount;
+    else group.zero++;
+  }
+  const format = (cents: bigint) => {
+    const magnitude = (cents < 0n ? -cents : cents).toString().padStart(3, '0');
+    return money((cents < 0n ? '-' : '') + magnitude.slice(0, -2) + '.' + magnitude.slice(-2));
+  };
+  table(byId('finance-preview-table'), ['Originalbezeichnung', 'Gebuchte Rechnungen', 'Positive Summe',
+    'Negative Summe', 'Nullbeträge', 'Fehlend oder genauer als Cent'],
+  [...category].map(([label, group]) => [label, number(group.count), format(group.pos), format(group.neg),
+    number(group.zero), number(group.invalid)]), 'Keine gebuchten Rechnungen im lokalen Bestand.');
+  return 'Private Vorschau bereit.';
+}, 'click', false);
+
+function proposedFinance(): Finance {
+  return { version: 1, status: 'draft', currency: 'EUR', basis: select('finance-basis').value as Finance['basis'],
+    receivable: input('finance-receivable').value.trim(), credit: input('finance-credit').value.trim(),
+    receivableSign: select('finance-receivable-sign').value as Finance['receivableSign'],
+    creditSign: select('finance-credit-sign').value as Finance['creditSign'], includeZero: input('finance-zero').checked };
+}
+function financeAction(id: string, state: Finance['status']) {
+  action(id, 'Betragsdefinition versionieren', async () => {
+    await requireImport().assertUnchanged();
+    if (state === 'draft') {
+      // Preview drafts are private. Editing an active rule creates a new, unapproved revision.
+      finance = await saveFinance(privateFolder!, proposedFinance(), finance.names);
+    } else {
+      const current = finance.latest;
+      if (!current || (state === 'approved' && current.status !== 'draft')) return fail('Speichern Sie zuerst einen neuen Regelentwurf.');
+      if (state === 'approved' && json(current) !== json(proposedFinance())) {
+        return fail('Die Eingabefelder wurden geändert. Speichern Sie den geprüften Regelentwurf erneut.');
+      }
+      if (!input('finance-confirm').checked) return fail('Bestätigen Sie den fachlichen Prüfschritt.');
+      finance = await saveFinance(privateFolder!, { ...current, status: state }, finance.names);
+    }
+    input('finance-confirm').checked = false;
+    displayFinance();
+    return 'Betragsdefinition versioniert gespeichert.';
+  });
+}
+financeAction('finance-draft', 'draft');
+financeAction('finance-approve', 'approved');
+financeAction('finance-withdraw', 'withdrawn');
 
 function displayMapping() {
   table(byId('mapping-list'), ['Exporttyp', 'Merkmal', 'Quellwert (privat)', 'Freigegebene Gruppe'], mappingRules.map(rule =>
@@ -1129,6 +1345,11 @@ function displayWeek() {
     ' · Vorherige Freigabe: ' + number(result.previous) + ' · Bestätigte Freigabe: ' + number(result.released) +
     ' · Dauer: ' + number(result.ms / 1000) + ' s' : '';
   byId('week-notes').replaceChildren(...(result?.notes ?? []).map(note => element('li', note)));
+  const archive = result?.archive ?? [];
+  byId('archive-counts').textContent = archive.length ? number(archive.filter(item => item.state === 'archived').length) +
+    ' archiviert · ' + number(archive.filter(item => item.state !== 'archived').length) + ' Archivierung offen' : '';
+  table(byId('week-archive'), ['Exporttyp', 'Stichtag', 'Archivstatus'], archive.map(item =>
+    [item.kind, date(item.execution), item.detail]), 'Keine Archivvorgänge in diesem Lauf.');
   table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], Object.entries(result?.sources ?? {}).map(([kind, day]) =>
     [kind, date(day)]), 'Noch keine überprüfte Lieferung.');
   table(byId('week-files'), ['Exporttyp', 'Ausgeführt am', 'Dateigröße', 'Gelesene Zeilen', 'Übernommene Zeilen', 'Dauer', 'Ergebnis'],
@@ -1154,20 +1375,21 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
 async function weekFiles(directory: Directory, recursive: boolean, signal: AbortSignal) {
   const files: SourceFile[] = [];
   let checked = 0;
-  async function visit(folder: Directory, depth: number) {
+  async function visit(folder: Directory, depth: number, prefix: string) {
     if (depth > 20) fail('Der Importordner ist zu tief verschachtelt. Wählen Sie kleinere Archivabschnitte.');
     for await (const [name, handle] of folder.entries()) {
       signal.throwIfAborted();
       if (++checked > 20000 || files.length >= 10000) fail('Der Eingang enthält zu viele Einträge. Teilen Sie historische Lieferungen in kleinere Archivabschnitte.');
       if (handle.kind === 'directory') {
-        if (recursive) await visit(handle as Directory, depth + 1);
+        if (recursive) await visit(handle as Directory, depth + 1, prefix + name + '/');
       } else {
         const reread = async () => (await folder.getFileHandle(name)).getFile();
-        files.push({ file: identity(name) ? await reread() : new File([], name), reread });
+        files.push({ file: identity(name) ? await reread() : new File([], name), reread,
+          remove: () => folder.removeEntry(name), relativePath: prefix + name });
       }
     }
   }
-  await visit(directory, 0);
+  await visit(directory, 0, '');
   return files;
 }
 button('week-cancel').addEventListener('click', () => {
@@ -1186,7 +1408,9 @@ async function launchWeek(mode: 'initial' | 'weekly') {
     const boardSettings = await readBoardSettings(workspace);
     const settings = await store.settings();
     const mapping = await readMappings(workspace);
-    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names]);
+    const financial = await financeSettings(workspace);
+    const projections = await savedFrozen(workspace);
+    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names, financial.names, projections.names]);
     const controller = new AbortController();
     const signal = controller.signal;
     weekAbort = controller;
@@ -1194,16 +1418,25 @@ async function launchWeek(mode: 'initial' | 'weekly') {
     const bar = byId<HTMLProgressElement>('week-progress');
     bar.value = 0;
     try {
+      if (rootHandle) {
+        const dirs = await rootChildren(rootHandle);
+        for (const [name, expected] of [['02_IMPORT', sourceHandle], ['03_DATA', privateHandle], ['04_RELEASE', results.directory], ['06_ARCHIV', archiveHandle]] as const) {
+          if (!expected || !await dirs.get(name)!.isSameEntry(expected)) fail('Der Stammordner wurde geändert. Verbinden Sie ihn erneut.');
+        }
+      }
+      const target = archiveHandle && archiveTarget(archiveHandle);
+      const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
       const files = await weekFiles(sourceHandle!, mode === 'initial', signal);
       weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, mode, files,
-        scope: pilotScope, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+        scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+        archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
         progress(phase, step, done, total) {
           bar.value = Math.max(0, step - 1) + (step === 6 ? 1 : total && done !== undefined ? done / total : 0);
           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
         },
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
-          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names]) !== matching) {
+          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names, (await savedFrozen(workspace)).names]) !== matching) {
             fail('Die Einstellungen wurden während des Wochenlaufs geändert. Starten Sie erneut.');
           }
         },
@@ -1216,7 +1449,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
-          { planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules }, undefined, abortSignal,
+          { planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);

@@ -1,0 +1,68 @@
+{
+  "profile": "synthetisch · Linux · Dateioperationen auf lokalem Cloud-Speicher",
+  "parallelBrowserTests": true,
+  "multiYear": {
+    "node": "v24.22.3",
+    "os": "linux",
+    "architecture": "x64",
+    "weeks": 156,
+    "files": 1248,
+    "history": 624,
+    "rowsPerWeeklyPackage": {
+      "invoices": 60,
+      "orders": 300,
+      "plan": 1,
+      "bookings": 1
+    },
+    "rows": 56472,
+    "ledgerBytes": {
+      "csv": 8060094,
+      "partitionWrites": 811532,
+      "firstAnalysisRead": 811532,
+      "repeatAnalysisRead": 811532,
+      "release": 1876206
+    },
+    "timeMs": {
+      "generateParseAndImport": 5892,
+      "coldOpenLedger": 682,
+      "firstAnalysis": 2745,
+      "repeatAnalysis": 2541,
+      "prepareRelease": 120,
+      "filter250Runs": 4,
+      "fullBackup": 3818,
+      "fullRestore": 5321
+    }
+  },
+  "stress": {
+    "node": "v24.22.3",
+    "os": "linux",
+    "architecture": "x64",
+    "weeks": 36,
+    "files": 288,
+    "history": 144,
+    "rowsPerWeeklyPackage": {
+      "invoices": 1400,
+      "orders": 1250,
+      "plan": 125,
+      "bookings": 530
+    },
+    "rows": 118980,
+    "ledgerBytes": {
+      "csv": 23000414,
+      "partitionWrites": 1866580,
+      "firstAnalysisRead": 1866580,
+      "repeatAnalysisRead": 1866580,
+      "release": 452959
+    },
+    "timeMs": {
+      "generateParseAndImport": 4194,
+      "coldOpenLedger": 63,
+      "firstAnalysis": 2639,
+      "repeatAnalysis": 2511,
+      "prepareRelease": 20,
+      "filter250Runs": 1,
+      "fullBackup": 1111,
+      "fullRestore": 952
+    }
+  }
+}

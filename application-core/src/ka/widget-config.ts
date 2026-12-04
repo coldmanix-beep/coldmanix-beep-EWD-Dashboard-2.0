@@ -8,9 +8,57 @@ export const sections = {
 } as const;
 export type Section = keyof typeof sections;
 export type Placement = { widgetId: string; x: number; y: number; w: number; h: number };
-export const registry = Object.fromEntries(seed.registry.map(widget => [widget.id, widget]));
-if (Object.keys(registry).length !== 65 || seed.registry.length !== 65 || seed.gridColumns !== 12) {
-  fail('Das Fachkonzept muss 65 eindeutige Widgets und ein Raster mit zwölf Spalten enthalten.');
+const outputWidgets = [
+  ['KA-Q-OUTPUT-INPUTS', 'Gespeicherte KA_001-Lieferungen', 'table'],
+  ['KA-Q-OUTPUT-CONTRACTS', 'Betroffene Verträge', 'kpi'],
+  ['KA-Q-OUTPUT-LAG-MEDIAN', 'Median der Abrechnungslatenz', 'kpi'],
+  ['KA-Q-OUTPUT-LAG-MEAN', 'Durchschnittliche Abrechnungslatenz', 'kpi'],
+  ['KA-Q-OUTPUT-HISTOGRAM', 'Verteilung der Abrechnungslatenz', 'histogram'],
+  ['KA-Q-OUTPUT-LAG-TREND', 'Latenz je Rechnungswoche', 'line'],
+  ['KA-Q-OUTPUT-LAG-WEEKS', 'Wochenvergleich der Abrechnungslatenz', 'table'],
+  ['KA-Q-OUTPUT-RECEIVABLE', 'Forderungsvolumen', 'kpi'],
+  ['KA-Q-OUTPUT-CREDIT', 'Guthabenvolumen', 'kpi'],
+  ['KA-Q-OUTPUT-VOLUME', 'Rechnungsvolumen', 'kpi'],
+  ['KA-Q-OUTPUT-AVERAGE', 'Durchschnittlicher Rechnungsbetrag', 'kpi'],
+  ['KA-Q-OUTPUT-COMPANY-AMOUNTS', 'Forderungen und Guthaben je Gesellschaft', 'groupedBar'],
+  ['KA-Q-OUTPUT-COMPANY-COUNTS', 'Rechnungsmengen je Gesellschaft', 'groupedBar'],
+  ['KA-Q-OUTPUT-COMPANY-TABLE', 'Gesellschaften im Vergleich', 'table'],
+  ['KA-Q-OUTPUT-VERSION-TABLE', 'Vertragsversionen im Vergleich', 'table'],
+  ['KA-Q-OUTPUT-COVERAGE', 'Abdeckung der Rechnungsbeträge', 'table'],
+];
+const extension = outputWidgets.map(([id, title, renderer]) => ({ id, title, section: 'output', metricRef: id, renderer,
+  sources: ['KA_001'], timeSemantics: 'event', filterPolicy: 'capabilities_required_no_silent_ignore', missingData: 'not_available',
+  defaultSize: renderer === 'kpi' ? { w: 3, h: 2 } : { w: 12, h: 4 }, implementationStatus: 'calculated' }));
+const snapshotWidgets = [
+  ['KA-Q-FORECAST-RISK', 'Beobachtungsbasierter Ein-Wochen-Ausblick', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-FORECAST-SECTOR', 'Termine je Sparte', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-VERSION', 'Termine je Vertragsversion', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-METER', 'Termine je Ableseart', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-TOTAL', 'Terminplanung im Überblick', 'forecast', 'table', 'KA_005'],
+  ['KA-Q-FORECAST-TERMS', 'Planmonate und Kalenderwochen', 'forecast', 'table', 'KA_005'],
+  ['KA-Q-FORECAST-TREND', 'Geplante Termine je Monat', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-BACKLOG-COMPANY', 'Rückstand je Gesellschaft', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BACKLOG-VERSION', 'Rückstand je Vertragsversion', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BACKLOG-INVOICE', 'Rückstand je Rechnungsart', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-COMPANY', 'Buchungsbestand je Gesellschaft', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BOOKING-VERSION', 'Buchungsbestand je Vertragsversion', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BOOKING-INVOICE', 'Buchungsbestand je Rechnungsart', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BACKLOG-PLAN-PERIODS', 'Offene Aufträge nach Planmonat', 'backlog', 'planStock', 'KA_003'],
+  ['KA-Q-BACKLOG-ERROR-MOVES', 'Fehlerklassen im Rückstand', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-ERROR-MOVES', 'Fehlerklassen der Buchungsdaten', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BACKLOG-CONTRACTS', 'Betroffene Verträge', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-OVERDUE', 'Durchschnittliche Überfälligkeit', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-LOCKED', 'Gesperrte Aufträge', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-QUALITY', 'Gültigkeit von Vertrags-ID und Frist', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-CONTRACTS', 'Betroffene Verträge', 'booking', 'kpi', 'KA_006'],
+  ['KA-Q-BOOKING-STATUS-MOVES', 'Bilanz der Statuswechsel', 'booking', 'table', 'KA_006'],
+].map(([id, title, section, renderer, source]) => ({ id, title, section, metricRef: id, renderer, sources: [source],
+  timeSemantics: 'snapshot', filterPolicy: 'capabilities_required_no_silent_ignore', missingData: 'not_available',
+  defaultSize: renderer === 'kpi' ? { w: 3, h: 2 } : { w: 12, h: 4 }, implementationStatus: 'calculated' }));
+const definitions = [...seed.registry, ...extension, ...snapshotWidgets];
+export const registry = Object.fromEntries(definitions.map(widget => [widget.id, widget]));
+if (Object.keys(registry).length !== definitions.length || seed.gridColumns !== 12) {
+  fail('Die Widgetdefinitionen müssen eindeutig sein und ein Raster mit zwölf Spalten verwenden.');
 }
 
 export const standardLayouts: Record<Section, Placement[]> = seed.layouts;
@@ -32,6 +80,22 @@ export function defaultWidgets(section: Section) {
     return { widgetId, x: (position - 1) % 2 * 6, y: (firstCharts ? 6 : 4) + Math.floor((position - 1) / 2) * 4, w: 6, h: 4 };
   });
 }
+const outputTiles = ['KA-W001', 'KA-Q-OUTPUT-CONTRACTS', 'KA-Q-OUTPUT-LAG-MEAN', 'KA-Q-OUTPUT-LAG-MEDIAN',
+  'KA-Q-OUTPUT-RECEIVABLE', 'KA-Q-OUTPUT-CREDIT', 'KA-Q-OUTPUT-VOLUME', 'KA-Q-OUTPUT-AVERAGE'];
+export const outputLayout: Placement[] = [
+  ...outputTiles.map((widgetId, index) => ({ widgetId, x: (index % 4) * 3, y: Math.floor(index / 4) * 2, w: 3, h: 2 })),
+  { widgetId: 'KA-W005', x: 0, y: 4, w: 9, h: 4 },
+  { widgetId: 'KA-W014', x: 9, y: 4, w: 3, h: 4 },
+  { widgetId: 'KA-Q-OUTPUT-LAG-TREND', x: 0, y: 8, w: 12, h: 4 },
+  { widgetId: 'KA-Q-OUTPUT-HISTOGRAM', x: 0, y: 12, w: 6, h: 4 },
+  { widgetId: 'KA-W007', x: 6, y: 12, w: 6, h: 4 },
+];
+export const outputDetails = [
+  { title: 'Gesellschaften und Rechnungsbeträge', ids: ['KA-Q-OUTPUT-COMPANY-AMOUNTS', 'KA-Q-OUTPUT-COMPANY-COUNTS',
+    'KA-Q-OUTPUT-COMPANY-TABLE', 'KA-Q-OUTPUT-VERSION-TABLE', 'KA-Q-OUTPUT-COVERAGE'] },
+  { title: 'Latenzen je Kalenderwoche', ids: ['KA-Q-OUTPUT-LAG-WEEKS'] },
+  { title: 'Datenqualität und Anlagezeitpunkt', ids: ['KA-Q-CREATED', 'KA-Q-OUTPUT-INPUTS', 'KA-W014', 'KA-Q-LAG', 'KA-Q-BOOKED'] },
+];
 export const alphaOverview: Placement[] = [
   { widgetId: 'KA-W020', x: 0, y: 0, w: 4, h: 2 },
   { widgetId: 'KA-W021', x: 4, y: 0, w: 4, h: 2 },
@@ -65,6 +129,8 @@ export const unavailable: Readonly<Record<string, { reason: string; type: 'Fachf
   'KA-W061': { reason: 'In KA_005 fehlt die fachlich bestätigte Zuordnung von Vertragsart zur Sparte.', type: 'Fachfreigabe' },
   'KA-W062': { reason: 'Kennzahlen verwenden ausschließlich lokal freigegebene Gruppen für Vertragsversionen.', type: 'Fachfreigabe' },
   'KA-W063': { reason: 'Für die Veröffentlichung der gelieferten Ablesearten fehlt ein freigegebener öffentlicher Katalog.', type: 'Fachfreigabe' },
+  'KA-Q-OUTPUT-COMPANY-AMOUNTS': { reason: 'Gesellschaftszuordnungen und Betragsdefinition werden lokal bestätigt.', type: 'Fachfreigabe' },
+  'KA-Q-OUTPUT-COMPANY-COUNTS': { reason: 'Gesellschaftszuordnungen und Betragsklassifikation werden lokal bestätigt.', type: 'Fachfreigabe' },
   'KA-W075': { reason: 'Beobachtete Abgänge sind auswertbar. Eine vergleichbare Latenzzuordnung ist fachlich offen. Bedingte Restlaufzeit und Intervallmodell sind technisch offen.', type: 'Technisch offen' },
 };
 export const availability = (id: string) => unavailable[id] ?? (kpis[id] ? undefined :
@@ -72,7 +138,7 @@ export const availability = (id: string) => unavailable[id] ?? (kpis[id] ? undef
 
 export const overlaps = (a: Placement, b: Placement) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 export function checkedLayout(value: unknown): Placement[] {
-  if (!Array.isArray(value) || value.length > 65) return fail('Das Layout enthält zu viele Bausteine.');
+  if (!Array.isArray(value) || value.length > definitions.length) return fail('Das Layout enthält zu viele Bausteine.');
   const result: Placement[] = [];
   for (const item of value) {
     if (!isRecord(item) || !hasKeys(item, ['widgetId', 'x', 'y', 'w', 'h']) ||

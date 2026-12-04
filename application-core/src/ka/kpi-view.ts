@@ -1,6 +1,6 @@
 import { facetField, targets } from './mappings';
 import { groupChart, categoricalChart, trendChart, waterfallChart } from './charts';
-import { date, euroCents, isoWeek, number } from '../locale';
+import { date, euroCents, isoWeek, month, number } from '../locale';
 import { download, element, table } from '../ui';
 import { week, weekGaps } from './analysis';
 import { facetAvailable, kpis, pointsFor, type Point, type Report, type Facet } from './kpi';
@@ -22,15 +22,27 @@ function displayDate(point: Point, definition: Kpi) {
   return date(point.date);
 }
 function groupRows(point: Point, group: NonNullable<Kpi['group']>) {
-  return Object.entries(targets[group.dimension]).map(([code, label]) => ({
+  const rows = Object.entries(targets[group.dimension]).map(([code, label]) => ({
     label, values: group.metrics.map(([field]) => point.values[facetField(group.dimension, code, field)] ?? null),
   })).filter(group => group.values.some(value => value !== null));
+  if (group.unknown && point.values[group.unknown] != null) rows.push({
+    label: 'Ohne bestätigte Zuordnung', values: [point.values[group.unknown]!, ...group.metrics.slice(1).map(() => null)],
+  });
+  return rows;
 }
 function tabular(points: Point[], definition: Kpi) {
+  if (definition.matrix) {
+    const { columns, rows } = definition.matrix;
+    return {
+      headers: ['Gruppe', ...columns],
+      rows: points.length ? rows.map(row => [row.label, ...row.fields.map(field => displayValue(field, points.at(-1)?.values[field]))]) : [],
+    };
+  }
   if (definition.group) {
     const { metrics } = definition.group;
     return {
-      headers: [definition.group.dimension === 'company' ? 'Gesellschaft' : 'Vertragsversion', ...metrics.map(([, label]) => label)],
+      headers: [{ company: 'Gesellschaft', version: 'Vertragsversion', invoice: 'Rechnungsart', sector: 'Sparte' }[definition.group.dimension],
+        ...metrics.map(([, label]) => label)],
       rows: points.length ? groupRows(points.at(-1)!, definition.group).map(row => [row.label,
         ...row.values.map((value, i) => displayValue(metrics[i][0], value))]) : [],
     };
@@ -41,6 +53,28 @@ function tabular(points: Point[], definition: Kpi) {
     rows: [...points].reverse().map(point => [displayDate(point, definition), ...(weekly ? [number(point.values.interval)] : []),
       ...definition.fields.map(([field]) => displayValue(field, point.values[field]))]),
   };
+}
+function planTable(point: Point, report: Report) {
+  const planned = new Map((report.series.forecast ?? []).map(term => [term.date, term.values]));
+  const cutoff = Number(point.date.replaceAll('-', ''));
+  const groups = new Map<string, number>();
+  const rows = Object.entries(point.values).filter(([field]) => /^plan_20\d{4}$/.test(field)).sort()
+    .map(([field, value]) => {
+      const year = field.slice(5, 9);
+      const period = year + '-' + field.slice(9);
+      groups.set(year, (groups.get(year) ?? 0) + (value ?? 0));
+      const plan = planned.get(period + '-01');
+      const comparable = plan?.planVersion != null && plan.planVersion <= cutoff;
+      return [month(period, true), number(value), number(comparable ? plan.plan : null),
+        comparable ? displayValue('planVersion', plan.planVersion) : 'Kein passender Plan'];
+    });
+  if (point.values.planUnknown) rows.push(['Ohne lesbaren Planmonat', number(point.values.planUnknown), 'Keine Daten', 'Keine Daten']);
+  const container = element('div', '', 'table-scroll');
+  const summary = element('p', [...groups].map(([year, count]) => year + ' · ' + number(count) + ' Aufträge').join(' | '), 'small');
+  const grid = element('div');
+  table(grid, ['Planmonat', 'Überfällige Aufträge', 'Geplantes Gewicht', 'Planversion vom'], rows, 'Keine lesbaren Planmonate.');
+  container.append(summary, grid);
+  return container;
 }
 function valueTable(points: Point[], definition: Kpi) {
   const section = element('div', '', 'table-scroll');
@@ -143,7 +177,7 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     heading.textContent = base.fields.length === 1 ? 'Rechnungsoutput nach ' + bucketLabel[bucket] :
       title(id) + ' · je ' + bucketLabel[bucket];
   }
-  if (facet && !facetAvailable(report, definition, facet)) {
+  if (facet && (definition.planStock || !facetAvailable(report, definition, facet))) {
     card.append(element('p', 'Diese Kennzahl hat für die gewählte Gruppe keine freigegebene Filtergrundlage.', 'small'));
     return card;
   }
@@ -161,7 +195,9 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     invoiceStats: 'KA_001', backlog: 'KA_003',
   } as Partial<Record<Kpi['source'], string>>)[definition.source] ?? '';
   card.append(element('p', source + ' · ' + definition.unit + ' · ' + date(latest.date), 'small bi-source'));
-  if (definition.reducer !== 'series' && definition.fields.length === 1) {
+  if (definition.planStock) {
+    card.append(planTable(latest, report));
+  } else if (definition.reducer !== 'series' && definition.fields.length === 1) {
     card.classList.add('bi-tile');
     card.append(element('strong', displayValue(definition.measure, latest.values[definition.measure]), 'kpi-value'));
     const aggregateTrend = definition.reducer === 'sum'
@@ -220,10 +256,10 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     download(id + '.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   });
   detail.addEventListener('toggle', () => {
-    if (!hasTable && detail.open && !detail.querySelector('table')) detail.insertBefore(valueTable(points, definition),
+    if (!definition.planStock && !hasTable && detail.open && !detail.querySelector('table')) detail.insertBefore(valueTable(points, definition),
       exportAllowed ? exportButton : null);
   });
-  if (exportAllowed) detail.append(exportButton);
+  if (exportAllowed && !definition.planStock) detail.append(exportButton);
   card.append(detail);
   return card;
 }

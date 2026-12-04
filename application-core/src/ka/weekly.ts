@@ -134,6 +134,11 @@ export function checkedBalances(analysis: Analysis) {
         if (start != null && enter != null && into != null && leave != null && out != null &&
             end !== start + enter + into - leave - out) fail('Die Fehlergruppenbilanz ist widersprüchlich.');
       }
+      if (dataset === 'backlog' && values.planUnknown != null) {
+        const planned = Object.entries(values).filter(([field]) => /^plan_20\d{4}$/.test(field))
+          .reduce((sum, [, count]) => sum + (count ?? 0), 0);
+        if (planned + values.planUnknown !== stock) fail('Die Planmonate ergeben zusammen einen abweichenden Bestand.');
+      }
       before = stock;
     }
   }

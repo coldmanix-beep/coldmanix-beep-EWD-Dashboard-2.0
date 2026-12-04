@@ -1,3 +1,4 @@
+import { errorBreakdown } from './snapshot-groups';
 import { facetField, lookupMappings, type Mapping } from './mappings';
 import { week } from './analysis';
 import { cell, rowKey, type Partition, type Row } from './schema';
@@ -69,11 +70,29 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
     const risk = Array.from({ length: 36 }, () => 0), observedExit = risk.slice();
     const ageError = Array.from({ length: 12 }, () => 0);
     const statuses = Array.from({ length: 8 }, () => 0), locks = [0, 0, 0];
+    const statusFlow = statuses.map(() => groupInitial());
+    const contracts = new Set<string>();
+    const contractGroups = new Map<string, Set<string>>();
+    let overdueDays = 0, overdueCases = 0, missingContract = 0;
+    const addValue = (field: string, value: number) => { values[field] = (values[field] ?? 0) + value; };
     let incoming = 0, outgoing = 0, shifts = 0, retained = 0, reentry = 0, missingOrders = 0, mismatchedAge = 0;
     for (const [id, row] of after) {
       const error = errorGroup(kind, row), category = errorLabel(error);
       const old = before.get(id);
-      for (const [dimension, code] of compiled(kind, row)) {
+      const facets = compiled(kind, row);
+      for (const dimension of ['company', 'version', 'invoice', 'sector']) {
+        if (!facets.some(([key]) => key === dimension)) addValue('unknown_' + dimension, 1);
+      }
+      const contract = clean(cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID'));
+      if (contract) contracts.add(contract);
+      else missingContract++;
+      for (const [dimension, code] of facets) {
+        if (contract) {
+          const key = facetField(dimension, code, 'contracts');
+          const group = contractGroups.get(key) ?? new Set<string>();
+          group.add(contract);
+          contractGroups.set(key, group);
+        }
         const metrics = ['stock'];
         if (kind === 'KA_006') {
           const status = statusCode(row);
@@ -88,6 +107,9 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       byError(error).after++;
       publicGroups[category].after++;
       if (kind === 'KA_003') {
+        const plan = cell(kind, row, 'Abrechnungsmonat')?.trim() ?? '';
+        if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(plan)) addValue('plan_' + plan.replace('-', ''), 1);
+        else addValue('planUnknown', 1);
         const a = ageGroup(current.execution, cell(kind, row, 'Abrechnungsdatum'));
         const b = ageGroup(current.execution, cell(kind, row, 'Überfällig Am'));
         age[a]++;
@@ -98,9 +120,34 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
         sectors[sector === 'Strom' ? 0 : sector === 'Gas' ? 1 : 2]++;
         types[knownTypes.indexOf(canonical(row, 'Rechnungsart') ?? '') + 1]++;
         const reported = cell(kind, row, 'Überfälligkeit IN Tagen'), due = dateOnly(cell(kind, row, 'Überfällig Am'));
-        if (reported !== null && due && Number(reported) !== days(current.execution, due)) mismatchedAge++;
+        if (due) {
+          const difference = days(current.execution, due);
+          if (reported !== null && Number(reported) !== difference) mismatchedAge++;
+          if (difference >= 0) {
+            overdueDays += difference;
+            overdueCases++;
+            for (const [dimension, code] of facets) {
+              addValue(facetField(dimension, code, 'overdueCases'), 1);
+              addValue(facetField(dimension, code, 'overdueDays'), difference);
+            }
+          }
+        }
+        if (lockCode(row) === 1) {
+          for (const [dimension, code] of facets) addValue(facetField(dimension, code, 'lock1'), 1);
+        }
       } else {
-        statuses[statusCode(row)]++;
+        const activeStatus = statusCode(row);
+        const currentStatus = statusFlow[activeStatus];
+        statuses[activeStatus]++;
+        currentStatus.after++;
+        if (!old) currentStatus.incoming++;
+        else {
+          const previousStatus = statusCode(old);
+          if (previousStatus !== activeStatus) {
+            statusFlow[previousStatus].shiftOut++;
+            currentStatus.shiftIn++;
+          }
+        }
         bookingAge[ageGroup(current.execution, cell(kind, row, 'ANGELEGTAM'))]++;
         if (!clean(cell(kind, row, 'ABRAUFTRAGID'))) missingOrders++;
         if (old) statusMoves[statusCode(old) * 8 + statusCode(row)]++;
@@ -133,6 +180,11 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
         risk[segment]++;
         if (!after.has(id)) observedExit[segment]++;
       }
+      if (kind === 'KA_006') {
+        const flow = statusFlow[statusCode(row)];
+        flow.before++;
+        if (!after.has(id)) flow.outgoing++;
+      }
       byError(error).before++;
       publicGroups[category].before++;
       if (!after.has(id)) {
@@ -145,6 +197,10 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
     Object.assign(values, { incoming: pair ? incoming : null, outgoing: pair ? outgoing : null,
       retained: pair ? retained : null, shifts: pair ? shifts : null, reentry: pair ? reentry : null,
       newOnly: pair ? incoming - reentry : null });
+    for (const dimension of ['company', 'version', 'invoice', 'sector']) values['unknown_' + dimension] ??= 0;
+    values.contracts = contracts.size;
+    values.missingContract = missingContract;
+    for (const [field, members] of contractGroups) values[field] = members.size;
     for (const [index, group] of publicGroups.entries()) {
       for (const field of errorFields) values['error' + index + field] = field === 'after' || pair ? group[field] : null;
       values['errorNet' + index] = pair ? group.after - group.before : null;
@@ -163,16 +219,30 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       add('risk', risk, pair);
       add('observedExit', observedExit, pair);
       values.ageQuality = mismatchedAge;
+      values.planUnknown ??= 0;
+      values.overdueCases = overdueCases;
+      values.overdueMean = overdueCases ? overdueDays / overdueCases : null;
+      for (const field of Object.keys(values).filter(key => key.endsWith('_overdueCases'))) {
+        const prefix = field.slice(0, -'overdueCases'.length);
+        values[prefix + 'overdueMean'] = values[prefix + 'overdueDays']! / values[field]!;
+      }
       dimensions = dimensionChoices(current.rows);
     } else {
       add('bookingAge', bookingAge);
       add('status', statuses);
       add('statusMove', statusMoves, pair);
+      statusFlow.forEach((group, i) => {
+        for (const field of errorFields) values['statusGroup' + i + field] = field === 'after' || pair ? group[field] : null;
+        if (pair && group.before + group.incoming + group.shiftIn - group.outgoing - group.shiftOut !== group.after) {
+          throw new Error('Die Buchungsstatus-Bilanz ist widersprüchlich.');
+        }
+      });
       values.statusError = statuses[1] + statuses[2];
       values.missingOrder = missingOrders;
     }
     if (pair && [...groups.values()].some(group => group.before + group.incoming + group.shiftIn -
         group.outgoing - group.shiftOut !== group.after)) throw new Error('Die private Fehlergruppenbilanz ist widersprüchlich.');
+    Object.assign(values, errorBreakdown(kind, current.execution, before, after, pair, compiled));
     rawGroups = [...groups].map(([name, changes]) => ({ name, changes }));
     series.push({ date: current.execution, week: week(current.execution), previous: previous?.execution, values });
     after.forEach((_row, id) => seen.add(id));

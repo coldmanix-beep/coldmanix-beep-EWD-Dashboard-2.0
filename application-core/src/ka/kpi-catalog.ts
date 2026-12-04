@@ -1,6 +1,7 @@
+import { groupFields, groups as errorGroups } from './snapshot-groups';
 import { facetField, targets, type Dimension } from './mappings';
 import type { OutputPeriod } from './output';
-import { ageLabels, safeStatus } from './snapshots';
+import { ageLabels, errorFields, safeStatus } from './snapshots';
 
 export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | OutputPeriod;
 export type Kpi = {
@@ -9,7 +10,9 @@ export type Kpi = {
   note: string;
   bucket?: 'week' | 'month' | 'quarter' | 'year';
   window?: 'week' | 'month';
-  group?: { dimension: 'company' | 'version'; metrics: Kpi['fields'] };
+  group?: { dimension: 'company' | 'version' | 'invoice' | 'sector'; metrics: Kpi['fields']; unknown?: string };
+  planStock?: true;
+  matrix?: { columns: string[]; rows: { label: string; fields: string[] }[] };
 };
 const dimensions = (prefix: string, labels: readonly string[]) => labels.map((label, index) => [prefix + index, label] as const);
 const groupLabels = ['Ohne Fehlergrund', 'Fehlergrund ohne freigegebene Klasse'] as const;
@@ -83,7 +86,48 @@ const groupOutput = (dimension: 'company' | 'version', metrics: Kpi['fields'], u
 });
 const amountFields = [['receivableCents', 'Forderungen'], ['creditCents', 'Guthaben'], ['volumeCents', 'Rechnungsvolumen']] as const;
 const populationFields = [['issued', 'Rechnungen'], ['contracts', 'Verträge']] as const;
+function snapshotGroups(source: 'backlog' | 'booking', dimension: NonNullable<Kpi['group']>['dimension']): Kpi {
+  const unknown = 'unknown_' + dimension;
+  const unit = source === 'backlog' ? 'Aufträge' : 'Rechnungen';
+  const metrics = [['stock', unit], ['contracts', 'Verträge']] as const;
+  const fields = [...metrics.flatMap(([field]) => mapped(dimension, field)), [unknown, 'Ohne bestätigte Zuordnung']] as Kpi['fields'];
+  return {
+    ...measure(source, fields, 'latest', unit, 'Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.'),
+    group: { dimension, metrics, unknown },
+  };
+}
+
+function statusFlowDefinition(): Kpi {
+  const columns = ['Anfang', 'Neu', 'Wechsel hinein', 'Entfallen', 'Wechsel hinaus', 'Ende'];
+  const rows = statusLabels.map((label, i) => ({ label, fields: errorFields.map(field => 'statusGroup' + i + field) }));
+  return {
+    ...measure('booking', rows.flatMap(row => row.fields.map((field, i) => [field, row.label + ' · ' + columns[i]] as const)),
+      'latest', 'Rechnungen', 'Bewegungsbilanz je Status. Statuswechsel im fortbestehenden Bestand sind von Neuzugängen getrennt.'),
+    matrix: { columns, rows },
+  };
+}
+
+function errorFlowDefinition(source: 'backlog' | 'booking'): Kpi {
+  const columns = ['Anfang', 'Neu', 'Wechsel hinein', 'Entfallen', 'Wechsel hinaus', 'Ende',
+    'Verträge', 'Anteil in %', 'Ø Liegetage', 'Gültige Alter'];
+  const rows = errorGroups.map(([code, label]) => ({ label, fields: groupFields.map(field => 'errorClass_' + code + '_' + field) }));
+  return {
+    ...measure(source, rows.flatMap(row => row.fields.map((field, i) => [field, row.label + ' · ' + columns[i]] as const)),
+      'latest', source === 'backlog' ? 'Aufträge / Tage' : 'Rechnungen / Tage',
+      'Die Listen verwenden lokal bestätigte Fehlerklassen. Liegezeit seit Abrechnungsdatum (KA_003) oder Anlage (KA_006) bis zum erfassten Stand.'),
+    matrix: { columns, rows },
+  };
+}
+
 export const businessKpis: Record<string, Kpi> = {
+  'KA-Q-BACKLOG-COMPANY': snapshotGroups('backlog', 'company'),
+  'KA-Q-BACKLOG-VERSION': snapshotGroups('backlog', 'version'),
+  'KA-Q-BACKLOG-INVOICE': snapshotGroups('backlog', 'invoice'),
+  'KA-Q-BOOKING-COMPANY': snapshotGroups('booking', 'company'),
+  'KA-Q-BOOKING-VERSION': snapshotGroups('booking', 'version'),
+  'KA-Q-BOOKING-INVOICE': snapshotGroups('booking', 'invoice'),
+  'KA-Q-BACKLOG-ERROR-MOVES': errorFlowDefinition('backlog'),
+  'KA-Q-BOOKING-ERROR-MOVES': errorFlowDefinition('booking'),
   'KA-W001': output(issueCount, 'sum'),
   'KA-W002': output(issueCount, 'sum', undefined, 'week'),
   'KA-W003': output(issueCount, 'sum', undefined, 'month'),
@@ -159,6 +203,21 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-Q-CREATED': measure('created', [['created', 'Rechnungen nach Anlagezeitpunkt']], 'series', 'Rechnungen',
     'Anlagezeitpunkt von Rechnungen aus dem am Stichtag bekannten KA_001-Bestand. Getrennt von gebuchtem Output nach Rechnungsdatum.',
     { period: 'flow', bucket: 'month' }),
+  'KA-Q-BACKLOG-PLAN-PERIODS': { ...measure('backlog', [['stock', 'Offene Aufträge'], ['planUnknown', 'Ohne lesbaren Planmonat']],
+    'latest', 'Aufträge', 'Der Planmonat stammt aus dem gelieferten Feld Abrechnungsmonat. Gewichte aus KA_005 sind je Monat separat dargestellt, falls eine passende gespeicherte Planversion zum Bestandsstichtag verfügbar ist.'),
+    planStock: true },
+  'KA-Q-BACKLOG-CONTRACTS': measure('backlog', [['contracts', 'Eindeutige Verträge']], 'latest', 'Verträge',
+    'Gezählt werden eindeutige bekannte Vertrags-IDs in einem beobachteten KA_003-Stand.'),
+  'KA-Q-BACKLOG-OVERDUE': measure('backlog', [['overdueMean', 'Durchschnittlich überfällig']], 'latest', 'Tage',
+    'Mittlere nicht negative Kalendertage seit Überfällig Am bis zum Snapshot. Fälle ohne gültige Frist stehen getrennt.'),
+  'KA-Q-BACKLOG-LOCKED': measure('backlog', [['lock1', 'Mit Abrechnungssperre']], 'latest', 'Aufträge',
+    'Berücksichtigt Aufträge mit bestätigtem Sperrkennzeichen Ja. Diese bleiben Teil des Bestands.'),
+  'KA-Q-BACKLOG-QUALITY': measure('backlog', [['overdueCases', 'Mit gültiger Fristüberschreitung'], ['overdue0', 'Negative Fristüberschreitung'],
+    ['overdue5', 'Fehlendes Fristdatum'], ['missingContract', 'Ohne Vertrags-ID'], ['ageQuality', 'Abweichung vom Export']],
+    'latest', 'Aufträge', 'Nenner, Datenlücken und Fristabweichungen im gewählten Snapshot.'),
+  'KA-Q-BOOKING-CONTRACTS': measure('booking', [['contracts', 'Eindeutige Verträge']], 'latest', 'Verträge',
+    'Gezählt werden eindeutige bekannte Vertrags-IDs aus den im KA_006-Snapshot erfassten Rechnungen.'),
+  'KA-Q-BOOKING-STATUS-MOVES': statusFlowDefinition(),
   'KA-Q-OUTPUT-INPUTS': invoiceStats([['baseFiles', 'BASE'], ['deltaFiles', 'DELTA'], ['unknownDelivery', 'Abweichender Exporttyp'],
     ['financeRevision', 'Freigegebener Regelstand']],
     'Exporte / Regelstand', 'Gezählt werden gespeicherte aktive KA_001-Exporte pro Ausführungstag. Der Regelstand gibt die lokal verwendete Betragsrevision an. Die Exportart allein bestätigt keine vollständige Jahresabdeckung.'),

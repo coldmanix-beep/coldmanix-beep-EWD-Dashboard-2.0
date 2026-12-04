@@ -1,5 +1,5 @@
 import { dimensionLabels, targets, type Dimension } from './mappings';
-import type { Facet } from './kpi';
+import { kpis, pointsFor, type Facet } from './kpi';
 import { profileLabel, readScope } from './profiles';
 import { permittedFolders, rememberFolders } from './handle-store';
 import { renderGrid, renderWidget, type Granularity } from './kpi-view';
@@ -9,7 +9,7 @@ import { asReader, directoryPicker, readText, roleFile, roleText, type Directory
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releases, type Release } from './publication';
-import { date, isoWeek, month, time } from '../locale';
+import { date, isoWeek, month, number, time } from '../locale';
 import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
 import { overview, preview, quality, tiles } from './visuals';
@@ -18,6 +18,7 @@ let reader: FileReader | undefined;
 let folderHandle: Directory | undefined;
 let readerPilot = false;
 let lastNotice = 0;
+let comparisonDay = '';
 let current: Release | undefined;
 let busy = false;
 const select = byId<HTMLSelectElement>('versions');
@@ -47,6 +48,32 @@ for (const item of boards) {
   link.href = '#' + item.id;
   byId('boards').append(link);
 }
+function observedComparison(report: NonNullable<Release['kpi']>, section: Section, start: string, end: string,
+  strictStart: boolean, facet?: Facet) {
+  const selector = byId<HTMLSelectElement>('stock-compare');
+  const controls = byId('stock-compare-field');
+  if (section !== 'backlog' && section !== 'booking') { controls.hidden = true; return null; }
+  const definition = kpis[section === 'backlog' ? 'KA-W020' : 'KA-W040'];
+  controls.hidden = false;
+  const dates = report.series[section]?.map(point => point.date).reverse() ?? [];
+  const choices = dates.map(day => [day, date(day)] as [string, string]);
+  if (comparisonDay && !dates.includes(comparisonDay)) choices.unshift([comparisonDay, date(comparisonDay) + ' · hier ohne Stand']);
+  options(selector, [['', 'Kein Vergleich'], ...choices], comparisonDay);
+  if (!selector.value) return null;
+  const current = pointsFor(report, definition, start, end, undefined, facet, strictStart).at(-1);
+  const former = pointsFor(report, definition, selector.value, selector.value, undefined, facet, true).at(-1);
+  const card = element('section', '', 'card stock-comparison');
+  card.append(element('h2', 'Bestandsvergleich'));
+  if (!current || !former) card.append(element('p', 'Für mindestens einen Stichtag fehlt ein passender erfasster Stand.'));
+  else if (former.date >= current.date) card.append(element('p', 'Wählen Sie einen Stichtag vor dem aktuellen Bestandsstand.'));
+  else {
+    const difference = current.values.stock! - former.values.stock!;
+    card.append(element('p', date(former.date) + ' · ' + number(former.values.stock) + ' → ' + date(current.date) +
+      ' · ' + number(current.values.stock) + ' · Veränderung ' + (difference > 0 ? '+' : '') + number(difference)),
+      element('p', 'Die Differenz vergleicht Bestandsgrößen. Zugänge und Abgänge über dieses Intervall sind hier unverrechnet.', 'small'));
+  }
+  return card;
+}
 function render() {
   const code = location.hash.slice(1);
   const section = Object.hasOwn(sections, code) ? code as Section : code === 'ka' && current?.kpi ? 'overview' : undefined;
@@ -64,6 +91,7 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
+  byId('stock-compare-field').hidden = true;
   byId('filters').hidden = !current || !board.widgets.length;
   byId('output-granularity').hidden = section !== 'output';
   byId('category-filter').hidden = !section || !current?.kpi;
@@ -105,14 +133,23 @@ function render() {
     const [dimension, key] = chosen.split('/');
     const facet: Facet | undefined = chosen ? { dimension: dimension as Dimension, code: key } : undefined;
     const exportAllowed = !current.pilot;
+    const comparison = observedComparison(report, section, start, end, strictStart, facet);
     const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed, strictStart);
     const supplement = {
-      overview: ['KA-Q-JOIN'], output: advancedOutput ? [] : ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
-      forecast: ['KA-Q-LAG'], booking: ['KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
+      overview: ['KA-Q-JOIN'], output: advancedOutput ? [] : ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-BACKLOG-CONTRACTS', 'KA-Q-BACKLOG-OVERDUE', 'KA-Q-BACKLOG-LOCKED', 'KA-Q-BACKLOG-QUALITY',
+        'KA-Q-BACKLOG-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
+      forecast: ['KA-Q-LAG'], booking: ['KA-Q-BOOKING-CONTRACTS', 'KA-Q-BOOKING-STATUS-MOVES', 'KA-Q-BOOKING-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
     };
-    const relationships = element('div', '', 'bi-context');
+    const relationships = element('div', '', 'bi-context' +
+      (section === 'backlog' || section === 'booking' ? ' snapshot-context' : ''));
     relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart)));
-    const secondary = advancedOutput ? outputDetails.map(section => {
+    const additional = section === 'backlog' ? [
+      { title: 'Gesellschaften, Vertragsversionen und Rechnungsarten', ids: ['KA-Q-BACKLOG-COMPANY', 'KA-Q-BACKLOG-VERSION', 'KA-Q-BACKLOG-INVOICE'] },
+      { title: 'Planmonate und Planvergleich', ids: ['KA-Q-BACKLOG-PLAN-PERIODS'] },
+    ] : section === 'booking' ? [
+      { title: 'Gesellschaften, Vertragsversionen und Rechnungsarten', ids: ['KA-Q-BOOKING-COMPANY', 'KA-Q-BOOKING-VERSION', 'KA-Q-BOOKING-INVOICE'] },
+    ] : advancedOutput ? outputDetails : [];
+    const secondary = additional.map(section => {
       const detail = element('details', '', 'card bi-more output-detail');
       detail.append(element('summary', section.title));
       detail.addEventListener('toggle', () => {
@@ -123,7 +160,7 @@ function render() {
         detail.append(stack);
       });
       return detail;
-    }) : [];
+    });
     const extras = standardLayouts[section].filter(item => !items.some(existing => existing.widgetId === item.widgetId))
       .map((item, index) => ({ ...item, x: (index % 2) * 6, y: Math.floor(index / 2) * 4, w: 6, h: 4 }));
     const more = element('details', '', 'card bi-more');
@@ -131,7 +168,7 @@ function render() {
     more.addEventListener('toggle', () => {
       if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed, strictStart));
     });
-    container.replaceChildren(grid, ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...(comparison ? [comparison] : []), grid, ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     return;
   }
   if (board.id === 'main' && current.weekly) {
@@ -290,6 +327,10 @@ window.addEventListener('focus', async () => {
   } catch { /* Keep the opened version. The refresh button offers a deliberate retry. */ }
 });
 calendar.forEach(control => control.addEventListener('change', render));
+byId<HTMLSelectElement>('stock-compare').addEventListener('change', event => {
+  comparisonDay = (event.currentTarget as HTMLSelectElement).value;
+  render();
+});
 byId('category-choice').addEventListener('change', render);
 byId('output-cadence').addEventListener('change', render);
 void restoreViewer();
@@ -305,5 +346,5 @@ for (const id of ['from', 'to']) {
   byId(id).addEventListener('input', renderDates);
   byId(id).addEventListener('change', renderDates);
 }
-byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); calendar.forEach(control => { control.value = ''; }); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
+byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); comparisonDay = ''; calendar.forEach(control => { control.value = ''; }); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
 render();

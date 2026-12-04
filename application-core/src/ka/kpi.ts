@@ -14,8 +14,8 @@ export type Report = { version: 1; series: Partial<Record<Dataset, Point[]>> };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
 export type Facet = { dimension: Dimension; code: string };
-const facetMetrics: Partial<Record<Dataset, readonly string[]>> = { output: ['issued'], backlog: ['stock'],
-  booking: ['stock', 'statusError', 'status3', 'status5'],
+const facetMetrics: Partial<Record<Dataset, readonly string[]>> = { output: ['issued'], backlog: ['stock', 'contracts', 'lock1', 'overdueCases', 'overdueMean'],
+  booking: ['stock', 'contracts', 'statusError', 'status3', 'status5'],
   outputWeek: outputPeriodMetrics, outputMonth: outputPeriodMetrics, outputYear: outputPeriodMetrics };
 export function supportsFacet(definition: Kpi) {
   return definition.fields.every(([field]) => facetMetrics[definition.source]?.includes(field));
@@ -27,16 +27,18 @@ export function facetAvailable(report: Report, definition: Kpi, facet: Facet) {
 }
 
 const extras: Record<Dataset, readonly string[]> = {
-  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before'], booking: ['interval', 'missingOrder', 'retained', 'shifts'], output: [], created: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
+  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before', 'planUnknown'], booking: ['interval', 'missingOrder', 'retained', 'shifts'], output: [], created: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
   orderLinks: [], bookingLinks: [],
   outputWeek: ['windowEnd', ...outputPeriodMetrics], outputMonth: ['windowEnd', ...outputPeriodMetrics], outputYear: ['windowEnd', ...outputPeriodMetrics],
   joins: ['orders', 'bookingOrders', 'intersection', 'union', 'withoutOrder'],
 };
 const dataKeys = Object.fromEntries(datasets.map(dataset => [dataset, new Set([...extras[dataset], ...mappingFields(facetMetrics[dataset] ?? []),
   ...Object.values(kpis).filter(definition => definition.source === dataset).flatMap(definition => definition.fields.map(([field]) => field))])]));
+const isPlanMeasure = (dataset: string, field: string) => dataset === 'backlog' && /^plan_20\d{2}(0[1-9]|1[0-2])$/.test(field);
+const isPublicField = (dataset: string, field: string) => dataKeys[dataset].has(field) || isPlanMeasure(dataset, field);
 export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
   return series.map(({ date, values }) => ({ date, values: Object.fromEntries(
-    Object.entries(values).filter(([field]) => dataKeys[dataset].has(field))) }));
+    Object.entries(values).filter(([field]) => isPublicField(dataset, field))) }));
 }
 
 export function checkedReport(value: unknown): Report {
@@ -51,7 +53,7 @@ export function checkedReport(value: unknown): Report {
     for (const point of points) {
       if (!isRecord(point) || !hasKeys(point, ['date', 'values']) || typeof point.date !== 'string' ||
           !isoDate(point.date) || point.date <= previous || !isRecord(point.values) ||
-          Object.entries(point.values).some(([field, amount]) => !dataKeys[dataset].has(field) ||
+          Object.entries(point.values).some(([field, amount]) => !isPublicField(dataset, field) || isPlanMeasure(dataset, field) && (!Number.isSafeInteger(amount) || Number(amount) < 0) ||
             !(amount === null || typeof amount === 'number' && Number.isFinite(amount) && Math.abs(amount) <= Number.MAX_SAFE_INTEGER))) {
         return fail('Eine veröffentlichte Kennzahl hat ein ungültiges Aggregatformat.');
       }
@@ -79,7 +81,7 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
   const population = nonAdditive || original;
   const available = facet ? population.map(point => ({
     date: point.date, values: Object.fromEntries(definition.fields.map(([field]) => [
-      field, point.values[field] == null ? null : point.values[facetField(facet.dimension, facet.code, field)] ?? (exactPeriod && (field === 'mean' || field === 'median' || field.endsWith('Cents')) ? null : 0),
+      field, point.values[field] == null ? null : point.values[facetField(facet.dimension, facet.code, field)] ?? ((exactPeriod && (field === 'mean' || field === 'median' || field.endsWith('Cents'))) || field === 'overdueMean' ? null : 0),
     ])),
   })) : population;
   if (definition.window) {

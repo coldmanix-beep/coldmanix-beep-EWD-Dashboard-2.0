@@ -133,6 +133,15 @@ if (version !== '0.4.2') {
     inputs['08_DOKUMENTATION/P43_SCREENSHOTS/' + name] = join(outputCaptures, name);
   }
 }
+if (version === '0.4.4' || version === '0.4.5') {
+  for (const name of ['P44_PRUEFBERICHT.md', 'P44_WIDGET_ABDECKUNG.md', 'P44_TESTPROTOKOLL.txt']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const snapshots = join(root, '../docs/P44_SCREENSHOTS');
+  for (const name of (await readdir(snapshots)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P44_SCREENSHOTS/' + name] = join(snapshots, name);
+  }
+}
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
   inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);
 }

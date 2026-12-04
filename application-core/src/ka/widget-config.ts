@@ -29,7 +29,26 @@ const outputWidgets = [
 const extension = outputWidgets.map(([id, title, renderer]) => ({ id, title, section: 'output', metricRef: id, renderer,
   sources: ['KA_001'], timeSemantics: 'event', filterPolicy: 'capabilities_required_no_silent_ignore', missingData: 'not_available',
   defaultSize: renderer === 'kpi' ? { w: 3, h: 2 } : { w: 12, h: 4 }, implementationStatus: 'calculated' }));
-const definitions = [...seed.registry, ...extension];
+const snapshotWidgets = [
+  ['KA-Q-BACKLOG-COMPANY', 'Rückstand je Gesellschaft', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BACKLOG-VERSION', 'Rückstand je Vertragsversion', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BACKLOG-INVOICE', 'Rückstand je Rechnungsart', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-COMPANY', 'Buchungsbestand je Gesellschaft', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BOOKING-VERSION', 'Buchungsbestand je Vertragsversion', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BOOKING-INVOICE', 'Buchungsbestand je Rechnungsart', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BACKLOG-PLAN-PERIODS', 'Offene Aufträge nach Planmonat', 'backlog', 'planStock', 'KA_003'],
+  ['KA-Q-BACKLOG-ERROR-MOVES', 'Fehlerklassen im Rückstand', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-ERROR-MOVES', 'Fehlerklassen der Buchungsdaten', 'booking', 'table', 'KA_006'],
+  ['KA-Q-BACKLOG-CONTRACTS', 'Betroffene Verträge', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-OVERDUE', 'Durchschnittliche Überfälligkeit', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-LOCKED', 'Gesperrte Aufträge', 'backlog', 'kpi', 'KA_003'],
+  ['KA-Q-BACKLOG-QUALITY', 'Gültigkeit von Vertrags-ID und Frist', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-BOOKING-CONTRACTS', 'Betroffene Verträge', 'booking', 'kpi', 'KA_006'],
+  ['KA-Q-BOOKING-STATUS-MOVES', 'Bilanz der Statuswechsel', 'booking', 'table', 'KA_006'],
+].map(([id, title, section, renderer, source]) => ({ id, title, section, metricRef: id, renderer, sources: [source],
+  timeSemantics: 'snapshot', filterPolicy: 'capabilities_required_no_silent_ignore', missingData: 'not_available',
+  defaultSize: renderer === 'kpi' ? { w: 3, h: 2 } : { w: 12, h: 4 }, implementationStatus: 'calculated' }));
+const definitions = [...seed.registry, ...extension, ...snapshotWidgets];
 export const registry = Object.fromEntries(definitions.map(widget => [widget.id, widget]));
 if (Object.keys(registry).length !== definitions.length || seed.gridColumns !== 12) {
   fail('Die Widgetdefinitionen müssen eindeutig sein und ein Raster mit zwölf Spalten verwenden.');

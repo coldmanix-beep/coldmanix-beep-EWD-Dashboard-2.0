@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const core = path => require('../dist/ka/test/' + path + '.cjs');
 const { publish, releases, makeDraft, checkedDraft } = core('publication');
 const { parseCSV } = core('schema');
-const { kpiSession, pointsFor, kpis } = core('kpi');
+const { checkedReport, kpiSession, pointsFor, kpis } = core('kpi');
 const { distribution, expectedOutput, planActual, pickPlan, schedule, simulateWeek, staff } = core('planning');
 const { checkedLayout, registry, standardLayouts, availability } = core('widget-config');
 const { businessSession } = core('business');
@@ -196,4 +196,58 @@ test('Betragsdefinition veröffentlicht exakte Cent nur nach Fachfreigabe und l�
   const withdrawn = await saveFinance(folder, { ...draft, status: 'withdrawn' }, updated.names);
   assert.equal(withdrawn.approved, undefined);
   await assert.rejects(saveFinance(folder, draft, initial.names), /geändert/);
+});
+
+test('KA_003 trennt eindeutige Verträge, Sperren, Fristnenner und nicht vergleichbare Zeiträume', async () => {
+  const part = p4.find(item => item[0] === 'KA_003');
+  const template = part[2][0];
+  const rows = [
+    { ...template, AbrechnungID: 'SYN-001', VertragID: 'SYN-A', 'Überfällig Am': '05.01.2028', Abrechnungssperre: 'Ja' },
+    { ...template, AbrechnungID: 'SYN-002', VertragID: 'SYN-A', 'Überfällig Am': '08.01.2028', Abrechnungssperre: 'Nein' },
+    { ...template, AbrechnungID: 'SYN-003', VertragID: 'SYN-B', 'Überfällig Am': '11.01.2028' },
+    { ...template, AbrechnungID: 'SYN-004', VertragID: '', 'Überfällig Am': '' },
+  ];
+  const mappings = [{ kind: 'KA_003', dimension: 'company', raw: template.Gesellschaft, code: 'a' }];
+  const latest = await parsed(['KA_003', '2028-01-10', rows]);
+  const { report } = consume(kpiSession({}, { mappings }), [latest]).finish();
+  const values = report.series.backlog[0].values;
+  assert.deepEqual([values.stock, values.contracts, values.missingContract, values.lock1, values.overdueCases,
+    values.overdueMean, values.overdue0, values.overdue5], [4, 2, 1, 1, 2, 3.5, 1, 1]);
+  assert.equal(values.m_company_a_overdueMean, 3.5);
+  assert.equal(values.plan_202610, 4);
+  assert.equal(values.planUnknown, 0);
+  assert.throws(() => checkedReport({ version: 1, series: { backlog: [{ date: '2028-01-10', values: { plan_202610: -1 } }] } }), /ungültiges Aggregatformat/);
+  assert.throws(() => checkedReport({ version: 1, series: { backlog: [{ date: '2028-01-10', values: { plan_202613: 1 } }] } }), /ungültiges Aggregatformat/);
+  assert.equal(pointsFor(report, kpis['KA-Q-BACKLOG-OVERDUE'], '2028-02-01', '2028-02-28', undefined, undefined, true).length, 0);
+});
+
+test('KA_006 Statuswechsel verändert bei derselben Rechnungs-ID die Statusgruppe ohne neuen Bestand', async () => {
+  const base = p4.find(item => item[0] === 'KA_006')[2];
+  const pending = 'für Buchung';
+  const failed = 'Buchungsdaten fehlerhaft';
+  const first = await parsed(['KA_006', '2028-02-01', [{ ...base[0], RECHNUNGSSTATUS: pending }]]);
+  const second = await parsed(['KA_006', '2028-02-15', [{ ...base[0], RECHNUNGSSTATUS: failed }]]);
+  const { report } = consume(kpiSession(), [first, second]).finish();
+  const record = report.series.booking.at(-1).values;
+  assert.deepEqual([record.stock, record.contracts, record.incoming, record.outgoing, record.interval], [1, 1, 0, 0, 14]);
+  assert.deepEqual([record.statusGroup5before, record.statusGroup5shiftOut, record.statusGroup5after], [1, 1, 0]);
+  assert.deepEqual([record.statusGroup1before, record.statusGroup1shiftIn, record.statusGroup1incoming, record.statusGroup1after], [0, 1, 0, 1]);
+});
+
+test('Fehlerklassen bilanzieren Wechsel über bestätigte Zuordnung und veröffentlichen keine Quelltexte', async () => {
+  const part = p4.find(item => item[0] === 'KA_003');
+  const template = part[2][0];
+  const make = (id, reason, contract = 'SYN-SECRET-ID') =>
+    ({ ...template, AbrechnungID: id, Fehlergrund: reason, VertragID: contract, Abrechnungsdatum: '31.01.2028' });
+  const first = await parsed(['KA_003', '2028-02-01', [make('SYN-A', 'PRIVAT-1'), make('SYN-B', '')]]);
+  const next = await parsed(['KA_003', '2028-02-08', [make('SYN-A', 'PRIVAT-2'), make('SYN-C', 'PRIVAT-2')]]);
+  const mappings = [{ kind: 'KA_003', dimension: 'error', raw: 'PRIVAT-1', code: 'a' },
+    { kind: 'KA_003', dimension: 'error', raw: 'PRIVAT-2', code: 'b' }];
+  const { report } = consume(kpiSession({}, { mappings }), [first, next]).finish();
+  const values = report.series.backlog.at(-1).values;
+  assert.deepEqual([values.errorClass_a_before, values.errorClass_a_shiftOut, values.errorClass_a_after], [1, 1, 0]);
+  assert.deepEqual([values.errorClass_b_before, values.errorClass_b_shiftIn, values.errorClass_b_incoming,
+    values.errorClass_b_after, values.errorClass_b_contracts, values.errorClass_b_share, values.errorClass_b_ageMean],
+  [0, 1, 1, 2, 1, 100, 8]);
+  assert.doesNotMatch(JSON.stringify(report), /PRIVAT-|SYN-SECRET-ID/);
 });

@@ -969,3 +969,57 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }
   });
+
+test('0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklassen',
+  { skip: !process.env.EWD_P44_BROWSER || !loopback, timeout: 100000 }, async () => {
+    const env = await environment();
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await seed(admin, 'source', await fromDisk('Wochenlauf/Erstimport'));
+      for (const [folder, action, result] of [['data', 'data-folder', 'Datenordner geöffnet'],
+        ['results', 'release-folder', 'Ergebnisordner geöffnet'], ['source', 'week-source', 'Eingangsordner verbunden']]) {
+        await choose(admin, folder);
+        await click(admin, action, result);
+      }
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: 'Überfällige Abrechnungsaufträge', exact: true }).click();
+      await viewer.locator('#stock-compare').waitFor();
+      await viewer.waitForFunction(() => document.querySelector('#stock-compare').options.length > 3);
+      const choices = await viewer.locator('#stock-compare option').evaluateAll(options => options.map(node => node.value));
+      assert.ok(choices.length > 3);
+      await viewer.locator('#stock-compare').selectOption(choices[2]);
+      assert.match(await viewer.locator('.stock-comparison').textContent(), /Veränderung/);
+      assert.match(await viewer.locator('[data-kpi="KA-Q-BACKLOG-CONTRACTS"] .kpi-value').textContent(), /^\d/);
+      await image(viewer, '01-Bestandsvergleich');
+      const errors = viewer.locator('[data-kpi="KA-Q-BACKLOG-ERROR-MOVES"] table');
+      assert.match(await errors.textContent(), /Wechsel hinein/);
+      assert.doesNotMatch(await errors.textContent(), /SYN-/);
+      await viewer.getByText('Planmonate und Planvergleich', { exact: true }).click();
+      const periods = viewer.locator('[data-kpi="KA-Q-BACKLOG-PLAN-PERIODS"]');
+      assert.match(await periods.textContent(), /Planversion vom/);
+      await periods.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await image(viewer, '03-Planmonate');
+      await viewer.getByRole('link', { name: 'Buchungsdaten fehlerhaft', exact: true }).click();
+      assert.equal(await viewer.locator('#stock-compare').inputValue(), choices[2]);
+      const status = viewer.locator('[data-kpi="KA-Q-BOOKING-STATUS-MOVES"]');
+      const rows = status.locator('tbody tr');
+      assert.equal(await rows.count(), 8);
+      assert.match(await status.textContent(), /geprüft hat Fehler/);
+      assert.match(await status.textContent(), /für Buchung/);
+      await status.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await image(viewer, '02-Statuswechsel');
+      await viewer.locator('#reset-filters').click();
+      assert.equal(await viewer.locator('#stock-compare').inputValue(), '');
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });

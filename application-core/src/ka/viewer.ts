@@ -1,3 +1,4 @@
+import './metric-fit';
 import { renderCube } from './cube-view';
 import { week } from './analysis';
 import { types, type Kind } from './schema';

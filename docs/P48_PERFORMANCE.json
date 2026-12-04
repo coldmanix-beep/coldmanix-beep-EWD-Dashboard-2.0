@@ -1,0 +1,22 @@
+{
+  "program": "0.4.8",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux"
+  },
+  "synthetic": true,
+  "weeks": 156,
+  "rows": 156000,
+  "inputBytes": 21916704,
+  "buildMs": 4970.1612000000005,
+  "cells": 52416,
+  "contractCohorts": 429,
+  "entityCohorts": 1500,
+  "releaseBytes": 19870845,
+  "query": {
+    "count": 60,
+    "medianMs": 22.943334000000505,
+    "p95Ms": 43.7325579999997
+  },
+  "rssBytes": 473026560
+}

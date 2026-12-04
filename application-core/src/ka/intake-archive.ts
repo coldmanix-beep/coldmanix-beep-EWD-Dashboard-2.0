@@ -64,7 +64,8 @@ export async function archiveIntake(source: Intake, entry: Entry, workspace: Fil
       name = original.name.replace(/\.csv$/i, '') + '--' + entry.hash.slice(0, 12) + (revision ? '-' + revision : '') + '.csv';
     }
     if (!await verified(await target.inspect(name), entry.bytes, entry.hash)) fail('Die Archivkopie konnte nicht bestätigt werden.');
-    const evidence = { version: 1, ...common, hash: entry.hash, bytes: entry.bytes,
+    const evidence = { version: 2, ...common, hash: entry.hash, bytes: entry.bytes,
+      originalName: original.name, contract: entry.source?.contract ?? 'legacy-ka', role: entry.source?.role ?? null, partition: entry.payloadHash, entry: entry.id,
       source: source.relativePath ?? original.name, target: [...path, name], at: new Date().toISOString() };
     const record = async (stage: 'prepared' | 'removed') => {
       const file = 'ka-archive-' + started + '-' + journalId + '-' + stage + '.json';

@@ -89,3 +89,12 @@ Technische Nachweise: TypeScript/Build, 62 Anwendungstests, 6 Lab-Kerntests, 14 
 [Vollpaket](../application-core/delivery/EWD-Dashboard-0.4.7.zip) · [Sicheres Update](../application-core/delivery/EWD-Dashboard-0.4.7-Update.zip) · [Prüfbericht](P47_PRUEFBERICHT.md) · [Abdeckungsmatrix](P47_ABDECKUNG.md) · [Fachkonzept](FACHKONZEPT_KA_0.4.7.md).
 
 Gemeinsame lokale Echtdatenabnahme ist ausstehend. Windows file://, native Dialoge/Zoom, SMB/ACL, zehn Leser und betriebliche Schutzbedarfsprüfung bleiben externe Abnahmen. Zuständigkeit, eine gesonderte Gelddefinition ungebuchter KA_006-Rechnungen und das zusätzliche mehrmonatige Restlaufzeitmodell werden nicht erfunden. Keine Produktivfreigabe. P5 bleibt gesperrt. Kein Merge durchgeführt.
+
+
+## 0.4.8 · BASE und gemeinsamer Exportvertrag · 04.12.2026
+
+Issue #25 wird auf `p4/base-import-contract` bearbeitet. Ausgangspunkt ist unverändert PR #24 / `p4/ka-board-optimization` bei `050e48bdc7e198c5c3c146ea9de386c2cfcd5f0d`. Main und sämtliche bisherigen Pakete bleiben erhalten. Die lokale fachliche Abnahme von 0.4.7 ist weiterhin offen; keine pauschale Abnahme behauptet.
+
+Alle vier KA-Langnamen unterstützen jetzt datierte BASE- und reguläre Lieferungen. Versionierte Herkunft, echte beobachtete Datumsspannen, nachgelieferter BASE, Bestands-/Planstände sowie sichere Archivierung laufen durch die bestehende Engine. Der [Exportvertrag](EXPORTVERTRAG.md) gilt für sämtliche künftigen Fachboards; nur KA ist implementiert. Die zusätzlichen Schriftanforderungen werden gemeinsam für KA-Kacheln und registrierte Widgets abgesichert. Kein neues UI-Konzept.
+
+[Technischer Prüfbericht](P48_PRUEFBERICHT.md), [Abdeckungsmatrix](P48_ABDECKUNG.md) und [Entwicklungsdokumentation](P48_ENTWICKLUNG.md) trennen tatsächliche synthetische Messungen von extern offenen Prüfungen. Lieferung als Voll- und Updatepaket 0.4.8, acht einfache Offline-Prüfschritte, Quellcode, Screenshots und SHA-256. Die Cloud-Prüfung ersetzt keinen nativen Windows-Dateistart, SMB/ACL, Mehrleser- oder lokalen Echtdatenversuch. Keine Produktivfreigabe. Nach Lieferung STOP zur lokalen Abnahme; P5 bleibt gesperrt.

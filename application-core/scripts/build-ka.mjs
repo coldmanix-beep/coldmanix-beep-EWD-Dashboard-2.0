@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.4.7';
+export const version = '0.4.8';
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
@@ -21,6 +21,7 @@ const programs = [
   ['04_RELEASE/Dashboard.html', 'Dashboard.html', await bundle('viewer')],
   ['START_HIER.html', 'START_HIER.html', ''],
   ['08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html', '047_ANWENDERPRUEFUNG.html', ''],
+  ['08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html', '048_ANWENDERPRUEFUNG.html', ''],
   ['08_DOKUMENTATION/UPDATE.html', 'UPDATE.html', ''],
   ['08_DOKUMENTATION/P4_PRUEFUNG.html', 'P4_PRUEFUNG.html', ''],
 ];
@@ -38,6 +39,6 @@ await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('d
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
   absWorkingDir: root, entryPoints: Object.fromEntries([...['cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
-    .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts']]),
+    .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

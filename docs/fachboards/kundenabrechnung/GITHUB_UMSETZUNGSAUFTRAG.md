@@ -1,3 +1,5 @@
+> Technischer Standard ab 0.4.8: [zentraler Exportvertrag](../../EXPORTVERTRAG.md) und [Auftragsrahmen aller Fachboards](../../FACHBOARD_AUFTRAG_STANDARD.md) sind verbindlich. Bestehende fachliche Regeln bleiben erhalten; keine zusätzliche Import Engine.
+
 # Codex-/GitHub-Auftrag | KA-Fachboard v1.0
 
 Zielrepository: `coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0`. Basis: geprüfter P3.1-Kopf (PR #12); separater Branch, Draft-PR, kein direkter main-Push. Issue #5 und AGENTS.md beachten. P4A vor P4B; P4B erst nach fachlichem Feedback. Bestehende Architektur und fachliche Funktionen erhalten, keine parallele Engine. Keine Produktionsdaten, Ergebniswerte, internen SQLs oder Originalfehlertexte in GitHub/Cloud; ausschließlich synthetische Fixtures.

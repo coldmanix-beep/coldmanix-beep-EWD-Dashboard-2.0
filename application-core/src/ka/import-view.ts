@@ -1,3 +1,5 @@
+import { deliveryText } from './delivery-view';
+import { exportContracts, strategyLabels } from '../export-contract';
 import { bytes, date, duration, number, time } from '../locale';
 import { byId, element, options } from '../ui';
 import { totals, type BatchEnd, type FileResult, type Item } from './batch';
@@ -36,8 +38,8 @@ export function fileTable(rows: DisplayRow[], sorting: string, query: string, fi
   }
   const node = element('table', '', 'queue-table');
   const head = node.createTHead().insertRow();
-  for (const label of ['Datei', 'Typ', 'Ausgeführt am', 'Dateigröße', 'Gelesen', 'Übernommen', 'Zeilendubletten',
-    'Importzeitpunkt', 'Dauer', 'Ergebnis']) {
+  for (const label of ['Datei', 'Typ', 'Quell-/BASE-Stichtag', 'Dateigröße', 'Gelesen', 'Übernommen', 'Zeilendubletten',
+    'Importzeitpunkt', 'Dauer', 'Ergebnis', 'Liefervertrag und Abdeckung']) {
     const th = element('th', label);
     th.scope = 'col';
     head.append(th);
@@ -60,6 +62,9 @@ export function fileTable(rows: DisplayRow[], sorting: string, query: string, fi
       details.append(element('summary', 'Details'), element('p', result.detail + validated + (result.encoding ? ' · Kodierung ' + result.encoding : '') + completion));
       outcome.append(details);
     }
+    const contract = tr.insertCell();
+    contract.textContent = result.source ? deliveryText(result.source) : result.kind ?
+      (result.filenameRole === 'BASE' ? 'BASE-Ausgangsstand · ' : 'Laufende/alte Lieferung · ') + strategyLabels[exportContracts[result.kind].mode] + ' · Schlüssel: ' + exportContracts[result.kind].keyColumns.join(', ') : 'Kein gültiger Exportvertrag';
   }
   target.replaceChildren(node);
 }

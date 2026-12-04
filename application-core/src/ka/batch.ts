@@ -1,3 +1,4 @@
+import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
 import { csvLimit, identity, isoDate, types, type Encoding, type Kind, type Parsed } from './schema';
@@ -5,11 +6,11 @@ import { csvLimit, identity, isoDate, types, type Encoding, type Kind, type Pars
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
   'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen'] as const;
 export type State = typeof states[number];
-export type FileMeta = { kind: Kind | null; execution: string | null; size: number };
+export type FileMeta = { kind: Kind | null; execution: string | null; size: number; filenameRole?: 'BASE' | 'REGULAR' };
 export type FileResult = FileMeta & {
   state: State; detail: string; readRows: number | null; validRows: number | null; acceptedRows: number | null;
   duplicates: number | null; completedAt: string | null; importedAt: string | null; ms: number | null;
-  sourceRead: number; storedRead: number; written: number; canConfirm: boolean; encoding?: Encoding;
+  sourceRead: number; storedRead: number; written: number; canConfirm: boolean; encoding?: Encoding; source?: Delivery;
 };
 export type Item = { file: File; meta: FileMeta; result: FileResult; conflictHash?: string };
 export type BatchInfo = { id: string; at: string; files: FileMeta[]; source: 'Ordner' | 'Dateiauswahl' | 'Bestätigung' };
@@ -36,7 +37,7 @@ export function queue(items: File[]): Item[] {
   if (csv.length > supportedSourceLimit) fail('Wählen Sie einen Ordner mit höchstens 2.000 CSV-Dateien.');
   const result = csv.map(file => {
     const guess = identity(file.name);
-    const meta = { kind: guess?.kind ?? null, execution: guess?.execution ?? null, size: file.size };
+    const meta = { kind: guess?.kind ?? null, execution: guess?.execution ?? null, size: file.size, ...(guess ? { filenameRole: guess.base ? 'BASE' as const : 'REGULAR' as const } : {}) };
     return { file, meta, result: pending(meta) };
   });
   const names = new Intl.Collator('de-DE', { numeric: true, sensitivity: 'variant' });
@@ -78,6 +79,7 @@ function isResult(value: unknown): value is FileResult {
     value.detail.length <= 512 && [value.readRows, value.validRows, value.acceptedRows, value.duplicates].every(n => n === null || count(n)) &&
     [value.sourceRead, value.storedRead, value.written].every(count) && (value.ms === null || timing(value.ms)) &&
     (value.encoding === undefined || ['UTF-8', 'UTF-8 mit BOM', 'Windows-1252'].includes(String(value.encoding))) &&
+    (!Object.hasOwn(value, 'source') || !value.source || Boolean(checkedDelivery(value.source, exportContracts[value.kind as Kind], String(value.execution)))) &&
     stamp(value.completedAt) && stamp(value.importedAt) && typeof value.canConfirm === 'boolean';
 }
 
@@ -202,6 +204,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
             api.progress(index, phase);
           });
           measured.encoding = parsed.encoding;
+          measured.source = parsed.partition.source;
           measured.readRows = parsed.readRows;
           measured.validRows = parsed.partition.rows.length;
           measured.duplicates = parsed.duplicates;
@@ -270,5 +273,11 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
 }
 
 export function copyInfo(info: BatchInfo, results: FileResult[], end: BatchEnd | null) {
-  return json({ schema: 'ewd-ka-batch-report-1', id: info.id, at: info.at, source: info.source, end, files: results, totals: totals(results) });
+  const files = results.map(result => {
+    const { source, ...measurements } = result;
+    if (!source) return measurements;
+    const { originalName, filenameRole, ...delivery } = source;
+    return { ...measurements, delivery };
+  });
+  return json({ schema: 'ewd-ka-batch-report-1', id: info.id, at: info.at, source: info.source, end, files, totals: totals(results) });
 }

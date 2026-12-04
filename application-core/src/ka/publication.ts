@@ -1,3 +1,4 @@
+import { checkedFrozen, type FrozenForecast } from './freeze';
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
 import { checkedDesign, type Design } from './board-settings';
 import { week } from './analysis';
@@ -13,7 +14,7 @@ const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as co
 type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
 export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
   Record<typeof countKeys[number], number | null>;
-export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; pilot?: true };
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true };
 export type Release = Draft & { schema: 'ewd-ka-release-1'; generation: number; id: string; at: string; rollbackOf: string | null };
 type Marker = { id: string; generation: number; sha256: string };
 const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
@@ -37,7 +38,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
   }
   return value as WeekRelease;
 }
-const optionalDraftKeys = ['kpi', 'design', 'weekly', 'pilot'] as const;
+const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot'] as const;
 const present = (value: Record<string, unknown>) => optionalDraftKeys.filter(key => Object.hasOwn(value, key));
 
 export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report, design?: Design): Draft {
@@ -56,6 +57,7 @@ export function checkedDraft(value: unknown): Draft {
   if (Object.hasOwn(value, 'kpi')) checkedReport(value.kpi);
   if (Object.hasOwn(value, 'design')) checkedDesign(value.design);
   if (Object.hasOwn(value, 'weekly')) checkedWeekRelease(value.weekly);
+  if (Object.hasOwn(value, 'frozen')) checkedFrozen(value.frozen);
   if (Object.hasOwn(value, 'pilot') && value.pilot !== true) fail('Die Kennzeichnung des Ergebnisprofils ist ungültig.');
   let previous = '';
   for (const row of value.rows) {

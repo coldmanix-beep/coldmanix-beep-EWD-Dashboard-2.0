@@ -71,3 +71,7 @@ Der Entwicklungsstand zeigt Vertrags-Distinct-Zahlen, Latenzen, die wöchentlich
 ## P4.3 · Bestandsansichten 0.4.4
 
 KA_003 und KA_006 zeigen beobachtete Stichtage, Bestandsdifferenzen, bestätigte Fehlerklassen, Statusbilanzen und unterschiedliche betriebliche Gruppierungen. KA_003 ergänzt die Planmonatstabelle aus gelieferten Planmonaten. Fachlich und technisch offene Punkte stehen im [Prüfbericht](P44_PRUEFBERICHT.md) und in der [Widget-Abdeckung](P44_WIDGET_ABDECKUNG.md).
+
+## P4.4 · Forecast und eingefrorene Prognose 0.4.5
+
+Die Lieferung ergänzt Termin- und Vertragsgewicht, Spitzenperioden, Auswertung der gelieferten Fristlogik, genehmigungsabhängige Gruppierungen und eingefrorene Prognosebelege. Der Bestandsvergleich nutzt später gespeicherte Ist-Beobachtungen derselben ISO-Woche. Der [Prüfbericht](P45_PRUEFBERICHT.md) hält fachlich, technisch und betrieblich offene Arbeiten getrennt. P5 und die Produktivfreigabe bleiben gesperrt.

@@ -94,7 +94,12 @@
 <label>Rechnungsart <select id="ref-invoiceType"><option value="">Alle</option></select></label>
 <label>Abrechnungssperre <select id="ref-locked"><option value="">Alle</option></select></label>
 <label>Fehlergrund <select id="ref-error"><option value="">Alle</option></select></label>
-<button id="reference-filter">Private Vorschau auswerten</button></div><div id="reference-preview" class="kpi-section"></div>
+<button id="reference-filter">Private Vorschau auswerten</button></div><div class="card"><h2>Gelieferte Fristen prüfen</h2><p>Die Originaltexte und Prüfwerte bleiben im privaten Arbeitsbereich.</p>
+<button id="frist-audit">Fristen im Plan prüfen</button><div class="table-scroll" id="frist-audit-table"></div></div>
+<div class="card"><h2>Prognose einfrieren</h2><p>Speichern Sie den geprüften Rechenstand für einen späteren Vergleich. Der Name bleibt im privaten Datenordner.</p>
+<div class="filters"><label>Privater Name <input id="freeze-title" maxlength="80" autocomplete="off"></label>
+<button id="freeze-projection">Prognose einfrieren</button></div><p id="freeze-state" role="status"></p></div>
+<div id="reference-preview" class="kpi-section"></div>
 <h3>Bilanz nach privatem Fehlergrund, letzter Wochenstand</h3><div id="reference-groups" class="table-scroll"></div></div>
 <div class="card"><h2>Bestandswechsel und Qualität</h2><div class="table-scroll" id="quality"></div></div>
 <div class="card"><h2>Gelieferte Gruppen aus KA_003</h2><p>Gesellschaft und Sparte stammen direkt aus KA_003. Fehlende Zuordnungen bleiben unbekannt. Die Gruppierung wird nicht auf andere Exporte übertragen.</p><div class="table-scroll" id="dimensions"></div></div>
@@ -106,6 +111,8 @@
 <label>Verfügbare Vollzeitstellen <input id="staff-availableFte" type="number" min="0" step="any"></label>
 <label>Neue Rückstände je Woche <input id="staff-arrivals" type="number" min="0"></label>
 <label>Geplante manuelle Abgänge je Woche <input id="staff-departures" type="number" min="0"></label>
+<label>Mindestwochen je Risikogruppe (optional) <input id="staff-risk-weeks" type="number" min="1"></label>
+<label>Mindestfälle je Risikogruppe (optional) <input id="staff-risk-cases" type="number" min="1"></label>
 <button id="staff-save">Szenario speichern</button></div><div class="table-scroll" id="staff-versions"></div></div>
 <div class="card"><h2>Gewichtete Vorschau</h2><p>Offene Laufzeitgrenzen und Sonderfristen erscheinen getrennt. Für KA_005 gibt es keinen Gesellschaftsfilter.</p><div class="table-scroll" id="forecast"></div></div>
 </section>
@@ -132,7 +139,7 @@
 <div id="designer-preview-area"></div></div></section>
 <section id="catalog" data-panel hidden><h1>KPI-Katalog</h1>
 <div class="card"><h2>Fachlich freigegebene Zuordnungen</h2><p>Hinterlegen Sie bestätigte exakte Zuordnungen. Der Quellwert bleibt privat. Der Anwenderbereich zeigt nur die feste Gruppenbezeichnung und aggregierte Zahlen, wenn die Kennzahl sie unterstützt.</p>
-<div class="filters"><label>Exporttyp <select id="mapping-kind"><option>KA_001</option><option>KA_003</option><option>KA_006</option></select></label>
+<div class="filters"><label>Exporttyp <select id="mapping-kind"><option>KA_001</option><option>KA_003</option><option>KA_005</option><option>KA_006</option></select></label>
 <label>Merkmal <select id="mapping-dimension"></select></label><label>Quellwert <input id="mapping-raw" maxlength="512" autocomplete="off"></label>
 <label>Gruppe <select id="mapping-target"></select></label><label class="inline"><input id="mapping-confirm" type="checkbox"> Intern fachlich zur Anzeige freigegeben</label>
 <button id="mapping-save">Zuordnung speichern</button></div><div class="table-scroll" id="mapping-list"></div></div>

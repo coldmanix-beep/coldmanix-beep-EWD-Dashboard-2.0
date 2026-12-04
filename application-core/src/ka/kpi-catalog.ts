@@ -3,7 +3,7 @@ import { facetField, targets, type Dimension } from './mappings';
 import type { OutputPeriod } from './output';
 import { ageLabels, errorFields, safeStatus } from './snapshots';
 
-export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | OutputPeriod;
+export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | 'terms' | 'forecastStats' | 'outlook' | OutputPeriod;
 export type Kpi = {
   source: Dataset; version: number; unit: string; period: 'stock' | 'flow'; measure: string;
   reducer: 'latest' | 'sum' | 'series'; fields: readonly (readonly [string, string])[];
@@ -12,6 +12,7 @@ export type Kpi = {
   window?: 'week' | 'month';
   group?: { dimension: 'company' | 'version' | 'invoice' | 'sector'; metrics: Kpi['fields']; unknown?: string };
   planStock?: true;
+  termCalendar?: true;
   matrix?: { columns: string[]; rows: { label: string; fields: string[] }[] };
 };
 const dimensions = (prefix: string, labels: readonly string[]) => labels.map((label, index) => [prefix + index, label] as const);
@@ -120,6 +121,30 @@ function errorFlowDefinition(source: 'backlog' | 'booking'): Kpi {
 }
 
 export const businessKpis: Record<string, Kpi> = {
+  'KA-Q-FORECAST-SECTOR': measure('terms', [...mapped('sector', 'scheduled'), ['unknown_sector', 'Ohne bestätigte Sparte']],
+    'series', 'Gewicht', 'Gewicht der erzeugten Termine nach bestätigter Sparte.', { period: 'flow', bucket: 'month' }),
+  'KA-Q-FORECAST-VERSION': measure('terms', [...mapped('version', 'scheduled'), ['unknown_version', 'Ohne bestätigte Vertragsversion']],
+    'series', 'Gewicht', 'Gewicht der erzeugten Termine nach bestätigter Vertragsversion.', { period: 'flow', bucket: 'month' }),
+  'KA-Q-FORECAST-METER': measure('terms', [...mapped('meter', 'scheduled'), ['unknown_meter', 'Ohne bestätigte Ableseart']],
+    'series', 'Gewicht', 'Gewicht der erzeugten Termine nach bestätigter Ableseart.', { period: 'flow', bucket: 'month' }),
+  'KA-Q-FORECAST-RISK': measure('outlook', [['base', 'Ausgangsbestand'], ['incoming', 'Angenommene Zugänge'],
+    ['outgoing', 'Beobachtungsbasierte Abgänge'], ['stock', 'Erwarteter Bestand'], ['uncovered', 'Fälle ohne ausreichende Vergleichsgruppe'],
+    ['exposures', 'Beobachtete Fälle in passenden Gruppen'], ['observedDepartures', 'Beobachtete Abgänge'],
+    ['usableSegments', 'Abgedeckte Gruppen'], ['intervals', 'Vergleichbare Wochenpaare'],
+    ['minimumWeeks', 'Mindestwochen je Gruppe'], ['minimumCases', 'Mindestfälle je Gruppe']],
+    'latest', 'Aufträge', 'Ein-Wochen-Ausblick auf Basis beobachteter Abgänge je Fristalter, Fehler und Sperre. Nur beobachtete Abstände von sieben Tagen. Zugänge stammen aus einer dokumentierten Szenarioeingabe.',
+    { period: 'flow' }),
+  'KA-Q-FORECAST-TOTAL': measure('forecastStats', [['appointmentWeight', 'Gewicht aller geplanten Termine'],
+    ['contractWeight', 'Gewicht der Gruppen mit Termin'], ['topMonth', 'Stärkster Monat'], ['topMonthWeight', 'Gewicht im stärksten Monat'],
+    ['topWeek', 'Stärkste Kalenderwoche'], ['topWeekWeight', 'Gewicht in der stärksten Woche']],
+    'latest', 'Gewicht', 'Zwölfmonatiger Horizont ab Beginn des Berichtsmonats, unabhängig vom sichtbaren Kalenderzeitraum. Jede Quellgruppe mit Termin zählt einmal im Vertragsgewicht.'),
+  'KA-Q-FORECAST-TERMS': { ...measure('terms', [['scheduled', 'Gesamtgewicht'], ['annualRule', 'Jährliche Frist'],
+    ['monthlyRule', 'Monatsende'], ['singleRule', 'Einzeltermin'], ['standardRule', 'Standard'], ['fixedRule', 'FIX'], ['specialRule', 'SA']],
+    'series', 'Gewicht', 'Jeder gültige Termin zählt an seinem tatsächlichen Kalendertag. Fristlogik ist keine fachliche Rechnungsart.',
+    { period: 'flow' }), termCalendar: true },
+  'KA-Q-FORECAST-TREND': measure('terms', [['annualRule', 'Jährliche Frist'], ['monthlyRule', 'Monatsende'], ['singleRule', 'Einzeltermin']],
+    'series', 'Gewicht', 'Terminmenge aus dem aktuellen KA_005-Plan. Nicht terminierbare Fristen werden gesondert geführt.',
+    { period: 'flow', bucket: 'month' }),
   'KA-Q-BACKLOG-COMPANY': snapshotGroups('backlog', 'company'),
   'KA-Q-BACKLOG-VERSION': snapshotGroups('backlog', 'version'),
   'KA-Q-BACKLOG-INVOICE': snapshotGroups('backlog', 'invoice'),

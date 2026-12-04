@@ -1,3 +1,4 @@
+import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
 import { digest, fail, hasKeys, isHash, isRecord, json, newId, type FileWriter } from '../contracts';
@@ -68,7 +69,7 @@ export type WeekRun = {
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
   policy: WeekPolicy; mode: WeekRun['mode']; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
-  signal: AbortSignal;
+  signal: AbortSignal; frozen?: FrozenForecast[];
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
   assertConfiguration(): Promise<void>;
@@ -296,7 +297,8 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       await ledger.load(entry);
       checked.add(entry.payloadHash);
     }
-    const content = makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design);
+    const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
+      ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
     const checksum = await digest(json([content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
       api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
     const weekly: WeekRelease = { rule: 1, week: target, cutoff: run.cutoff, sources: run.sources as Record<Kind, string>, fingerprint: checksum,

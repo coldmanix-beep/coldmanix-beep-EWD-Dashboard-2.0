@@ -1,3 +1,4 @@
+import { riskOutlook } from './risk-outlook';
 import type { Finance } from './finance';
 import type { Mapping } from './mappings';
 import { week } from './analysis';
@@ -67,14 +68,14 @@ export function businessSession(options: ModelOptions = {}) {
         const target = shiftMonth(period, 1);
         const training = outputByDate(invoices.rows(), asOf).latency;
         if (training.count) {
-          const catalog = schedule(plan.part.rows, ...oneMonth(target));
+          const catalog = schedule(plan.part.rows, ...oneMonth(target), { details: false });
           origins.push({ date: asOf, target, forecast: expectedOutput(catalog.terms, training, asOf).expected.get(target) ?? 0 });
           if (origins.length > 12) origins.shift();
         }
       }
     },
     finish(backlog: SnapshotPoint[]) {
-      if (!asOf) return { outputWeek: [], outputMonth: [], outputYear: [], output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], transitions: [] };
+      if (!asOf) return { outlook: [], terms: [], forecastStats: [], outputWeek: [], outputMonth: [], outputYear: [], output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], transitions: [], training: null };
       const hasInvoices = Boolean(invoices.observed());
       const invoice = outputByDate(invoices.rows(), asOf);
       const output: Point[] = [...invoice.dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, values]) => ({
@@ -100,7 +101,25 @@ export function businessSession(options: ModelOptions = {}) {
       const availablePlans = options.planChoice === 'first' ? plans.map(item => ({ ...item, part: originalPlans.get(item.date) ?? item.part })) : plans;
       const horizon = shiftMonth(period, 11);
       const latest = plans.at(-1);
-      const catalog = latest ? schedule(latest.part.rows, period + '-01', oneMonth(horizon)[1]) : undefined;
+      const catalog = latest ? schedule(latest.part.rows, period + '-01', oneMonth(horizon)[1], { mappings: options.mappings }) : undefined;
+      const terms: Point[] = [...(catalog?.byDay ?? [])].sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, values]) => ({ date, values }));
+      const weeks = new Map<string, number>(), months = new Map<string, number>();
+      let appointments = 0;
+      for (const { date, values } of terms) {
+        const weight = values.scheduled!;
+        appointments += weight;
+        weeks.set(week(date), (weeks.get(week(date)) ?? 0) + weight);
+        months.set(monthKey(date), (months.get(monthKey(date)) ?? 0) + weight);
+      }
+      const peak = (groups: Map<string, number>) => [...groups].sort(([dayA, a], [dayB, b]) =>
+        b - a || dayA.localeCompare(dayB))[0];
+      const peakWeek = peak(weeks), peakMonth = peak(months);
+      const forecastStats: Point[] = catalog && latest ? [{ date: latest.date, values: {
+        appointmentWeight: finite(appointments), contractWeight: catalog.contractWeight,
+        topWeek: peakWeek ? Number(peakWeek[0].replaceAll('-', '')) : null, topWeekWeight: peakWeek?.[1] ?? null,
+        topMonth: peakMonth ? Number((peakMonth[0] + '01').replace('-', '')) : null, topMonthWeight: peakMonth?.[1] ?? null,
+      } }] : [];
       const predicted = catalog && invoice.latency.count ? expectedOutput(catalog.terms, invoice.latency, asOf) : undefined;
       const forecast: Point[] = [];
       const scenario: Point[] = [];
@@ -110,7 +129,7 @@ export function businessSession(options: ModelOptions = {}) {
         month = shiftMonth(month, 1)) {
         const choice = options.planChoice ?? 'before';
         const chosen = pickPlan(availablePlans, asOf, month, choice, options.planDate);
-        const planned = chosen ? schedule(chosen.part.rows, ...oneMonth(month)) : undefined;
+        const planned = chosen ? schedule(chosen.part.rows, ...oneMonth(month), { details: false }) : undefined;
         const total = planned ? finite(planned.terms.reduce((sum, term) => sum + term.weight, 0)) : null;
         const valid = month >= period && month <= horizon;
         const current = valid ? catalog?.terms.filter(term => monthKey(term.date) === month) : undefined;
@@ -153,7 +172,7 @@ export function businessSession(options: ModelOptions = {}) {
         }
       }
       const quality = [...evidence].map(([date, values]) => ({ date, values }));
-      return { ...outputPeriods(invoices.rows(), asOf, options.finance?.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, transitions };
+      return { outlook: riskOutlook(backlog, asOf, staffPlans.get(monthKey(plusDays(asOf, 7)))), terms, forecastStats, training: invoice.latency, ...outputPeriods(invoices.rows(), asOf, options.finance?.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, transitions };
     },
   };
 }

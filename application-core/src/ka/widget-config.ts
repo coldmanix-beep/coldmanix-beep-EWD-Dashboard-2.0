@@ -30,6 +30,13 @@ const extension = outputWidgets.map(([id, title, renderer]) => ({ id, title, sec
   sources: ['KA_001'], timeSemantics: 'event', filterPolicy: 'capabilities_required_no_silent_ignore', missingData: 'not_available',
   defaultSize: renderer === 'kpi' ? { w: 3, h: 2 } : { w: 12, h: 4 }, implementationStatus: 'calculated' }));
 const snapshotWidgets = [
+  ['KA-Q-FORECAST-RISK', 'Beobachtungsbasierter Ein-Wochen-Ausblick', 'backlog', 'table', 'KA_003'],
+  ['KA-Q-FORECAST-SECTOR', 'Termine je Sparte', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-VERSION', 'Termine je Vertragsversion', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-METER', 'Termine je Ableseart', 'forecast', 'stackedBar', 'KA_005'],
+  ['KA-Q-FORECAST-TOTAL', 'Terminplanung im Überblick', 'forecast', 'table', 'KA_005'],
+  ['KA-Q-FORECAST-TERMS', 'Planmonate und Kalenderwochen', 'forecast', 'table', 'KA_005'],
+  ['KA-Q-FORECAST-TREND', 'Geplante Termine je Monat', 'forecast', 'stackedBar', 'KA_005'],
   ['KA-Q-BACKLOG-COMPANY', 'Rückstand je Gesellschaft', 'backlog', 'table', 'KA_003'],
   ['KA-Q-BACKLOG-VERSION', 'Rückstand je Vertragsversion', 'backlog', 'table', 'KA_003'],
   ['KA-Q-BACKLOG-INVOICE', 'Rückstand je Rechnungsart', 'backlog', 'table', 'KA_003'],

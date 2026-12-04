@@ -43,7 +43,7 @@ const months = (point: Point, definition: Kpi) =>
 const sourceTitle = (source: string, unit: string) => [source, unit].filter(Boolean).join(' · ');
 const textValue = (value: unknown) => typeof value === 'number' ? number(value) : 'Keine Daten';
 
-export function trendChart(points: Point[], definition: Kpi, mode: string, source: string) {
+export function trendChart(points: Point[], definition: Kpi, mode: string, source: string, choose?: (point: Point) => void) {
   const box = element('div', '', 'bi-plot');
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', definition.fields.map(([, label]) => label).join(', ') + '. Einzelwerte stehen unter Werte und Berechnung.');
@@ -69,6 +69,15 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   inspector.addEventListener('change', () => inspect(Number(inspector.value)));
   label.append(inspector);
   details.append(label, readout);
+  if (choose) {
+    const apply = element('button', 'Zeitraum übernehmen');
+    apply.type = 'button';
+    apply.addEventListener('click', () => {
+      const point = points[Number(inspector.value)];
+      if (point) choose(point);
+    });
+    details.append(apply);
+  }
   inspect(points.length - 1);
 
   const observed = points.flatMap((point, index) => {
@@ -93,7 +102,10 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
     series,
   }, index => {
     const point = observed[index]?.point;
-    if (point) inspect(points.indexOf(point));
+    if (point) {
+      inspect(points.indexOf(point));
+      choose?.(point);
+    }
   });
   return [box, details];
 }

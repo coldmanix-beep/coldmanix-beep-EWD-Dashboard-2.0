@@ -1,3 +1,4 @@
+import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
@@ -28,6 +29,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
+import { pickPlan, plusDays, schedule, shiftMonth } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -222,7 +224,7 @@ function render() {
 
 type EventLog = Omit<Log, 'id' | 'time'>;
 const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
-  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'week-save-policy', 'policy-save', 'system-backup']);
+  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
 function action(id: string, label: string, fn: (track: (event: EventLog) => void) => Promise<string> | string, event = 'click', log = true) {
@@ -413,6 +415,7 @@ async function connect(folder: FileWriter) {
   const boardSettings = await readBoardSettings(folder);
   const mapping = await readMappings(folder);
   const financeRules = await financeSettings(folder);
+  const frozen = await savedFrozen(folder);
   const existingDraft = await loadDraft(folder);
   const measurements = new BatchJournal(folder);
   const recent = await measurements.list();
@@ -438,6 +441,8 @@ async function connect(folder: FileWriter) {
   mappingFiles = mapping.names;
   mappingRules = mapping.rules;
   finance = financeRules;
+  byId('freeze-state').textContent = number(frozen.items.length) + ' Prognosen im geschützten Datenordner.';
+  byId('frist-audit-table').replaceChildren();
   byId('finance-preview-table').replaceChildren();
   displayFinance();
   displayMapping();
@@ -872,9 +877,9 @@ action('layout-save', 'Layout speichern', async () => {
 
 function displayStaff() {
   table(byId('staff-versions'), ['Monat', 'Fälle', 'Minuten je Fall', 'Produktive Stunden je Stelle',
-    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche'], staffPlans.map(item =>
+    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche', 'Mindestwochen', 'Mindestfälle'], staffPlans.map(item =>
     [date(item.month + '-01'), number(item.cases), number(item.minutes), number(item.hoursPerFte),
-      number(item.availableFte), number(item.arrivals), number(item.departures)]), 'Noch keine Szenario-Eingaben vorhanden.');
+      number(item.availableFte), number(item.arrivals), number(item.departures), number(item.risk?.weeks), number(item.risk?.cases)]), 'Noch keine Szenario-Eingaben vorhanden.');
 }
 
 action('designer-save', 'Board-Entwurf speichern', async () => {
@@ -887,7 +892,9 @@ action('designer-save', 'Board-Entwurf speichern', async () => {
 action('staff-save', 'Szenario speichern', async () => {
   requireLedger().assertReadableHistory();
   const fields = ['cases', 'minutes', 'hoursPerFte', 'availableFte', 'arrivals', 'departures'];
-  const plan = checkedStaff({ month: staffMonth.value(), ...Object.fromEntries(fields.map(field => {
+  const weeks = input('staff-risk-weeks'), cases = input('staff-risk-cases');
+  const risk = weeks.value !== '' || cases.value !== '' ? { weeks: weeks.valueAsNumber, cases: cases.valueAsNumber } : undefined;
+  const plan = checkedStaff({ month: staffMonth.value(), ...(risk ? { risk } : {}), ...Object.fromEntries(fields.map(field => {
     const control = input('staff-' + field);
     return [field, control.value === '' ? null : control.valueAsNumber];
   })) });
@@ -1018,6 +1025,48 @@ action('reference-filter', 'KA_003-Vorschau', track => {
 });
 
 
+action('frist-audit', 'Fristen im Plan prüfen', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const end = reportDate.value();
+  const period = monthField.value();
+  if (!period || end === null) return fail('Wählen Sie einen gültigen Vorschaumonat und Berichtsstichtag.');
+  const available = store.active().filter(entry => entry.kind === 'KA_005' && (!end || entry.execution <= end));
+  const choice = select('plan-choice').value as PlanChoice;
+  const cutoff = end || available.at(-1)?.execution;
+  const selected = cutoff ? pickPlan(available.map(entry => ({ date: entry.execution, entry })), cutoff, period, choice,
+    planDate.value() ?? '')?.entry : undefined;
+  if (!selected) return fail('Zu dieser Auswahl ist kein gespeicherter KA_005-Plan vorhanden.');
+  const partition = await store.load(selected);
+  const report = schedule(partition.rows, period + '-01', plusDays(shiftMonth(period, 12) + '-01', -1));
+  await store.assertUnchanged();
+  table(byId('frist-audit-table'), ['Originalfrist', 'Verarbeitungsstatus', 'Quellzeilen', 'Vertragsgewicht', 'Gewicht erzeugter Termine'],
+    [...report.byRule].map(([key, stats]) => [JSON.parse(key)[0] || 'Leer', stats.status, number(stats.rows), number(stats.weight),
+      number(stats.made)]), 'Keine Fristwerte gespeichert.');
+  return 'Private Fristprüfung aus Plan vom ' + date(selected.execution) + ' bereit.';
+}, 'click', false);
+
+action('freeze-projection', 'Prognose einfrieren', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const day = audit?.series.at(-1)?.execution;
+  if (!day || !reference || audit?.filter !== '' || auditInputs !== optionsFingerprint() || auditFingerprint !== fingerprint()) {
+    return fail('Werten Sie zuerst den aktuellen Stand mit allen Fristarten aus.');
+  }
+  const calculation = freezeProjection(reference.report, day);
+  const archive = {
+    label: input('freeze-title').value.trim(), program: __KA_VERSION__, observedAsOf: day, requestedAsOf: reportDate.value(),
+    input: store.active().filter(entry => entry.execution <= day).map(entry => ({ kind: entry.kind, execution: entry.execution, partition: entry.payloadHash })),
+    plan: { choice: select('plan-choice').value, fixed: planDate.value() },
+    model: modelFiles, finance: finance.names, mapping: mappingFiles, staffPlans, population: 'unfiltered',
+    training: reference.training, kpi: Object.fromEntries(Object.entries(kpis).map(([id, definition]) => [id, definition.version])),
+  };
+  const quantity = await saveFrozen(privateFolder!, calculation, archive);
+  draft = undefined;
+  input('freeze-title').value = '';
+  byId('freeze-state').textContent = number(quantity) + ' Prognosen im geschützten Datenordner.';
+  return 'Prognose eingefroren. Veröffentlichen Sie einen neuen Entwurf oder starten Sie den Wochenimport.';
+});
 async function requireDraft() {
   await requireImport().assertUnchanged();
   if (json((await financeSettings(privateFolder!)).names) !== json(finance.names)) {
@@ -1034,7 +1083,9 @@ action('draft', 'Entwurf speichern', async () => {
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
-  const saved = { fingerprint: auditFingerprint, model: analysisConfiguration(), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design), ...(pilotScope ? { pilot: true } : {}) }) };
+  const projections = await savedFrozen(privateFolder!);
+  const saved = { fingerprint: auditFingerprint, model: analysisConfiguration(), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design),
+    ...(projections.items.length ? { frozen: projections.items } : {}), ...(pilotScope ? { pilot: true } : {}) }) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
   await privateFolder!.create(name, text);
@@ -1074,7 +1125,7 @@ action('rollback', 'Rückfall', async () => {
   const earlier = state.versions.find(item => item.id === select('versions').value);
   if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
-    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}),
+    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}), ...(earlier.frozen ? { frozen: earlier.frozen } : {}),
     ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
@@ -1358,7 +1409,8 @@ async function launchWeek(mode: 'initial' | 'weekly') {
     const settings = await store.settings();
     const mapping = await readMappings(workspace);
     const financial = await financeSettings(workspace);
-    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names, financial.names]);
+    const projections = await savedFrozen(workspace);
+    const matching = json([configuration.names, boardSettings.designs, boardSettings.models, settings.name, mapping.names, financial.names, projections.names]);
     const controller = new AbortController();
     const signal = controller.signal;
     weekAbort = controller;
@@ -1376,7 +1428,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
       const files = await weekFiles(sourceHandle!, mode === 'initial', signal);
       weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, mode, files,
-        scope: pilotScope, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+        scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
         archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
         progress(phase, step, done, total) {
           bar.value = Math.max(0, step - 1) + (step === 6 ? 1 : total && done !== undefined ? done / total : 0);
@@ -1384,7 +1436,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
         },
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
-          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names]) !== matching) {
+          if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names, (await savedFrozen(workspace)).names]) !== matching) {
             fail('Die Einstellungen wurden während des Wochenlaufs geändert. Starten Sie erneut.');
           }
         },

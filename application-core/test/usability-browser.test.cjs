@@ -1023,3 +1023,95 @@ test('0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklasse
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }
   });
+
+test('0.4.5 friert eine Prognose ein und vergleicht sie nach neuer Lieferung ohne Neuberechnung',
+  { skip: !process.env.EWD_P45_BROWSER || !loopback, timeout: 120000 }, async () => {
+    const env = await environment();
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      const original = await fromDisk('Wochenlauf/Erstimport');
+      await seed(admin, 'source', original);
+      for (const [folder, action, result] of [['data', 'data-folder', 'Datenordner geöffnet'],
+        ['results', 'release-folder', 'Ergebnisordner geöffnet'], ['source', 'week-source', 'Eingangsordner verbunden']]) {
+        await choose(admin, folder);
+        await click(admin, action, result);
+      }
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      await panel(admin, 'analysis');
+      for (const [field, value] of Object.entries({
+        month: '04.2028', cases: '240', minutes: '15', hoursPerFte: '120', availableFte: '0.25', arrivals: '2', departures: '3',
+      })) await admin.locator('#staff-' + field).fill(value);
+      await admin.locator('#staff-risk-weeks').fill('2');
+      await admin.locator('#staff-risk-cases').fill('2');
+      await admin.locator('#plan-choice').selectOption('current');
+      await click(admin, 'staff-save', 'Szenario gespeichert');
+      await click(admin, 'calculate', 'Stichtage ausgewertet');
+      await click(admin, 'frist-audit', 'Private Fristprüfung');
+      assert.match(await admin.locator('#frist-audit-table').textContent(), /Originalfrist/);
+      await admin.locator('#freeze-title').fill('SYN-Nicht-veroeffentlichen');
+      await click(admin, 'freeze-projection', 'Prognose eingefroren');
+      await panel(admin, 'release');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 2 veröffentlicht');
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: 'Forecast', exact: true }).click();
+      const chart = viewer.locator('[data-kpi="KA-Q-FORECAST-TREND"]');
+      await chart.getByRole('button', { name: 'Zeitraum übernehmen' }).click();
+      assert.match(await viewer.locator('#from').inputValue(), /^01\.\d{2}\.202[89]$/);
+      await viewer.locator('#reset-filters').click();
+      const terms = viewer.locator('[data-kpi="KA-Q-FORECAST-TERMS"]');
+      await terms.waitFor();
+      assert.match(await terms.textContent(), /ISO-Woche/);
+      await terms.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await image(viewer, '01-Terminplan');
+      await viewer.getByRole('link', { name: 'Zur Bestandsprognose' }).click();
+      const projection = viewer.locator('#stock-projection');
+      await projection.locator('tbody tr').first().waitFor();
+      const before = await projection.locator('tbody tr').first().locator('td').allTextContents();
+      assert.equal(before[3], 'Keine Daten');
+      assert.doesNotMatch(await projection.textContent(), /SYN-Nicht/);
+      await viewer.getByText('Vergleichbare Wochen und beobachtete Abgänge', { exact: true }).click();
+      const risk = viewer.locator('[data-kpi="KA-Q-FORECAST-RISK"]');
+      assert.match(await risk.textContent(), /Mindestwochen je Gruppe/);
+
+      await seed(admin, 'source', await fromDisk('Wochenlauf/Folgewoche'));
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-run', 'Version 3 automatisch veröffentlicht');
+      await details(viewer, '.version-tools summary');
+      await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
+      await findOption(viewer, 'versions', /^Version 3/);
+      await click(viewer, 'switch', 'Gewählte Version angezeigt');
+      await viewer.locator('.version-tools summary').click();
+      const after = await projection.locator('tbody tr').first().locator('td').allTextContents();
+      assert.deepEqual(after.slice(0, 2), before.slice(0, 2));
+      assert.equal(after[2], '03.04.2028');
+      assert.notEqual(after[3], 'Keine Daten');
+      await projection.evaluate(node => node.scrollIntoView({ block: 'start' }));
+      await image(viewer, '02-Eingefrorener-Bestand');
+      if (snapshots) {
+        const boards = [['Übersicht', 'Uebersicht'], ['Rechnungsoutput', 'Rechnungsoutput'],
+          ['Überfällige Abrechnungsaufträge', 'Rueckstand'], ['Buchungsdaten fehlerhaft', 'Buchungsdaten'],
+          ['Forecast', 'Forecast']];
+        for (const [label, file] of boards) {
+          await viewer.getByRole('link', { name: label, exact: true }).click();
+          await viewer.getByRole('heading', { name: label, exact: true, level: 1 }).waitFor();
+          await viewer.evaluate(() => window.scrollTo(0, 0));
+          await image(viewer, 'Sideboard-' + file);
+          await viewer.evaluate(() => { document.documentElement.style.zoom = '1.25'; });
+          await viewer.waitForFunction(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+          await viewer.screenshot({ path: join(snapshots, 'Sideboard-' + file + '-Zoom125.png'), animations: 'disabled' });
+          await viewer.evaluate(() => { document.documentElement.style.zoom = ''; });
+        }
+      }
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });

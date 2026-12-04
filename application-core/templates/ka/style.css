@@ -297,9 +297,10 @@ tbody tr:nth-child(even) { background: #f8faf7; }
 th[aria-sort="ascending"] .table-sort::after { content: " ▲"; }
 th[aria-sort="descending"] .table-sort::after { content: " ▼"; }
 
+.output-detail { margin-top: .8rem; }
 .output-detail-stack { display: grid; gap: .85rem; margin-top: .9rem; }
 .output-detail .table-scroll { max-height: 28rem; }
 .output-detail thead { position: sticky; top: 0; z-index: 1; }
 
-.stock-comparison { margin-bottom: .85rem; }
+.stock-comparison, .stock-projection { margin-bottom: .85rem; }
 .snapshot-context .kpi-card:has(.table-scroll) { grid-column: 1 / -1; }

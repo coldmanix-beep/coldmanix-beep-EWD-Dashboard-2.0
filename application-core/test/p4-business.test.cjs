@@ -251,3 +251,94 @@ test('Fehlerklassen bilanzieren Wechsel über bestätigte Zuordnung und veröffe
   [0, 1, 1, 2, 1, 100, 8]);
   assert.doesNotMatch(JSON.stringify(report), /PRIVAT-|SYN-SECRET-ID/);
 });
+
+test('Terminplanung zählt Quellgewicht einmal und Monatsende bei Schaltjahr als eigenen Termin', async () => {
+  const part = await parsed(p4.find(([kind]) => kind === 'KA_005'));
+  const result = schedule(part.rows, '2028-01-01', '2028-03-31');
+  const feb = result.byDay.get('2028-02-29');
+  assert.ok(feb.monthlyRule > 0);
+  assert.equal(feb.scheduled, feb.monthlyRule + feb.singleRule + feb.annualRule);
+  const gross = result.terms.reduce((sum, term) => sum + term.weight, 0);
+  assert.ok(gross > result.contractWeight);
+  assert.ok([...result.byRule.values()].some(entry => entry.status === 'Unendlich / ungültig'));
+  assert.equal([...result.byRule.values()].reduce((sum, entry) => sum + entry.made, 0), gross);
+  const { cell } = core('schema');
+  const raw = cell('KA_005', part.rows[0], 'ABLESEART');
+  const mapped = schedule(part.rows, '2028-01-01', '2028-03-31', {
+    mappings: [{ kind: 'KA_005', dimension: 'meter', raw, code: 'a' }],
+  });
+  assert.ok([...mapped.byDay.values()].some(point => point.m_meter_a_scheduled > 0));
+  for (const point of mapped.byDay.values()) assert.equal((point.m_meter_a_scheduled ?? 0) + (point.unknown_meter ?? 0), point.scheduled);
+});
+
+test('Eingefrorene Prognose bleibt bei späterer Historie unverändert und weist fehlende Ist-Wochen aus', async () => {
+  const { checkedFrozen, freezeProjection, saveFrozen, savedFrozen, compareFrozenStock } = core('freeze');
+  const { fullBackup, fullRestore } = core('full-backup');
+  const { KaLedger } = core('ledger');
+  const current = consume(kpiSession({}, { staffPlans: [plan] }), await Promise.all(p4.map(parsed))).finish();
+  const report = current.report;
+  const frozen = freezeProjection(report, '2028-01-31', 'a'.repeat(32), '2028-02-01T10:00:00.000Z');
+  assert.equal(frozen.baseStock, 9);
+  assert.ok(frozen.scenario.length >= 2);
+  assert.ok(frozen.output.length >= 1);
+  const observed = { version: 1, series: { backlog: [
+    { date: '2028-02-08', values: { stock: 7 } },
+  ] } };
+  const evaluated = compareFrozenStock(frozen, observed);
+  assert.equal(evaluated[0].actual, 7);
+  assert.equal(evaluated[1].actual, null);
+  assert.equal(evaluated[1].difference, null);
+  assert.throws(() => checkedFrozen([{ ...frozen, labels: ['SYN-private'] }]), /ungültiges Aggregatformat/);
+  assert.throws(() => checkedFrozen([{ ...frozen, scenario: [{ ...frozen.scenario[0], stock: 999 }] }]), /Bilanz/);
+  assert.doesNotThrow(() => checkedFrozen([{ ...frozen, baseStock: 0, scenario: [{ day: '2028-02-07', stock: 0, arrivals: 0, departures: 0 }] }]));
+
+  function folder() {
+    const data = new Map();
+    return { async read(name) { if (!data.has(name)) throw new Error('Datei fehlt'); return data.get(name); },
+      async names() { return [...data.keys()]; },
+      async create(name, text) { assert.ok(!data.has(name)); data.set(name, text); } };
+  }
+  const workspace = folder(), results = folder(), backup = folder(), restored = folder(), restoredResults = folder();
+  const index = await new KaLedger(workspace).open();
+  const [kind, execution, rows] = p4.find(item => item[0] === 'KA_003');
+  const buffer = new TextEncoder().encode(csv(kind, rows)).buffer;
+  const source = await parseCSV(name(kind, execution), buffer);
+  await index.import(source, false);
+  const privateEvidence = { label: 'SYN-Private Freeze', known: report.series.invoiceStats.at(-1).date };
+  await saveFrozen(workspace, frozen, privateEvidence);
+  assert.deepEqual((await savedFrozen(workspace)).items, [frozen]);
+  const audit = calculate(await Promise.all(p4.map(parsed)), '2028-01');
+  await publish(results, { ...makeDraft(audit, 'wide', report), frozen: [frozen] });
+  await fullBackup(workspace, results, backup, '0.4.5');
+  await fullRestore(backup, restored, restoredResults);
+  assert.deepEqual((await savedFrozen(restored)).items, [frozen]);
+  const release = (await releases(restoredResults)).versions[0];
+  assert.deepEqual(release.frozen, [frozen]);
+  assert.doesNotMatch(JSON.stringify(release), /SYN-Private Freeze/);
+});
+
+test('Ein-Wochen-Ausblick nutzt Fallrisiko je Gruppe und lässt unzureichend beobachtete Gruppen offen', () => {
+  const { riskOutlook } = core('risk-outlook');
+  const model = { ...plan, arrivals: 3, risk: { weeks: 2, cases: 20 } };
+  const observations = [
+    { date: '2028-01-03', week: '2028-01-03', values: { interval: 7, risk0: 10, observedExit0: 2, risk1: 20, observedExit1: 0 } },
+    { date: '2028-01-10', week: '2028-01-10', values: { interval: 7, risk0: 10, observedExit0: 4, risk1: 20, observedExit1: 4 } },
+    { date: '2028-01-24', week: '2028-01-24', values: {
+      interval: 14, stock: 15, riskNow0: 10, riskNow1: 5, risk0: 100, observedExit0: 100,
+    } },
+  ];
+  const [forecast] = riskOutlook(observations, '2028-01-24', model);
+  assert.equal(forecast.date, '2028-01-31');
+  assert.equal(forecast.values.stock, 14.5);
+  assert.equal(forecast.values.outgoing, 3.5);
+  assert.equal(forecast.values.exposures, 60);
+  assert.equal(forecast.values.intervals, 2);
+  assert.equal(riskOutlook(observations, '2028-01-24', { ...model, risk: { weeks: 2, cases: 30 } })[0].values.stock, null);
+  assert.deepEqual(riskOutlook(observations, '2028-01-31', model), []);
+  const { freezeProjection, compareFrozenStock } = core('freeze');
+  const saved = freezeProjection({ version: 1, series: {
+    backlog: [{ date: '2028-01-24', values: { stock: 15 } }], outlook: [forecast],
+  } }, '2028-01-24');
+  assert.equal(saved.empirical.stock, 14.5);
+  assert.equal(compareFrozenStock(saved, { version: 1, series: {} }, true)[0].actual, null);
+});

@@ -67,7 +67,7 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
     const age = Array.from({ length: 6 }, () => 0), overdue = age.slice(), bookingAge = age.slice();
     const sectors = [0, 0, 0], types = [0, 0, 0, 0, 0];
     const knownTypes = ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'];
-    const risk = Array.from({ length: 36 }, () => 0), observedExit = risk.slice();
+    const risk = Array.from({ length: 36 }, () => 0), observedExit = risk.slice(), riskNow = risk.slice();
     const ageError = Array.from({ length: 12 }, () => 0);
     const statuses = Array.from({ length: 8 }, () => 0), locks = [0, 0, 0];
     const statusFlow = statuses.map(() => groupInitial());
@@ -115,7 +115,9 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
         age[a]++;
         overdue[b]++;
         ageError[b * 2 + category]++;
-        locks[lockCode(row)]++;
+        const locked = lockCode(row);
+        locks[locked]++;
+        riskNow[b * 6 + category * 3 + locked]++;
         const sector = canonical(row, 'Sparte');
         sectors[sector === 'Strom' ? 0 : sector === 'Gas' ? 1 : 2]++;
         types[knownTypes.indexOf(canonical(row, 'Rechnungsart') ?? '') + 1]++;
@@ -217,6 +219,7 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       add('errorMove', errorMoves, pair);
       add('ageError', ageError);
       add('risk', risk, pair);
+      add('riskNow', riskNow);
       add('observedExit', observedExit, pair);
       values.ageQuality = mismatchedAge;
       values.planUnknown ??= 0;

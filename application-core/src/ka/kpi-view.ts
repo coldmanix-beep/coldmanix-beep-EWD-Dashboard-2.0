@@ -10,9 +10,10 @@ import { availability, registry, title, type Placement } from './widget-config';
 function displayValue(field: string, value: number | null | undefined) {
   if (field.endsWith('Cents')) return euroCents(value);
   if (field === 'retrospective' && value != null) return value ? 'Ja' : 'Nein';
-  if (field === 'planVersion' && value != null) {
+  if (['planVersion', 'topWeek', 'topMonth'].includes(field) && value != null) {
     const s = String(value).padStart(8, '0');
-    return date(s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6));
+    const day = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6);
+    return field === 'topWeek' ? isoWeek(day) : field === 'topMonth' ? month(day.slice(0, 7), true) : date(day);
   }
   return number(value);
 }
@@ -31,6 +32,19 @@ function groupRows(point: Point, group: NonNullable<Kpi['group']>) {
   return rows;
 }
 function tabular(points: Point[], definition: Kpi) {
+  if (definition.termCalendar) {
+    const groups = new Map<string, number[]>();
+    for (const point of points) {
+      const label = point.date.slice(0, 7) + ' · ' + isoWeek(point.date);
+      const row = groups.get(label) ?? definition.fields.map(() => 0);
+      definition.fields.forEach(([field], i) => { row[i] += point.values[field] ?? 0; });
+      groups.set(label, row);
+    }
+    return {
+      headers: ['Monat', 'ISO-Woche', ...definition.fields.map(([, label]) => label)],
+      rows: [...groups].map(([key, counts]) => [month(key.slice(0, 7), true), key.slice(10), ...counts.map(number)]),
+    };
+  }
   if (definition.matrix) {
     const { columns, rows } = definition.matrix;
     return {
@@ -158,9 +172,10 @@ function matrix(points: Point[], definition: Kpi) {
 }
 const barsModes = new Set(['bar', 'groupedBar', 'stackedBar', 'divergingBar', 'divergingStackedBar', 'histogram', 'pareto', 'waterfall']);
 export type Granularity = Kpi['bucket'];
+export type ChoosePeriod = (day: string, bucket?: Granularity) => void;
 const bucketLabel: Record<NonNullable<Granularity>, string> = { week: 'Kalenderwoche', month: 'Monat', quarter: 'Quartal', year: 'Jahr' };
 
-export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false) {
+export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false, choosePeriod?: ChoosePeriod) {
   const card = element('section', '', 'card kpi-card');
   card.dataset.kpi = id;
   const heading = element('h2', title(id));
@@ -224,10 +239,11 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   } else if (renderer === 'waterfall' && (definition.source === 'backlog' || definition.source === 'booking')) {
     const plot = waterfallChart(latest, definition, source);
     if (plot) card.append(plot);
-  } else if (definition.reducer === 'series' && definition.fields.length <= 8) {
+  } else if (definition.reducer === 'series' && definition.fields.length <= 8 && !definition.termCalendar) {
     const exclude = new Set(['ratio', 'planVersion', 'retrospective', 'expectedSample', 'expectedBefore', 'minutes']);
     const chart = { ...definition, fields: definition.fields.filter(([field]) => !exclude.has(field)) };
-    card.append(...trendChart(points, chart, renderer, source));
+    const period = definition.source === 'outputWeek' ? 'week' : definition.bucket;
+    card.append(...trendChart(points, chart, renderer, source, choosePeriod ? point => choosePeriod(point.date, period) : undefined));
   } else if (definition.reducer === 'latest' && (barsModes.has(renderer) || renderer === 'heatmap')) {
     if (definition.fields.length <= 24) card.append(categoricalChart(latest, definition, renderer, source));
   } else if (definition.reducer === 'latest' && definition.fields.length <= 16) {
@@ -264,10 +280,10 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   return card;
 }
 
-export function renderGrid(layout: Placement[], report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false) {
+export function renderGrid(layout: Placement[], report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true, strictStart = false, choosePeriod?: ChoosePeriod) {
   const grid = element('div', '', 'kpi-grid');
   for (const item of [...layout].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const card = renderWidget(item.widgetId, report, start, end, bucket, facet, exportAllowed, strictStart);
+    const card = renderWidget(item.widgetId, report, start, end, bucket, facet, exportAllowed, strictStart, choosePeriod);
     card.style.gridColumn = (item.x + 1) + ' / span ' + item.w;
     card.style.gridRow = (item.y + 1) + ' / span ' + item.h;
     grid.append(card);

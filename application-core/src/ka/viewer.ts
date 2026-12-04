@@ -1,8 +1,9 @@
+import { projections } from './projection-view';
 import { dimensionLabels, targets, type Dimension } from './mappings';
 import { kpis, pointsFor, type Facet } from './kpi';
 import { profileLabel, readScope } from './profiles';
 import { permittedFolders, rememberFolders } from './handle-store';
-import { renderGrid, renderWidget, type Granularity } from './kpi-view';
+import { renderGrid, renderWidget, type ChoosePeriod, type Granularity } from './kpi-view';
 import { defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
@@ -10,6 +11,7 @@ import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releases, type Release } from './publication';
 import { date, isoWeek, month, number, time } from '../locale';
+import { plusDays, shiftMonth } from './planning';
 import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
 import { overview, preview, quality, tiles } from './visuals';
@@ -25,6 +27,15 @@ const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
 
+const chooseChartPeriod: ChoosePeriod = (day, duration) => {
+  const end = duration === 'week' ? plusDays(day, 6) :
+    duration === 'month' || duration === 'quarter' ? plusDays(shiftMonth(day.slice(0, 7), duration === 'month' ? 1 : 3) + '-01', -1) :
+      duration === 'year' ? day.slice(0, 4) + '-12-31' : day;
+  calendar.forEach(control => { control.value = ''; });
+  from.set(day);
+  to.set(end);
+  renderDates();
+};
 function calendarChoices(release: Release) {
   const points = Object.values(release.kpi?.series ?? {}).flat();
   const keys = new Set(points.map(point => point.date));
@@ -74,6 +85,7 @@ function observedComparison(report: NonNullable<Release['kpi']>, section: Sectio
   }
   return card;
 }
+let openProjection = false;
 function render() {
   const code = location.hash.slice(1);
   const section = Object.hasOwn(sections, code) ? code as Section : code === 'ka' && current?.kpi ? 'overview' : undefined;
@@ -133,30 +145,39 @@ function render() {
     const [dimension, key] = chosen.split('/');
     const facet: Facet | undefined = chosen ? { dimension: dimension as Dimension, code: key } : undefined;
     const exportAllowed = !current.pilot;
+    const projection = section === 'backlog' ? projections(current.frozen ?? [], report, start, end, Boolean(facet)) : undefined;
+    const jump = section === 'forecast' ? element('a', 'Zur Bestandsprognose', 'button-link') : undefined;
+    if (jump) {
+      jump.href = '#backlog';
+      jump.addEventListener('click', () => { openProjection = true; });
+    }
     const comparison = observedComparison(report, section, start, end, strictStart, facet);
-    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed, strictStart);
+    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod);
     const supplement = {
       overview: ['KA-Q-JOIN'], output: advancedOutput ? [] : ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-BACKLOG-CONTRACTS', 'KA-Q-BACKLOG-OVERDUE', 'KA-Q-BACKLOG-LOCKED', 'KA-Q-BACKLOG-QUALITY',
         'KA-Q-BACKLOG-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
-      forecast: ['KA-Q-LAG'], booking: ['KA-Q-BOOKING-CONTRACTS', 'KA-Q-BOOKING-STATUS-MOVES', 'KA-Q-BOOKING-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
+      forecast: ['KA-Q-FORECAST-TOTAL', 'KA-Q-FORECAST-TREND', 'KA-Q-FORECAST-TERMS', 'KA-Q-LAG'], booking: ['KA-Q-BOOKING-CONTRACTS', 'KA-Q-BOOKING-STATUS-MOVES', 'KA-Q-BOOKING-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
     };
     const relationships = element('div', '', 'bi-context' +
-      (section === 'backlog' || section === 'booking' ? ' snapshot-context' : ''));
-    relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart)));
+      (section === 'backlog' || section === 'booking' || section === 'forecast' ? ' snapshot-context' : ''));
+    relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart, chooseChartPeriod)));
     const additional = section === 'backlog' ? [
       { title: 'Gesellschaften, Vertragsversionen und Rechnungsarten', ids: ['KA-Q-BACKLOG-COMPANY', 'KA-Q-BACKLOG-VERSION', 'KA-Q-BACKLOG-INVOICE'] },
       { title: 'Planmonate und Planvergleich', ids: ['KA-Q-BACKLOG-PLAN-PERIODS'] },
+      { title: 'Vergleichbare Wochen und beobachtete Abgänge', ids: ['KA-Q-FORECAST-RISK', 'KA-W075'] },
     ] : section === 'booking' ? [
       { title: 'Gesellschaften, Vertragsversionen und Rechnungsarten', ids: ['KA-Q-BOOKING-COMPANY', 'KA-Q-BOOKING-VERSION', 'KA-Q-BOOKING-INVOICE'] },
+    ] : section === 'forecast' ? [
+      { title: 'Sparte, Vertragsversion und Ableseart', ids: ['KA-Q-FORECAST-SECTOR', 'KA-Q-FORECAST-VERSION', 'KA-Q-FORECAST-METER'] },
     ] : advancedOutput ? outputDetails : [];
     const secondary = additional.map(section => {
-      const detail = element('details', '', 'card bi-more output-detail');
+      const detail = element('details', '', 'card output-detail');
       detail.append(element('summary', section.title));
       detail.addEventListener('toggle', () => {
         if (!detail.open || detail.querySelector('.kpi-card')) return;
         const stack = element('div', '', 'output-detail-stack');
         stack.append(...section.ids.filter(id => !items.some(item => item.widgetId === id))
-          .map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart)));
+          .map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart, chooseChartPeriod)));
         detail.append(stack);
       });
       return detail;
@@ -166,9 +187,15 @@ function render() {
     const more = element('details', '', 'card bi-more');
     more.append(element('summary', 'Weitere Kennzahlen (' + extras.length + ')'));
     more.addEventListener('toggle', () => {
-      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed, strictStart));
+      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
-    container.replaceChildren(...(comparison ? [comparison] : []), grid, ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    if (projection && openProjection) {
+      openProjection = false;
+      projection.tabIndex = -1;
+      projection.focus();
+      projection.scrollIntoView();
+    }
     return;
   }
   if (board.id === 'main' && current.weekly) {

@@ -165,7 +165,7 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
     const introduction = await page.title();
-    const is041 = /0\.4\.[1-7]/.test(introduction);
+    const is041 = /0\.4\.[1-8]/.test(introduction);
     assert.equal(await page.locator('ol > li').count(), is041 ? 4 : introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
@@ -655,7 +655,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       assert.ok(before.length >= 24);
 
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-7]/);
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-8]/);
       await choose(admin, 'data');
       await click(admin, 'data-folder', '12 gespeicherte Stände');
       await choose(admin, 'results');
@@ -925,7 +925,7 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       const volume = viewer.locator('[data-kpi="KA-Q-OUTPUT-VOLUME"]');
       await volume.waitFor();
-      const currentProfile = (await admin.locator('.version-label').textContent()) === '0.4.7';
+      const currentProfile = /^0\.4\.[78]$/.test(await admin.locator('.version-label').textContent());
       if (currentProfile) assert.match(await volume.locator('.kpi-value').textContent(), /€$/);
       else assert.match(await volume.textContent(), /Betragsdefinition fehlt/);
 

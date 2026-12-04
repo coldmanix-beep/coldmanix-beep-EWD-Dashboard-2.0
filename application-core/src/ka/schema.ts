@@ -1,28 +1,18 @@
+import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
 export const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
 export type Kind = typeof types[number];
 export type Cell = string | null;
 export type Row = Cell[];
-export type Partition = { kind: Kind; execution: string; rows: Row[] };
+export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery };
 export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
 export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number };
 const mib = 1024 * 1024;
-export const csvLimit = (kind: Kind | null) => (kind === 'KA_001' ? 96 : 64) * mib;
+export const csvLimit = (kind: Kind | null) => kind ? exportContracts[kind].maxBytes : 64 * mib;
 export type Progress = (phase: string, done: number, total: number) => void;
 
-const invoiceTail = 'GESAMTSUMME;GESAMTSTEUERN;GESAMTRECHNUNG;RESTBETRAG;VERTRAGSID;VERTRAG;VERTRAGSVERSION;VERTRAGSART;VERTRAGSBEGINN;VERTRAGSENDE;LIEFERANT;Gutschrift/Forderung;RECHNUNGSART;EXPORT_GRUND;LATENZ_RECHNUNG_TAGE;LATENZ_NACH_ANLAGE_TAGE;EXPORT_TYP';
-const invoice = 'RECHNUNGSID;ABRAUFTRAGID;RECHNUNG;RECHNUNGSDATUM;RECHNUNGSSTATUS;VON;BIS';
-export const adapters = {
-  KA_001: { prefix: 'RECHNUNGSOUTPUT', mode: 'DELTA_UPSERT', key: 'RECHNUNGSID',
-    columns: ('ANGELEGTAM;JAHR;KALENDERWOCHE;' + invoice + ';' + invoiceTail).split(';') },
-  KA_003: { prefix: 'UEBERFAELLIGE_ABRECHNUNGSAUFTRAEGE', mode: 'SNAPSHOT', key: 'AbrechnungID',
-    columns: 'VertragFS;VertragID;VertragBeginn;VertragEnde;VertragVersion;Gesellschaft;Sparte;AbrechnungID;Rechnungsart;Abrechnungsmonat;Abrechnungsdatum;Überfällig Am;Überfällig IN Wochen;Abrechnungssperre;Fehlergrund;Überfälligkeit IN Tagen;Überfällig in Monaten'.split(';') },
-  KA_005: { prefix: 'ABRECHNUNGSFORECAST', mode: 'WEIGHTED_SNAPSHOT', key: null,
-    columns: 'ANZAHL_VERTRAEGE;VERTRAGSBEGINN;VERTRAGSENDE;VERTRAGSART;VERTRAGSVERSION;FRIST;ABLESEART'.split(';') },
-  KA_006: { prefix: 'RECHNUNGSOUTPUT_NICHT_GEBUCHT', mode: 'SNAPSHOT', key: 'RECHNUNGSID',
-    columns: ('ANGELEGTAM;ANGELEGT_JAHR;ANGELEGT_KW;' + invoice + ';FEHLERGRUND;' + invoiceTail).split(';') },
-} as const;
+export const adapters = exportContracts;
 
 const dateColumns = new Set(['RECHNUNGSDATUM', 'VON', 'BIS', 'VERTRAGSBEGINN', 'VERTRAGSENDE',
   'VertragBeginn', 'VertragEnde', 'Abrechnungsdatum', 'Überfällig Am', 'ANGELEGTAM']);
@@ -31,11 +21,7 @@ const integers = new Set(['JAHR', 'KALENDERWOCHE', 'ANGELEGT_JAHR', 'ANGELEGT_KW
 const decimalColumns = new Set(['GESAMTSUMME', 'GESAMTSTEUERN', 'GESAMTRECHNUNG', 'RESTBETRAG',
   'Überfällig IN Wochen', 'Überfälligkeit IN Tagen']);
 
-export function isoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
-  const time = Date.parse(value + 'T00:00:00Z');
-  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
-}
+export const isoDate = calendarDate;
 export function localDate(value: string): string | null {
   const match = /^(\d{2})\.(\d{2})\.(\d{4})(?: ([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?$/.exec(value);
   if (!match) return null;
@@ -43,13 +29,9 @@ export function localDate(value: string): string | null {
   const clock = match[4] ? 'T' + match.slice(4).filter(part => part !== undefined).join(':') : '';
   return isoDate(date) ? date + clock : null;
 }
-export function identity(name: string): { kind: Kind; execution: string } | null {
-  for (const kind of types) {
-    const pattern = new RegExp('^' + kind + '_' + adapters[kind].prefix + '_(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i');
-    const match = pattern.exec(name);
-    if (match && isoDate(match[1])) return { kind, execution: match[1] };
-  }
-  return null;
+export function identity(name: string): { kind: Kind; execution: string; base?: true } | null {
+  const found = identifyExport(name);
+  return found ? { kind: found.id as Kind, execution: found.asOf, ...(found.filenameRole === 'BASE' ? { base: true as const } : {}) } : null;
 }
 export const cell = (kind: Kind, row: Row, name: string) => row[adapters[kind].columns.indexOf(name)] ?? null;
 export function rowKey(kind: Kind, row: Row): string {
@@ -76,34 +58,40 @@ export function addAmounts(values: Cell[]): string | null {
 }
 
 function* records(text: string) {
-  let fields: string[] = [], field = '', mode: 'plain' | 'quoted' | 'closed' = 'plain';
+  // Slice whole spans instead of retaining a chain of character concatenations
+  // for every CSV field. Quoted escapes add only actual string segments.
+  let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
+  let mode: 'plain' | 'quoted' | 'closed' = 'plain';
   let physicalLine = 1, rowLine = 1;
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (mode === 'quoted') {
-      if (char === '"' && text[i + 1] === '"') { field += '"'; i++; }
-      else if (char === '"') mode = 'closed';
-      else {
-        field += char;
+      if (char === '"' && text[i + 1] === '"') {
+        parts.push(text.slice(segment, i), '"'); segment = i + 2; i++; length++;
+      } else if (char === '"') {
+        parts.push(text.slice(segment, i)); segment = i + 1; mode = 'closed';
+      } else {
+        length++;
         if (char === '\n' || char === '\r' && text[i + 1] !== '\n') physicalLine++;
       }
     } else if (char === ';' || char === '\r' || char === '\n') {
-      fields.push(field);
-      field = '';
-      mode = 'plain';
+      fields.push(mode === 'closed' ? parts.join('') : text.slice(segment, i));
+      parts = []; length = 0; mode = 'plain';
       if (char !== ';') {
         if (char === '\r' && text[i + 1] === '\n') i++;
         yield { fields, line: rowLine, offset: i + 1 };
-        fields = [];
-        rowLine = ++physicalLine;
+        fields = []; rowLine = ++physicalLine;
       }
-    } else if (char === '"' && !field && mode === 'plain') mode = 'quoted';
-    else if (char === '"' || mode === 'closed') fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
-    else field += char;
-    if (field.length > 65536 || fields.length > 30) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+      segment = i + 1;
+    } else if (char === '"' && length === 0 && mode === 'plain') {
+      mode = 'quoted'; segment = i + 1;
+    } else if (char === '"' || mode === 'closed') {
+      fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
+    } else length++;
+    if (length > 65536 || fields.length > 30) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
   }
   if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
-  if (fields.length || field || mode === 'closed') yield { fields: [...fields, field], line: rowLine, offset: text.length };
+  if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
 }
 
 function normalize(name: string, text: string, line: number): Cell {
@@ -163,6 +151,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   const { text, encoding } = decodeCsv(input);
   progress('Kodierung · ' + encoding, 0, input.byteLength);
   const definition = adapters[id.kind];
+  if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
   const csv = records(text);
   const header = csv.next().value?.fields;
   if (!header || header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i])) {
@@ -176,7 +165,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   try {
     for (const { fields, line, offset } of csv) {
       if (fields.length === 1 && fields[0] === '') continue;
-      if (++readRows > 1_000_000) fail('Höchstens eine Million CSV-Zeilen pro Import.');
+      if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
       if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
       const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
       if (input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
@@ -203,5 +192,6 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   }
   if (input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
-  return { encoding, partition: { ...id, rows }, hash, bytes: input.byteLength, readRows, duplicates };
+  const source = describeDelivery(definition, id.execution, rows, name);
+  return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
 }

@@ -1,3 +1,4 @@
+import { publicCoverageText } from './delivery-view';
 import { countsByDate, availableCube, groupCube, histogram, labels, lifecycleCube, movementCube, queryCube, type Query, type SourceCube } from './cube';
 import type { Release } from './publication';
 import { byId, element, options, table, download } from '../ui';
@@ -175,6 +176,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
         box.append(element('p', 'Quellstichtag ' + date(day) + (area === 'output' ? ' · laufendes Jahr bis Stichtag' : area === 'forecast' ? ' · verbleibendes Kalenderjahr' : ''), 'source-line'),
           tiles(queryCube(source, query), area === 'output' ? ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean'] : area === 'backlog' ? ['count', 'contracts', 'overdue', 'locked'] : area === 'booking' ? ['count', 'errorStatus', 'contracts'] : ['count', 'weight']));
       }
+      if (source?.coverage) { const info = element('details'); info.append(element('summary', 'Liefervertrag und tatsächliche Abdeckung'), element('p', publicCoverageText(source.coverage), 'small')); box.append(info); }
       box.append(link(area, titles[area] + ' öffnen')); grid.append(box);
     }
     container.append(element('p', 'Jede Quelle hat einen eigenen Datenstand. Bestände und Terminmengen werden nicht zusammengezählt.', 'source-line'), grid, link('projection', 'Bestandsprognose öffnen'));
@@ -214,6 +216,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   const scope = snapshot ? 'Snapshot ' + date(current) + (before ? ' · Vergleich ' + date(before) : ' · kein früherer Vergleich') : 'Quellstichtag ' + date(source.observed.at(-1)) + (query.origin ? ' · Planstand ' + date(query.origin) : '') + ' · Zeitraum ' + (query.from ? date(query.from) : 'ab Beginn') + ' bis ' + (query.to ? date(query.to) : 'zum Ende der Berechnungsgrundlage');
   byId('board-context').textContent = kind + ' · ' + scope;
   const fields = board === 'output' ? ['count', 'contracts', 'volume', 'receivable', 'credit', 'average', 'mean', 'median'] : board === 'backlog' ? ['count', 'contracts', 'overdue', 'locked'] : board === 'booking' ? ['count', 'errorStatus', 'contracts'] : ['count', 'weight', 'invalidRule'];
+  if (source.coverage) container.append(element('p', (source.coverage.baseDates.length || source.coverage.legacyBaseDates.length ? 'BASE-Stichtag: ' + [...source.coverage.baseDates, ...source.coverage.legacyBaseDates].sort().map(date).join(', ') : 'Kein bestätigter BASE-Stand') + ' · Umfang und Datumsbereiche unter Datenqualität. Keine unbelegte Vollständigkeitszusage.', 'small'));
   container.append(tiles(values, fields));
   const charts = element('div', '', 'ka-chart-grid'); container.append(charts);
   const groups = groupCube(source, population, state.group);
@@ -291,6 +294,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   charts.append(chart('Gewählte Gruppierung · Balken zur Auswahl anklicken', groups, [board === 'output' ? 'volume' : 'count'], i => { state.filters = { ...state.filters, ...Object.fromEntries(Object.entries(groups[i].dims).map(([d, v]) => [d, [v]])) }; redraw(); }));
   container.append(valuesTable('Gruppierung: ' + state.group.map(d => labels[d]).join(' und '), groups, groupFields));
   const quality = element('details', '', 'card ka-quality'); quality.append(element('summary', 'Datenqualität und Berechnungsdefinitionen'));
+  if (source.coverage) quality.append(element('p', publicCoverageText(source.coverage)));
   quality.append(element('p', 'Fachprofil ' + cube.profile + '. Eindeutige Verträge werden über gezählte Mitgliedschaftsmuster ermittelt. Median und P90 entstehen aus der gemeinsamen Latenzverteilung, nicht durch Addition von Teilwerten. Fehlende Beobachtungen sind keine Nullstände.'));
   if (board === 'output') quality.append(element('p', 'Rechnungsvolumen = SUMME GESAMTRECHNUNG; Durchschnitt über gültige Gesamtbeträge einschließlich Null. Forderung = −SUMME RESTBETRAG bei Forderung; Guthaben = SUMME RESTBETRAG bei Guthaben. Unerwartete Vorzeichen bleiben signiert enthalten. Kein aktueller Inkassobestand.'), valuesTable('Betragsabdeckung und Qualität', [{ label: 'Auswahl', values }], ['volumeCount', 'receivableCount', 'creditCount', 'receivableValid', 'creditValid', 'missingTotal', 'missingRest', 'unexpectedSign', 'unclassified', 'invalidLag', 'negativeLag']));
   if (board === 'forecast') quality.append(element('p', 'Planstichtag und Zieltermine sind getrennt. 31.12.4999 ist ein offenes Ende im endlichen Horizont. Unendlich ist ungültig. FIX und SA folgen derselben Datumsregel; Monatsende ist monatlich. Keine Schlussrechnung wird aus Vertragsende erfunden.'), valuesTable('Fristqualität', groupCube(source, { origin: state.origin, filters: query.filters }, ['rule']), ['invalidRule', 'openRule', 'count', 'weight']));

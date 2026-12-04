@@ -21,7 +21,7 @@ export function invoiceRegister(mappings: Mapping[] = [], finance?: Finance) {
       if (part.kind !== 'KA_001') return;
       if (part.execution < observed) throw new Error('Das Rechnungsregister erwartet chronologische Ausführungsdaten.');
       observed = part.execution;
-      let types = 0;
+      let types = part.source?.role === 'BASE' || part.source?.role === 'LEGACY_BASE' ? 1 : 0;
       for (const row of part.rows) {
         const mode = cell('KA_001', row, 'EXPORT_TYP')?.trim().toUpperCase();
         types |= mode === 'BASE' ? 1 : mode === 'DELTA' ? 2 : 4;

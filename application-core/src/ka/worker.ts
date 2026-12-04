@@ -4,7 +4,7 @@ import type { ModelOptions } from './business';
 import { analysisSession } from './analysis';
 import type { Fristart } from './forecast';
 import { csvLimit, identity, parseCSV, type Partition } from './schema';
-import { encodePartition } from './ledger';
+import { PartitionCapacityError, encodePartition } from './ledger';
 
 type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { finish: true };
 let kpis: ReturnType<typeof kpiSession> | undefined;
@@ -34,6 +34,6 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
       self.postMessage({ result: { audit: analysis!.finish(), kpi: kpis!.finish() } });
     }
   } catch (error) {
-    self.postMessage({ system, error: error instanceof Error ? error.message : 'Die Hintergrundverarbeitung ist fehlgeschlagen.' });
+    self.postMessage({ system: system && !(error instanceof PartitionCapacityError), error: error instanceof Error ? error.message : 'Die Hintergrundverarbeitung ist fehlgeschlagen.' });
   }
 });

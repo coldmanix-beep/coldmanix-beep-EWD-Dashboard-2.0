@@ -1,3 +1,6 @@
+import './metric-fit';
+import { deliveryText } from './delivery-view';
+import { strategyLabels } from '../export-contract';
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
@@ -22,7 +25,7 @@ import { byId, download, element, options, status, table, userError } from '../u
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { addAmounts, cell, identity, planMonth, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
+import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
@@ -208,9 +211,9 @@ function render() {
         historical.length ? time(historical.at(-1)?.importedAt) : '—', number(storage), number(current.reduce((sum, entry) => sum + entry.duplicates, 0))];
     }), '');
   const activeIds = new Set(active.map(entry => entry.id));
-  table(byId('history'), ['Typ', 'Ausgeführt am', 'Importzeit (MEZ/MESZ)', 'Zeilen', 'Version', 'Prüfsumme (Anfang)'],
+  table(byId('history'), ['Typ', 'Quell-/BASE-Stichtag', 'Importzeit (MEZ/MESZ)', 'Zeilen', 'Version', 'Prüfsumme (Anfang)', 'Exportvertrag / Abdeckung'],
     all.slice(-300).reverse().map(entry => [entry.kind, date(entry.execution), time(entry.importedAt),
-      number(entry.rows), activeIds.has(entry.id) ? entry.previous ? 'Aktive Korrektur' : 'Aktiv' : 'Historisch', entry.hash.slice(0, 10)]), 'Noch keine Importe.');
+      number(entry.rows), activeIds.has(entry.id) ? entry.previous ? 'Aktive Korrektur' : 'Aktiv' : 'Historisch', entry.hash.slice(0, 10), entry.source ? deliveryText(entry.source) : 'Altbeleg: Rolle und Datumsbereiche werden aus der gespeicherten Partition ermittelt; Original-CSV nicht erforderlich.']), 'Noch keine Importe.');
   options(select('entry'), [...all].reverse().map(entry => [entry.id,
     entry.kind + ' · ' + date(entry.execution) + ' · ' + (activeIds.has(entry.id) ? entry.previous ? 'Korrektur · ' : 'Aktiv · ' : 'Historisch · ') +
     entry.id.slice(0, 6)]));
@@ -1526,11 +1529,11 @@ action('week-preview', 'Posteingang prüfen', async () => {
   return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
 }, 'click', false);
 function displayIntake(files: SourceFile[]) {
-  table(byId('week-intake'), ['Datei', 'Exporttyp', 'Ausgeführt am', 'ISO-Woche', 'Dateigröße', 'Prüfstatus'],
+  table(byId('week-intake'), ['Datei', 'Exporttyp', 'Fachlicher Quell-/BASE-Stichtag', 'ISO-Woche', 'Dateigröße', 'Prüfstatus', 'Lieferrolle und Strategie', 'Schlüssel'],
     files.filter(({ file }) => /\.csv$/i.test(file.name)).map(({ file }) => {
       const match = identity(file.name);
       return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
-        bytes(file.size), match ? 'In der Warteschlange' : 'Dateiname nicht unterstützt'];
+        bytes(file.size), match ? 'In der Warteschlange' : 'Dateiname nicht unterstützt', match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—'];
     }), 'Keine CSV-Dateien im Eingang.');
 }
 action('week-report', 'Wochenlauf-Protokoll bereitstellen', () => {

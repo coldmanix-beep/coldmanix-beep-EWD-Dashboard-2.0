@@ -1,3 +1,5 @@
+> Technischer Standard ab 0.4.8: [zentraler Exportvertrag](../../EXPORTVERTRAG.md) und [Auftragsrahmen aller Fachboards](../../FACHBOARD_AUFTRAG_STANDARD.md) sind verbindlich. Bestehende fachliche Regeln bleiben erhalten; keine zusätzliche Import Engine.
+
 # DASHBOARD 2.0 | Fachboard Kundenabrechnung | 1.0
 
 Stand: 03.12.2026. Fachlich abgestimmter Entwicklungsentwurf, nicht produktiv abgenommen. Zielrepository `coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0`; Basis P3.1/PR #12 (0.3.1). Diese bereinigte Repository-Fassung enthält keine operativen Ergebniswerte. Produktive Kontrollwerte bleiben ausschließlich im genehmigten lokalen Fachtest.

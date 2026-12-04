@@ -1,12 +1,13 @@
+import { checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
 import { digest, fail, hasKeys, isHash, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { adapters, isoDate, types, type Kind, type Parsed, type Partition } from './schema';
 
 export type Entry = {
   id: string; kind: Kind; execution: string; importedAt: string; reportPeriod: null;
   hash: string; payloadHash: string; bytes: number; storedBytes: number; rows: number; duplicates: number;
-  previous: string | null;
+  previous: string | null; source?: Delivery;
 };
-type Transaction = { schema: 'ewd-ka-registry-1'; sequence: number; entries: Entry[] };
+type Transaction = { schema: 'ewd-ka-registry-1' | 'ewd-ka-registry-2'; sequence: number; entries: Entry[] };
 export type Log = { id: string; time: string; phase: string; ms: number; read: number; written: number; rows: number; outcome: 'Info' | 'Warnung' | 'Fehler'; message: string };
 export type Policy = { kind: Kind; weeks: number; granularity: 'source' | 'weekly' };
 const txPattern = /^ka-index-(\d{7})-[a-f0-9]{32}\.json$/;
@@ -27,6 +28,7 @@ export async function unseal(text: string): Promise<unknown> {
   return JSON.parse(wrapper.payload);
 }
 
+export class PartitionCapacityError extends Error {}
 const partitionLimit = 192 * 1024 * 1024;
 
 async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'decompress', limit = partitionLimit) {
@@ -50,7 +52,7 @@ async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'deco
 }
 export async function encodePartition(partition: Partition) {
   const normalized = new TextEncoder().encode(json(partition));
-  if (normalized.length > partitionLimit) fail('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden.');
+  if (normalized.length > partitionLimit) throw new PartitionCapacityError('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden. Die Quelle bleibt erhalten. Verwenden Sie einen fachlich vereinbarten kleineren Exportumfang.');
   const compressed = await transform(normalized, 'compress');
   let binary = '';
   for (let i = 0; i < compressed.length; i += 32768) binary += String.fromCharCode(...compressed.subarray(i, i + 32768));
@@ -64,10 +66,14 @@ async function decodePartition(text: string, entry: Entry): Promise<Partition> {
   }
   const raw = Uint8Array.from(atob(value.data), char => char.charCodeAt(0));
   const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(raw, 'decompress')));
-  if (!isRecord(decoded) || !hasKeys(decoded, ['kind', 'execution', 'rows']) || decoded.kind !== entry.kind ||
+  if (!isRecord(decoded) || !hasKeys(decoded, ['kind', 'execution', 'rows', ...(Object.hasOwn(decoded, 'source') ? ['source'] : [])]) || decoded.kind !== entry.kind ||
       decoded.execution !== entry.execution || !Array.isArray(decoded.rows) || decoded.rows.length !== entry.rows ||
       !decoded.rows.every(row => Array.isArray(row) && row.length === adapters[entry.kind].columns.length &&
         row.every(value => value === null || typeof value === 'string'))) return fail('Die historische Partition hat ein ungültiges Schema.');
+  if (Object.hasOwn(decoded, 'source')) {
+    const source = checkedDelivery(decoded.source, adapters[entry.kind], entry.execution);
+    if (json(source) !== json(describeDelivery(adapters[entry.kind], entry.execution, decoded.rows as Partition['rows'], source.originalName)) || entry.source && json(source) !== json(entry.source)) fail('Exportbeleg und normalisierte Daten widersprechen sich.');
+  } else if (entry.source) fail('Die Partition hat ihren Exportbeleg verloren.');
   return decoded as Partition;
 }
 
@@ -78,13 +84,14 @@ function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
   const active = new Map(earlier.map(entry => [logical(entry), entry.id]));
   for (const record of incoming) {
     if (!isRecord(record) || !hasKeys(record, ['id', 'kind', 'execution', 'importedAt', 'reportPeriod', 'hash', 'payloadHash',
-      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous']) || !isId(record.id) || ids.has(record.id) ||
+      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous', ...(Object.hasOwn(record, 'source') ? ['source'] : [])]) || !isId(record.id) || ids.has(record.id) ||
       !types.includes(record.kind as Kind) || typeof record.execution !== 'string' || !isoDate(record.execution) ||
       typeof record.importedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.importedAt) ||
       record.reportPeriod !== null || !isHash(record.hash) || !isHash(record.payloadHash) ||
       !counter(record.bytes) || !counter(record.storedBytes) || !counter(record.rows) || !counter(record.duplicates)) {
       fail('Das Importregister hat einen ungültigen Eintrag.');
     }
+    if (Object.hasOwn(record, 'source')) checkedDelivery(record.source, adapters[record.kind as keyof typeof adapters], String(record.execution));
     const key = logical(record as Entry);
     const contextHash = key + '/' + record.hash;
     if (hashes.has(contextHash) || record.previous !== (active.get(key) ?? null)) fail('Das Importregister enthält einen Konflikt in der Versionsfolge.');
@@ -96,10 +103,10 @@ function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
 }
 function decodeTransaction(value: unknown, sequence: number, previous: Entry[]): Transaction {
   if (!isRecord(value) || !hasKeys(value, ['schema', 'sequence', 'entries']) ||
-      value.schema !== 'ewd-ka-registry-1' || value.sequence !== sequence || !Array.isArray(value.entries)) {
+      !['ewd-ka-registry-1', 'ewd-ka-registry-2'].includes(String(value.schema)) || value.sequence !== sequence || !Array.isArray(value.entries)) {
     return fail('Die Notiz zum gespeicherten Import konnte nicht geöffnet werden.');
   }
-  return { schema: 'ewd-ka-registry-1', sequence, entries: checkEntries(value.entries, previous) };
+  return { schema: value.schema as Transaction['schema'], sequence, entries: checkEntries(value.entries, previous) };
 }
 
 export class KaLedger {
@@ -143,6 +150,7 @@ export class KaLedger {
 
   async import(parsed: Parsed, correction: boolean, prepared?: string) {
     const { kind, execution, rows } = parsed.partition;
+    if (parsed.partition.source && json(checkedDelivery(parsed.partition.source, adapters[kind], execution)) !== json(describeDelivery(adapters[kind], execution, rows, parsed.partition.source.originalName))) fail('Exportvertrag und gelieferte Daten widersprechen sich.');
     const versions = this.entries.filter(entry => entry.kind === kind && entry.execution === execution);
     if (versions.some(entry => entry.hash === parsed.hash)) return { state: 'duplicate' as const };
     const previous = versions.at(-1);
@@ -151,7 +159,7 @@ export class KaLedger {
     const payload = prepared ?? await encodePartition(parsed.partition);
     const entry: Entry = { id: newId(), kind, execution, importedAt: new Date().toISOString(), reportPeriod: null,
       hash: parsed.hash, payloadHash: await digest(payload), bytes: parsed.bytes, storedBytes: bytes(payload),
-      rows: rows.length, duplicates: parsed.duplicates, previous: previous?.id ?? null };
+      rows: rows.length, duplicates: parsed.duplicates, previous: previous?.id ?? null, ...(parsed.partition.source ? { source: parsed.partition.source } : {}) };
     await this.commit([entry], new Map([[entry.payloadHash, payload]]));
     return { state: previous ? 'correction' as const : late ? 'late' as const : 'new' as const, entry };
   }
@@ -189,7 +197,7 @@ export class KaLedger {
     }
     const next = this.sequence + 1;
     const name = 'ka-index-' + String(next).padStart(7, '0') + '-' + newId() + '.json';
-    const marker = await seal({ schema: 'ewd-ka-registry-1', sequence: next, entries: incoming });
+    const marker = await seal({ schema: incoming.some(entry => entry.source) ? 'ewd-ka-registry-2' : 'ewd-ka-registry-1', sequence: next, entries: incoming });
     await this.write(name, marker);
     if (await this.read(name) !== marker) fail('Der neue Registereintrag konnte nicht bestätigt werden.');
     this.known.push(name);

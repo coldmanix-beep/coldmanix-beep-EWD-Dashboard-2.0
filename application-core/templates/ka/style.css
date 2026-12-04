@@ -178,7 +178,7 @@ tbody tr:nth-child(even) { background: #f8faf7; }
   .admin-app .shell nav { position: static; height: auto; }
 }
 .queue-table { table-layout: fixed; min-width: 60rem; }
-.queue-table th { white-space: normal; }
+.queue-table th { white-space: normal; position: static; }
 .queue-table th:first-child { width: 23%; }
 .queue-table th:nth-child(2) { width: 7%; }
 .queue-table th:nth-child(3) { width: 9%; }
@@ -310,3 +310,11 @@ th[aria-sort="descending"] .table-sort::after { content: " ▼"; }
 .ka-filter-disclosure>.ka-analysis{border:0;box-shadow:none;padding:8px 0;margin:0}.ka-filter-disclosure{padding:14px 20px;margin-block:12px}.ka-filter-disclosure summary{font-weight:600;cursor:pointer;font-size:.88rem}.ka-filter-disclosure[open] summary{margin-bottom:10px}
 
 .ka-population-view #title{font-size:1.9rem;margin-block:8px}.ka-population-view .version-tools #active,.ka-population-view .version-tools #view-sources{font-size:.82rem;margin-block:10px}.ka-population-view .ka-metric{padding:12px 14px}
+
+/* Shared containment: no numeric truncation and no text outside metric cards. */
+.ka-metrics{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.ka-metric,.bi-tile,.metric,.kpi-card{min-inline-size:0;max-inline-size:100%}
+.ka-metric>*,.bi-tile>*,.metric>*,.kpi-breakdown>*,.kpi-card h2{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;hyphens:auto}
+.ka-metric strong,.metric>strong,.kpi-value{box-sizing:border-box;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.kpi-breakdown{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.kpi-breakdown dd{text-align:end}

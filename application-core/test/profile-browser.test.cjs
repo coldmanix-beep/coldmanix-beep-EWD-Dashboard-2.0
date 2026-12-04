@@ -13,6 +13,7 @@ const { csv, name, values } = require('../scripts/fixtures-ka.cjs');
 const dist = process.env.EWD_P31_DIST ?? join(__dirname, '../dist/ka');
 const old = process.env.EWD_P30_DIST;
 const previous = process.env.EWD_P4_PREVIOUS;
+const reportPrefix = process.env.EWD_REPORT_PREFIX ?? 'P47';
 const snapshots = process.env.EWD_P31_SCREENSHOTS;
 const fixtureRoot = join(__dirname, '../fixtures/ka');
 const loopback = process.env.EWD_P31_MODE === 'loopback';
@@ -163,6 +164,18 @@ const saved=async(page,root)=>page.evaluate(async root=>{
  const dump=async dir=>{const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push([name,await(await entry.getFile()).text()]);return out.sort(([a],[b])=>a.localeCompare(b));};
  return{data:await dump(data),results:await dump(results)};
 },root);
+async function checkMetricBounds(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const overflow = await page.evaluate(() => [...document.querySelectorAll('.ka-metric, .bi-tile, .metric')].flatMap(card => {
+    if (!card.getBoundingClientRect().width) return [];
+    const box = card.getBoundingClientRect();
+    return [...card.querySelectorAll('strong, .metric-label, h2, .kpi-value')].flatMap(text => {
+      const r = text.getBoundingClientRect();
+      return r.width && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1 || text.scrollWidth > text.clientWidth + 1) ? [text.textContent] : [];
+    });
+  }));
+  assert.deepEqual(overflow, [], 'Beschriftungen und Werte müssen innerhalb ihrer Kacheln bleiben');
+}
 test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinationen, Historie und Wiederanlauf', {timeout:240000},async()=>{
  const env=await environment(),{files}=require('../scripts/fixtures-profile.cjs');
  try{
@@ -236,17 +249,23 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
     return times.sort((a,b)=>a-b);
   });
   await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);await viewer.locator('#ka-reset').click();
-  const perf={program:'0.4.7',browser:await context.browser().version(),mode:'Linux Chromium, Loopback-Testhost, OPFS-Ordnerdialog-Ersatz, synthetische Daten',coldOpenMs:coldMs,filter:{samples:measured.length,medianMs:measured[15],p95Ms:measured[28]},releaseBytes:Math.max(...(await saved(admin,root)).results.filter(([name])=>/^ka-view-[a-f0-9]{32}.json$/.test(name)).map(([,text])=>Buffer.byteLength(text)))};
-  await fs.writeFile(join(__dirname,'../../docs/P47_BROWSER_PERFORMANCE.json'),JSON.stringify(perf,null,2)+'\n');
+  const perf={program:process.env.EWD_TEST_PROGRAM ?? '0.4.7',browser:await context.browser().version(),mode:'Linux Chromium, Loopback-Testhost, OPFS-Ordnerdialog-Ersatz, synthetische Daten',coldOpenMs:coldMs,filter:{samples:measured.length,medianMs:measured[15],p95Ms:measured[28]},releaseBytes:Math.max(...(await saved(admin,root)).results.filter(([name])=>/^ka-view-[a-f0-9]{32}.json$/.test(name)).map(([,text])=>Buffer.byteLength(text)))};
+  await fs.writeFile(join(__dirname,'../../docs/' + reportPrefix + '_BROWSER_PERFORMANCE.json'),JSON.stringify(perf,null,2)+'\n');
   for(const board of ['overview','output','backlog','booking','forecast','projection']){
    await go(board);
    await viewer.locator('#ka-filter-panel').evaluateAll(nodes=>nodes.forEach(el=>el.open=false));
    for(const size of [{width:1366,height:768},{width:1920,height:1080}])for(const zoom of [1,1.25]){
     await viewer.setViewportSize(size);await viewer.evaluate(z=>document.body.style.zoom=String(z),zoom);await viewer.waitForTimeout(150);
     assert.ok(await viewer.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),board+' overflow');
+    await checkMetricBounds(viewer);
     if(snapshots){await fs.mkdir(snapshots,{recursive:true});await viewer.screenshot({path:join(snapshots,board+'-'+size.width+'x'+size.height+'-'+Math.round(zoom*100)+'.png'),animations:'disabled'});}
    }
   }
+  await go('output');
+  const typography=await viewer.evaluate(()=>[...document.querySelectorAll('.ka-metric strong')].map(node=>{const before=node.textContent;node.textContent='123.456.789.012,34 €';return before;}));
+  await checkMetricBounds(viewer);
+  assert.equal(await viewer.locator('.ka-metric strong').first().textContent(),'123.456.789.012,34 €');
+  await viewer.evaluate(original=>document.querySelectorAll('.ka-metric strong').forEach((node,index)=>node.textContent=original[index]),typography);
   await go('projection');assert.ok(await viewer.locator('#frozen-projection option').count());assert.doesNotMatch(await viewer.locator('#board').textContent(),/PRIVATE Beleg/);
   assert.deepEqual(env.external,[]);assert.deepEqual(env.errors,[]);
   if(previous){
@@ -259,7 +278,7 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
 test('0.4.7: Drei Jahre Historie als geprüftes großes Freigabepaket im Browser', {timeout:180000,skip:!process.env.EWD_P47_LARGE},async()=>{
  const env=await environment();try{
   const context=await env.launch('de-DE'),viewer=context.pages()[0];await viewer.goto(env.url('04_RELEASE/Dashboard.html'));await details(viewer,'.version-tools summary');
-  const start=performance.now();await viewer.locator('#package').setInputFiles('/tmp/ewd47-large-package.json');await status(viewer,'Geprüftes Ergebnispaket geöffnet');
+  const start=performance.now();await viewer.locator('#package').setInputFiles((process.env.EWD_LARGE_PACKAGE ?? '/tmp/ewd47-large-package.json'));await status(viewer,'Geprüftes Ergebnispaket geöffnet');
   await viewer.evaluate(()=>location.hash='backlog');await viewer.locator('[data-measure="count"] strong').waitFor();
   assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'1.000');assert.equal(await viewer.locator('[data-measure="contracts"] strong').textContent(),'600');
   const coldMs=performance.now()-start;
@@ -277,8 +296,8 @@ test('0.4.7: Drei Jahre Historie als geprüftes großes Freigabepaket im Browser
     if(document.querySelector('[data-measure="count"] strong').textContent!=='125')throw Error('Großer Filter-Sollwert falsch');
    }return times.sort((a,b)=>a-b);
   });
-  const report={program:'0.4.7',browser:await context.browser().version(),mode:'Chromium Linux, Loopback-Testhost, manuelles geprüftes Paket',coldOpenMs:coldMs,warmBoard:{samples:warm.length,medianMs:warm[3],p95Ms:warm[5]},filter:{samples:durations.length,medianMs:durations[12],p95Ms:durations[22]},packageBytes:(await fs.stat('/tmp/ewd47-large-package.json')).size};
-  await fs.writeFile(join(__dirname,'../../docs/P47_LARGE_BROWSER_PERFORMANCE.json'),JSON.stringify(report,null,2)+'\n');
+  const report={program:process.env.EWD_TEST_PROGRAM ?? '0.4.7',browser:await context.browser().version(),mode:'Chromium Linux, Loopback-Testhost, manuelles geprüftes Paket',coldOpenMs:coldMs,warmBoard:{samples:warm.length,medianMs:warm[3],p95Ms:warm[5]},filter:{samples:durations.length,medianMs:durations[12],p95Ms:durations[22]},packageBytes:(await fs.stat((process.env.EWD_LARGE_PACKAGE ?? '/tmp/ewd47-large-package.json'))).size};
+  await fs.writeFile(join(__dirname,'../../docs/' + reportPrefix + '_LARGE_BROWSER_PERFORMANCE.json'),JSON.stringify(report,null,2)+'\n');
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}
 });

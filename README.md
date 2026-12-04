@@ -2,9 +2,15 @@
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.
 
-Entwicklungsstand: Kundenabrechnung 0.4.7 zur gemeinsamen lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
+Entwicklungsstand: Kundenabrechnung 0.4.8 zur lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
 
 Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisierte Tests. Produktivbetrieb ohne Installation, eigene EXE, Server oder Internet. Keine produktiven Daten, internen SQL-Abfragen, Zugangsdaten oder personenbezogenen Daten in GitHub/Cloud. Unternehmensfreigabe vorausgesetzt.
+
+## Kundenabrechnung 0.4.8 · BASE und Exportvertrag
+
+Das [vollständige ZIP](application-core/delivery/EWD-Dashboard-0.4.8.zip) vollständig entpacken und **START_HIER.html** öffnen. Dort führt **Anwenderprüfung 0.4.8 öffnen** durch acht Schritte mit synthetischen Beispielen. Ein Stammordner und ein Importstart übernehmen BASE und laufende Lieferungen unabhängig von ihrer Reihenfolge. Die sechs KA-Bereiche bleiben erhalten; lange Kachelwerte werden vollständig angepasst oder umgebrochen.
+
+[Updatepaket](application-core/delivery/EWD-Dashboard-0.4.8-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.4.8.zip.sha256) · [Prüfbericht](docs/P48_PRUEFBERICHT.md) · [Exportvertrag](docs/EXPORTVERTRAG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Nachweismatrix](docs/P48_ABDECKUNG.md). Vor Update Daten und Ergebnisse zusammen sichern. Ein Programm-Rückfall benötigt den dazu passenden gesicherten Daten- und Ergebnisstand. Weitere Fachboards erweitern künftig denselben Vertrag; ihre fachliche Implementierung ist nicht Bestandteil von 0.4.8. Firmenrechner-, Netzlaufwerks- und Echtdatenabnahme bleiben offen.
 
 ## Kundenabrechnung 0.4.7
 

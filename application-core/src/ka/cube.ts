@@ -1,3 +1,4 @@
+import { describeDelivery, summarizeDeliveries, checkedPublicCoverage, exportContracts, type Delivery, type PublicCoverage } from '../export-contract';
 // Public query contract 2. Only approved dimensions, grouped measures and counted
 // membership patterns cross the admin/viewer boundary. Source IDs remain local.
 import { fail, hasKeys, isRecord } from '../contracts';
@@ -20,8 +21,8 @@ export const profileColumns: Record<Kind, Record<string, string>> = {
 };
 export type CubeCell = { date: string; origin: string; dims: Record<string, string>; sums: Record<string, number>; hist: Record<string, [number, number][]> };
 export type Cohort = { cells: number[]; count: number; errors?: number[]; statuses?: number[]; evidence?: number[] };
-export type SourceCube = { observed: string[]; cells: CubeCell[]; contracts: Cohort[]; entities: Cohort[]; weights: Cohort[]; future: number; horizons: Record<string, [string, string]> };
-export type Cube = { version: 2; profile: typeof profile; sources: Partial<Record<Kind, SourceCube>> };
+export type SourceCube = { observed: string[]; cells: CubeCell[]; contracts: Cohort[]; entities: Cohort[]; weights: Cohort[]; future: number; horizons: Record<string, [string, string]>; coverage?: PublicCoverage };
+export type Cube = { version: 2 | 3; profile: typeof profile; sources: Partial<Record<Kind, SourceCube>> };
 export type Query = { from?: string; to?: string; origin?: string; filters?: Record<string, string[]>; group?: string[] };
 const numericFields = ['count', 'volume', 'volumeCount', 'receivable', 'credit', 'receivableCount', 'creditCount', 'receivableValid', 'creditValid', 'missingTotal', 'missingRest', 'unexpectedSign', 'unclassified', 'invalidLag', 'negativeLag', 'over30', 'over60', 'over90', 'locked', 'errorStatus', 'annual', 'monthly', 'single', 'invalidRule', 'openRule', 'bookingOverlap', 'bookingEvidence', 'invoiceEvidence', 'invoiceConflict', 'sourceComparable'];
 const histFields = ['lag', 'age', 'overdue'];
@@ -96,6 +97,7 @@ function cohorts(map: Membership): Cohort[] {
   return [...groups.values()];
 }
 export function cubeSession(mappings: Mapping[] = []) {
+  const deliveries = new Map<Kind, Delivery[]>();
   const snapshots: Partition[] = [], plans: Partition[] = [];
   const invoices = new Map<string, { row: Row; known: string }>();
   const invoiceHistory = new Map<string, { row: Row; known: string }[]>();
@@ -103,6 +105,7 @@ export function cubeSession(mappings: Mapping[] = []) {
   return {
     add(parts: Partition[]) {
       for (const part of parts) {
+        const history = deliveries.get(part.kind) ?? []; history.push(part.source ?? describeDelivery(exportContracts[part.kind], part.execution, part.rows)); deliveries.set(part.kind, history);
         const dates = observations.get(part.kind) ?? new Set<string>(); dates.add(part.execution); observations.set(part.kind, dates);
         if (part.kind === 'KA_001') for (const row of part.rows) { const id = rowKey(part.kind, row); invoices.set(id, { row, known: part.execution }); const history = invoiceHistory.get(id) ?? []; history.push({ row, known: part.execution }); invoiceHistory.set(id, history); }
         else if (part.kind === 'KA_005') plans.push(part);
@@ -116,6 +119,7 @@ export function cubeSession(mappings: Mapping[] = []) {
       for (const [kind, dates] of observations) sources[kind] = { ...empty(), observed: [...dates].sort() };
       for (const kind of types) {
         const source = sources[kind]; if (!source) continue;
+        source.coverage = summarizeDeliveries(exportContracts[kind], deliveries.get(kind) ?? []);
         const keys = new Map<string, number>(), contractMap: Membership = new Map(), entityMap: Membership = new Map(), weights: Membership = new Map();
         const get = (date: string, origin: string, dims: CubeCell['dims']) => {
           const key = JSON.stringify([date, origin, dims]); let index = keys.get(key);
@@ -208,7 +212,7 @@ export function cubeSession(mappings: Mapping[] = []) {
         }
         source.contracts = cohorts(contractMap); source.entities = cohorts(entityMap); source.weights = cohorts(weights);
       }
-      return checkedCube({ version: 2, profile, sources });
+      return checkedCube({ version: 3, profile, sources });
     },
   };
 }
@@ -282,11 +286,12 @@ export function movementCube(source: SourceCube, query: Query, before: string, a
 }
 export function checkedCube(value: unknown): Cube {
   const invalid = () => fail('Die freigegebene Filtergrundlage ist ungültig. Die Version bleibt gesperrt.');
-  if (!isRecord(value) || !hasKeys(value, ['version', 'profile', 'sources']) || value.version !== 2 || value.profile !== profile || !isRecord(value.sources)) return invalid();
+  if (!isRecord(value) || !hasKeys(value, ['version', 'profile', 'sources']) || (value.version !== 2 && value.version !== 3) || value.profile !== profile || !isRecord(value.sources)) return invalid();
   for (const [kind, source] of Object.entries(value.sources)) {
-    if (!types.includes(kind as Kind) || !isRecord(source) || !hasKeys(source, ['observed', 'cells', 'contracts', 'entities', 'weights', 'future', 'horizons']) ||
+    if (!types.includes(kind as Kind) || !isRecord(source) || !hasKeys(source, ['observed', 'cells', 'contracts', 'entities', 'weights', 'future', 'horizons', ...(value.version === 3 ? ['coverage'] : [])]) ||
       !Array.isArray(source.observed) || source.observed.length > 5000 || source.observed.some((day, i, all) => typeof day !== 'string' || !isoDate(day) || i > 0 && day <= String(all[i - 1])) ||
       !Array.isArray(source.cells) || source.cells.length > 250000 || !Number.isSafeInteger(source.future) || Number(source.future) < 0 || !isRecord(source.horizons)) return invalid();
+    if (value.version === 3) checkedPublicCoverage(source.coverage, exportContracts[kind as Kind], source.observed as string[]);
     for (const [day, range] of Object.entries(source.horizons)) if (!source.observed.includes(day) || !Array.isArray(range) || range.length !== 2 || range.some(d => typeof d !== 'string' || !isoDate(d)) || range[0] > range[1]) return invalid();
     const allowed = new Set([...Object.keys(profileColumns[kind as Kind]), ...(kind === 'KA_003' ? ['age', 'overdue', 'planYear'] : kind === 'KA_006' ? ['age'] : kind === 'KA_005' ? ['flavor', 'frequency'] : [])]);
     for (const group of source.cells) {

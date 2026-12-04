@@ -2,7 +2,7 @@ import { fail, hasKeys, isRecord, json, newId, type FileWriter } from '../contra
 import { seal, unseal } from './ledger';
 
 export type Finance = {
-  version: 1;
+  version: 1 | 2;
   status: 'draft' | 'approved' | 'withdrawn';
   currency: 'EUR';
   basis: 'GESAMTRECHNUNG' | 'GESAMTSUMME';
@@ -19,7 +19,7 @@ function checkedFinance(value: unknown): Finance {
   const validLabel = (label: unknown): label is string =>
     typeof label === 'string' && label.trim() === label && label.length > 0 && label.length <= 128;
   if (!isRecord(value) || !hasKeys(value, ['version', 'status', 'currency', 'basis', 'receivable',
-    'credit', 'receivableSign', 'creditSign', 'includeZero']) || value.version !== 1 ||
+    'credit', 'receivableSign', 'creditSign', 'includeZero']) || (value.version !== 1 && value.version !== 2) ||
     !['draft', 'approved', 'withdrawn'].includes(String(value.status)) || value.currency !== 'EUR' ||
     !['GESAMTRECHNUNG', 'GESAMTSUMME'].includes(String(value.basis)) ||
     !validLabel(value.receivable) || !validLabel(value.credit) || value.receivable === value.credit ||
@@ -64,4 +64,17 @@ export function amountFor(rule: Finance, raw: string | null, amount: string | nu
     return { state: 'excluded' } as const;
   }
   return { state: 'included', category, cents: sign === 'negative' ? -cents : cents } as const;
+}
+
+// Issue #23 confirms these field roles for all new KA calculations.
+export const kaFinanceV2: Finance = {
+  version: 2, status: 'approved', currency: 'EUR', basis: 'GESAMTRECHNUNG',
+  receivable: 'Forderung', credit: 'Guthaben', receivableSign: 'negative', creditSign: 'positive', includeZero: true,
+};
+
+export function financeV2(raw: string | null, total: string | null, remainder: string | null) {
+  const category = raw?.trim() === 'Forderung' ? 'receivable' : raw?.trim() === 'Guthaben' ? 'credit' : null;
+  const volume = minorUnits(total), rest = minorUnits(remainder);
+  return { category, volume, rest,
+    unexpectedSign: rest !== null && (category === 'receivable' && rest > 0n || category === 'credit' && rest < 0n) };
 }

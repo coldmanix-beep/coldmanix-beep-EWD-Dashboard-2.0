@@ -194,6 +194,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
         else {
           const { parsed, payload } = await api.parse(item.file, phase => {
             if (phase.phase === 'Original prüfen') measured.sourceRead = (early?.read ?? 0) + item.file.size;
+            if (phase.phase === 'Original rücklesen') measured.sourceRead += item.file.size;
             if (phase.phase === 'CSV-Zeilen gezählt') measured.readRows = phase.done;
             api.progress(index, phase);
           });

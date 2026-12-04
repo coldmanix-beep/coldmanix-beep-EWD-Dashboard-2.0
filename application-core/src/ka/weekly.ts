@@ -1,0 +1,307 @@
+import type { Mapping } from './mappings';
+import { digest, fail, hasKeys, isHash, isRecord, json, newId, type FileWriter } from '../contracts';
+import { week, type Audit } from './analysis';
+import { BatchJournal, execute, queue, totals, type BatchSnapshot } from './batch';
+import { kpis, type Calculation } from './kpi';
+import { KaLedger, seal, unseal, type Entry } from './ledger';
+import { plusDays } from './planning';
+import { checkedDraft, makeDraft, publish, releases, type Draft, type WeekRelease } from './publication';
+import { cell, csvLimit, identity, isoDate, types, type Kind, type Parsed, type Progress } from './schema';
+import type { Design } from './board-settings';
+import { checkScope, type Scope } from './profiles';
+import type { StaffPlan } from './planning';
+
+export type Delivery = { offset: number; cadence: 'weekly' | 'carry' };
+export type WeekPolicy = { version: 1; deliveries: Record<Kind, Delivery>; invoiceMode: 'base-or-delta' | 'delta' | 'documented-legacy';
+  limits?: Record<Kind, { minimum: number | null; maximum: number | null }> };
+
+export const defaultWeekPolicy: WeekPolicy = {
+  version: 1, deliveries: Object.fromEntries(types.map(kind => [kind, { offset: 0, cadence: 'weekly' }])) as WeekPolicy['deliveries'],
+  invoiceMode: 'base-or-delta',
+};
+export function checkedPolicy(value: unknown): WeekPolicy {
+  if (!isRecord(value) || !hasKeys(value, ['version', 'deliveries', 'invoiceMode', ...(Object.hasOwn(value, 'limits') ? ['limits'] : [])]) || value.version !== 1 ||
+      !['base-or-delta', 'delta', 'documented-legacy'].includes(String(value.invoiceMode)) ||
+      !isRecord(value.deliveries) || !hasKeys(value.deliveries, types) ||
+      Object.values(value.deliveries).some(setting => !isRecord(setting) || !hasKeys(setting, ['offset', 'cadence']) ||
+        !Number.isSafeInteger(setting.offset) || Math.abs(Number(setting.offset)) > 6 ||
+        !['weekly', 'carry'].includes(String(setting.cadence)))) {
+    return fail('Die Lieferregel ist ungültig. Erlaubt sind 0 bis 6 Tage vor oder nach dem Quelltag.');
+  }
+  if (Object.hasOwn(value, 'limits') && (!isRecord(value.limits) || !hasKeys(value.limits, types) ||
+      Object.values(value.limits).some(bound => !isRecord(bound) || !hasKeys(bound, ['minimum', 'maximum']) ||
+        [bound.minimum, bound.maximum].some(n => n !== null && (!Number.isSafeInteger(n) || Number(n) < 0 || Number(n) > 1000000)) ||
+        bound.minimum !== null && bound.maximum !== null && Number(bound.minimum) > Number(bound.maximum)))) {
+    fail('Mindestens eine fachliche Mengengrenze ist ungültig. Leere Felder lassen die Grenze offen.');
+  }
+  return value as WeekPolicy;
+}
+
+const policyPattern = /^ka-week-policy-[0-9]{13}-[a-f0-9]{32}\.json$/;
+const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
+export async function savedPolicy(folder: FileWriter) {
+  const names = (await folder.names()).filter(name => policyPattern.test(name)).sort();
+  const newest = names.at(-1);
+  return { names, policy: newest ? checkedPolicy(await unseal(await folder.read(newest))) : defaultWeekPolicy };
+}
+export async function saveWeeklyValue(folder: FileWriter, kind: 'policy' | 'run' | 'backup' | 'review', value: unknown) {
+  const name = 'ka-week-' + kind + '-' + Date.now() + '-' + newId() + '.json', text = await seal(value);
+  await folder.create(name, text);
+  if (await folder.read(name) !== text) fail('Ein Wochenlauf-Beleg ließ sich nicht verifizieren.');
+}
+export async function latestRun(folder: FileWriter) {
+  const name = (await folder.names()).filter(name => runPattern.test(name)).sort().at(-1);
+  return name ? await unseal(await folder.read(name)) as WeekRun : undefined;
+}
+
+export type SourceFile = { file: File; reread(): Promise<File> };
+type Analysis = { audit: Audit; kpi: Calculation };
+export type WeekRun = {
+  version: 1; at: string; mode: 'initial' | 'weekly'; week: string | null; cutoff: string | null;
+  sources: Partial<Record<Kind, string>>; status: 'PASS' | 'WARN' | 'BLOCK';
+  notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
+  ms: number; unknown: number; outside: number;
+  previous: number | null; released: number | null; checkedKpis: number; batch: BatchSnapshot | null;
+};
+type Setup = {
+  ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
+  policy: WeekPolicy; mode: WeekRun['mode']; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
+  signal: AbortSignal;
+  parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
+  analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
+  assertConfiguration(): Promise<void>;
+  progress(phase: string, step: number, done?: number, total?: number): void;
+};
+const weekFor = (kind: Kind, day: string, policy: WeekPolicy) => week(plusDays(day, -policy.deliveries[kind].offset));
+const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Dublette']);
+
+function invoiceCalendar(parsed: Parsed, run: WeekRun) {
+  const { kind, rows } = parsed.partition;
+  if (kind !== 'KA_001' && kind !== 'KA_006') return;
+  const yearField = kind === 'KA_001' ? 'JAHR' : 'ANGELEGT_JAHR';
+  const weekField = kind === 'KA_001' ? 'KALENDERWOCHE' : 'ANGELEGT_KW';
+  let mismatch = 0;
+  let index = 0;
+  const years = new Map<number, { first: string; last: number }>();
+  for (const row of rows) {
+    index++;
+    const year = cell(kind, row, yearField), wk = cell(kind, row, weekField);
+    const y = year === null ? null : Number(year), w = wk === null ? null : Number(wk);
+    if (y !== null && y >= 1 && y <= 9999 && !years.has(y)) {
+      const prefix = String(y).padStart(4, '0');
+      const first = week(prefix + '-01-04');
+      years.set(y, { first, last: 1 + (Date.parse(week(prefix + '-12-28')) - Date.parse(first)) / (7 * 86400000) });
+    }
+    const pair = y === null ? undefined : years.get(y);
+    const lastWeek = pair?.last ?? 53;
+    if (y !== null && !pair || w !== null && (w < 1 || w > lastWeek)) {
+      fail(kind + ': Ungültiges ISO-Jahr oder Kalenderwoche im normalisierten Datensatz ' + numberText(index) + '.');
+    }
+    const created = cell(kind, row, 'ANGELEGTAM');
+    if (kind === 'KA_006' && created && pair && w !== null &&
+        week(created.slice(0, 10)) !== plusDays(pair.first, (w - 1) * 7)) mismatch++;
+  }
+  if (mismatch) run.notes.push(kind + ': ' + numberText(mismatch) + ' abweichende Anlagewochen im Export.');
+}
+
+function invoiceControl(parsed: Parsed, mode: WeekPolicy['invoiceMode'], run: WeekRun) {
+  if (parsed.partition.kind !== 'KA_001') return;
+  const values = new Set(parsed.partition.rows.map(row => cell('KA_001', row, 'EXPORT_TYP')?.trim().toUpperCase() ?? ''));
+  if (!values.size) return;
+  if (values.has('BASE') && values.has('DELTA')) fail('KA_001: BASE und DELTA sind in derselben Datei gemischt.');
+  if (mode === 'delta' && (values.size !== 1 || !values.has('DELTA'))) fail('KA_001: Für diese Wochenlieferung ist DELTA eingestellt.');
+  const unknown = [...values].some(value => value !== 'BASE' && value !== 'DELTA');
+  if (unknown && mode !== 'documented-legacy') fail('KA_001: EXPORT_TYP benötigt BASE oder DELTA. Prüfen Sie die Lieferung.');
+  if (unknown && !run.notes.includes('KA_001: Alt-Exporttyp gemäß gespeicherter Lieferregel übernommen.')) {
+    run.notes.push('KA_001: Alt-Exporttyp gemäß gespeicherter Lieferregel übernommen.');
+  }
+}
+
+export function checkedBalances(analysis: Analysis) {
+  const { audit, kpi: { report } } = analysis;
+  for (const dataset of ['backlog', 'booking'] as const) {
+    let before: number | null = null;
+    for (const { values } of report.series[dataset] ?? []) {
+      const { stock, incoming, outgoing, retained } = values;
+      if (before !== null && (incoming == null || outgoing == null || retained == null ||
+          stock !== retained + incoming || before !== retained + outgoing)) fail('Bestandsbilanz ist widersprüchlich.');
+      for (const i of [0, 1]) {
+        const [start, enter, into, leave, out, end] = ['before', 'incoming', 'shiftIn', 'outgoing', 'shiftOut', 'after']
+          .map(field => values['error' + i + field]);
+        if (start != null && enter != null && into != null && leave != null && out != null &&
+            end !== start + enter + into - leave - out) fail('Die Fehlergruppenbilanz ist widersprüchlich.');
+      }
+      before = stock;
+    }
+  }
+  for (const point of report.series.joins ?? []) {
+    const v = point.values;
+    if (v.intersection! > Math.min(v.orders!, v.bookingOrders!) || v.union !== v.orders! + v.bookingOrders! - v.intersection!) {
+      fail('Schnittmenge und Vereinigung sind widersprüchlich.');
+    }
+  }
+  for (const row of audit.series) {
+    const f = row.forecast;
+    if (f && BigInt(f.regular) + BigInt(f.infinite) + BigInt(f.open) > BigInt(f.weight)) fail('Forecastgewichte sind widersprüchlich.');
+  }
+  return Object.values(kpis).filter(definition => report.series[definition.source]?.some(point =>
+    definition.fields.some(([field]) => point.values[field] != null))).length;
+}
+
+export async function runWeek(api: Setup): Promise<WeekRun> {
+  const started = performance.now(), { ledger, files, policy, mode, signal } = api;
+  const run: WeekRun = { version: 1, at: new Date().toISOString(), mode, week: null, cutoff: null, sources: {},
+    status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
+    unknown: 0, outside: 0, batch: null };
+  let mark = started, io = { ...ledger.io };
+  const measure = (phase: string) => {
+    const now = performance.now();
+    run.steps.push({ phase, ms: now - mark, read: ledger.io.read - io.read, written: ledger.io.written - io.written });
+    mark = now;
+    io = { ...ledger.io };
+  };
+  const phase = (name: string, step: number) => {
+    signal.throwIfAborted();
+    run.phase = name;
+    api.progress(name, step);
+  };
+  try {
+    phase('Eingang und Lieferregeln prüfen', 1);
+    checkedPolicy(policy);
+    await ledger.assertUnchanged();
+    await checkScope(api.workspace, api.scope);
+    await checkScope(api.results, api.scope);
+    const old = await releases(api.results);
+    run.previous = old.versions[0]?.generation ?? null;
+    if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
+    const known = files.flatMap(source => {
+      const id = identity(source.file.name);
+      if (!id) { run.unknown++; return []; }
+      return [{ ...source, ...id }];
+    });
+    const target = known.map(item => weekFor(item.kind, item.execution, policy)).sort().at(-1);
+    if (!target) fail('Im Eingang wurden keine unterstützten KA-Exporte gefunden.');
+    run.week = target;
+    if (mode === 'weekly' && old.versions[0]?.weekly && target < old.versions[0].weekly!.week) {
+      fail('Der Eingang enthält nur eine bereits überholte Lieferwoche. Verwenden Sie für Nachträge den getrennten Erst- und Nachimport.');
+    }
+    const selected = mode === 'initial' ? known : known.filter(item => weekFor(item.kind, item.execution, policy) === target);
+    run.outside = known.length - selected.length;
+    const available = [...ledger.active(), ...selected];
+    const missing = types.filter(kind => !available.some(item => item.kind === kind &&
+      (mode === 'initial' || weekFor(kind, item.execution, policy) === target ||
+       policy.deliveries[kind].cadence === 'carry' && weekFor(kind, item.execution, policy) < target)));
+    if (missing.length) fail('Pflichtlieferungen fehlen: ' + missing.join(', ') + '. Ergänzen Sie die Exporte im Eingang.');
+    if (run.unknown) run.notes.push(numberText(run.unknown) + ' nicht unterstützte Dateien wurden ignoriert.');
+    measure('Bestandsprüfung und Eingang');
+    phase('CSV prüfen und speichern', 2);
+    const sources = new Map(selected.map(item => [item.file, item]));
+    if (sources.size) {
+      run.batch = await execute(queue(selected.map(item => item.file)), 'Ordner', {
+        ledger, journal: new BatchJournal(api.workspace),
+        parse: async (file, progress) => {
+          if (!file.size || file.size > csvLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
+          const result = await api.parse(file, (name, done, total) => progress({ phase: name, done, total }));
+          signal.throwIfAborted();
+          progress({ phase: 'Original rücklesen', done: 0, total: file.size });
+          const again = await sources.get(file)!.reread();
+          if (again.size !== file.size || again.lastModified !== file.lastModified ||
+              await digest(await again.arrayBuffer()) !== result.parsed.hash) {
+            fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
+          }
+          invoiceCalendar(result.parsed, run);
+          invoiceControl(result.parsed, mode === 'initial' && policy.invoiceMode === 'delta' ? 'base-or-delta' : policy.invoiceMode, run);
+          return result;
+        },
+        progress: (index, item) => api.progress(item.phase, 2, index, selected.length),
+        result: index => api.progress(run.phase, 2, index + 1, selected.length), begun: () => {},
+        aborted: () => signal.aborted,
+      });
+      signal.throwIfAborted();
+      if (run.batch.end?.state !== 'Beendet' || run.batch.results.some(result => !accepted.has(result.state))) {
+        const diagnosis = run.batch.results.find(result => !accepted.has(result.state));
+        fail(diagnosis?.detail ? 'Import gestoppt. ' + diagnosis.detail : 'Der Import konnte nicht vollständig bestätigt werden. Öffnen Sie den Datenordner erneut.');
+      }
+      const sum = totals(run.batch.results);
+      if (run.batch.results.some(result => result.duplicates)) run.notes.push('Identische Zeilen innerhalb einer Datei wurden zusammengeführt.');
+      if (sum.successful === 0 && !sum.duplicate) fail('Es gibt keine überprüfte Lieferung.');
+    }
+    for (const kind of types) {
+      const candidates = ledger.active().filter(entry => entry.kind === kind && (mode === 'initial' ||
+        weekFor(kind, entry.execution, policy) === target || policy.deliveries[kind].cadence === 'carry' && weekFor(kind, entry.execution, policy) < target));
+      const latest = candidates.at(-1);
+      if (!latest) fail(kind + ': Der Pflichtstand konnte nicht im Register bestätigt werden.');
+      const bound = policy.limits?.[kind];
+      if (bound && (bound.minimum !== null && latest.rows < bound.minimum || bound.maximum !== null && latest.rows > bound.maximum)) {
+        fail(kind + ': Der aktuelle Stand liegt außerhalb der gespeicherten fachlichen Zeilengrenzen.');
+      }
+      run.sources[kind] = latest.execution;
+      if (mode === 'weekly' && weekFor(kind, latest.execution, policy) < target) run.notes.push(kind + ': Älterer Export gemäß gespeicherter Lieferregel.');
+    }
+    run.cutoff = Object.values(run.sources).sort().at(-1)!;
+    const active = ledger.active();
+    if (active.some(entry => entry.execution > run.cutoff!)) fail('Der private Arbeitsstand enthält neuere Exporte. Prüfen Sie die Lieferwoche und den Berichtsstichtag.');
+    measure('Import und Kontrolllesen');
+    phase('Historie, Kennzahlen und Forecast berechnen', 3);
+    const analysis = await api.analyze(run.cutoff, signal);
+    run.checkedKpis = checkedBalances(analysis);
+    if (Object.values(analysis.audit.gaps).some(gaps => gaps.length)) run.notes.push('Fehlende historische Wochen bleiben als Lücken sichtbar.');
+    if (analysis.audit.series.some(row => row.forecast && (row.forecast.openRows || row.forecast.infiniteRows))) {
+      run.notes.push('Nicht terminierbare oder unendliche Fristen sind getrennt ausgewiesen.');
+    }
+    if (analysis.audit.series.some(row => row.links.mismatch || row.links.unknownContract || row.links.chronology)) {
+      run.notes.push('Unvollständige oder abweichende Zuordnungen sind getrennt ausgewiesen.');
+    }
+    measure('Berechnung und Bilanzkontrolle');
+    phase('Freigabeentwurf prüfen', 4);
+    const checked = new Set(active.map(entry => entry.payloadHash));
+    for (const entry of ledger.entries) {
+      signal.throwIfAborted();
+      if (checked.has(entry.payloadHash)) continue;
+      await ledger.load(entry);
+      checked.add(entry.payloadHash);
+    }
+    const content = makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design);
+    const checksum = await digest(json([content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
+      api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
+    const weekly: WeekRelease = { rule: 1, week: target, cutoff: run.cutoff, sources: run.sources as Record<Kind, string>, fingerprint: checksum,
+      program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };
+    const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
+    const beforeCommit = async () => {
+      signal.throwIfAborted();
+      await ledger.assertUnchanged();
+      await api.assertConfiguration();
+      await checkScope(api.results, api.scope);
+      signal.throwIfAborted();
+    };
+    await beforeCommit();
+    if (old.versions[0]?.weekly?.fingerprint !== checksum) {
+      const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
+      const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });
+      await api.workspace.create(draftName, text);
+      if (await api.workspace.read(draftName) !== text) fail('Der Freigabeentwurf konnte nicht bestätigt werden.');
+      measure('Freigabeentwurf');
+      phase('Freigabe schreiben und prüfen', 5);
+      const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });
+      run.released = released!.generation;
+      measure('Freigabe');
+    } else {
+      run.released = run.previous;
+      run.notes.push('Unveränderter fachlicher Inhalt. Die bisherige Freigabe wurde beibehalten.');
+      measure('Unveränderten Stand prüfen');
+    }
+    run.status = run.notes.some(note => !note.startsWith('Unveränderter')) ? 'WARN' : 'PASS';
+    run.phase = run.released === run.previous ? 'Keine neue Version erforderlich' : 'Freigabe bestätigt';
+    api.progress(run.phase, 6);
+  } catch (error) {
+    run.notes.push(signal.aborted ? 'Abbruch bestätigt. Bereits gespeicherte private Stände bleiben erhalten.' :
+      error instanceof DOMException ? 'Der Dateizugriff wurde unterbrochen oder verweigert. Prüfen Sie die ausgewählten Ordner.' :
+      error instanceof Error ? error.message : 'Der Wochenlauf wurde angehalten.');
+    measure(run.phase);
+  }
+  run.ms = performance.now() - started;
+  await saveWeeklyValue(api.workspace, 'run', run);
+  return run;
+}
+const numberText = (value: number) => new Intl.NumberFormat('de-DE').format(value);
+declare const __KA_VERSION__: string;

@@ -1,11 +1,12 @@
+import { facetField, targets, type Dimension } from './mappings';
 import { ageLabels, safeStatus } from './snapshots';
 
-export type Dataset = 'backlog' | 'booking' | 'output' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins';
+export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks';
 export type Kpi = {
   source: Dataset; version: number; unit: string; period: 'stock' | 'flow'; measure: string;
   reducer: 'latest' | 'sum' | 'series'; fields: readonly (readonly [string, string])[];
   note: string;
-  bucket?: 'week' | 'month' | 'year';
+  bucket?: 'week' | 'month' | 'quarter' | 'year';
   window?: 'week' | 'month';
 };
 const dimensions = (prefix: string, labels: readonly string[]) => labels.map((label, index) => [prefix + index, label] as const);
@@ -71,6 +72,8 @@ const scenario = (fields: Kpi['fields']) => measure('scenario', fields, 'series'
   ' Zu- und Abgänge je Woche als Szenario. Fehlende Manuelleingaben beenden die Fortschreibung.');
 const issueCount = [['issued', 'Gebuchte Rechnungen']] as const;
 
+const mapped = (dimension: Dimension, metric: string): Kpi['fields'] =>
+  Object.entries(targets[dimension]).map(([code, label]) => [facetField(dimension, code, metric), label]);
 export const businessKpis: Record<string, Kpi> = {
   'KA-W001': output(issueCount, 'sum'),
   'KA-W002': output(issueCount, 'sum', undefined, 'week'),
@@ -79,6 +82,9 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-W005': output(issueCount, 'series', 'month'),
   'KA-W006': output(issueCount, 'series', 'year'),
   'KA-W007': output(dimensions('type', types), 'series', 'month'),
+  'KA-W008': output(mapped('sector', 'issued'), 'series', 'month'),
+  'KA-W009': output(mapped('company', 'issued'), 'series', 'month'),
+  'KA-W010': output(mapped('version', 'issued'), 'series', 'month'),
   'KA-W011': invoiceStats(dimensions('lag', ['Negativ (Qualitätsfall)', '0–7 Tage', '8–28 Tage', '29–60 Tage', '61–90 Tage', 'Mehr als 90 Tage']),
     'Rechnungen', 'Kalendertage zwischen BIS und Rechnungsdatum. Vordatierte Rechnungen sind ausgeschlossen.'),
   'KA-W014': invoiceStats([['future', 'Vordatierte gebuchte Rechnungen']], 'Rechnungen', 'Rechnungsdatum liegt nach dem Berichtsstichtag.'),
@@ -97,6 +103,8 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-W044': booking(dimensions('status', statusLabels), 'series', bookingNote),
   'KA-W045': booking(groups, 'latest', errorsNote),
   'KA-W046': booking(dimensions('bookingAge', ageLabels), 'latest', 'Kalendertage ab Anlagezeitpunkt bis zum Snapshot.'),
+  'KA-W047': booking(mapped('company', 'statusError'), 'latest', 'Fehlerstatus nach lokal freigegebener Gesellschaftsgruppe.'),
+  'KA-W048': booking(mapped('sector', 'statusError'), 'latest', 'Fehlerstatus nach lokal freigegebener Sparte.'),
   'KA-W050': booking(flow, 'series', movementNote),
   'KA-W051': booking(dimensions('statusMove', statusLabels.flatMap(a => statusLabels.map(b => a + ' → ' + b))), 'latest', bookingNote),
   'KA-W052': booking([['status4', 'Entwurf'], ['status5', 'Für Buchung'], ['status6', 'Buchungsdaten geprüft'],
@@ -130,6 +138,18 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-Q-JOIN': measure('joins', [['orders', 'KA_003-Aufträge'], ['bookingOrders', 'KA_006-Aufträge'], ['intersection', 'Gemeinsame IDs'],
     ['union', 'Vereinigt ohne Doppelzählung'], ['withoutOrder', 'Rechnungen ohne Auftrags-ID']], 'latest', 'Aufträge / Rechnungen',
   'ID-Abgleich für einen gemeinsamen Stichtag. Vertragskonflikte und zeitliche Evidenz stehen im technischen Abgleich.'),
+  'KA-Q-ORDER-LINKS': measure('orderLinks', [['onlyOrders', 'Nur KA_003'], ['qualified', 'Vertrag passt'],
+    ['intersection', 'Gemeinsame Auftrags-IDs'], ['onlyBookings', 'Nur KA_006'], ['union', 'Vereinigung'],
+    ['multiple', 'Aufträge mit mehreren Rechnungen'], ['missingContract', 'Vertrags-ID fehlt'],
+    ['conflicts', 'Vertragskonflikt'], ['withoutOrder', 'Rechnungen ohne Auftrags-ID']], 'latest', 'Aufträge / Rechnungen',
+  'Nur identischer Quelltag. Schnittmenge der IDs und passende Vertragsbelege sind getrennt. Vertragswarnungen können sich überschneiden.'),
+  'KA-Q-BOOKED': measure('bookingLinks', [['removed', 'Entfallen'], ['confirmed', 'Passende Gebucht-Beobachtung'],
+    ['other', 'Andere oder ungeklärte Abgänge'], ['contradictions', 'Widersprüchliche Beobachtung'], ['missingContext', 'Auftrag oder Vertrag fehlt'],
+    ['outsideWindow', 'Zeitlich nicht passend']], 'latest', 'Rechnungen',
+  'Gleiche Rechnungs-ID. Eine passende Beobachtung erfordert Auftrags- und Vertragskonsistenz und liegt zwischen den beiden KA_006-Wochenständen.'),
+  'KA-Q-CREATED': measure('created', [['created', 'Rechnungen nach Anlagezeitpunkt']], 'series', 'Rechnungen',
+    'Anlagezeitpunkt von Rechnungen aus dem am Stichtag bekannten KA_001-Bestand. Getrennt von gebuchtem Output nach Rechnungsdatum.',
+    { period: 'flow', bucket: 'month' }),
   'KA-Q-LAG': invoiceStats([['samples', 'Trainingsfälle'], ['p50', 'P50'], ['p75', 'P75'], ['p90', 'P90'], ['mean', 'Mittelwert'],
     ['negativeLag', 'Negativer Abstand'], ['lagMismatch', 'Abweichung vom Export'], ['missingBis', 'Ohne BIS'],
     ['missingDate', 'Ohne Rechnungsdatum'], ['backtests', 'Ausgewertete Modellläufe'], ['mae', 'Mittlerer absoluter Fehler']],

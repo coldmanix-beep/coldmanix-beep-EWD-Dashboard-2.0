@@ -1,0 +1,147 @@
+{
+  "scope": "Ausschließlich synthetische Testdaten",
+  "browser": {
+    "mode": "Chromium, Linux, Loopback und OPFS",
+    "initialFiles": 48,
+    "initialClickUntilConfirmationMs": 4958.88,
+    "followingFiles": 4,
+    "followingClickUntilConfirmationMs": 3039.76,
+    "openFolderToOverviewMs": 507.82,
+    "changeToQuarterUntilCanvasMs": 153.09,
+    "scope": "Ein Browserlauf aus dem entpackten Paket. Die Folgefreigabe umfasste vier Dateien aus einem Eingang mit älteren Lieferungen."
+  },
+  "stress": {
+    "node": "v24.22.3",
+    "os": "linux",
+    "architecture": "x64",
+    "weeks": 36,
+    "files": 288,
+    "history": 144,
+    "rowsPerWeeklyPackage": {
+      "invoices": 1400,
+      "orders": 1250,
+      "plan": 125,
+      "bookings": 530
+    },
+    "rows": 118980,
+    "ledgerBytes": {
+      "csv": 23000414,
+      "partitionWrites": 1866580,
+      "firstAnalysisRead": 1866580,
+      "repeatAnalysisRead": 1866580,
+      "release": 177307
+    },
+    "timeMs": {
+      "generateParseAndImport": 3977,
+      "coldOpenLedger": 49,
+      "firstAnalysis": 2621,
+      "repeatAnalysis": 3612,
+      "prepareRelease": 17,
+      "filter250Runs": 1,
+      "fullBackup": 1498,
+      "fullRestore": 1407
+    },
+    "scope": "Heterogene Dateien aller vier KA-Typen. Lokales Node-Dateisystem. Eine Messung je Phase."
+  },
+  "bulkBrowser": {
+    "environment": {
+      "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+      "engine": "Chromium",
+      "os": "Linux",
+      "source": "loopback/OPFS",
+      "synthetic": true
+    },
+    "run": {
+      "schema": "ewd-ka-batch-report-1",
+      "id": "ff5ea9e3555e461d8c57d4a863898416",
+      "at": "2026-12-04T06:35:24.596Z",
+      "source": "Ordner",
+      "end": {
+        "ms": 5878.100000000559,
+        "state": "Beendet"
+      },
+      "files": [
+        {
+          "kind": "KA_001",
+          "execution": "2026-11-02",
+          "size": 30000454,
+          "state": "Übernommen",
+          "detail": "Partition und Importbeleg bestätigt.",
+          "readRows": 95847,
+          "validRows": 95847,
+          "acceptedRows": 95847,
+          "duplicates": 0,
+          "completedAt": "2026-12-04T06:35:28.809Z",
+          "importedAt": "2026-12-04T06:35:28.765Z",
+          "ms": 4193.5,
+          "sourceRead": 30000454,
+          "storedRead": 839865,
+          "written": 839865,
+          "canConfirm": false
+        },
+        {
+          "kind": "KA_001",
+          "execution": "2026-11-16",
+          "size": 10000380,
+          "state": "Übernommen",
+          "detail": "Partition und Importbeleg bestätigt.",
+          "readRows": 31949,
+          "validRows": 31949,
+          "acceptedRows": 31949,
+          "duplicates": 0,
+          "completedAt": "2026-12-04T06:35:30.163Z",
+          "importedAt": "2026-12-04T06:35:30.059Z",
+          "ms": 1347.9000000003725,
+          "sourceRead": 10000380,
+          "storedRead": 280697,
+          "written": 280697,
+          "canConfirm": false
+        },
+        {
+          "kind": "KA_001",
+          "execution": "2026-11-23",
+          "size": 2000413,
+          "state": "Übernommen",
+          "detail": "Partition und Importbeleg bestätigt.",
+          "readRows": 6390,
+          "validRows": 6390,
+          "acceptedRows": 6390,
+          "duplicates": 0,
+          "completedAt": "2026-12-04T06:35:30.462Z",
+          "importedAt": "2026-12-04T06:35:30.441Z",
+          "ms": 293.79999999981374,
+          "sourceRead": 2000413,
+          "storedRead": 56810,
+          "written": 56810,
+          "canConfirm": false
+        }
+      ],
+      "totals": {
+        "detected": 3,
+        "total": 3,
+        "processed": 3,
+        "successful": 3,
+        "duplicate": 0,
+        "unsupported": 0,
+        "errors": 0,
+        "conflicts": 0,
+        "aborted": 0,
+        "uncertain": 0,
+        "open": 0,
+        "selectedBytes": 42001247,
+        "readBytes": 43178619,
+        "writtenBytes": 1177372,
+        "readRows": 134186,
+        "acceptedRows": 134186
+      }
+    }
+  },
+  "regressions": {
+    "coreTotal": 43,
+    "directCloudFileStart": "ERR_BLOCKED_BY_ADMINISTRATOR",
+    "updateFrom040WithMatchingDataHashes": true,
+    "browserLegacyStandalonePassed": 7,
+    "browserInstallPassed": 8,
+    "separateUpdatePassed": 1
+  }
+}

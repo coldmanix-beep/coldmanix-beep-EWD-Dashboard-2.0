@@ -1,7 +1,11 @@
-import { renderGrid, renderWidget } from './kpi-view';
-import { sections, standardLayouts, type Section } from './widget-config';
+import { dimensionLabels, targets, type Dimension } from './mappings';
+import type { Facet } from './kpi';
+import { profileLabel, readScope } from './profiles';
+import { permittedFolders, rememberFolders } from './handle-store';
+import { renderGrid, renderWidget, type Granularity } from './kpi-view';
+import { defaultWidgets, primarySource, sections, standardLayouts, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
-import { asReader, directoryPicker, readText, roleFile, roleText } from '../files';
+import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releases, type Release } from './publication';
@@ -10,6 +14,9 @@ import { dateField } from './date-field';
 import { overview, preview, quality, tiles } from './visuals';
 
 let reader: FileReader | undefined;
+let folderHandle: Directory | undefined;
+let readerPilot = false;
+let lastNotice = 0;
 let current: Release | undefined;
 let busy = false;
 const select = byId<HTMLSelectElement>('versions');
@@ -22,30 +29,68 @@ for (const item of boards) {
 }
 function render() {
   const code = location.hash.slice(1);
-  const reportSection = current?.kpi && Object.hasOwn(sections, code) ? code as Section : undefined;
-  const board = boards.find(item => '#' + item.id === location.hash) ?? boards[0];
+  const section = Object.hasOwn(sections, code) ? code as Section : code === 'ka' && current?.kpi ? 'overview' : undefined;
+  const underKa = code === 'ka' || code === 'ka-basis' || section !== undefined;
+  const board = boards.find(item => item.id === (underKa ? 'ka' : code)) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
-    if (link.hash === (reportSection ? '#' + reportSection : '#' + board.id)) link.setAttribute('aria-current', 'page');
+    if (link.hash === '#' + board.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  byId('title').textContent = reportSection ? sections[reportSection] : board.label;
+  byId('ka-navigation').hidden = !underKa;
+  byId('ka-nav').querySelectorAll('a').forEach(link => {
+    const active = link.hash === '#' + (code === 'ka' && section ? 'overview' : code);
+    if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  });
+  byId('title').textContent = section ? sections[section] : board.label;
+  byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
   byId('filters').hidden = !current || !board.widgets.length;
+  byId('output-granularity').hidden = section !== 'output';
+  byId('category-filter').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
-  if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Testwerte.', 'card')); return; }
+  if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
   const start = from.value(), end = to.value();
   if (start === null || end === null || start && end && start > end) {
     byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
     container.replaceChildren(element('p', 'Die Ansicht wartet auf einen gültigen Zeitraum.', 'card'));
     return;
   }
-  if (current.kpi && reportSection) {
-    byId('filter-note').textContent = 'Der Zeitraum gilt für die Zeitachse der Kennzahl. Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ' +
-      'Gruppenfilter sind in der privaten KA_003-Vorschau verfügbar.';
-    const grid = renderGrid(current.design?.boards[reportSection] ?? standardLayouts[reportSection], current.kpi, start, end);
-    const supplementary = { overview: 'KA-Q-JOIN', forecast: 'KA-Q-LAG', backlog: 'KA-Q-ALTER' };
-    const quality = reportSection in supplementary ? supplementary[reportSection as keyof typeof supplementary] : undefined;
-    container.replaceChildren(grid, ...(quality ? [renderWidget(quality, current.kpi, start, end)] : []));
+  if (current.kpi && section) {
+    byId('filter-note').textContent = 'Zeitrollen je Kennzahl stehen unter „Werte und Berechnung“. Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ' +
+      'Der Gruppenfilter verwendet freigegebene Einzelaggregate. Fehlende Unterstützung steht an der jeweiligen Kennzahl.';
+    const report = current.kpi;
+    const custom = current.design?.boards[section];
+    const items = custom ?? defaultWidgets(section);
+    const bucket = byId<HTMLSelectElement>('output-cadence').value as Granularity;
+    const chosen = byId<HTMLSelectElement>('category-choice').value;
+    const [dimension, key] = chosen.split('/');
+    const facet: Facet | undefined = chosen ? { dimension: dimension as Dimension, code: key } : undefined;
+    const exportAllowed = !current.pilot;
+    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed);
+    const supplement = {
+      overview: ['KA-Q-JOIN'], output: ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
+      forecast: ['KA-Q-LAG'], booking: ['KA-Q-ORDER-LINKS', 'KA-Q-BOOKED'],
+    };
+    const relationships = element('div', '', 'bi-context');
+    relationships.append(...supplement[section].map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed)));
+    const extras = standardLayouts[section].filter(item => !items.some(existing => existing.widgetId === item.widgetId))
+      .map((item, index) => ({ ...item, x: (index % 2) * 6, y: Math.floor(index / 2) * 4, w: 6, h: 4 }));
+    const more = element('details', '', 'card bi-more');
+    more.append(element('summary', 'Weitere Kennzahlen (' + extras.length + ')'));
+    more.addEventListener('toggle', () => {
+      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed));
+    });
+    container.replaceChildren(grid, relationships, ...(extras.length ? [more] : []));
+    return;
+  }
+  if (board.id === 'main' && current.weekly) {
+    byId('filters').hidden = true;
+    const card = element('section', '', 'card');
+    const link = element('a', 'Kundenabrechnung öffnen', 'button-link');
+    link.href = '#ka';
+    card.append(element('h2', 'Verfügbare Fachboards'), element('p', 'Kundenabrechnung · Geprüfte Daten bis ' +
+      date(current.weekly.cutoff)), link);
+    container.replaceChildren(card);
     return;
   }
   const visible = current.rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
@@ -69,15 +114,28 @@ function render() {
 
 function show(release: Release) {
   current = release;
-  byId('boards').querySelectorAll('[data-report-section]').forEach(node => node.remove());
+  const releases = new Set(Object.values(release.kpi?.series ?? {}).flatMap(points => points.flatMap(point =>
+    Object.keys(point.values).filter(field => field.startsWith('m_')).map(field => field.split('_').slice(1, 3).join('/')))));
+  options(byId<HTMLSelectElement>('category-choice'), [['', 'Alle freigegebenen Ergebnisse'],
+    ...Object.entries(targets).flatMap(([dimension, codes]) => Object.entries(codes)
+      .filter(([code]) => releases.has(dimension + '/' + code)).map(([code, label]): [string, string] =>
+        [dimension + '/' + code, dimensionLabels[dimension as Dimension] + ' · ' + label]))]);
+  byId('new-release').textContent = '';
+  byId('view-profile').textContent = profileLabel(release.pilot ? 'pilot' : 'synthetic');
+  const nav = byId('ka-nav');
+  nav.replaceChildren();
   if (release.kpi) for (const [id, label] of Object.entries(sections)) {
     const link = element('a', label);
     link.href = '#' + id;
-    link.dataset.reportSection = id;
-    byId('boards').append(link);
+    nav.append(link);
   }
+  const legacy = element('a', 'Technische Übersicht');
+  legacy.href = '#ka-basis';
+  nav.append(legacy);
   byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + date(release.rows.at(-1)!.date) +
     ' · Freigegeben ' + time(release.at) + (release.design ? ' · Layout ' + release.design.revision : '') + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
+  byId('view-sources').textContent = release.weekly ? Object.entries(release.weekly.sources)
+    .map(([source, day]) => source + ' · ' + date(day)).join('  |  ') : '';
   render();
 }
 
@@ -106,28 +164,43 @@ function bind(id: string, operation: () => Promise<string>, event = 'click') {
     }
   });
 }
-bind('folder', async () => {
-  const folder = asReader(await directoryPicker('read'), 8 * 1024 * 1024);
+async function connectResults(directory: Directory) {
+  const folder = asReader(directory, 8 * 1024 * 1024);
   if (!(await folder.names()).includes(roleFile) || await folder.read(roleFile) !== roleText('results')) {
     return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
   }
+  const scope = await readScope(folder);
   const scan = await releases(folder);
+  if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
+  if (current && Boolean(current.pilot) !== Boolean(scope)) { current = undefined; byId('active').textContent = 'Noch keine Freigabe geöffnet.'; }
   reader = folder;
+  readerPilot = Boolean(scope);
+  folderHandle = directory;
   if (!current && !scan.conflict && scan.versions[0]) show(scan.versions[0]);
   fill(scan);
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
+}
+bind('folder', async () => connectResults(await directoryPicker('read')));
+bind('remember-view', async () => {
+  if (!folderHandle || !byId<HTMLInputElement>('remember-view-consent').checked) return fail('Öffnen Sie einen Ergebnisordner und bestätigen Sie die erlaubte Browser-Freigabe.');
+  await rememberFolders('viewer', { results: folderHandle });
+  return 'Ergebnisordner für das nächste Öffnen hinterlegt.';
 });
+bind('forget-view', async () => { await rememberFolders('viewer', null); return 'Gespeicherter Browserzugriff entfernt.'; });
 bind('refresh', async () => {
   const scan = await releases(reader!);
   fill(scan);
-  return 'Versionsliste aktualisiert. Die geöffnete Version bleibt sichtbar.' + notices(scan);
+  const newest = scan.versions[0];
+  return (newest && newest.id !== current?.id && !scan.conflict ?
+    'Versionsliste aktualisiert. Neue Freigabe verfügbar. Wählen Sie Version ' + newest.generation + ', wenn Sie wechseln möchten.' :
+    'Versionsliste aktualisiert. Die geöffnete Version bleibt sichtbar.') + notices(scan);
 });
 bind('switch', async () => {
   const id = select.value;
   const scan = await releases(reader!);
   const chosen = scan.versions.find(release => release.id === id);
   fill(scan);
-  if (!chosen || scan.conflict) return fail('Die gewählte Version ist nicht eindeutig verfügbar.' + notices(scan));
+  if (!chosen || scan.conflict || Boolean(chosen.pilot) !== readerPilot) return fail('Die gewählte Version ist nicht eindeutig verfügbar.' + notices(scan));
   show(chosen);
   return 'Gewählte Version angezeigt.';
 });
@@ -136,10 +209,37 @@ bind('package', async () => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return 'Keine Datei ausgewählt.';
-  show(await openPackage(await readText(file, 8 * 1024 * 1024)));
+  const released = await openPackage(await readText(file, 8 * 1024 * 1024));
+  if (released.pilot) return fail('Pilot-Ergebnisse werden aus dem geschützten Ergebnisordner geöffnet.');
+  show(released);
   return 'Geprüftes Ergebnispaket geöffnet.';
 }, 'change');
 
+async function restoreViewer() {
+  try {
+    const folders = await permittedFolders('viewer');
+    if (!folders?.results || reader || busy) return;
+    status(await connectResults(folders.results));
+    byId<HTMLButtonElement>('refresh').disabled = false;
+    select.disabled = !select.options.length;
+    byId<HTMLButtonElement>('switch').disabled = select.disabled;
+  } catch { /* The explicit picker remains available when the browser no longer grants access. */ }
+}
+window.addEventListener('focus', async () => {
+  if (!reader || !current || busy || performance.now() - lastNotice < 3000) return;
+  lastNotice = performance.now();
+  try {
+    const scan = await releases(reader);
+    const newest = scan.versions[0];
+    if (newest && !scan.conflict && newest.id !== current.id && Boolean(newest.pilot) === readerPilot) {
+      fill(scan);
+      byId('new-release').textContent = 'Version ' + newest.generation + ' verfügbar. Wechsel unter „Versionen und Paketdatei“.';
+    }
+  } catch { /* Keep the opened version. The refresh button offers a deliberate retry. */ }
+});
+byId('category-choice').addEventListener('change', render);
+byId('output-cadence').addEventListener('change', render);
+void restoreViewer();
 window.addEventListener('hashchange', render);
 function renderDates() {
   const values = [byId<HTMLInputElement>('from').value, byId<HTMLInputElement>('to').value].join('/');
@@ -152,5 +252,5 @@ for (const id of ['from', 'to']) {
   byId(id).addEventListener('input', renderDates);
   byId(id).addEventListener('change', renderDates);
 }
-byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); renderDates(); });
+byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
 render();

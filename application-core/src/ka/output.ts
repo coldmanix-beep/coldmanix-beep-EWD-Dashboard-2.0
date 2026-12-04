@@ -1,3 +1,4 @@
+import { facetField, lookupMappings, type Mapping } from './mappings';
 import { cell, rowKey, type Partition } from './schema';
 import { dateOnly, days } from './snapshots';
 import { distribution, monthKey } from './planning';
@@ -5,9 +6,10 @@ import { distribution, monthKey } from './planning';
 export const rawTypes = ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'] as const;
 type Invoice = {
   id: string; order: string | null; contract: string | null; date: string | null; bis: string | null;
-  created: string | null; booked: boolean; invoiceType: number; originalLag: number | null; knownAt: string;
+  created: string | null; booked: boolean; invoiceType: number; originalLag: number | null; knownAt: string; facets: ReturnType<ReturnType<typeof lookupMappings>>;
 };
-export function invoiceRegister() {
+export function invoiceRegister(mappings: Mapping[] = []) {
+  const groups = lookupMappings(mappings);
   const records = new Map<string, Invoice>();
   let observed = '';
   return {
@@ -22,7 +24,7 @@ export function invoiceRegister() {
           date: dateOnly(cell('KA_001', row, 'RECHNUNGSDATUM')), bis: dateOnly(cell('KA_001', row, 'BIS')),
           created: dateOnly(cell('KA_001', row, 'ANGELEGTAM')), booked: cell('KA_001', row, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht',
           invoiceType: rawTypes.findIndex(value => value === cell('KA_001', row, 'RECHNUNGSART')) + 1,
-          originalLag: original === null ? null : Number(original), knownAt: part.execution });
+          originalLag: original === null ? null : Number(original), knownAt: part.execution, facets: groups('KA_001', row) });
       }
     },
     rows() { return records.values(); },
@@ -33,6 +35,7 @@ export function invoiceRegister() {
 export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
   const dates = new Map<string, Record<string, number>>();
   const cohort = new Map<string, number>();
+  const created = new Map<string, number>();
   const sample: { days: number; weight: number }[] = [];
   let stock = 0, future = 0, missingDate = 0, missingBis = 0, negativeLag = 0, lagMismatch = 0;
   const lagGroups = Array.from({ length: 5 }, () => [] as typeof sample);
@@ -40,11 +43,16 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
   for (const invoice of invoices) {
     if (invoice.knownAt > cutoff) throw new Error('Die Rechnungsversion liegt nach dem Auswertungsstichtag.');
     stock++;
+    if (invoice.created && invoice.created <= cutoff) created.set(invoice.created, (created.get(invoice.created) ?? 0) + 1);
     if (!invoice.booked) continue;
     if (!invoice.date) { missingDate++; continue; }
     if (invoice.date > cutoff) { future++; continue; }
     const group = dates.get(invoice.date) ?? { issued: 0 };
     group.issued++;
+    for (const [dimension, code] of invoice.facets) {
+      const field = facetField(dimension, code, 'issued');
+      group[field] = (group[field] ?? 0) + 1;
+    }
     const type = 'type' + invoice.invoiceType;
     group[type] = (group[type] ?? 0) + 1;
     dates.set(invoice.date, group);
@@ -64,7 +72,7 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
     const result = distribution(group);
     return [['sample' + i, result.count], ['p50_' + i, result.p50], ['p75_' + i, result.p75], ['p90_' + i, result.p90]] as const;
   });
-  return { dates, cohort, stock, future, missingDate, missingBis, negativeLag, lagMismatch, latency, groupLatency, lagBins };
+  return { dates, created, cohort, stock, future, missingDate, missingBis, negativeLag, lagMismatch, latency, groupLatency, lagBins };
 }
 
 export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {
@@ -76,4 +84,20 @@ export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<str
     matches.add(invoice.order);
   }
   return matches;
+}
+
+export function bookedTransitions(invoices: Iterable<Invoice>, gone: ReturnType<typeof import('./relations').removedBookings>,
+  previous: string, current: string) {
+  let confirmed = 0, contradictions = 0, missingContext = 0, outsideWindow = 0;
+  for (const invoice of invoices) {
+    const former = gone.get(invoice.id);
+    if (!former) continue;
+    if (invoice.knownAt > current || invoice.knownAt <= previous || !invoice.date || invoice.date > current ||
+        !invoice.created || invoice.created > current) { outsideWindow++; continue; }
+    if (!invoice.order?.trim() || !invoice.contract?.trim() || !former.order?.trim() ||
+        !former.contract?.trim()) { missingContext++; continue; }
+    if (!invoice.booked || invoice.order !== former.order || invoice.contract !== former.contract) { contradictions++; continue; }
+    confirmed++;
+  }
+  return { removed: gone.size, confirmed, other: gone.size - confirmed, contradictions, missingContext, outsideWindow };
 }

@@ -151,7 +151,8 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
     const introduction = await page.title();
-    assert.equal(await page.locator('ol > li').count(), introduction.includes('0.4.0') ? 10 : 8);
+    const is041 = introduction.includes('0.4.1');
+    assert.equal(await page.locator('ol > li').count(), is041 ? 4 : introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
     assert.equal(await page.evaluate(() => navigator.language), 'en-US');
@@ -234,6 +235,7 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     await click(viewer, 'folder', 'Freigaben geprüft');
     assert.match(await viewer.locator('#active').textContent(), /23\.11\.2026/);
     await viewer.getByRole('link', { name: 'Kundenabrechnung' }).click();
+    if (is041) await viewer.getByRole('link', { name: 'Technische Übersicht' }).click();
     await viewer.locator('[data-widget="preview"]').waitFor();
     assert.equal(await viewer.locator('canvas').count(), 1);
     assert.match(await viewer.locator('[data-widget="preview"]').textContent(), /November 2026/);
@@ -482,7 +484,8 @@ test('P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle bere
       const viewer = await context.newPage();
       await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
       await chooseAndClick(viewer, 'restored-results', 'folder', 'Freigaben geprüft');
-      await viewer.getByRole('link', { name: 'Rückstandsmanagement' }).click();
+      if (await viewer.locator('#ka-navigation').count()) await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: /^(Rückstandsmanagement|Überfällige Abrechnungsaufträge)$/ }).click();
       assert.equal(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent(), fullStock);
       assert.match(await viewer.locator('#active').textContent(), /Version 2/);
       assert.doesNotMatch(await viewer.locator('#board').textContent(), /Prüfung nötig|SYN-Nord/);
@@ -522,6 +525,9 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       await choose(viewer, 'results');
       await click(viewer, 'folder', 'Freigaben geprüft');
       await context.setOffline(true);
+      if (await viewer.locator('#ka-navigation').count() && !await viewer.locator('#ka-navigation').isVisible()) {
+        await viewer.locator('#boards a[href="#ka"]').click();
+      }
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       const outputValue = viewer.locator('[data-kpi="KA-W001"] .kpi-value');
       assert.equal(await outputValue.textContent(), '10');
@@ -541,11 +547,12 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       assert.match(await fs.readFile(await (await exported).path(), 'utf8'), /"21\.01\.2028";"2"/);
       await click(viewer, 'reset-filters');
 
-      await viewer.getByRole('link', { name: 'Buchungsmonitor' }).click();
+      await viewer.getByRole('link', { name: /^(Buchungsmonitor|Buchungsdaten fehlerhaft)$/ }).click();
       assert.equal(await viewer.locator('[data-kpi="KA-W041"] .kpi-value').textContent(), '3');
       assert.equal(await viewer.locator('[data-kpi="KA-W042"] .kpi-value').textContent(), '1');
       await image(viewer, 'P4-Buchungsmonitor');
-      await viewer.getByRole('link', { name: 'Forecast und Einsatzplanung' }).click();
+      await viewer.getByRole('link', { name: /^(Forecast und Einsatzplanung|Forecast)$/ }).click();
+      if (await viewer.locator('.bi-more > summary').count()) await viewer.locator('.bi-more > summary').click();
       const capacity = viewer.locator('[data-kpi="KA-W066"]');
       await capacity.locator('summary').click();
       assert.match(await capacity.locator('table').textContent(), /01\.02\.202860/);
@@ -578,6 +585,9 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       await viewer.reload();
       await choose(viewer, 'results');
       await click(viewer, 'folder', 'Freigaben geprüft');
+      if (await viewer.locator('#ka-navigation').count() && !await viewer.locator('#ka-navigation').isVisible()) {
+        await viewer.locator('#boards a[href="#ka"]').click();
+      }
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       assert.equal(await viewer.locator('[data-kpi="KA-W001"]').count(), 0);
       assert.equal(await viewer.locator('[data-kpi="KA-W041"] .kpi-value').textContent(), '3');
@@ -628,7 +638,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       assert.ok(before.length >= 24);
 
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.0/);
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[01]/);
       await choose(admin, 'data');
       await click(admin, 'data-folder', '12 gespeicherte Stände');
       await choose(admin, 'results');
@@ -648,6 +658,155 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       await findOption(viewer, 'versions', /^Version 1/);
       await click(viewer, 'switch', 'Gewählte Version angezeigt');
       assert.match(await viewer.locator('#active').textContent(), /Version 1/);
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });
+
+test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlichung',
+  { skip: !process.env.EWD_P41_BROWSER || !loopback, timeout: 180000 }, async t => {
+    const env = await environment();
+    const chooseAndClick = async (page, folder, id, result) => { await choose(page, folder); await click(page, id, result); };
+    const position = page => page.evaluate(() => window.scrollTo(0, 0));
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      const original = await fromDisk('Wochenlauf/Erstimport');
+      const follow = await fromDisk('Wochenlauf/Folgewoche');
+      await seed(admin, 'source', original);
+      await chooseAndClick(admin, 'data', 'data-folder', 'Datenordner geöffnet');
+      await chooseAndClick(admin, 'results', 'release-folder', 'Ergebnisordner geöffnet');
+      await chooseAndClick(admin, 'source', 'week-source', 'Eingangsordner verbunden');
+      await panel(admin, 'wochenlauf');
+      await admin.getByText('Erstimport, Nachträge und Lieferregeln', { exact: true }).click();
+      let started = performance.now();
+      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      const initialMs = performance.now() - started;
+      assert.match(await admin.locator('#week-outcome').textContent(), /Bestanden mit Hinweisen/);
+      assert.match(await admin.locator('#week-notes').textContent(), /unendliche Fristen/);
+      await admin.getByText('Erstimport, Nachträge und Lieferregeln', { exact: true }).click();
+      await position(admin);
+      await image(admin, '01-Wochenimport');
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      started = performance.now();
+      await chooseAndClick(viewer, 'results', 'folder', 'Freigaben geprüft');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.locator('#board [data-kpi="KA-W001"] .kpi-value').waitFor();
+      const openMs = performance.now() - started;
+      assert.deepEqual(await viewer.locator('#boards a').allTextContents(), ['Mainboard', 'Kundenabrechnung', 'Marktkommunikation',
+        'Lieferantenwechsel', 'Stammdatenklärung', 'Forderungsmanagement', 'Netzabrechnung', 'Dezentrale Abrechnung']);
+      assert.deepEqual((await viewer.locator('#ka-nav a').allTextContents()).slice(0, 5),
+        ['Übersicht', 'Rechnungsoutput', 'Überfällige Abrechnungsaufträge', 'Forecast', 'Buchungsdaten fehlerhaft']);
+      await position(viewer);
+      await image(viewer, '02-KA-Uebersicht');
+
+      await seed(admin, 'source', follow.slice(0, 3));
+      await click(admin, 'week-run', 'Pflichtlieferungen fehlen');
+      assert.match(await admin.locator('#week-notes').textContent(), /KA_006/);
+      await seed(admin, 'source', follow.slice(3));
+      started = performance.now();
+      await click(admin, 'week-run', 'Version 2 automatisch veröffentlicht');
+      const followingMs = performance.now() - started;
+      await click(admin, 'week-run', 'Die aktuelle Freigabe ist bereits vorhanden');
+      await details(viewer, '.version-tools summary');
+      await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
+      assert.match(await viewer.locator('#active').textContent(), /Version 1/);
+      await findOption(viewer, 'versions', /^Version 2/);
+      await click(viewer, 'switch', 'Gewählte Version angezeigt');
+      assert.equal(await viewer.locator('#versions option').count(), 2);
+      await viewer.locator('.version-tools summary').click();
+
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      started = performance.now();
+      await viewer.locator('#output-cadence').selectOption('quarter');
+      await viewer.locator('#board .bi-plot canvas').first().waitFor();
+      const filterMs = performance.now() - started;
+      assert.equal(await viewer.locator('[data-kpi="KA-W001"] .kpi-value').count(), 1);
+      const firstChart = viewer.locator('#board [data-kpi="KA-W005"]').first();
+      await firstChart.locator('.bi-inspect select').selectOption({ index: 0 });
+      assert.match(await firstChart.locator('output').textContent(), /Gebuchte Rechnungen/);
+      await position(viewer);
+      await image(viewer, '03-Rechnungsoutput');
+      for (const [label, expected, capture] of [
+        ['Überfällige Abrechnungsaufträge', 'KA_003', '04-Auftraege'],
+        ['Forecast', 'KA_005', '05-Forecast'],
+        ['Buchungsdaten fehlerhaft', 'KA_006', '06-Buchungsdaten'],
+      ]) {
+        await viewer.getByRole('link', { name: label, exact: true }).click();
+        await viewer.waitForFunction(source => document.querySelector('#board-context').textContent.includes(source), expected);
+        assert.match(await viewer.locator('#board-context').textContent(), new RegExp(expected));
+        await position(viewer);
+        await image(viewer, capture);
+      }
+      await viewer.locator('#category-choice').selectOption('sector/strom');
+      assert.match(await viewer.locator('[data-kpi="KA-W041"]').textContent(), /keine freigegebene Filtergrundlage/);
+      await viewer.getByRole('link', { name: 'Überfällige Abrechnungsaufträge', exact: true }).click();
+      assert.equal(await viewer.locator('#category-choice').inputValue(), 'sector/strom');
+      assert.ok(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent());
+      await viewer.evaluate(() => { document.documentElement.style.zoom = '1.25'; });
+      try {
+        await viewer.waitForFunction(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, null, { timeout: 5000 });
+      } catch (error) {
+        const overflow = await viewer.evaluate(() => [...document.querySelectorAll('body *')].map(node => [node.tagName, node.className,
+          Math.round(node.getBoundingClientRect().right)]).filter(entry => entry[2] > window.innerWidth + 1).slice(0, 15));
+        throw new Error('125 % Zoom: ' + JSON.stringify(overflow), { cause: error });
+      }
+      await context.setOffline(true);
+      await click(viewer, 'reset-filters');
+      assert.ok(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent());
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+      t.diagnostic(JSON.stringify({ initialMs, followingMs, openMs, filterMs, initialFiles: original.length, followingFiles: follow.length }));
+    } finally { await env.close(); }
+  });
+
+test('0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetischen Testkopien',
+  { skip: !process.env.EWD_P41_BROWSER || !loopback, timeout: 100000 }, async () => {
+    const env = await environment();
+    const chooseAndClick = async (page, folder, id, result) => { await choose(page, folder); await click(page, id, result); };
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await admin.locator('#profile-mode').selectOption('pilot');
+      admin.once('dialog', dialog => dialog.accept());
+      await chooseAndClick(admin, 'pilot-data', 'data-folder', 'Datenordner geöffnet');
+      await chooseAndClick(admin, 'pilot-results', 'release-folder', 'Ergebnisordner geöffnet');
+      await seed(admin, 'pilot-source', await fromDisk('Wochenlauf/Folgewoche'));
+      await chooseAndClick(admin, 'pilot-source', 'week-source', 'Eingangsordner verbunden');
+      await panel(admin, 'catalog');
+      await admin.locator('#mapping-dimension').selectOption('sector');
+      await admin.locator('#mapping-target').selectOption('strom');
+      await admin.locator('#mapping-raw').fill('SYN-STROM');
+      await admin.locator('#mapping-confirm').check();
+      await click(admin, 'mapping-save', 'Zuordnung versioniert gespeichert');
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
+      await panel(admin, 'catalog');
+      await admin.locator('#review-kind').selectOption('KA_005');
+      await admin.locator('#review-expected').fill('4');
+      await click(admin, 'review-run', 'Kontrollwert lokal geprüft');
+      assert.match(await admin.locator('#review-result').textContent(), /Referenz 4.*Anwendung 4.*Abweichung 0/);
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await chooseAndClick(viewer, 'pilot-data', 'folder', 'private Datenordner darf nicht geöffnet werden');
+      await chooseAndClick(viewer, 'pilot-results', 'folder', 'Freigaben geprüft');
+      assert.equal(await viewer.locator('#view-profile').textContent(), 'Lokaler Echtdatenpilot');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      await viewer.locator('[data-kpi="KA-W001"] .kpi-value').waitFor();
+      const whole = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
+      await viewer.locator('#category-choice').selectOption('sector/strom');
+      const partial = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
+      assert.notEqual(whole, partial);
+      const output = viewer.locator('[data-kpi="KA-W001"]');
+      await output.locator('summary').click();
+      await output.locator('table').waitFor();
+      assert.equal(await output.getByRole('button', { name: 'Angezeigte Werte speichern' }).count(), 0);
+      assert.doesNotMatch(await viewer.locator('#board').textContent(), /SYN-STROM/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }

@@ -21,7 +21,9 @@ async function disk(directory) {
 }
 
 async function main() {
-  const count = 156;
+  const stress = process.env.EWD_P41_STRESS === '1';
+  const count = stress ? 36 : 156;
+  const volume = stress ? { invoices: 1400, orders: 1250, plan: 125, bookings: 530 } : { invoices: 60, orders: 300, plan: 1, bookings: 1 };
   const root = await fs.mkdtemp(join(os.tmpdir(), 'ewd-p4-benchmark-'));
   const timeMs = {}, ledgerBytes = { csv: 0 };
   const measure = async (label, fn) => {
@@ -37,15 +39,23 @@ async function main() {
       for (let week = 0; week < count; week++) {
         const date = iso(week);
         const groups = [
-          ['KA_001', Array.from({ length: 60 }, (_, row) => values.invoice('SYN-R' + week + ':' + row,
+          ['KA_001', Array.from({ length: volume.invoices }, (_, row) => values.invoice('SYN-R' + week + ':' + row,
             'SYN-A' + row, 'SYN-V' + row, german(date),
-            { BIS: german(iso(week, -7)), RECHNUNGSSTATUS: 'Gebucht', EXPORT_TYP: week ? 'DELTA' : 'BASE' }))],
-          ['KA_003', Array.from({ length: 300 }, (_, row) => values.order('SYN-A' + (week + row), 'SYN-V' + (week + row),
+            { BIS: german(iso(week, -7)), RECHNUNGSSTATUS: row % 7 ? 'Gebucht' : 'Entwurf', EXPORT_TYP: week ? 'DELTA' : 'BASE',
+              VERTRAGSART: ['Strom', 'Gas', 'Sonstige'][row % 3], VERTRAGSVERSION: String(row % 12),
+              RECHNUNGSART: ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'][row % 4],
+              EXPORT_GRUND: 'SYN-' + ((week + 11) * (row + 523)).toString(36) }))],
+          ['KA_003', Array.from({ length: volume.orders }, (_, row) => values.order('SYN-A' + (week + row), 'SYN-V' + (week + row),
             { Abrechnungsdatum: german(iso(week, -14)), 'Überfällig Am': german(iso(week, -7)),
               Fehlergrund: row % 6 === 0 ? 'Synthetische Prüfung ' + (row % 12) : '', Abrechnungssperre: row % 17 === 0 ? 'Ja' : 'Nein' }))],
-          ['KA_005', [values.forecast(10000 + week, 'zum Monatsende',
-            { VERTRAGSBEGINN: '01.01.2020', VERTRAGSENDE: '01.01.2032' })]],
-          ['KA_006', [values.invoice('SYN-B' + week, 'SYN-A' + week, 'SYN-V' + week, german(date), { RECHNUNGSSTATUS: 'Prognose' })]],
+          ['KA_005', Array.from({ length: volume.plan }, (_, row) => values.forecast(10000 + week + row,
+            ['zum Monatsende', 'FIX zum 01.03.', 'SA zum 15.10.', 'unendlich'][row % 4], { VERTRAGSBEGINN: '01.01.2020',
+              VERTRAGSENDE: '01.01.2032', VERTRAGSVERSION: 'SYN-' + row }))],
+          ['KA_006', Array.from({ length: volume.bookings }, (_, row) => values.invoice('SYN-B' + week + '-' + row,
+            'SYN-A' + (week + row), 'SYN-V' + (week + row), german(date), {
+              RECHNUNGSSTATUS: ['Prognose', 'geprüft hat Fehler', 'Entwurf', 'Buchungsdaten fehlerhaft'][row % 4],
+              FEHLERGRUND: row % 3 ? 'SYN-Abweichung ' + row % 59 : '', VERTRAGSVERSION: 'SYN-' + row % 15,
+            }))],
         ];
         for (const [kind, rows] of groups) {
           const content = new TextEncoder().encode(csv(kind, rows));
@@ -70,20 +80,20 @@ async function main() {
     const first = await analyze('firstAnalysis'), second = await analyze('repeatAnalysis');
     assert.deepEqual(first, second);
     assert.equal(first.result.report.series.backlog.length, count);
-    assert.equal(first.result.report.series.backlog.at(-1).values.stock, 300);
+    assert.equal(first.result.report.series.backlog.at(-1).values.stock, volume.orders);
     const release = await measure('prepareRelease', () => prepare(makeDraft(first.audit, 'wide', first.result.report), 1));
     ledgerBytes.release = Buffer.byteLength(release.payload);
     await measure('filter250Runs', () => {
       for (let i = 0; i < 250; i++) pointsFor(first.result.report, kpis['KA-W023'], iso(i % count), iso(count - 1));
     });
     const backup = await disk(join(root, 'backup'));
-    const files = await measure('fullBackup', () => fullBackup(workspace, undefined, backup, '0.4.0'));
+    const files = await measure('fullBackup', () => fullBackup(workspace, undefined, backup, '0.4.1'));
     const target = await disk(join(root, 'target'));
     await measure('fullRestore', () => fullRestore(backup, target));
     const restored = await new KaLedger(target).open();
     assert.deepEqual(restored.entries, opened.entries);
     console.log(JSON.stringify({ node: process.version, os: os.platform(), architecture: os.arch(), weeks: count, files,
-      history: opened.entries.length, rows: opened.entries.reduce((sum, entry) => sum + entry.rows, 0), ledgerBytes, timeMs }, null, 2));
+      history: opened.entries.length, rowsPerWeeklyPackage: volume, rows: opened.entries.reduce((sum, entry) => sum + entry.rows, 0), ledgerBytes, timeMs }, null, 2));
   } finally { await fs.rm(root, { force: true, recursive: true }); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

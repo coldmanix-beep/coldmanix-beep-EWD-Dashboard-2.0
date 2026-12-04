@@ -1,11 +1,11 @@
+import { categoricalChart, trendChart, waterfallChart } from './charts';
 import { date, isoWeek, number } from '../locale';
 import { download, element, table } from '../ui';
 import { week, weekGaps } from './analysis';
-import { kpis, pointsFor, type Point, type Report } from './kpi';
+import { facetAvailable, kpis, pointsFor, type Point, type Report, type Facet } from './kpi';
 import type { Kpi } from './kpi-catalog';
 import { availability, registry, title, type Placement } from './widget-config';
 
-const palette = ['#42732b', '#2670aa', '#b25a0e', '#925244', '#554d8e', '#665a53'];
 function displayValue(field: string, value: number | null | undefined) {
   if (field === 'retrospective' && value != null) return value ? 'Ja' : 'Nein';
   if (field === 'planVersion' && value != null) {
@@ -37,101 +37,34 @@ function valueTable(points: Point[], definition: Kpi) {
   return section;
 }
 
-function lines(points: Point[], definition: Kpi) {
-  const canvas = element('canvas');
-  canvas.width = 720;
-  canvas.height = 205;
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Zeitentwicklung. Einzelwerte und Datenlücken stehen in der Tabelle.');
-  const context = canvas.getContext('2d');
-  if (!context) return canvas;
-  const left = 60, right = 688, top = 14, bottom = 168;
-  let min = 0, max = 1;
-  for (const point of points) for (const [field] of definition.fields) {
-    const value = point.values[field];
-    if (value != null) { min = Math.min(min, value); max = Math.max(max, value); }
-  }
-  const stamps = points.map(point => Date.parse(point.date));
-  const span = stamps.at(-1)! - stamps[0];
-  const x = (index: number) => span ? left + (stamps[index] - stamps[0]) / span * (right - left) : (right + left) / 2;
-  const y = (value: number) => bottom - (value - min) / (max - min) * (bottom - top);
-  context.font = '14px system-ui';
-  context.fillStyle = '#475c50';
-  context.strokeStyle = '#dce5da';
-  for (let index = 0; index < 5; index++) {
-    const value = min + index * (max - min) / 4;
-    context.fillText(number(value), 2, y(value) + 4, left - 8);
-    context.beginPath();
-    context.moveTo(left, y(value));
-    context.lineTo(right, y(value));
-    context.stroke();
-  }
-  definition.fields.forEach(([field], series) => {
-    context.strokeStyle = context.fillStyle = palette[series % palette.length];
-    context.lineWidth = 3;
-    context.setLineDash(series === 0 ? [] : [2 + 2 * series, 3]);
-    context.beginPath();
-    let drawing = false;
-    points.forEach((point, index) => {
+function tileTrend(points: Point[], field: string, weekly: boolean) {
+  const values = points.slice(-13);
+  const known = values.flatMap(point => point.values[field] == null ? [] : [point.values[field]!]);
+  if (known.length < 2) return null;
+  const canvas = element('canvas', '', 'bi-sparkline');
+  canvas.width = 190;
+  canvas.height = 30;
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.strokeStyle = '#548826';
+    ctx.lineWidth = 2.5;
+    const floor = Math.min(...known), extent = Math.max(1, Math.max(...known) - floor);
+    ctx.beginPath();
+    let live = false;
+    values.forEach((point, index) => {
       const value = point.values[field];
-      if (value == null) { drawing = false; return; }
-      const weekly = definition.source === 'backlog' || definition.source === 'booking';
-      const absent = index && (weekly ? Date.parse(week(point.date)) - Date.parse(week(points[index - 1].date)) > 7 * 86400000 :
-        stamps[index] - stamps[index - 1] > 32 * 86400000);
-      if (absent) drawing = false;
-      if (drawing) context.lineTo(x(index), y(value));
-      else context.moveTo(x(index), y(value));
-      drawing = true;
+      if (value == null) { live = false; return; }
+      if (weekly && index && Date.parse(week(point.date)) - Date.parse(week(values[index - 1].date)) > 7 * 86400000) live = false;
+      const x = 4 + index * 182 / (values.length - 1), y = 27 - (value - floor) * 23 / extent;
+      if (live) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      live = true;
     });
-    context.stroke();
-    if (points.length <= 45) points.forEach((point, index) => {
-      const value = point.values[field];
-      if (value == null) return;
-      context.beginPath();
-      context.arc(x(index), y(value), 3, 0, Math.PI * 2);
-      context.fill();
-    });
-  });
-  context.fillStyle = '#475c50';
-  context.textAlign = 'left';
-  context.fillText(date(points[0].date), left, 194);
-  if (points.length > 1) {
-    context.textAlign = 'right';
-    context.fillText(date(points.at(-1)!.date), right, 194);
+    ctx.stroke();
   }
   return canvas;
 }
 
-function bars(points: Point[], definition: Kpi, mode: string) {
-  const entries = points.length === 1 ? definition.fields.map(([field, label]) => ({
-    label, values: [[label, points[0].values[field]]] as [string, number | null | undefined][],
-  })) : points.slice(-15).map(point => ({
-    label: displayDate(point, definition),
-    values: definition.fields.map(([field, label]): [string, number | null | undefined] => [label, point.values[field]]),
-  }));
-  const stacked = mode === 'stackedBar' || mode === 'divergingStackedBar';
-  if (mode === 'pareto') entries.sort((a, b) => (b.values[0][1] ?? -Infinity) - (a.values[0][1] ?? -Infinity));
-  const size = Math.max(1, ...entries.map(entry => stacked ? entry.values.reduce((sum, [, value]) => sum + Math.abs(value ?? 0), 0) :
-    Math.max(...entry.values.map(([, value]) => Math.abs(value ?? 0)))));
-  const barList = element('ul', '', 'kpi-bars');
-  for (const { label, values } of entries) {
-    const row = element('li');
-    const chart = element('div', '', stacked ? 'kpi-bar-track stacked' : 'kpi-bar-track');
-    row.append(element('span', label), chart);
-    for (const [index, [series, value]] of values.entries()) {
-      if (value == null) continue;
-      const mark = element('span', '', 'kpi-bar');
-      mark.style.setProperty('--extent', Math.abs(value) / size * 100 + '%');
-      mark.style.setProperty('--series', value < 0 ? '#a93728' : palette[index % palette.length]);
-      mark.title = series + ' · ' + number(value);
-      mark.setAttribute('aria-label', mark.title);
-      mark.setAttribute('role', 'img');
-      chart.append(mark);
-    }
-    barList.append(row);
-  }
-  return barList;
-}
 function matrix(points: Point[], definition: Kpi) {
   const rows = new Map<string, Map<string, number | null>>();
   const columns = new Set<string>();
@@ -148,46 +81,72 @@ function matrix(points: Point[], definition: Kpi) {
   return container;
 }
 const barsModes = new Set(['bar', 'groupedBar', 'stackedBar', 'divergingBar', 'divergingStackedBar', 'histogram', 'pareto', 'waterfall']);
+export type Granularity = Kpi['bucket'];
+const bucketLabel: Record<NonNullable<Granularity>, string> = { week: 'Kalenderwoche', month: 'Monat', quarter: 'Quartal', year: 'Jahr' };
 
-export function renderWidget(id: string, report: Report, start = '', end = '') {
+export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true) {
   const card = element('section', '', 'card kpi-card');
   card.dataset.kpi = id;
-  card.append(element('h2', title(id)));
-  const definition = kpis[id];
+  const heading = element('h2', title(id));
+  card.append(heading);
+  const base = kpis[id];
   const renderer = registry[id]?.renderer ?? '';
   const missing = availability(id);
-  if (!definition) {
+  if (!base) {
     card.append(element('p', missing?.reason ?? 'Noch keine Daten vorhanden.', 'small'));
     return card;
   }
-  const points = pointsFor(report, definition, start, end);
+  const definition = bucket && base.source === 'output' && base.reducer === 'series' ? { ...base, bucket } : base;
+  if (definition !== base && bucket) {
+    heading.textContent = base.fields.length === 1 ? 'Rechnungsoutput nach ' + bucketLabel[bucket] :
+      title(id) + ' · je ' + bucketLabel[bucket];
+  }
+  if (facet && !facetAvailable(report, definition, facet)) {
+    card.append(element('p', 'Diese Kennzahl hat für die gewählte Gruppe keine freigegebene Filtergrundlage.', 'small'));
+    return card;
+  }
+  const points = pointsFor(report, definition, start, end, undefined, facet);
   const latest = points.findLast(point => definition.fields.some(([field]) => point.values[field] != null));
   if (!latest) {
     card.append(element('p', 'Keine Daten für die gewählte Auswahl.', 'small'), element('p', definition.note, 'small'));
     return card;
   }
-  card.append(element('p', (registry[id]?.sources.join(' · ') ?? 'KA_003') + ' · ' + definition.unit + ' · ' + date(latest.date), 'small'));
+  const source = registry[id]?.sources.join(' · ') ?? ({
+    created: 'KA_001', joins: 'KA_003 · KA_006', orderLinks: 'KA_003 · KA_006', bookingLinks: 'KA_006 · KA_001',
+    invoiceStats: 'KA_001', backlog: 'KA_003',
+  } as Partial<Record<Kpi['source'], string>>)[definition.source] ?? '';
+  card.append(element('p', source + ' · ' + definition.unit + ' · ' + date(latest.date), 'small bi-source'));
   if (definition.reducer !== 'series' && definition.fields.length === 1) {
-    const strong = element('strong', number(latest.values[definition.measure]), 'kpi-value');
-    card.append(strong);
+    card.classList.add('bi-tile');
+    card.append(element('strong', number(latest.values[definition.measure]), 'kpi-value'));
+    const aggregateTrend = definition.reducer === 'sum'
+      ? { ...definition, reducer: 'series' as const, window: undefined, bucket: definition.window ?? 'week' as const }
+      : { ...definition, reducer: 'series' as const };
+    const trend = pointsFor(report, aggregateTrend, start, end, undefined, facet);
+    const prior = definition.reducer === 'latest' && trend.filter(point => point.values[definition.measure] != null).at(-2);
+    if (prior) {
+      const difference = latest.values[definition.measure]! - prior.values[definition.measure]!;
+      card.append(element('p', (difference > 0 ? '+' : '') + number(difference) + ' zum Stand ' + date(prior.date), 'bi-delta'));
+    }
+    const weekly = aggregateTrend.bucket === 'week' || ['backlog', 'booking'].includes(definition.source);
+    const spark = tileTrend(trend, definition.measure, weekly);
+    if (spark) {
+      const caption = aggregateTrend.bucket ? 'Verlauf je ' + bucketLabel[aggregateTrend.bucket] : 'Verlauf je Beobachtung';
+      card.append(element('span', caption, 'small'), spark);
+    }
   } else if (renderer === 'transitionMatrix') {
     card.append(matrix(points, definition));
-  } else if (barsModes.has(renderer)) {
-    if (points.length > 15) card.append(element('p', 'Diagramm mit den letzten 15 Zeitabschnitten. Alle Werte stehen in der Tabelle.', 'small'));
-    card.append(bars(points, definition, renderer));
+  } else if (renderer === 'waterfall' && (definition.source === 'backlog' || definition.source === 'booking')) {
+    const plot = waterfallChart(latest, definition, source);
+    if (plot) card.append(plot);
   } else if (definition.reducer === 'series' && definition.fields.length <= 8) {
     const exclude = new Set(['ratio', 'planVersion', 'retrospective', 'expectedSample', 'expectedBefore', 'minutes']);
     const chart = { ...definition, fields: definition.fields.filter(([field]) => !exclude.has(field)) };
-    card.append(lines(points, chart));
-    const key = element('div', '', 'chart-key');
-    chart.fields.forEach(([, label], series) => {
-      const labelNode = element('span', label);
-      labelNode.style.setProperty('--line', palette[series % palette.length]);
-      key.append(labelNode);
-    });
-    card.append(key);
+    card.append(...trendChart(points, chart, renderer, source));
+  } else if (definition.reducer === 'latest' && (barsModes.has(renderer) || renderer === 'heatmap')) {
+    if (definition.fields.length <= 24) card.append(categoricalChart(latest, definition, renderer, source));
   } else if (definition.reducer === 'latest' && definition.fields.length <= 16) {
-    const breakdown = element('dl', '', 'kpi-breakdown');
+    const breakdown = element('dl', '', 'kpi-breakdown bi-breakdown');
     for (const [field, label] of definition.fields) {
       breakdown.append(element('dt', label), element('dd', displayValue(field, latest.values[field])));
     }
@@ -209,15 +168,19 @@ export function renderWidget(id: string, report: Report, start = '', end = '') {
     const csv = [headers, ...rows].map(row => row.map(value => '"' + value.replaceAll('"', '""') + '"').join(';')).join('\n');
     download(id + '.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
   });
-  detail.append(valueTable(points, definition), exportButton);
+  detail.addEventListener('toggle', () => {
+    if (detail.open && !detail.querySelector('table')) detail.insertBefore(valueTable(points, definition),
+      exportAllowed ? exportButton : null);
+  });
+  if (exportAllowed) detail.append(exportButton);
   card.append(detail);
   return card;
 }
 
-export function renderGrid(layout: Placement[], report: Report, start = '', end = '') {
+export function renderGrid(layout: Placement[], report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true) {
   const grid = element('div', '', 'kpi-grid');
   for (const item of [...layout].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const card = renderWidget(item.widgetId, report, start, end);
+    const card = renderWidget(item.widgetId, report, start, end, bucket, facet, exportAllowed);
     card.style.gridColumn = (item.x + 1) + ' / span ' + item.w;
     card.style.gridRow = (item.y + 1) + ' / span ' + item.h;
     grid.append(card);

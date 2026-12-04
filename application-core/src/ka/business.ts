@@ -1,22 +1,27 @@
+import type { Mapping } from './mappings';
 import { week } from './analysis';
-import { departureEvidence, invoiceRegister, outputByDate } from './output';
+import { removedBookings } from './relations';
+import { bookedTransitions, departureEvidence, invoiceRegister, outputByDate } from './output';
 import { expectedOutput, monthKey, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff,
   type PlanChoice, type StaffPlan } from './planning';
 import { cell, type Partition } from './schema';
 import type { Point } from './kpi';
 import type { SnapshotPoint } from './snapshots';
 
-export type ModelOptions = { planChoice?: PlanChoice; planDate?: string; asOf?: string; staffPlans?: StaffPlan[] };
+export type ModelOptions = { planChoice?: PlanChoice; planDate?: string; asOf?: string; mappings?: Mapping[]; staffPlans?: StaffPlan[] };
 type Plan = { date: string; part: Partition };
 const oneMonth = (period: string) => [period + '-01', plusDays(shiftMonth(period, 1) + '-01', -1)] as const;
 const finite = (n: number) => Number.isSafeInteger(n) ? n : null;
 
 export function businessSession(options: ModelOptions = {}) {
-  const invoices = invoiceRegister();
+  const invoices = invoiceRegister(options.mappings);
   const plans: Plan[] = [];
   const originalPlans = new Map<string, Partition>();
   let previousOrders: Partition | undefined;
   let currentOrders: Partition | undefined;
+  let previousBookings: Partition | undefined;
+  let currentBookings: Partition | undefined;
+  const transitions: Point[] = [];
   let asOf = '';
   let lastOriginMonth = '';
   const origins: { date: string; target: string; forecast: number }[] = [];
@@ -45,6 +50,14 @@ export function businessSession(options: ModelOptions = {}) {
           }
           currentOrders = part;
         }
+        if (part.kind === 'KA_006') {
+          if (currentBookings && week(currentBookings.execution) !== week(part.execution)) previousBookings = currentBookings;
+          if (previousBookings && invoices.observed()) {
+            const values = bookedTransitions(invoices.rows(), removedBookings(previousBookings, part), previousBookings.execution, part.execution);
+            transitions.push({ date: part.execution, values });
+          }
+          currentBookings = part;
+        }
       }
       const period = monthKey(asOf);
       const plan = plans.at(-1);
@@ -60,13 +73,15 @@ export function businessSession(options: ModelOptions = {}) {
       }
     },
     finish(backlog: SnapshotPoint[]) {
-      if (!asOf) return { output: [], invoiceStats: [], forecast: [], scenario: [], quality: [] };
+      if (!asOf) return { output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], transitions: [] };
       const hasInvoices = Boolean(invoices.observed());
       const invoice = outputByDate(invoices.rows(), asOf);
       const output: Point[] = [...invoice.dates].sort(([a], [b]) => a.localeCompare(b)).map(([date, values]) => ({
         date, values: { type0: 0, type1: 0, type2: 0, type3: 0, type4: 0, ...values },
       }));
       if (hasInvoices && !output.length) output.push({ date: asOf, values: { issued: 0, type0: 0, type1: 0, type2: 0, type3: 0, type4: 0 } });
+      const created = [...invoice.created].sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, count]) => ({ date, values: { created: count } }));
       const confirmedOutput = output.reduce((sum, point) => sum + point.values.issued!, 0);
       const evaluated = origins.filter(origin => oneMonth(origin.target)[1] <= asOf);
       const mae = evaluated.length ? evaluated.reduce((sum, origin) => {
@@ -136,7 +151,7 @@ export function businessSession(options: ModelOptions = {}) {
         }
       }
       const quality = [...evidence].map(([date, values]) => ({ date, values }));
-      return { output, invoiceStats: stats, forecast, scenario, quality };
+      return { output, created, invoiceStats: stats, forecast, scenario, quality, transitions };
     },
   };
 }

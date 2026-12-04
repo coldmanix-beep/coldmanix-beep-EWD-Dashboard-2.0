@@ -1,20 +1,35 @@
+import { facetField, mappingFields, type Dimension } from './mappings';
 import { fail, hasKeys, isRecord } from '../contracts';
 import { type Dataset, type Kpi, referenceKpis, businessKpis } from './kpi-catalog';
+import { orderRelation } from './relations';
 import { distinctOrders, snapshotSeries, type Filter, type Measures, type Snapshot } from './snapshots';
 import { week } from './analysis';
 import { businessSession, type ModelOptions } from './business';
 import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
-export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'invoiceStats', 'forecast', 'scenario', 'joins'];
+export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks'];
 export type Report = { version: 1; series: Partial<Record<Dataset, Point[]>> };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
+export type Facet = { dimension: Dimension; code: string };
+const facetMetrics: Partial<Record<Dataset, string[]>> = { output: ['issued'], backlog: ['stock'],
+  booking: ['stock', 'statusError', 'status3', 'status5'] };
+export function supportsFacet(definition: Kpi) {
+  return definition.fields.every(([field]) => facetMetrics[definition.source]?.includes(field));
+}
+export function facetAvailable(report: Report, definition: Kpi, facet: Facet) {
+  const prefix = 'm_' + facet.dimension + '_' + facet.code + '_';
+  return supportsFacet(definition) && Boolean(report.series[definition.source]?.some(point =>
+    Object.keys(point.values).some(field => field.startsWith(prefix))));
+}
+
 const extras: Record<Dataset, readonly string[]> = {
-  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before'], booking: ['interval', 'missingOrder'], output: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
+  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before'], booking: ['interval', 'missingOrder', 'retained', 'shifts'], output: [], created: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
+  orderLinks: [], bookingLinks: [],
   joins: ['orders', 'bookingOrders', 'intersection', 'union', 'withoutOrder'],
 };
-const dataKeys = Object.fromEntries(datasets.map(dataset => [dataset, new Set([...extras[dataset],
+const dataKeys = Object.fromEntries(datasets.map(dataset => [dataset, new Set([...extras[dataset], ...mappingFields(facetMetrics[dataset] ?? []),
   ...Object.values(kpis).filter(definition => definition.source === dataset).flatMap(definition => definition.fields.map(([field]) => field))])]));
 export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
   return series.map(({ date, values }) => ({ date, values: Object.fromEntries(
@@ -43,8 +58,15 @@ export function checkedReport(value: unknown): Report {
   return value as Report;
 }
 
-export function pointsFor(report: Report, definition: Kpi, start = '', end = '') {
-  const available = report.series[definition.source] ?? [];
+export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
+  bucket?: Kpi['bucket'], facet?: Facet) {
+  if (facet && !facetAvailable(report, definition, facet)) return [];
+  const original = report.series[definition.source] ?? [];
+  const available = facet ? original.map(point => ({
+    date: point.date, values: Object.fromEntries(definition.fields.map(([field]) => [
+      field, point.values[field] == null ? null : point.values[facetField(facet.dimension, facet.code, field)] ?? 0,
+    ])),
+  })) : original;
   if (definition.window) {
     const cutoff = report.series.invoiceStats?.at(-1)?.date;
     if (!cutoff) return [];
@@ -56,15 +78,17 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '')
   const visible = available.filter(point => (!end || point.date <= end) &&
     (!start || definition.reducer === 'latest' && definition.period === 'stock' || point.date >= start));
   if (definition.reducer === 'latest') return visible.slice(-1);
-  if (!definition.bucket && definition.reducer === 'series') return visible;
+  const cadence = bucket ?? definition.bucket;
+  if (!cadence && definition.reducer === 'series') return visible;
   if (!visible.length && definition.source === 'output' && available.length && definition.window && (!start || !end || start <= end)) {
     const fallback = end || report.series.invoiceStats?.at(-1)?.date;
     return fallback ? [{ date: fallback, values: { [definition.measure]: 0 } }] : [];
   }
   const buckets = new Map<string, Point>();
   for (const point of visible) {
-    const label = definition.bucket === 'week' ? week(point.date) : definition.bucket === 'month' ? point.date.slice(0, 7) + '-01' :
-      definition.bucket === 'year' ? point.date.slice(0, 4) + '-01-01' : visible.at(-1)!.date;
+    const label = cadence === 'week' ? week(point.date) : cadence === 'month' ? point.date.slice(0, 7) + '-01' :
+      cadence === 'quarter' ? point.date.slice(0, 4) + '-' + String(1 + 3 * Math.floor((Number(point.date.slice(5, 7)) - 1) / 3)).padStart(2, '0') + '-01' :
+      cadence === 'year' ? point.date.slice(0, 4) + '-01-01' : visible.at(-1)!.date;
     const group = buckets.get(label) ?? { date: label, values: {} };
     for (const [field] of definition.fields) {
       const current = point.values[field];
@@ -76,10 +100,10 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '')
 }
 
 export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
-  const backlog = snapshotSeries('KA_003', filter);
-  const booking = snapshotSeries('KA_006');
+  const backlog = snapshotSeries('KA_003', filter, model.mappings);
+  const booking = snapshotSeries('KA_006', {}, model.mappings);
   const business = businessSession(model);
-  const joins: Point[] = [];
+  const joins: Point[] = [], orderLinks: Point[] = [];
   let orders: Snapshot | undefined;
   let bookings: Snapshot | undefined;
   return {
@@ -94,18 +118,20 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
       }
       if (!Object.keys(filter).length && changed && orders && bookings && orders.execution === bookings.execution) {
         joins.push({ date: orders.execution, values: distinctOrders(orders, bookings) });
+        orderLinks.push({ date: orders.execution, values: orderRelation(orders, bookings) });
       }
     },
     finish() {
       const current = backlog.finish();
       const monitored = booking.finish();
-      const { output, invoiceStats, forecast, scenario, quality } = business.finish(current.series);
+      const { output, created, invoiceStats, forecast, scenario, quality, transitions } = business.finish(current.series);
       const evidence = new Map(quality.map(point => [point.date, point.values]));
       for (const point of current.series) {
         const observed = evidence.get(point.date);
         if (!Object.keys(filter).length && observed) Object.assign(point.values, observed);
       }
-      const full = { backlog: current.series, booking: monitored.series, joins, output, invoiceStats, forecast, scenario };
+      const full = { backlog: current.series, booking: monitored.series, joins, output, created, invoiceStats, forecast, scenario, orderLinks,
+        bookingLinks: transitions.filter(point => monitored.series.some(snapshot => snapshot.date === point.date)) };
       const report = checkedReport({ version: 1, series: Object.fromEntries(datasets.map(dataset =>
         [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, groups: current.rawGroups, dimensions: current.dimensions };

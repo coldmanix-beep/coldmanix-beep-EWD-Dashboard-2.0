@@ -5,18 +5,23 @@
 <title>EWD Dashboard · Anwenderbereich</title><!-- STYLE --></head>
 <body class="viewer-app">
 <a class="skip" href="#content">Zum Inhalt</a>
-<header class="viewer-header"><div class="brand"><span class="brand-mark" aria-hidden="true">ewd.</span><div><strong>EWD Dashboard</strong><small>Auswertungen · Synthetische Kontrollwerte</small></div></div><div class="header-meta"><span class="version-label">{{VERSION}}</span><a href="P2-Dashboard.html">P2-Ansicht öffnen</a></div></header>
+<header class="viewer-header"><div class="brand"><span class="brand-mark" aria-hidden="true">ewd.</span><div><strong>EWD Dashboard</strong><small id="view-profile">Auswertungen</small></div></div><div class="header-meta"><span class="version-label">{{VERSION}}</span><a href="P2-Dashboard.html">P2-Ansicht öffnen</a></div></header>
 <nav class="viewer-nav" id="boards" aria-label="Fachboards"></nav>
+<div class="ka-shell"><nav id="ka-navigation" class="ka-subnav" aria-label="Kundenabrechnung – Unteransichten" hidden><div id="ka-nav" class="ka-subnav"></div></nav></div>
 <main id="content" tabindex="-1">
-<div class="viewer-top"><div><p class="eyebrow">Freigegebene Ergebnisse</p><h1 id="title">Mainboard</h1><p id="active" class="viewer-meta">Noch keine Freigabe geöffnet.</p></div><button id="folder" class="primary">Ergebnisordner öffnen</button></div>
-<p class="status" id="status" role="status">Wählen Sie den freigegebenen Ordner 04_RELEASE oder eine Paketdatei.</p>
+<div class="viewer-top"><div><p id="board-context" class="eyebrow">Freigegebene Ergebnisse</p><h1 id="title">Mainboard</h1><p id="active" class="viewer-meta">Noch keine Freigabe geöffnet.</p></div><button id="folder" class="primary">Ergebnisordner öffnen</button></div>
+<p class="bi-profile" id="view-sources"></p><p id="new-release" role="status"></p><p class="status" id="status" role="status">Wählen Sie den freigegebenen Ordner 04_RELEASE oder eine Paketdatei.</p>
 <div class="card viewer-banner">
 <div class="viewer-tools"><div id="filters" hidden><div class="filters">
-<div><label for="from">Von Ausführungsdatum</label><div class="date-control"><input type="text" id="from" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="from-picker" aria-label="Von-Datum aus Kalender wählen">▦</button></div></div>
-<div><label for="to">Bis Ausführungsdatum</label><div class="date-control"><input type="text" id="to" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="to-picker" aria-label="Bis-Datum aus Kalender wählen">▦</button></div></div>
+<div><label for="from">Zeitraum von</label><div class="date-control"><input type="text" id="from" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="from-picker" aria-label="Von-Datum aus Kalender wählen">▦</button></div></div>
+<div><label for="to">Zeitraum bis</label><div class="date-control"><input type="text" id="to" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" autocomplete="off"><button type="button" id="to-picker" aria-label="Bis-Datum aus Kalender wählen">▦</button></div></div>
+<div id="output-granularity" hidden><label>Output gruppieren <select id="output-cadence"><option value="">Je Diagramm</option><option value="week">Kalenderwoche</option><option value="month">Monat</option><option value="quarter">Quartal</option><option value="year">Jahr</option></select></label></div>
+<label id="category-filter" hidden>Gruppe <select id="category-choice"><option value="">Alle freigegebenen Ergebnisse</option></select></label>
 <button id="reset-filters">Zeitraum zurücksetzen</button></div><p id="filter-note" class="small" role="status"></p></div>
 <details class="version-tools"><summary>Versionen und Paketdatei</summary><div class="actions"><button id="refresh" disabled>Versionen suchen</button>
 <label>Version <select id="versions" class="versions" disabled></select></label><button id="switch" disabled>Gewählte Version anzeigen</button>
-<label>Ergebnispaket öffnen <input id="package" type="file" accept=".json,application/json"></label></div></details></div>
+<label>Ergebnispaket öffnen <input id="package" type="file" accept=".json,application/json"></label></div>
+<label class="inline"><input id="remember-view-consent" type="checkbox"> Das Unternehmen erlaubt gespeicherte Ordnerzugriffe.</label>
+<div class="actions"><button id="remember-view">Ergebnisordner merken</button><button id="forget-view">Hinterlegten Ordner entfernen</button></div></details></div>
 </div>
 <div id="board"></div></main><!-- SCRIPT --></body></html>

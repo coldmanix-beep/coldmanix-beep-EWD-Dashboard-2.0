@@ -15,3 +15,7 @@ Der Prüflauf trennt Browser-Protokoll und Host, Cache-Status, Berechtigungsmodu
 ## P4 · Entwicklungsstand und getrennte Abnahmen
 
 Testbar sind der KA_003-Referenzstand, das KA-Fachboard und die vorbereiteten Szenarien. Automatisierte Nachweise, Teilfunktionen und fachliche Voraussetzungen stehen im [Prüfbericht](P4_PRUEFBERICHT.md) und in der [Widget-Abdeckung](P4_WIDGET_ABDECKUNG.md). Die Prüfung auf dem Firmenrechner bleibt offen. Verwenden Sie für die Prüfung das neue Paket und die mitgelieferten synthetischen Dateien. Der Test der Quellenunabhängigkeit setzt eine verifizierte Sicherung und Wiederherstellung voraus. Er betrifft ausschließlich entbehrliche synthetische Kopien. P5 ist ausdrücklich gesperrt.
+
+## 0.4.1 · Wochenlauf und geschützter Pilot
+
+Synthetische Prüfung aus START_HIER.html. Nach Erstimport erzeugt die vollständige Folgewoche mit einem Start die nächste Freigabe. Die unveränderte Wiederholung hält dieselbe Version. Der Bericht weist Pflichtdateien, Quelltage, Warnungen und bei Fehlern den nächsten Schritt aus. Im geschützten Pilot wird die Anwendung separat gegen intern bestätigte Originalauswertungen geprüft. Die Ergebnisse dieser Prüfung bleiben im Firmenbereich.

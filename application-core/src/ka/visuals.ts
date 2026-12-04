@@ -95,7 +95,7 @@ function disclosure(headers: string[], rows: (string | number)[][]) {
   body.setAttribute('tabindex', '0');
   body.setAttribute('role', 'region');
   body.setAttribute('aria-label', 'Werte der Visualisierung');
-  table(body, headers, rows, 'Keine Testwerte vorhanden.');
+  table(body, headers, rows, 'Keine Werte vorhanden.');
   detail.append(element('summary', 'Werte nachsehen'), body);
   return detail;
 }
@@ -125,7 +125,7 @@ export function overview(card: HTMLElement, rows: PublicRow[]) {
   update();
   const controls = element('div', '', 'actions chart-controls');
   controls.append(select, readout);
-  card.append(element('p', 'Testzeilen je Export und Ausführungsdatum. Lücken stehen für fehlende Daten.', 'small'),
+  card.append(element('p', 'Zeilen je Export und Ausführungsdatum. Lücken stehen für fehlende Daten.', 'small'),
     trend(rows, iso => { if (select.value !== iso) { select.value = iso; update(); } }), legend, controls,
     disclosure(['Ausgeführt am', ...series.map(type => type.id), 'Rechnungen im Stand'], rows.map(row =>
       [date(row.date), ...series.map(type => number(row.totals[type.id])), number(row.deltaStock)])));

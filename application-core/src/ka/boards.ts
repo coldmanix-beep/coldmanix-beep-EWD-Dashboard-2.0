@@ -1,5 +1,5 @@
 export const widgets = {
-  overview: 'Testmengen im Verlauf',
+  overview: 'Erfasste Exportmengen',
   quality: 'Zuordnung und Datenqualität',
   preview: 'Gewichtete Monatsvorschau',
 } as const;

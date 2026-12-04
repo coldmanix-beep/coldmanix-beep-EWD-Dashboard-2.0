@@ -124,6 +124,7 @@ export class KaLedger {
     }
     for (const name of this.known) {
       const number = Number(txPattern.exec(name)![1]);
+      if (number > this.sequence + 1) this.rejected++;
       this.sequence = number;
       if (counts.get(number)! !== 1) { this.rejected++; continue; }
       try {
@@ -160,6 +161,15 @@ export class KaLedger {
 
   assertReadableHistory() {
     if (this.rejected) fail('Das Importregister ist unvollständig. Prüfen Sie eine Sicherung, bevor Sie neu auswerten, sichern oder freigeben.');
+  }
+
+  async assertUnchanged() {
+    this.assertReadableHistory();
+    const names = new Set(await this.folder.names());
+    if (json([...names].filter(name => txPattern.test(name)).sort()) !== json(this.known) ||
+        this.entries.some(entry => !names.has(payloadName(entry.payloadHash)))) {
+      fail('Gespeicherte Daten wurden seit dem Öffnen verändert. Wählen Sie den Datenordner erneut aus.');
+    }
   }
 
   async load(entry: Entry) { return decodePartition(await this.read(payloadName(entry.payloadHash)), entry); }

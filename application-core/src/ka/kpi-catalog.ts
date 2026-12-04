@@ -1,10 +1,12 @@
 import { ageLabels, safeStatus } from './snapshots';
 
-export type Dataset = 'backlog' | 'booking' | 'output' | 'forecast' | 'joins';
+export type Dataset = 'backlog' | 'booking' | 'output' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins';
 export type Kpi = {
   source: Dataset; version: number; unit: string; period: 'stock' | 'flow'; measure: string;
   reducer: 'latest' | 'sum' | 'series'; fields: readonly (readonly [string, string])[];
   note: string;
+  bucket?: 'week' | 'month' | 'year';
+  window?: 'week' | 'month';
 };
 const dimensions = (prefix: string, labels: readonly string[]) => labels.map((label, index) => [prefix + index, label] as const);
 const groupLabels = ['Ohne Fehlergrund', 'Fehlergrund ohne freigegebene Klasse'] as const;
@@ -41,7 +43,9 @@ export const referenceKpis: Record<string, Kpi> = {
   'KA-W036': backlog(dimensions('errorMove', groupLabels.flatMap(a => groupLabels.map(b => a + ' → ' + b))),
     'latest', 'Gezählt werden Aufträge mit verändertem Fehlergrund. ' + errorsNote),
   'KA-W037': backlog(dimensions('errorNet', groupLabels), 'series', errorsNote),
-  'KA-W038': backlog(groupLabels.map((group, i) => ['error' + i + 'outgoing', group]), 'series', movementNote + ' ' + errorsNote),
+  'KA-W038': backlog([...groupLabels.map((group, i) => ['error' + i + 'outgoing', group] as const),
+    ...groupLabels.map((group, i) => ['bookedGroup' + i, group + ' · Buchungsindiz'] as const)],
+  'series', movementNote + ' Das Buchungsindiz zählt passende neue Exportbeobachtungen getrennt. ' + errorsNote),
   'KA-W039': single('reentry', 'Wiedergekehrte Aufträge', 'Neu im Wochenvergleich und in einem früheren Wochenstand bereits vorhanden.', 'series'),
   'KA-Q-ALTER': single('ageQuality', 'Abweichende Fristtage', 'Berechnete Fristüberschreitung weicht vom gelieferten Tageswert ab.'),
 };
@@ -49,3 +53,85 @@ export const statusLabels = ['Unbekannt/sonstige', ...safeStatus];
 export const booking = (fields: Kpi['fields'], reducer: Kpi['reducer'], note: string): Kpi =>
   ({ source: 'booking', version: 1, unit: 'Rechnungen', period: 'stock', measure: fields[0][0], fields, reducer, note });
 export const makeFields = dimensions;
+
+const bookingNote = 'Letzter vollständiger KA_006-Wochenstand. Status aus dem Export, unbekannte Werte bleiben separat.';
+const flowNote = 'Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.';
+const types = ['Unbekannt/sonstige', 'JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'] as const;
+const modelNote = 'Szenario mit der empirischen Latenzverteilung bekannter, gebuchter Rechnungen. Auswahl- und Reifeeffekte sind offen.';
+const staffingNote = 'Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden.';
+
+const measure = (source: Dataset, fields: Kpi['fields'], reducer: Kpi['reducer'], unit: string, note: string,
+  config: Partial<Pick<Kpi, 'period' | 'bucket' | 'window'>> = {}): Kpi =>
+  ({ source, version: 1, unit, period: 'stock', measure: fields[0][0], fields, reducer, note, ...config });
+const output = (fields: Kpi['fields'], reducer: Kpi['reducer'], bucket?: Kpi['bucket'], window?: Kpi['window']) =>
+  measure('output', fields, reducer, 'Rechnungen', flowNote, { period: 'flow', bucket, window });
+const invoiceStats = (fields: Kpi['fields'], unit: string, note: string) => measure('invoiceStats', fields, 'latest', unit, note);
+const forecast = (fields: Kpi['fields'], unit: string, note: string) => measure('forecast', fields, 'series', unit, note);
+const scenario = (fields: Kpi['fields']) => measure('scenario', fields, 'series', 'Aufträge', staffingNote +
+  ' Zu- und Abgänge je Woche als Szenario. Fehlende Manuelleingaben beenden die Fortschreibung.');
+const issueCount = [['issued', 'Gebuchte Rechnungen']] as const;
+
+export const businessKpis: Record<string, Kpi> = {
+  'KA-W001': output(issueCount, 'sum'),
+  'KA-W002': output(issueCount, 'sum', undefined, 'week'),
+  'KA-W003': output(issueCount, 'sum', undefined, 'month'),
+  'KA-W004': output(issueCount, 'series', 'week'),
+  'KA-W005': output(issueCount, 'series', 'month'),
+  'KA-W006': output(issueCount, 'series', 'year'),
+  'KA-W007': output(dimensions('type', types), 'series', 'month'),
+  'KA-W011': invoiceStats(dimensions('lag', ['Negativ (Qualitätsfall)', '0–7 Tage', '8–28 Tage', '29–60 Tage', '61–90 Tage', 'Mehr als 90 Tage']),
+    'Rechnungen', 'Kalendertage zwischen BIS und Rechnungsdatum. Vordatierte Rechnungen sind ausgeschlossen.'),
+  'KA-W014': invoiceStats([['future', 'Vordatierte gebuchte Rechnungen']], 'Rechnungen', 'Rechnungsdatum liegt nach dem Berichtsstichtag.'),
+  'KA-W015': invoiceStats(types.flatMap((type, i) => [['sample' + i, type + ' · Stichprobe'],
+    ['p50_' + i, type + ' · P50'], ['p75_' + i, type + ' · P75'], ['p90_' + i, type + ' · P90']]),
+  'Tage / Rechnungen', 'Empirische Quantile je gelieferter Rechnungsart. Negativwerte sind getrennte Qualitätsfälle.'),
+  'KA-W029': backlog(dimensions('sector', ['Strom', 'Gas', 'Sonstige oder unbekannt']), 'latest',
+    'Strom und Gas werden als Originalkategorien angezeigt. Die übrigen Werte bleiben zusammengefasst.'),
+  'KA-W030': backlog(dimensions('rawType', types), 'latest', 'Freigegebene Originalbezeichnungen. Kein Mapping von JVA, SR, Turnus und Schluss.'),
+  'KA-W033': scenario([['stock', 'Rückstand']]),
+  'KA-W040': booking([['stock', 'Rechnungen']], 'latest', bookingNote),
+  'KA-W041': booking([['statusError', 'Fehlerhafte Rechnungen']], 'latest',
+    'Genau die Status Buchungsdaten fehlerhaft und geprüft hat Fehler.'),
+  'KA-W042': booking([['status3', 'Status Prognose']], 'latest', 'Prognose bleibt ein eigener Status.'),
+  'KA-W043': booking([['status5', 'Für Buchung']], 'latest', 'Ausschließlich Rechnungen mit geliefertem Status „für Buchung“.'),
+  'KA-W044': booking(dimensions('status', statusLabels), 'series', bookingNote),
+  'KA-W045': booking(groups, 'latest', errorsNote),
+  'KA-W046': booking(dimensions('bookingAge', ageLabels), 'latest', 'Kalendertage ab Anlagezeitpunkt bis zum Snapshot.'),
+  'KA-W050': booking(flow, 'series', movementNote),
+  'KA-W051': booking(dimensions('statusMove', statusLabels.flatMap(a => statusLabels.map(b => a + ' → ' + b))), 'latest', bookingNote),
+  'KA-W052': booking([['status4', 'Entwurf'], ['status5', 'Für Buchung'], ['status6', 'Buchungsdaten geprüft'],
+    ['status7', 'Geprüft OK'], ['status0', 'Unbekannt/sonstige']], 'series', bookingNote),
+  'KA-W060': forecast([['standard', 'Standard'], ['fixed', 'FIX'], ['special', 'SA']], 'Termine',
+    'Gewichte der jüngsten Planversion. Reguläre Termine innerhalb der inklusiven Vertragslaufzeit.'),
+  'KA-W064': forecast([['terminations', 'Vertragsbeendigungen']], 'Verträge', 'Enddatum im verfügbaren, gewichteten Stand.'),
+  'KA-W065': forecast([['plan', 'Plan'], ['actual', 'Ist über BIS'], ['remaining', 'Rechnerischer Rest'], ['excess', 'Mehrmenge'],
+    ['ratio', 'Ist/Plan in %'], ['planVersion', 'Planstichtag'], ['retrospective', 'Rückrechnung']], 'Termine / Rechnungen',
+  'Plan nach Terminmonat. Ist nach BIS und bis zum Berichtsstichtag datiert. Aggregierte Rechnungssicht ohne individuellen Erfüllungsnachweis.'),
+  'KA-W066': forecast([['effort', 'Manueller Aufwand']], 'Stunden', staffingNote),
+  'KA-W067': forecast([['fte', 'Benötigte Vollzeitstellen']], 'Vollzeitstellen', staffingNote),
+  'KA-W068': forecast([['capacityGap', 'Bedarf minus produktive Kapazität']], 'Stunden', staffingNote),
+  'KA-W069': scenario([['stock', 'Rückstand'], ['incoming', 'Angenommene Zugänge'], ['outgoing', 'Begrenzte Abgänge']]),
+  'KA-W070': forecast([['effort', 'Arbeitslast im Szenario']], 'Stunden', staffingNote),
+  'KA-W071': forecast([['monthly', 'Monatsendtermine']], 'Termine', 'Monatsletzter einschließlich Schaltjahr, bei gültiger Vertragslaufzeit.'),
+  'KA-W072': forecast([['plan', 'Plan'], ['actual', 'Ist über BIS'], ['remaining', 'Rechnerischer Rest'], ['excess', 'Mehrmenge']],
+    'Termine / Rechnungen', 'Rechnerische Plan-Ist-Sicht. Restmengen und Rückstandsbestände bleiben getrennt.'),
+  'KA-W073': forecast([['open', 'Offene Fälle'], ['infinite', 'Unendlich']], 'Vertragsgewicht',
+    'Je Monat sichtbare Gewichte aus derselben Planversion. Die Zeilen dürfen nicht über Monate addiert werden.'),
+  'KA-W074': forecast([['expected', 'Erwarteter Ausgang'], ['expectedSample', 'Trainingsfälle'],
+    ['expectedBefore', 'Gewicht vor oder am Stichtag'], ['backtest', 'Früheres Szenario'], ['backtestActual', 'Beobachteter Output']],
+  'Rechnungen', modelNote),
+  'KA-W075': { ...backlog(ageLabels.flatMap((age, a) => groupLabels.flatMap((group, g) =>
+    ['Ohne Sperre', 'Mit Sperre', 'Unbekannter Sperrstatus'].flatMap((lock, l) => {
+      const i = a * 6 + g * 3 + l;
+      const label = age + ' · ' + group + ' · ' + lock;
+      return [['risk' + i, label + ' · Anfang'], ['observedExit' + i, label + ' · Abgänge']];
+    }))), 'latest', 'Beobachtete Abgänge nach Anfangsalter, Fehlerklasse und Sperre im letzten Stichtagspaar.'), source: 'backlog' },
+  'KA-W076': forecast([['cases', 'Manuelle Fälle'], ['minutes', 'Minuten je Fall']], 'Fälle / Minuten', staffingNote),
+  'KA-Q-JOIN': measure('joins', [['orders', 'KA_003-Aufträge'], ['bookingOrders', 'KA_006-Aufträge'], ['intersection', 'Gemeinsame IDs'],
+    ['union', 'Vereinigt ohne Doppelzählung'], ['withoutOrder', 'Rechnungen ohne Auftrags-ID']], 'latest', 'Aufträge / Rechnungen',
+  'ID-Abgleich für einen gemeinsamen Stichtag. Vertragskonflikte und zeitliche Evidenz stehen im technischen Abgleich.'),
+  'KA-Q-LAG': invoiceStats([['samples', 'Trainingsfälle'], ['p50', 'P50'], ['p75', 'P75'], ['p90', 'P90'], ['mean', 'Mittelwert'],
+    ['negativeLag', 'Negativer Abstand'], ['lagMismatch', 'Abweichung vom Export'], ['missingBis', 'Ohne BIS'],
+    ['missingDate', 'Ohne Rechnungsdatum'], ['backtests', 'Ausgewertete Modellläufe'], ['mae', 'Mittlerer absoluter Fehler']],
+  'Tage / Rechnungen', modelNote),
+};

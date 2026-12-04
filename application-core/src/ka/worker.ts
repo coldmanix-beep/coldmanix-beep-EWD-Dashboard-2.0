@@ -1,11 +1,12 @@
 import { kpiSession } from './kpi';
 import type { Filter } from './snapshots';
+import type { ModelOptions } from './business';
 import { analysisSession } from './analysis';
 import type { Fristart } from './forecast';
 import { csvLimit, identity, parseCSV, type Partition } from './schema';
 import { encodePartition } from './ledger';
 
-type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter } | { partitions: Partition[] } | { finish: true };
+type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { finish: true };
 let kpis: ReturnType<typeof kpiSession> | undefined;
 let analysis: ReturnType<typeof analysisSession> | undefined;
 self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
@@ -21,11 +22,11 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
       self.postMessage({ result: { parsed, payload } });
     } else if ('month' in data) {
       analysis = analysisSession(data.month, data.filter);
-      kpis = kpiSession(data.referenceFilter);
+      kpis = kpiSession(data.referenceFilter, data.model);
       self.postMessage({ result: null });
     } else if ('partitions' in data) {
       analysis!.add(data.partitions);
-      kpis!.add(data.partitions);
+      kpis!.add(data.partitions, data.originalPlans);
       self.postMessage({ result: null });
     } else {
       self.postMessage({ result: { audit: analysis!.finish(), kpi: kpis!.finish() } });

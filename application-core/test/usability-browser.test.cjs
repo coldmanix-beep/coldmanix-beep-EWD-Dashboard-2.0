@@ -148,7 +148,8 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     let context = await env.launch('en-US');
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
-    assert.equal(await page.locator('ol > li').count(), 8);
+    const introduction = await page.title();
+    assert.equal(await page.locator('ol > li').count(), introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
     assert.equal(await page.evaluate(() => navigator.language), 'en-US');
@@ -484,6 +485,107 @@ test('P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle bere
       assert.match(await viewer.locator('#active').textContent(), /Version 2/);
       assert.doesNotMatch(await viewer.locator('#board').textContent(), /Prüfung nötig|SYN-Nord/);
       await image(viewer, 'P4-Referenz-Anwender');
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });
+
+test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigabe und Rückfall',
+  { skip: !process.env.EWD_P4_FINAL || !loopback, timeout: 180000 }, async () => {
+    const env = await environment();
+    try {
+      const context = await env.launch('en-US');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await seed(admin, 'source', await fromDisk('Fachboard'));
+      await choose(admin, 'data');
+      await click(admin, 'data-folder', 'Datenordner geöffnet');
+      await choose(admin, 'results');
+      await click(admin, 'release-folder', 'Ergebnisordner geöffnet');
+      await panel(admin, 'import');
+      await choose(admin, 'source');
+      await click(admin, 'source-folder', '7 übernommen');
+      await panel(admin, 'analysis');
+      for (const [field, value] of Object.entries({
+        month: '02.2028', cases: '240', minutes: '15', hoursPerFte: '120', availableFte: '0.25', arrivals: '2', departures: '3',
+      })) await admin.locator('#staff-' + field).fill(value);
+      await click(admin, 'staff-save', 'Szenario gespeichert');
+      await click(admin, 'calculate', '5 Stichtage ausgewertet');
+      await panel(admin, 'release');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 1 veröffentlicht');
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await context.setOffline(true);
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      const outputValue = viewer.locator('[data-kpi="KA-W001"] .kpi-value');
+      assert.equal(await outputValue.textContent(), '10');
+      assert.equal(await viewer.locator('[data-kpi="KA-W014"] .kpi-value').textContent(), '2');
+      await image(viewer, 'P4-Output');
+      await viewer.locator('#from').fill('20.01.2028');
+      await viewer.locator('#to').fill('21.01.2028');
+      assert.equal(await outputValue.textContent(), '2');
+      const firstWidget = viewer.locator('[data-kpi="KA-W001"]');
+      await firstWidget.locator('summary').click();
+      const logs = [];
+      viewer.on('console', message => logs.push(message.text()));
+      const exported = viewer.waitForEvent('download', { timeout: 5000 }).catch(error => {
+        throw new Error(JSON.stringify({ errors: env.errors, console: logs }), { cause: error });
+      });
+      await firstWidget.getByRole('button', { name: 'Angezeigte Werte speichern' }).click();
+      assert.match(await fs.readFile(await (await exported).path(), 'utf8'), /"21\.01\.2028";"2"/);
+      await click(viewer, 'reset-filters');
+
+      await viewer.getByRole('link', { name: 'Buchungsmonitor' }).click();
+      assert.equal(await viewer.locator('[data-kpi="KA-W041"] .kpi-value').textContent(), '3');
+      assert.equal(await viewer.locator('[data-kpi="KA-W042"] .kpi-value').textContent(), '1');
+      await image(viewer, 'P4-Buchungsmonitor');
+      await viewer.getByRole('link', { name: 'Forecast und Einsatzplanung' }).click();
+      const capacity = viewer.locator('[data-kpi="KA-W066"]');
+      await capacity.locator('summary').click();
+      assert.match(await capacity.locator('table').textContent(), /01\.02\.202860/);
+      await capacity.locator('summary').click();
+      await image(viewer, 'P4-Forecast');
+
+      await panel(admin, 'layout');
+      await admin.locator('#designer-board').selectOption('output');
+      await admin.locator('#designer-widget').selectOption('KA-W001');
+      await admin.locator('#designer-remove').press('Enter');
+      await admin.locator('#designer-widget').selectOption('KA-W002');
+      await admin.locator('#designer-left').press('Enter');
+      await admin.locator('#designer-wider').press('Enter');
+      assert.match(await admin.locator('#designer-status').textContent(), /Position 3, 1 · Größe 4/);
+      await admin.locator('#designer-add-widget').selectOption('KA-W041');
+      await admin.locator('#designer-add').press('Enter');
+      const designGrid = admin.locator('#designer-grid');
+      await designGrid.locator('[data-widget="KA-W041"]').dragTo(designGrid, { targetPosition: { x: 8, y: 76 } });
+      assert.match(await admin.locator('#designer-status').textContent(), /Position 1, 3/);
+      await admin.locator('#designer-preview').press('Enter');
+      assert.equal(await admin.locator('#designer-preview-area [data-kpi="KA-W041"]').count(), 1);
+      await image(admin, 'P4-Layoutdesigner');
+      await click(admin, 'designer-save', 'Layout 1 gespeichert');
+      await panel(admin, 'release');
+      await click(admin, 'publish', 'Speichern Sie einen Entwurf');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 2 veröffentlicht');
+
+      await context.setOffline(false);
+      await viewer.reload();
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      assert.equal(await viewer.locator('[data-kpi="KA-W001"]').count(), 0);
+      assert.equal(await viewer.locator('[data-kpi="KA-W041"] .kpi-value').textContent(), '3');
+      await findOption(admin, 'versions', /^Version 1/);
+      await click(admin, 'rollback', 'Rückfall als Version 3');
+      await viewer.reload();
+      await choose(viewer, 'results');
+      await click(viewer, 'folder', 'Freigaben geprüft');
+      assert.equal(await outputValue.textContent(), '10');
+      assert.match(await viewer.locator('#active').textContent(), /Layout 0 · Rückfall/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }

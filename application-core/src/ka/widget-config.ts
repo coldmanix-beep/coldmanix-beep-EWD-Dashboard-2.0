@@ -23,17 +23,30 @@ export const alphaOverview: Placement[] = [
   { widgetId: 'KA-W039', x: 0, y: 6, w: 6, h: 4 },
   { widgetId: 'KA-W028', x: 6, y: 6, w: 6, h: 4 },
 ];
-export const title = (id: string) => (registry[id]?.title ?? id)
+const qualityTitles: Record<string, string> = { 'KA-Q-JOIN': 'Gemeinsame Auftrags-IDs', 'KA-Q-LAG': 'Latenz und Modellprüfung', 'KA-Q-ALTER': 'Abgleich Fristtage' };
+export const title = (id: string) => (registry[id]?.title ?? qualityTitles[id] ?? id)
   .replaceAll('Rueckstand', 'Rückstand').replaceAll('ueberfaellig', 'überfällig').replaceAll('Woechentliche', 'Wöchentliche')
   .replaceAll('veraenderung', 'veränderung').replaceAll('uebergaenge', 'übergänge').replaceAll('zukuenftig', 'zukünftig')
-  .replaceAll('Kapazitaet', 'Kapazität').replaceAll('erfuellung', 'erfüllung').replaceAll('Faelle', 'Fälle')
-  .replaceAll('Zustaendigkeit', 'Zuständigkeit').replaceAll('Ablesearten', 'Ablesearten');
+  .replaceAll('Kapazitaet', 'Kapazität').replaceAll('luecke', 'lücke').replaceAll('erfuellung', 'erfüllung').replaceAll('Faelle', 'Fälle')
+  .replaceAll('Zustaendigkeit', 'Zuständigkeit');
 
 export const unavailable: Readonly<Record<string, { reason: string; type: 'Fachfreigabe' | 'Datenquelle' | 'Technisch offen' }>> = {
+  'KA-W008': { reason: 'In KA_001 fehlt eine bestätigte Zuordnung von Vertragsart zur Sparte.', type: 'Fachfreigabe' },
+  'KA-W009': { reason: 'Zur Gesellschaft fehlt ein freigegebenes Mapping aus KA_001.', type: 'Fachfreigabe' },
+  'KA-W010': { reason: 'Die fachliche Freigabe zur Veröffentlichung der gelieferten Vertragsversionen fehlt.', type: 'Fachfreigabe' },
+  'KA-W012': { reason: 'Für Eurobeträge fehlen die bestätigte Währung, Vorzeichenregeln und Behandlung von Korrekturen.', type: 'Fachfreigabe' },
+  'KA-W013': { reason: 'Die fachliche Zuordnung von Forderungen, Gutschriften und Stornos fehlt.', type: 'Fachfreigabe' },
+  'KA-W026': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Der fachliche Fehlerklassen-Katalog fehlt.', type: 'Fachfreigabe' },
+  'KA-W027': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Der fachliche Fehlerklassen-Katalog fehlt.', type: 'Fachfreigabe' },
   'KA-W031': { reason: 'KA_003 enthält keine Zuständigkeit.', type: 'Datenquelle' },
-  'KA-W029': { reason: 'Die fachliche Freigabe für die zu veröffentlichenden Spartenwerte fehlt.', type: 'Fachfreigabe' },
-  'KA-W030': { reason: 'Rechnungsarten bleiben im Arbeitsstand erhalten. Ein freigegebener öffentlicher Katalog und die Zuordnung fehlen.', type: 'Fachfreigabe' },
-  'KA-W038': { reason: 'Die Abgänge sind berechnet. Das Buchungsindiz je Fehlergruppe ist technisch offen.', type: 'Technisch offen' },
+  'KA-W045': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Das Fachmapping der KA_006-Fehlertexte fehlt.', type: 'Fachfreigabe' },
+  'KA-W047': { reason: 'KA_006 enthält keine Gesellschaft. Ein geprüftes Mapping fehlt.', type: 'Fachfreigabe' },
+  'KA-W048': { reason: 'KA_006 enthält keine Sparte. Ein geprüftes Mapping fehlt.', type: 'Fachfreigabe' },
+  'KA-W049': { reason: 'Die fachliche Währungs-, Vorzeichen- und Summenfreigabe fehlt.', type: 'Fachfreigabe' },
+  'KA-W061': { reason: 'In KA_005 fehlt die fachlich bestätigte Zuordnung von Vertragsart zur Sparte.', type: 'Fachfreigabe' },
+  'KA-W062': { reason: 'Die fachliche Freigabe zur Veröffentlichung der gelieferten Vertragsversionen fehlt.', type: 'Fachfreigabe' },
+  'KA-W063': { reason: 'Für die Veröffentlichung der gelieferten Ablesearten fehlt ein freigegebener öffentlicher Katalog.', type: 'Fachfreigabe' },
+  'KA-W075': { reason: 'Beobachtete Abgänge sind auswertbar. Eine vergleichbare Latenzzuordnung ist fachlich offen. Bedingte Restlaufzeit und Intervallmodell sind technisch offen.', type: 'Technisch offen' },
 };
 export const availability = (id: string) => unavailable[id] ?? (kpis[id] ? undefined :
   { type: 'Technisch offen', reason: 'Diese Kennzahl ist in diesem Entwicklungsstand noch nicht angebunden.' } as const);

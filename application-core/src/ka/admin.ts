@@ -1,3 +1,6 @@
+import { defaultDesign, readBoardSettings, storeDesign, storeStaff, type Design } from './board-settings';
+import { layoutDesigner } from './layout-designer';
+import { checkedStaff, type PlanChoice, type StaffPlan } from './planning';
 import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
 import { renderCatalog, renderGrid } from './kpi-view';
 import { alphaOverview } from './widget-config';
@@ -26,7 +29,7 @@ const input = (id: string) => byId<HTMLInputElement>(id);
 const button = (id: string) => byId<HTMLButtonElement>(id);
 const values = (items: readonly string[]): [string, string][] => items.map(value => [value, value]);
 
-type Saved = { draft: Draft; fingerprint: string };
+type Saved = { draft: Draft; fingerprint: string; model?: string };
 type Phase = { phase: string; done: number; total: number };
 
 let ledger: KaLedger | undefined;
@@ -37,6 +40,10 @@ let foundVersions: Awaited<ReturnType<typeof releases>> | undefined;
 let draft: Saved | undefined;
 let audit: Audit | undefined;
 let reference: Calculation | undefined;
+let design: Design = defaultDesign;
+let designFiles: string[] = [], modelFiles: string[] = [];
+let staffPlans: StaffPlan[] = [];
+let auditInputs = '';
 let auditFingerprint = '';
 let layout: Draft['layout'] = 'compact';
 let policies: Policy[] = [];
@@ -58,6 +65,11 @@ let batchRunning = false;
 let elapsed: number | null = null;
 let filePage = 0;
 const monthField = dateField('month', 'month');
+const staffMonth = dateField('staff-month', 'month');
+const planDate = dateField('plan-date', 'date');
+const reportDate = dateField('report-date', 'date');
+const designer = layoutDesigner((_section, items) => byId('designer-preview-area').replaceChildren(
+  renderGrid(items, reference?.report ?? { version: 1, series: {} })));
 initShell();
 renderCatalog(byId('kpi-catalog'));
 
@@ -293,7 +305,8 @@ async function loadDraft(folder: FileWriter) {
   for (const name of names) {
     try {
       const value = await unseal(await folder.read(name));
-      if (isRecord(value) && typeof value.fingerprint === 'string') return { draft: checkedDraft(value.draft), fingerprint: value.fingerprint };
+      if (isRecord(value) && typeof value.fingerprint === 'string') return { draft: checkedDraft(value.draft), fingerprint: value.fingerprint,
+        model: typeof value.model === 'string' ? value.model : undefined };
     } catch { /* Older valid drafts remain available. */ }
   }
   return undefined;
@@ -306,6 +319,7 @@ async function connect(folder: FileWriter) {
   const next = await new KaLedger(folder).open();
   const log = await next.logs();
   const settings = await next.settings();
+  const boardSettings = await readBoardSettings(folder);
   const existingDraft = await loadDraft(folder);
   const measurements = new BatchJournal(folder);
   const recent = await measurements.list();
@@ -324,6 +338,12 @@ async function connect(folder: FileWriter) {
   refreshHistory(lastBatch?.info.id);
   resetProgress();
   layout = settings.layout;
+  design = boardSettings.design;
+  designFiles = boardSettings.designs;
+  modelFiles = boardSettings.models;
+  staffPlans = boardSettings.staffPlans;
+  designer.load(design.boards);
+  displayStaff();
   select('layout-choice').value = layout;
   policies = settings.policies;
   journal = log.events;
@@ -331,10 +351,12 @@ async function connect(folder: FileWriter) {
   draft = existingDraft;
   audit = undefined;
   reference = undefined;
+  byId('designer-preview-area').replaceChildren();
   byId('reference-preview').replaceChildren();
   byId('reference-groups').replaceChildren();
   auditFingerprint = '';
   for (const id of ['audit', 'gaps', 'quality', 'forecast', 'dimensions', 'comparison', 'policy-result']) byId(id).textContent = '';
+  reportDate.set('');
   monthField.set(next.active().at(-1)?.execution.slice(0, 7) ?? new Date().toISOString().slice(0, 7));
   readPolicy();
   return next;
@@ -634,6 +656,34 @@ action('layout-save', 'Layout speichern', async () => {
   return 'Layout für die aktiven Boards gespeichert.';
 });
 
+function displayStaff() {
+  table(byId('staff-versions'), ['Monat', 'Fälle', 'Minuten je Fall', 'Produktive Stunden je Stelle',
+    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche'], staffPlans.map(item =>
+    [date(item.month + '-01'), number(item.cases), number(item.minutes), number(item.hoursPerFte),
+      number(item.availableFte), number(item.arrivals), number(item.departures)]), 'Noch keine Szenario-Eingaben vorhanden.');
+}
+
+action('designer-save', 'Board-Entwurf speichern', async () => {
+  const next = { revision: design.revision + 1, boards: designer.boards() };
+  requireLedger().assertReadableHistory();
+  designFiles = await storeDesign(privateFolder!, next, designFiles);
+  design = next;
+  return 'Layout ' + design.revision + ' gespeichert. Erstellen Sie einen neuen Freigabeentwurf, um es zu veröffentlichen.';
+});
+action('staff-save', 'Szenario speichern', async () => {
+  requireLedger().assertReadableHistory();
+  const fields = ['cases', 'minutes', 'hoursPerFte', 'availableFte', 'arrivals', 'departures'];
+  const plan = checkedStaff({ month: staffMonth.value(), ...Object.fromEntries(fields.map(field => {
+    const control = input('staff-' + field);
+    return [field, control.value === '' ? null : control.valueAsNumber];
+  })) });
+  modelFiles = await storeStaff(privateFolder!, plan, modelFiles);
+  staffPlans = [...staffPlans.filter(item => item.month !== plan.month), plan].sort((a, b) => a.month.localeCompare(b.month));
+  displayStaff();
+  return 'Szenario gespeichert. Werten Sie die Historie mit den neuen Eingaben erneut aus.';
+});
+const optionsFingerprint = () => json([select('plan-choice').value, planDate.value(), reportDate.value(), modelFiles]);
+
 function viewAudit(current: Audit) {
   const missing = types.filter(kind => current.gaps[kind].length);
   byId('gaps').textContent = missing.length ? 'Fehlende Wochen ab Montag: ' +
@@ -663,7 +713,7 @@ function viewAudit(current: Audit) {
 }
 async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: Filter) {
   const store = requireLedger();
-  store.assertReadableHistory();
+  await store.assertUnchanged();
   const active = store.active();
   const period = monthField.value();
   if (!period) fail('Geben Sie einen gültigen Vorschaumonat im Format MM.JJJJ ein.');
@@ -680,23 +730,34 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
       instance!.onerror = () => reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.'));
       instance!.postMessage(task);
     });
-    await send({ month: period, filter: select('frist').value as Fristart | '', referenceFilter });
+    const choice = select('plan-choice').value as PlanChoice;
+    if (choice === 'fixed' && !planDate.value()) fail('Wählen Sie einen gültigen Planstichtag.');
+    const asOf = reportDate.value();
+    if (asOf === null || asOf && asOf < active[0].execution) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
+    const firstPlan = new Map(store.entries.filter(entry => entry.kind === 'KA_005' && entry.previous === null)
+      .map(entry => [entry.execution, entry]));
+    await send({ month: period, filter: select('frist').value as Fristart | '', referenceFilter,
+      model: { planChoice: choice, planDate: planDate.value(), asOf, staffPlans } });
     while (index < active.length) {
       const execution = active[index].execution;
-      const partitions: Partition[] = [];
+      const partitions: Partition[] = [], originalPlans: Partition[] = [];
       const readStarted = performance.now();
       while (active[index]?.execution === execution) {
         status('Gespeicherte Teststände werden gelesen · ' + (index + 1) + ' / ' + active.length);
-        partitions.push(await store.load(active[index++]));
+        const entry = active[index++];
+        partitions.push(await store.load(entry));
+        const first = firstPlan.get(execution);
+        if (choice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) originalPlans.push(await store.load(first));
       }
       readMs += performance.now() - readStarted;
-      await send({ partitions });
+      await send({ partitions, originalPlans });
     }
     result = await send<typeof result>({ finish: true });
   } finally {
     instance?.terminate();
     URL.revokeObjectURL(url);
   }
+  await store.assertUnchanged();
   const rows = active.reduce((sum, entry) => sum + entry.rows, 0);
   track({ phase: 'Partitionen lesen', ms: readMs, read: store.io.read - read, written: 0,
     rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -706,6 +767,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
     audit = result.audit;
     reference = result.kpi;
     auditFingerprint = fingerprint();
+    auditInputs = optionsFingerprint();
     viewAudit(result.audit);
     for (const [field, values] of Object.entries(result.kpi.dimensions)) {
       options(select('ref-' + field), [['', 'Alle'], ...values.filter((value): value is string => value !== null)
@@ -729,20 +791,20 @@ action('reference-filter', 'KA_003-Vorschau', track => {
 });
 
 
-function requireDraft() {
-  requireImport().assertReadableHistory();
-  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout) {
+async function requireDraft() {
+  await requireImport().assertUnchanged();
+  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || draft.model !== json(modelFiles)) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
   return draft.draft;
 }
 action('draft', 'Entwurf speichern', async () => {
-  requireLedger().assertReadableHistory();
-  if (!audit || auditFingerprint !== fingerprint() || audit.filter !== '' ||
+  await requireLedger().assertUnchanged();
+  if (!audit || auditFingerprint !== fingerprint() || auditInputs !== optionsFingerprint() || audit.filter !== '' ||
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
-  const saved = { fingerprint: auditFingerprint, draft: checkedDraft(makeDraft(audit, layout, reference?.report)) };
+  const saved = { fingerprint: auditFingerprint, model: json(modelFiles), draft: checkedDraft(makeDraft(audit, layout, reference?.report, design)) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
   await privateFolder!.create(name, text);
@@ -753,7 +815,7 @@ action('draft', 'Entwurf speichern', async () => {
 const resultFolder = () => releaseFolder ?? fail('Wählen Sie zuerst den Ergebnisordner oder laden Sie ein Ergebnispaket.');
 async function publishDraft(simulate: boolean) {
   const folder = resultFolder();
-  const released = await publish(folder, requireDraft(), simulate);
+  const released = await publish(folder, await requireDraft(), simulate);
   foundVersions = await releases(folder);
   return released ? 'Version ' + released.generation + ' veröffentlicht.' : 'Unterbrechung simuliert. Die vorige Freigabe bleibt gültig.';
 }
@@ -766,7 +828,7 @@ action('refresh', 'Freigaben prüfen', async () => {
 action('manual', 'Ergebnispaket erstellen', async () => {
   const previous = journal.reduce((max, entry) =>
     Math.max(max, Number(/^Ergebnispaket Version (\d+) /.exec(entry.message)?.[1] ?? 0)), foundVersions?.highest ?? 0);
-  const { marker, payload } = await prepare(requireDraft(), previous + 1);
+  const { marker, payload } = await prepare(await requireDraft(), previous + 1);
   download('EWD-KA-Ergebnisse-V' + marker.generation + '-' + marker.id.slice(0, 8) + '.json',
     json({ format: 'ewd-ka-view-package-1', marker, payload }));
   return 'Ergebnispaket Version ' + marker.generation + ' steht zum Herunterladen bereit.';
@@ -777,7 +839,7 @@ action('rollback', 'Rückfall', async () => {
   const earlier = state.versions.find(item => item.id === select('versions').value);
   if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
-    ...(earlier.kpi ? { kpi: earlier.kpi } : {}) }, false, earlier.id);
+    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}) }, false, earlier.id);
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });

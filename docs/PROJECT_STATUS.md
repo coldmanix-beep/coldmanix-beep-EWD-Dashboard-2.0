@@ -47,3 +47,9 @@ Die Ausgangspakete bis 0.3.1 wurden anhand ihrer Prüfsummen verifiziert. 0.3.2 
 Issue #14 gibt beide P4-Stufen mit internem P4A-Qualitätsgate frei. Der Referenzstand 0.4.0-alpha.1 übernimmt den P3.1-Abschluss und die Fachspezifikation aus PR #13. [P4A-Nachweis](P4_ALPHA.md)
 
 P5 bleibt gesperrt. Betriebliche und fachliche Abnahmen kommen gesondert hinzu.
+
+## P4B · KA-Fachboard 0.4.0
+
+Der Entwicklungsbranch enthält Rechnungsoutput, Rückstandsmanagement, Buchungsmonitor, gewichtete Terminmodelle, Plan-Ist, Latenz- und Kapazitätsszenarien sowie den kontrollierten Layoutdesigner. Berechnete Kennzahlen, Teilfunktionen und offene Quellen oder Mappings sind je Widget einzeln ausgewiesen. [Widget-Abdeckung](P4_WIDGET_ABDECKUNG.md) · [Prüfbericht](P4_PRUEFBERICHT.md)
+
+Firmenrechner, ACL/Netzlaufwerk und fachliche Abnahmen bleiben offen. Es gibt keine Produktivfreigabe. P5 bleibt gesperrt.

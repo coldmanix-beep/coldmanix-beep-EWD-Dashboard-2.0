@@ -1,15 +1,17 @@
 import { fail, hasKeys, isRecord } from '../contracts';
-import { type Dataset, type Kpi, referenceKpis } from './kpi-catalog';
+import { type Dataset, type Kpi, referenceKpis, businessKpis } from './kpi-catalog';
 import { distinctOrders, snapshotSeries, type Filter, type Measures, type Snapshot } from './snapshots';
+import { week } from './analysis';
+import { businessSession, type ModelOptions } from './business';
 import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
-export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'forecast', 'joins'];
+export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'invoiceStats', 'forecast', 'scenario', 'joins'];
 export type Report = { version: 1; series: Partial<Record<Dataset, Point[]>> };
-export const kpis: Readonly<Record<string, Kpi>> = referenceKpis;
+export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
 const extras: Record<Dataset, readonly string[]> = {
-  backlog: ['interval', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before'], booking: [], output: [], forecast: [],
+  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before'], booking: ['interval', 'missingOrder'], output: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
   joins: ['orders', 'bookingOrders', 'intersection', 'union', 'withoutOrder'],
 };
 const dataKeys = Object.fromEntries(datasets.map(dataset => [dataset, new Set([...extras[dataset],
@@ -43,26 +45,48 @@ export function checkedReport(value: unknown): Report {
 
 export function pointsFor(report: Report, definition: Kpi, start = '', end = '') {
   const available = report.series[definition.source] ?? [];
+  if (definition.window) {
+    const cutoff = report.series.invoiceStats?.at(-1)?.date;
+    if (!cutoff) return [];
+    const pivot = end && end < cutoff ? end : cutoff;
+    const floor = definition.window === 'week' ? week(pivot) : pivot.slice(0, 7) + '-01';
+    if (!start || floor > start) start = floor;
+    end = pivot;
+  }
   const visible = available.filter(point => (!end || point.date <= end) &&
     (!start || definition.reducer === 'latest' && definition.period === 'stock' || point.date >= start));
   if (definition.reducer === 'latest') return visible.slice(-1);
-  if (definition.reducer === 'series' || !visible.length) return visible;
-  const values: Measures = {};
-  for (const [field] of definition.fields) {
-    const valid = visible.flatMap(point => point.values[field] == null ? [] : [point.values[field]!]);
-    values[field] = valid.length ? valid.reduce((total, current) => total + current, 0) : null;
+  if (!definition.bucket && definition.reducer === 'series') return visible;
+  if (!visible.length && definition.source === 'output' && available.length && definition.window && (!start || !end || start <= end)) {
+    const fallback = end || report.series.invoiceStats?.at(-1)?.date;
+    return fallback ? [{ date: fallback, values: { [definition.measure]: 0 } }] : [];
   }
-  return [{ date: visible.at(-1)!.date, values }];
+  const buckets = new Map<string, Point>();
+  for (const point of visible) {
+    const label = definition.bucket === 'week' ? week(point.date) : definition.bucket === 'month' ? point.date.slice(0, 7) + '-01' :
+      definition.bucket === 'year' ? point.date.slice(0, 4) + '-01-01' : visible.at(-1)!.date;
+    const group = buckets.get(label) ?? { date: label, values: {} };
+    for (const [field] of definition.fields) {
+      const current = point.values[field];
+      group.values[field] = current == null ? group.values[field] ?? null : (group.values[field] ?? 0) + current;
+    }
+    buckets.set(label, group);
+  }
+  return [...buckets.values()];
 }
 
-export function kpiSession(filter: Filter = {}) {
+export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
   const backlog = snapshotSeries('KA_003', filter);
   const booking = snapshotSeries('KA_006');
+  const business = businessSession(model);
   const joins: Point[] = [];
   let orders: Snapshot | undefined;
   let bookings: Snapshot | undefined;
   return {
-    add(partitions: Partition[]) {
+    add(partitions: Partition[], originalPlans: Partition[] = []) {
+      if (model.asOf) partitions = partitions.filter(part => part.execution <= model.asOf!);
+      if (!partitions.length) return;
+      business.add(partitions, originalPlans);
       let changed = false;
       for (const part of partitions) {
         if (part.kind === 'KA_003') { backlog.add(part); orders = { ...part, kind: part.kind }; changed = true; }
@@ -75,8 +99,15 @@ export function kpiSession(filter: Filter = {}) {
     finish() {
       const current = backlog.finish();
       const monitored = booking.finish();
-      const report = checkedReport({ version: 1, series: { backlog: publicSeries('backlog', current.series),
-        booking: publicSeries('booking', monitored.series), joins } });
+      const { output, invoiceStats, forecast, scenario, quality } = business.finish(current.series);
+      const evidence = new Map(quality.map(point => [point.date, point.values]));
+      for (const point of current.series) {
+        const observed = evidence.get(point.date);
+        if (!Object.keys(filter).length && observed) Object.assign(point.values, observed);
+      }
+      const full = { backlog: current.series, booking: monitored.series, joins, output, invoiceStats, forecast, scenario };
+      const report = checkedReport({ version: 1, series: Object.fromEntries(datasets.map(dataset =>
+        [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, groups: current.rawGroups, dimensions: current.dimensions };
     },
   };

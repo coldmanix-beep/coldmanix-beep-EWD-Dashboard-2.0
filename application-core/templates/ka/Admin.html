@@ -56,7 +56,10 @@
 </section>
 <section id="analysis" data-panel hidden>
 <h1>KA-Validierung</h1><p class="lead">Technische Kontrollwerte für synthetische Daten. Verknüpfungen zeigen Übereinstimmungen, keine Ursache für Abgänge.</p>
-<div class="card"><div class="filters"><div><label for="month">Vorschaumonat</label><div class="date-control"><input id="month" type="text" placeholder="MM.JJJJ" inputmode="numeric" maxlength="7" autocomplete="off"><button type="button" id="month-picker" aria-label="Monat aus Kalender wählen">▦</button></div></div><label>Fristart der Vorschau <select id="frist"><option value="">Alle</option><option>Standard</option><option>FIX</option><option>SA</option></select></label><button id="calculate" class="primary">Historie auswerten</button></div>
+<div class="card"><div class="filters"><div><label for="month">Vorschaumonat</label><div class="date-control"><input id="month" type="text" placeholder="MM.JJJJ" inputmode="numeric" maxlength="7" autocomplete="off"><button type="button" id="month-picker" aria-label="Monat aus Kalender wählen">▦</button></div></div><label>Fristart der Vorschau <select id="frist"><option value="">Alle</option><option>Standard</option><option>FIX</option><option>SA</option></select></label><label>Planwahl <select id="plan-choice"><option value="before">Letzter vor Monatsbeginn</option><option value="first">Erster verfügbarer Plan</option><option value="current">Neuester Plan (Rückrechnung möglich)</option><option value="fixed">Planstichtag wählen</option></select></label>
+<div><label for="plan-date">Gewählter Planstichtag</label><div class="date-control"><input id="plan-date" placeholder="TT.MM.JJJJ" maxlength="10"><button id="plan-date-picker" type="button" aria-label="Planstichtag aus Kalender wählen">▦</button></div></div>
+<div><label for="report-date">Berichtsstichtag für das Fachboard</label><div class="date-control"><input id="report-date" placeholder="Letzter Import" maxlength="10"><button id="report-date-picker" type="button" aria-label="Berichtsstichtag aus Kalender wählen">▦</button></div></div>
+<button id="calculate" class="primary">Historie auswerten</button></div>
 <p id="gaps"></p><div class="table-scroll" id="audit"></div></div>
 <div class="card"><h2>Privates KA_003-Referenzboard</h2><p>Werten Sie zuerst die Historie aus. Die Auswahl hier schränkt die private Vorschau ein. Veröffentlichungen enthalten nur den unfiltrierten, zusammengefassten Stand.</p>
 <div class="filters"><label>Gesellschaft <select id="ref-company"><option value="">Alle</option></select></label>
@@ -69,6 +72,15 @@
 <h3>Bilanz nach privatem Fehlergrund, letzter Wochenstand</h3><div id="reference-groups" class="table-scroll"></div></div>
 <div class="card"><h2>Bestandswechsel und Qualität</h2><div class="table-scroll" id="quality"></div></div>
 <div class="card"><h2>Gelieferte Gruppen aus KA_003</h2><p>Gesellschaft und Sparte stammen direkt aus KA_003. Fehlende Zuordnungen bleiben unbekannt. Die Gruppierung wird nicht auf andere Exporte übertragen.</p><div class="table-scroll" id="dimensions"></div></div>
+<div class="card"><h2>Einsatzplanung als Szenario</h2><p>Tragen Sie Ihre eigenen Szenariowerte ein. Nutzen Sie produktive Stunden nach Urlaub und Feiertagen. Das Programm schätzt keinen manuellen Anteil aus Importdaten.</p>
+<div class="filters"><div><label for="staff-month">Szenario-Monat</label><div class="date-control"><input id="staff-month" placeholder="MM.JJJJ" maxlength="7"><button id="staff-month-picker" type="button" aria-label="Szenario-Monat aus Kalender wählen">▦</button></div></div>
+<label>Manuelle Fälle im Monat <input id="staff-cases" type="number" min="0"></label>
+<label>Minuten je Fall <input id="staff-minutes" type="number" min="0" step="any"></label>
+<label>Produktive Stunden je Stelle im Monat <input id="staff-hoursPerFte" type="number" min="0" max="744" step="any"></label>
+<label>Verfügbare Vollzeitstellen <input id="staff-availableFte" type="number" min="0" step="any"></label>
+<label>Neue Rückstände je Woche <input id="staff-arrivals" type="number" min="0"></label>
+<label>Geplante manuelle Abgänge je Woche <input id="staff-departures" type="number" min="0"></label>
+<button id="staff-save">Szenario speichern</button></div><div class="table-scroll" id="staff-versions"></div></div>
 <div class="card"><h2>Gewichtete Vorschau</h2><p>Offene Laufzeitgrenzen und Sonderfristen erscheinen getrennt. Für KA_005 gibt es keinen Gesellschaftsfilter.</p><div class="table-scroll" id="forecast"></div></div>
 </section>
 <section id="performance" data-panel hidden>
@@ -83,7 +95,15 @@
 <div class="card"><h2>Versionen im Ergebnisordner</h2><div class="actions"><button id="refresh">Versionen prüfen</button><label>Frühere Version <select id="versions"></select></label><button id="rollback">Rückfall veröffentlichen</button></div><div id="release-history" class="table-scroll"></div></div></section>
 <section id="layout" data-panel hidden>
 <h1>Boards und Layout</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
-<div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div></section>
+<div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div>
+<div class="card"><h2>KA-Board gestalten</h2><p>Wählen Sie ein Board. Ziehen Sie registrierte Bausteine im Raster oder nutzen Sie die Schaltflächen zum Verschieben und Skalieren.</p>
+<div class="filters"><label>Board <select id="designer-board"></select></label><label>Baustein im Layout <select id="designer-widget"></select></label>
+<label>Verfügbarer Baustein <select id="designer-add-widget"></select></label><button id="designer-add">Hinzufügen</button><button id="designer-remove">Entfernen</button></div>
+<div class="actions"><button id="designer-left">Nach links</button><button id="designer-right">Nach rechts</button><button id="designer-up">Nach oben</button><button id="designer-down">Nach unten</button>
+<button id="designer-narrower">Schmaler</button><button id="designer-wider">Breiter</button><button id="designer-shorter">Kürzer</button><button id="designer-taller">Höher</button></div>
+<p id="designer-status" role="status"></p><div id="designer-grid" class="designer-grid" aria-label="Raster mit zwölf Spalten"></div>
+<div class="actions"><button id="designer-reset">Standardlayout laden</button><button id="designer-preview">Vorschau zeigen</button><button id="designer-save" class="primary">Board-Entwurf speichern</button></div>
+<div id="designer-preview-area"></div></div></section>
 <section id="catalog" data-panel hidden><h1>KPI-Katalog</h1><p class="lead">Quelle, Berechnung und Verfügbarkeit je Kennzahl.</p><div class="card table-scroll" id="kpi-catalog"></div></section>
 </main></div></div><!-- SCRIPT -->
 </body></html>

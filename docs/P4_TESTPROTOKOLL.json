@@ -1,0 +1,43 @@
+{
+  "scope": "Ausschließlich synthetische lokale Cloud-Tests",
+  "baseline": {
+    "p31": "35794fa5b3863d5506e1db4a456d0bf94b25f2c9",
+    "concept": "6a5e90d68658eb53add505d0c0e097101a77b33b",
+    "p31Patch": "110d020",
+    "integratedPatch": "92cb616"
+  },
+  "node": "24.22.3",
+  "browserMode": "Chromium unter Linux, Loopback und OPFS, externe Netzaufrufe geprüft",
+  "typecheck": true,
+  "corePassed": {
+    "P1": 6,
+    "P2": 9,
+    "P3": 8,
+    "P3.1": 6,
+    "P4": 8
+  },
+  "historicalBrowserPassed": {
+    "P1": 1,
+    "P2": 3,
+    "P3": 3,
+    "P3.1-0.3.2": 4
+  },
+  "baseScenario": {
+    "rawBytes": 72500907,
+    "rows": 1216,
+    "storedBytes": 433816,
+    "generateAndParseMs": 16213,
+    "storeMs": 7719,
+    "backupMs": 799,
+    "restoreMs": 612,
+    "comment": "Ein einzelner Testlauf. Synthetische, stark komprimierbare Textfelder und parallel laufende Browserregressionen."
+  },
+  "openExternal": [
+    "Nativer Windows-Dateistart",
+    "Berechtigungen und Netzlaufwerk im Unternehmen",
+    "Netzunterbrechung und zehn unabhängige Leser",
+    "Fachliche Abnahme",
+    "Produktive Datenfreigabe"
+  ],
+  "p5": "gesperrt"
+}

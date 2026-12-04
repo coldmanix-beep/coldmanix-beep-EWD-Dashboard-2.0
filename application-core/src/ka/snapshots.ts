@@ -62,6 +62,9 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
     const statusMoves = Array.from({ length: 64 }, () => 0);
     const errorMoves = [0, 0, 0, 0];
     const age = Array.from({ length: 6 }, () => 0), overdue = age.slice(), bookingAge = age.slice();
+    const sectors = [0, 0, 0], types = [0, 0, 0, 0, 0];
+    const knownTypes = ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'];
+    const risk = Array.from({ length: 36 }, () => 0), observedExit = risk.slice();
     const ageError = Array.from({ length: 12 }, () => 0);
     const statuses = Array.from({ length: 8 }, () => 0), locks = [0, 0, 0];
     let incoming = 0, outgoing = 0, shifts = 0, retained = 0, reentry = 0, missingOrders = 0, mismatchedAge = 0;
@@ -77,6 +80,9 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
         overdue[b]++;
         ageError[b * 2 + category]++;
         locks[lockCode(row)]++;
+        const sector = canonical(row, 'Sparte');
+        sectors[sector === 'Strom' ? 0 : sector === 'Gas' ? 1 : 2]++;
+        types[knownTypes.indexOf(canonical(row, 'Rechnungsart') ?? '') + 1]++;
         const reported = cell(kind, row, 'Überfälligkeit IN Tagen'), due = dateOnly(cell(kind, row, 'Überfällig Am'));
         if (reported !== null && due && Number(reported) !== days(current.execution, due)) mismatchedAge++;
       } else {
@@ -107,6 +113,12 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
     }
     for (const [id, row] of before) {
       const error = errorGroup(kind, row), category = errorLabel(error);
+      if (kind === 'KA_003' && previous) {
+        const age = ageGroup(previous.execution, cell(kind, row, 'Überfällig Am'));
+        const segment = age * 6 + category * 3 + lockCode(row);
+        risk[segment]++;
+        if (!after.has(id)) observedExit[segment]++;
+      }
       byError(error).before++;
       publicGroups[category].before++;
       if (!after.has(id)) {
@@ -127,11 +139,15 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
       values[prefix + i] = available ? value : null;
     });
     if (kind === 'KA_003') {
+      add('sector', sectors);
+      add('rawType', types);
       add('age', age);
       add('overdue', overdue);
       add('lock', locks);
       add('errorMove', errorMoves, pair);
       add('ageError', ageError);
+      add('risk', risk, pair);
+      add('observedExit', observedExit, pair);
       values.ageQuality = mismatchedAge;
       dimensions = dimensionChoices(current.rows);
     } else {

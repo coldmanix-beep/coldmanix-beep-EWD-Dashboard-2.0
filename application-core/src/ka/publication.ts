@@ -1,4 +1,5 @@
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
+import { checkedDesign, type Design } from './board-settings';
 import { checkedReport, type Report } from './kpi';
 import type { Audit } from './analysis';
 
@@ -10,7 +11,7 @@ const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as co
 type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
 export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
   Record<typeof countKeys[number], number | null>;
-export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report };
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design };
 export type Release = Draft & { schema: 'ewd-ka-release-1'; generation: number; id: string; at: string; rollbackOf: string | null };
 type Marker = { id: string; generation: number; sha256: string };
 const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
@@ -22,8 +23,8 @@ const amount = (value: unknown) => typeof value === 'string' && /^\d{1,32}$/.tes
 const date = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report): Draft {
-  return { month: audit.month, layout, ...(kpi ? { kpi } : {}), rows: audit.series.map(({ execution, totals, deltaStock, links, forecast, ageChecks }) => ({
+export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report, design?: Design): Draft {
+  return { month: audit.month, layout, ...(kpi ? { kpi } : {}), ...(design ? { design } : {}), rows: audit.series.map(({ execution, totals, deltaStock, links, forecast, ageChecks }) => ({
     date: execution, totals, deltaStock, forecast, matched001: links.order001, matched006: links.order006,
     multi: links.multi, contractConflicts: links.mismatch, unknownContract: links.unknownContract,
     dateChecks: links.chronology, invoiceMatches: links.invoiceMatches, invoiceConflicts: links.invoiceConflicts,
@@ -32,10 +33,11 @@ export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report): 
 }
 
 export function checkedDraft(value: unknown): Draft {
-  if (!isRecord(value) || !hasKeys(value, ['month', 'layout', 'rows', ...(Object.hasOwn(value, 'kpi') ? ['kpi'] : [])]) || !isLayout(value.layout) ||
+  if (!isRecord(value) || !hasKeys(value, ['month', 'layout', 'rows', ...(Object.hasOwn(value, 'kpi') ? ['kpi'] : []), ...(Object.hasOwn(value, 'design') ? ['design'] : [])]) || !isLayout(value.layout) ||
       typeof value.month !== 'string' || !date(value.month + '-01') || !Array.isArray(value.rows) ||
       !value.rows.length || value.rows.length > 5000) return fail('Es gibt keinen gültigen KA-Entwurf.');
   if (Object.hasOwn(value, 'kpi')) checkedReport(value.kpi);
+  if (Object.hasOwn(value, 'design')) checkedDesign(value.design);
   let previous = '';
   for (const row of value.rows) {
     if (!isRecord(row) || !hasKeys(row, ['date', 'totals', 'forecast', ...countKeys]) || !date(row.date) ||
@@ -57,12 +59,12 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
   if (!isRecord(marker) || !hasKeys(marker, ['id', 'generation', 'sha256']) || !isId(marker.id) ||
       !count(marker.generation) || !isHash(marker.sha256) || await digest(payload) !== marker.sha256) fail('Die Freigabe-Prüfsumme stimmt nicht.');
   const value: unknown = JSON.parse(payload);
-  if (!isRecord(value) || !hasKeys(value, ['schema', 'id', 'generation', 'at', 'rollbackOf', 'month', 'layout', 'rows', ...(Object.hasOwn(value, 'kpi') ? ['kpi'] : [])]) ||
+  if (!isRecord(value) || !hasKeys(value, ['schema', 'id', 'generation', 'at', 'rollbackOf', 'month', 'layout', 'rows', ...(Object.hasOwn(value, 'kpi') ? ['kpi'] : []), ...(Object.hasOwn(value, 'design') ? ['design'] : [])]) ||
       value.schema !== 'ewd-ka-release-1' || value.id !== marker.id || value.generation !== marker.generation ||
       Number(value.generation) < 1 || Number(value.generation) > 9999999 || typeof value.at !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value.at) ||
       !(value.rollbackOf === null || isId(value.rollbackOf))) fail('Die veröffentlichte Versionsbeschreibung ist ungültig.');
-  checkedDraft({ month: value.month, layout: value.layout, rows: value.rows, ...(Object.hasOwn(value, 'kpi') ? { kpi: value.kpi } : {}) });
+  checkedDraft({ month: value.month, layout: value.layout, rows: value.rows, ...(Object.hasOwn(value, 'kpi') ? { kpi: value.kpi } : {}), ...(Object.hasOwn(value, 'design') ? { design: value.design } : {}) });
   return value as Release;
 }
 

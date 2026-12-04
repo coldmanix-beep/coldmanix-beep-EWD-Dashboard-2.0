@@ -50,16 +50,18 @@ async function checksum(path, name) {
 }
 
 const update = 'EWD-Dashboard-' + version + '-Update.zip';
-const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDATE.html': updateDoc }, 'update-SHA256SUMS.txt'), []);
+const guide = join(dist, '08_DOKUMENTATION/P4_PRUEFUNG.html');
+const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDATE.html': updateDoc,
+  '08_DOKUMENTATION/P4_PRUEFUNG.html': guide }, 'update-SHA256SUMS.txt'), []);
 await checksum(updatePath, update);
 
 const fixtures = join(root, 'fixtures/ka');
-async function* find(directory) {
+async function* find(directory, matches = /\.csv$/) {
   const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory()) yield* find(path);
-    else if (entry.isFile() && /\.csv$/.test(entry.name)) yield path;
+    if (entry.isDirectory()) yield* find(path, matches);
+    else if (entry.isFile() && matches.test(entry.name)) yield path;
   }
 }
 const inputs = {
@@ -99,6 +101,34 @@ for (const view of views) {
     inputs['08_DOKUMENTATION/P31_SCREENSHOTS/' + name] = join(captures, name);
   }
 }
+inputs['08_DOKUMENTATION/P4_PRUEFUNG.html'] = guide;
+for (const name of ['P4_BERECHNUNGEN.md', 'P4_WIDGET_ABDECKUNG.md', 'P4_PRUEFBERICHT.md', 'P4_PERFORMANCE.json',
+  'P4_TESTPROTOKOLL.json', 'P4_CHANGELOG.md']) {
+  inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+}
+const finalCaptures = join(root, '../docs/P4_SCREENSHOTS');
+for (const name of (await readdir(finalCaptures)).filter(name => name.endsWith('.png')).sort()) {
+  inputs['08_DOKUMENTATION/P4_SCREENSHOTS/' + name] = join(finalCaptures, name);
+}
+for (const name of ['package.json', 'package-lock.json', 'tsconfig.json']) {
+  inputs['QUELLCODE/application-core/' + name] = join(root, name);
+}
+for (const directory of ['src', 'scripts', 'templates', 'test', 'fixtures']) {
+  for await (const path of find(join(root, directory), /\.(?:ts|mjs|cjs|js|css|html|json|csv)$/)) {
+    inputs['QUELLCODE/application-core/' + relative(root, path).replaceAll('\\', '/')] = path;
+  }
+}
+for (const path of new Set(Object.values(inputs))) {
+  if (path.startsWith(join(root, '../docs') + '/')) {
+    inputs['QUELLCODE/docs/' + relative(join(root, '../docs'), path).replaceAll('\\', '/')] = path;
+  }
+}
+inputs['QUELLCODE/docs/fachboards/kundenabrechnung/widget_registry_KA.json'] =
+  join(root, '../docs/fachboards/kundenabrechnung/widget_registry_KA.json');
+inputs['QUELLCODE/docs/fachboards/kundenabrechnung/FACHKONZEPT_KA.md'] =
+  join(root, '../docs/fachboards/kundenabrechnung/FACHKONZEPT_KA.md');
+inputs['QUELLCODE/docs/fachboards/kundenabrechnung/forecast_reference.synthetic.json'] =
+  join(root, '../docs/fachboards/kundenabrechnung/forecast_reference.synthetic.json');
 const folders = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'];
 const name = 'EWD-Dashboard-' + version + '.zip';
 await checksum(archive(name, await withChecksums(inputs, 'install-SHA256SUMS.txt'), folders), name);

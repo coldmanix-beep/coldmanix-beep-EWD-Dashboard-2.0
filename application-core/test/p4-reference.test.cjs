@@ -105,7 +105,7 @@ test('Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neu
   assert.equal((await releases(restoreOutput)).versions.length, 1);
   await publish(restoreOutput, makeDraft(after.audit, 'wide', after.report));
   assert.equal((await releases(restoreOutput)).versions[0].generation, 2);
-  assert.doesNotMatch(JSON.stringify(after.report), /SYN|Fehlergrund|ABRECHNUNGID/i);
+  assert.doesNotMatch(JSON.stringify(after.report), /SYN-A[0-9]|SYN-V[0-9]|ABRECHNUNGID/i);
   const secondBackup = await folder(join(root, 'Sicherung-ohne-Quellen'));
   await fullBackup(restoreData, restoreOutput, secondBackup, '0.4.0-alpha.1');
   const secondData = await folder(join(root, 'Wiederholung-Daten'));

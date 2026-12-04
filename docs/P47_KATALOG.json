@@ -1,0 +1,6802 @@
+{
+  "program": "0.4.7",
+  "profile": "ka-0.4.7-finance-v2",
+  "sourceFields": {
+    "KA_001": {
+      "company": "LIEFERANT",
+      "sector": "VERTRAGSART",
+      "version": "VERTRAGSVERSION",
+      "invoice": "RECHNUNGSART",
+      "classification": "Gutschrift/Forderung"
+    },
+    "KA_003": {
+      "company": "Gesellschaft",
+      "sector": "Sparte",
+      "version": "VertragVersion",
+      "invoice": "Rechnungsart",
+      "error": "Fehlergrund",
+      "lock": "Abrechnungssperre",
+      "plan": "Abrechnungsmonat"
+    },
+    "KA_006": {
+      "company": "LIEFERANT",
+      "sector": "VERTRAGSART",
+      "version": "VERTRAGSVERSION",
+      "invoice": "RECHNUNGSART",
+      "error": "FEHLERGRUND",
+      "status": "RECHNUNGSSTATUS"
+    },
+    "KA_005": {
+      "sector": "VERTRAGSART",
+      "version": "VERTRAGSVERSION",
+      "meter": "ABLESEART",
+      "rule": "FRIST"
+    }
+  },
+  "dimensions": {
+    "company": "Gesellschaft",
+    "sector": "Sparte",
+    "version": "Vertragsversion",
+    "invoice": "Rechnungsart",
+    "classification": "Forderung/Guthaben",
+    "error": "Fehlergrund",
+    "status": "Buchungsstatus",
+    "age": "Altersklasse",
+    "overdue": "Fristüberschreitung",
+    "lock": "Abrechnungssperre",
+    "meter": "Ableseart",
+    "rule": "Frist",
+    "flavor": "Fristart",
+    "frequency": "Fristfrequenz",
+    "plan": "Planmonat",
+    "planYear": "Planjahr"
+  },
+  "combination": "AND across dimensions; OR within selection; two independent grouping dimensions",
+  "publicContract": "Report 2; no source IDs, ID hashes, original rows or unapproved error texts",
+  "widgets": [
+    {
+      "id": "KA-W001",
+      "title": "Rechnungsoutput gesamt",
+      "section": "output",
+      "metricRef": "KA-W001",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "sum",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W002",
+      "title": "Output aktuelle KW",
+      "section": "output",
+      "metricRef": "KA-W002",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "sum",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "window": "week"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W003",
+      "title": "Output aktueller Monat",
+      "section": "output",
+      "metricRef": "KA-W003",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "sum",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "window": "month"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W004",
+      "title": "Wochenentwicklung",
+      "section": "output",
+      "metricRef": "KA-W004",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "week"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W005",
+      "title": "Monatsentwicklung",
+      "section": "output",
+      "metricRef": "KA-W005",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "month"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W006",
+      "title": "Jahresvergleich",
+      "section": "output",
+      "metricRef": "KA-W006",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "year"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W007",
+      "title": "Rechnungsarten",
+      "section": "output",
+      "metricRef": "KA-W007",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "type0",
+        "fields": [
+          [
+            "type0",
+            "Unbekannt/sonstige"
+          ],
+          [
+            "type1",
+            "JVA"
+          ],
+          [
+            "type2",
+            "SR"
+          ],
+          [
+            "type3",
+            "Turnusrechnung"
+          ],
+          [
+            "type4",
+            "Schlussrechnung"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "month"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W008",
+      "title": "Sparte",
+      "section": "output",
+      "metricRef": "KA-W008",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "m_sector_strom_issued",
+        "fields": [
+          [
+            "m_sector_strom_issued",
+            "Strom"
+          ],
+          [
+            "m_sector_gas_issued",
+            "Gas"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "sector",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-W009",
+      "title": "Output Gesellschaft",
+      "section": "output",
+      "metricRef": "KA-W009",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "m_company_a_issued",
+        "fields": [
+          [
+            "m_company_a_issued",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_issued",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_issued",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_issued",
+            "Gesellschaft D"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "company",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-W010",
+      "title": "Output Vertragsversion",
+      "section": "output",
+      "metricRef": "KA-W010",
+      "renderer": "bar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "output",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "m_version_a_issued",
+        "fields": [
+          [
+            "m_version_a_issued",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_issued",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_issued",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_issued",
+            "Vertragsversion D"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Eindeutige Rechnungen mit Status Gebucht bis Berichtsstichtag. Zeitachse ist das Rechnungsdatum.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "version",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-W011",
+      "title": "Rechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-W011",
+      "renderer": "histogram",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "invoiceStats",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "lag0",
+        "fields": [
+          [
+            "lag0",
+            "Negativ (Qualitätsfall)"
+          ],
+          [
+            "lag1",
+            "0–7 Tage"
+          ],
+          [
+            "lag2",
+            "8–28 Tage"
+          ],
+          [
+            "lag3",
+            "29–60 Tage"
+          ],
+          [
+            "lag4",
+            "61–90 Tage"
+          ],
+          [
+            "lag5",
+            "Mehr als 90 Tage"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Kalendertage zwischen BIS und Rechnungsdatum. Vordatierte Rechnungen sind ausgeschlossen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W012",
+      "title": "Rechnungsvolumen Euro",
+      "section": "output",
+      "metricRef": "KA-W012",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "volumeCents",
+        "fields": [
+          [
+            "volumeCents",
+            "Rechnungsvolumen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Summe gültiger GESAMTRECHNUNG einschließlich Null und unklassifizierter Rechnungen. Historisches Rechnungsvolumen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W013",
+      "title": "Gutschriften/Forderungen",
+      "section": "output",
+      "metricRef": "KA-W013",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "stock",
+        "measure": "receivableCents",
+        "fields": [
+          [
+            "receivableCents",
+            "Forderung"
+          ],
+          [
+            "creditCents",
+            "Guthaben"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Profil v2: signierte RESTBETRAG-Beiträge getrennt nach bestätigter Originalklasse."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W014",
+      "title": "Vordatierte gebuchte Rechnungen",
+      "section": "output",
+      "metricRef": "KA-W014",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "invoiceStats",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "future",
+        "fields": [
+          [
+            "future",
+            "Vordatierte gebuchte Rechnungen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Rechnungsdatum liegt nach dem Berichtsstichtag."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W015",
+      "title": "Latenzquantile nach Segment",
+      "section": "output",
+      "metricRef": "KA-W015",
+      "renderer": "boxPlot",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "invoiceStats",
+        "version": 1,
+        "unit": "Tage / Rechnungen",
+        "period": "stock",
+        "measure": "sample0",
+        "fields": [
+          [
+            "sample0",
+            "Unbekannt/sonstige · Stichprobe"
+          ],
+          [
+            "p50_0",
+            "Unbekannt/sonstige · P50"
+          ],
+          [
+            "p75_0",
+            "Unbekannt/sonstige · P75"
+          ],
+          [
+            "p90_0",
+            "Unbekannt/sonstige · P90"
+          ],
+          [
+            "sample1",
+            "JVA · Stichprobe"
+          ],
+          [
+            "p50_1",
+            "JVA · P50"
+          ],
+          [
+            "p75_1",
+            "JVA · P75"
+          ],
+          [
+            "p90_1",
+            "JVA · P90"
+          ],
+          [
+            "sample2",
+            "SR · Stichprobe"
+          ],
+          [
+            "p50_2",
+            "SR · P50"
+          ],
+          [
+            "p75_2",
+            "SR · P75"
+          ],
+          [
+            "p90_2",
+            "SR · P90"
+          ],
+          [
+            "sample3",
+            "Turnusrechnung · Stichprobe"
+          ],
+          [
+            "p50_3",
+            "Turnusrechnung · P50"
+          ],
+          [
+            "p75_3",
+            "Turnusrechnung · P75"
+          ],
+          [
+            "p90_3",
+            "Turnusrechnung · P90"
+          ],
+          [
+            "sample4",
+            "Schlussrechnung · Stichprobe"
+          ],
+          [
+            "p50_4",
+            "Schlussrechnung · P50"
+          ],
+          [
+            "p75_4",
+            "Schlussrechnung · P75"
+          ],
+          [
+            "p90_4",
+            "Schlussrechnung · P90"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Empirische Quantile je gelieferter Rechnungsart. Negativwerte sind getrennte Qualitätsfälle."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W020",
+      "title": "Rueckstand gesamt",
+      "section": "backlog",
+      "metricRef": "KA-W020",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Aufträge im Rückstand"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Letzter erfasster Wochenstand mit eindeutigen Aufträgen. Gesperrte Aufträge sind enthalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W021",
+      "title": "Neu ueberfaellig",
+      "section": "backlog",
+      "metricRef": "KA-W021",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "incoming",
+        "fields": [
+          [
+            "incoming",
+            "Neu im Vergleich"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W022",
+      "title": "Aus Bestand entfallen",
+      "section": "backlog",
+      "metricRef": "KA-W022",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "outgoing",
+        "fields": [
+          [
+            "outgoing",
+            "Aus Bestand entfallen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W023",
+      "title": "Bestandsentwicklung",
+      "section": "backlog",
+      "metricRef": "KA-W023",
+      "renderer": "line",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Aufträge im Rückstand"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Letzter erfasster Wochenstand mit eindeutigen Aufträgen. Gesperrte Aufträge sind enthalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W024",
+      "title": "Bestandsbewegung",
+      "section": "backlog",
+      "metricRef": "KA-W024",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "incoming",
+        "fields": [
+          [
+            "incoming",
+            "Neu im Vergleich"
+          ],
+          [
+            "outgoing",
+            "Aus Bestand entfallen"
+          ],
+          [
+            "retained",
+            "Fortbestand"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W025",
+      "title": "Alter und Fristueberschreitung",
+      "section": "backlog",
+      "metricRef": "KA-W025",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "age0",
+        "fields": [
+          [
+            "age0",
+            "Auftragsalter · Negativ"
+          ],
+          [
+            "age1",
+            "Auftragsalter · 0–7 Tage"
+          ],
+          [
+            "age2",
+            "Auftragsalter · 8–28 Tage"
+          ],
+          [
+            "age3",
+            "Auftragsalter · 29–90 Tage"
+          ],
+          [
+            "age4",
+            "Auftragsalter · Ab 91 Tagen"
+          ],
+          [
+            "age5",
+            "Auftragsalter · Datum fehlt"
+          ],
+          [
+            "overdue0",
+            "Fristüberschreitung · Negativ"
+          ],
+          [
+            "overdue1",
+            "Fristüberschreitung · 0–7 Tage"
+          ],
+          [
+            "overdue2",
+            "Fristüberschreitung · 8–28 Tage"
+          ],
+          [
+            "overdue3",
+            "Fristüberschreitung · 29–90 Tage"
+          ],
+          [
+            "overdue4",
+            "Fristüberschreitung · Ab 91 Tagen"
+          ],
+          [
+            "overdue5",
+            "Fristüberschreitung · Datum fehlt"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Die beiden Altersbasen werden getrennt aus dem Stichtag errechnet. Negative Differenzen sind sichtbar."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W026",
+      "title": "Fehlerursachen",
+      "section": "backlog",
+      "metricRef": "KA-W026",
+      "renderer": "pareto",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "error0after",
+        "fields": [
+          [
+            "error0after",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "error1after",
+            "Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": {
+        "source": "KA_003",
+        "dimension": "error",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": {
+        "reason": "Dynamische Fehlerkategorien benötigen eine einmalige lokale Prüfung und Freigabe ihrer öffentlichen Bezeichnung.",
+        "type": "Fachfreigabe"
+      }
+    },
+    {
+      "id": "KA-W027",
+      "title": "Fehlerursachen Verlauf",
+      "section": "backlog",
+      "metricRef": "KA-W027",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "error0after",
+        "fields": [
+          [
+            "error0after",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "error1after",
+            "Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": {
+        "source": "KA_003",
+        "dimension": "error",
+        "fields": [
+          "count"
+        ],
+        "history": true
+      },
+      "qualification": {
+        "reason": "Dynamische Fehlerkategorien benötigen eine einmalige lokale Prüfung und Freigabe ihrer öffentlichen Bezeichnung.",
+        "type": "Fachfreigabe"
+      }
+    },
+    {
+      "id": "KA-W028",
+      "title": "Abrechnungssperren",
+      "section": "backlog",
+      "metricRef": "KA-W028",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "lock0",
+        "fields": [
+          [
+            "lock0",
+            "Ohne Sperre"
+          ],
+          [
+            "lock1",
+            "Mit Sperre"
+          ],
+          [
+            "lock2",
+            "Unbekannter Sperrstatus"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Sperren werden separat ausgewiesen. Ungesperrt bedeutet nicht automatisch bearbeitbar."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W029",
+      "title": "Rueckstand Sparte",
+      "section": "backlog",
+      "metricRef": "KA-W029",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "sector0",
+        "fields": [
+          [
+            "sector0",
+            "Strom"
+          ],
+          [
+            "sector1",
+            "Gas"
+          ],
+          [
+            "sector2",
+            "Sonstige oder unbekannt"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Strom und Gas werden als Originalkategorien angezeigt. Die übrigen Werte bleiben zusammengefasst."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W030",
+      "title": "Rueckstand Rechnungsarten roh/Mapping",
+      "section": "backlog",
+      "metricRef": "KA-W030",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "rawType0",
+        "fields": [
+          [
+            "rawType0",
+            "Unbekannt/sonstige"
+          ],
+          [
+            "rawType1",
+            "JVA"
+          ],
+          [
+            "rawType2",
+            "SR"
+          ],
+          [
+            "rawType3",
+            "Turnusrechnung"
+          ],
+          [
+            "rawType4",
+            "Schlussrechnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Freigegebene Originalbezeichnungen. Kein Mapping von JVA, SR, Turnus und Schluss."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W031",
+      "title": "Rueckstand Zustaendigkeit",
+      "section": "backlog",
+      "metricRef": "KA-W031",
+      "renderer": "bar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": null,
+      "sharedPopulation": null,
+      "qualification": {
+        "reason": "KA_003 enthält keine Zuständigkeit.",
+        "type": "Datenquelle"
+      }
+    },
+    {
+      "id": "KA-W032",
+      "title": "Alter und Fehlerursache",
+      "section": "backlog",
+      "metricRef": "KA-W032",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "ageError0",
+        "fields": [
+          [
+            "ageError0",
+            "Negativ · Ohne Fehlergrund"
+          ],
+          [
+            "ageError1",
+            "Negativ · Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "ageError2",
+            "0–7 Tage · Ohne Fehlergrund"
+          ],
+          [
+            "ageError3",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "ageError4",
+            "8–28 Tage · Ohne Fehlergrund"
+          ],
+          [
+            "ageError5",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "ageError6",
+            "29–90 Tage · Ohne Fehlergrund"
+          ],
+          [
+            "ageError7",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "ageError8",
+            "Ab 91 Tagen · Ohne Fehlergrund"
+          ],
+          [
+            "ageError9",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "ageError10",
+            "Datum fehlt · Ohne Fehlergrund"
+          ],
+          [
+            "ageError11",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Fristüberschreitung nach Fehlerklasse. Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W033",
+      "title": "Bestandsprognose",
+      "section": "backlog",
+      "metricRef": "KA-W033",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "scenario",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Rückstand"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden. Zu- und Abgänge je Woche als Szenario. Fehlende Manuelleingaben beenden die Fortschreibung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W034",
+      "title": "Woechentliche Fehlerbewegungen",
+      "section": "backlog",
+      "metricRef": "KA-W034",
+      "renderer": "divergingStackedBar",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "error0incoming",
+        "fields": [
+          [
+            "error0incoming",
+            "Ohne Fehlergrund · Zugang"
+          ],
+          [
+            "error0outgoing",
+            "Ohne Fehlergrund · Abgang"
+          ],
+          [
+            "error0shiftIn",
+            "Ohne Fehlergrund · Wechsel hinein"
+          ],
+          [
+            "error0shiftOut",
+            "Ohne Fehlergrund · Wechsel hinaus"
+          ],
+          [
+            "error1incoming",
+            "Fehlergrund ohne freigegebene Klasse · Zugang"
+          ],
+          [
+            "error1outgoing",
+            "Fehlergrund ohne freigegebene Klasse · Abgang"
+          ],
+          [
+            "error1shiftIn",
+            "Fehlergrund ohne freigegebene Klasse · Wechsel hinein"
+          ],
+          [
+            "error1shiftOut",
+            "Fehlergrund ohne freigegebene Klasse · Wechsel hinaus"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung. Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W035",
+      "title": "Fehlerentwicklung je KW",
+      "section": "backlog",
+      "metricRef": "KA-W035",
+      "renderer": "multiLine",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "error0after",
+        "fields": [
+          [
+            "error0after",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "error1after",
+            "Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W036",
+      "title": "Fehlerwechsel",
+      "section": "backlog",
+      "metricRef": "KA-W036",
+      "renderer": "transitionMatrix",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "errorMove0",
+        "fields": [
+          [
+            "errorMove0",
+            "Ohne Fehlergrund → Ohne Fehlergrund"
+          ],
+          [
+            "errorMove1",
+            "Ohne Fehlergrund → Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "errorMove2",
+            "Fehlergrund ohne freigegebene Klasse → Ohne Fehlergrund"
+          ],
+          [
+            "errorMove3",
+            "Fehlergrund ohne freigegebene Klasse → Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Gezählt werden Aufträge mit verändertem Fehlergrund. Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W037",
+      "title": "Nettoveraenderung Fehlercode",
+      "section": "backlog",
+      "metricRef": "KA-W037",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "errorNet0",
+        "fields": [
+          [
+            "errorNet0",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "errorNet1",
+            "Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W038",
+      "title": "Abarbeitung je Fehlergrund (Buchungsindiz separat)",
+      "section": "backlog",
+      "metricRef": "KA-W038",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003",
+        "KA_001"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "error0outgoing",
+        "fields": [
+          [
+            "error0outgoing",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "error1outgoing",
+            "Fehlergrund ohne freigegebene Klasse"
+          ],
+          [
+            "bookedGroup0",
+            "Ohne Fehlergrund · Buchungsindiz"
+          ],
+          [
+            "bookedGroup1",
+            "Fehlergrund ohne freigegebene Klasse · Buchungsindiz"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung. Das Buchungsindiz zählt passende neue Exportbeobachtungen getrennt. Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W039",
+      "title": "Wiederkehrende Rueckstaende",
+      "section": "backlog",
+      "metricRef": "KA-W039",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "reentry",
+        "fields": [
+          [
+            "reentry",
+            "Wiedergekehrte Aufträge"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Neu im Wochenvergleich und in einem früheren Wochenstand bereits vorhanden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W040",
+      "title": "Nicht gebuchte Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W040",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Rechnungen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Letzter vollständiger KA_006-Wochenstand. Status aus dem Export, unbekannte Werte bleiben separat."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W041",
+      "title": "Fehlerhafte Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W041",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "statusError",
+        "fields": [
+          [
+            "statusError",
+            "Fehlerhafte Rechnungen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Genau die Status Buchungsdaten fehlerhaft und geprüft hat Fehler."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W042",
+      "title": "Status Prognose",
+      "section": "booking",
+      "metricRef": "KA-W042",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "status3",
+        "fields": [
+          [
+            "status3",
+            "Status Prognose"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Prognose bleibt ein eigener Status."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W043",
+      "title": "Buchungsbereite Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W043",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "status5",
+        "fields": [
+          [
+            "status5",
+            "Für Buchung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Ausschließlich Rechnungen mit geliefertem Status „für Buchung“."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W044",
+      "title": "Statusentwicklung",
+      "section": "booking",
+      "metricRef": "KA-W044",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "status0",
+        "fields": [
+          [
+            "status0",
+            "Unbekannt/sonstige"
+          ],
+          [
+            "status1",
+            "Buchungsdaten fehlerhaft"
+          ],
+          [
+            "status2",
+            "geprüft hat Fehler"
+          ],
+          [
+            "status3",
+            "Prognose"
+          ],
+          [
+            "status4",
+            "Entwurf"
+          ],
+          [
+            "status5",
+            "für Buchung"
+          ],
+          [
+            "status6",
+            "Buchungsdaten geprüft"
+          ],
+          [
+            "status7",
+            "geprüft_OK"
+          ],
+          [
+            "status8",
+            "Buchungsdaten vorbereitet"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Letzter vollständiger KA_006-Wochenstand. Status aus dem Export, unbekannte Werte bleiben separat."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W045",
+      "title": "Fehlergruppen",
+      "section": "booking",
+      "metricRef": "KA-W045",
+      "renderer": "pareto",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "error0after",
+        "fields": [
+          [
+            "error0after",
+            "Ohne Fehlergrund"
+          ],
+          [
+            "error1after",
+            "Fehlergrund ohne freigegebene Klasse"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Der Viewer zeigt nur freigegebene Klassen. Originaltexte sind dem privaten Vergleich vorbehalten."
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "error",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": {
+        "reason": "Original-Fehlertexte bleiben bis zur lokalen Freigabe ihrer öffentlichen Bezeichnung geschützt.",
+        "type": "Fachfreigabe"
+      }
+    },
+    {
+      "id": "KA-W046",
+      "title": "Alter ungebuchter Rechnungen",
+      "section": "booking",
+      "metricRef": "KA-W046",
+      "renderer": "histogram",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "bookingAge0",
+        "fields": [
+          [
+            "bookingAge0",
+            "Negativ"
+          ],
+          [
+            "bookingAge1",
+            "0–7 Tage"
+          ],
+          [
+            "bookingAge2",
+            "8–28 Tage"
+          ],
+          [
+            "bookingAge3",
+            "29–90 Tage"
+          ],
+          [
+            "bookingAge4",
+            "Ab 91 Tagen"
+          ],
+          [
+            "bookingAge5",
+            "Datum fehlt"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Kalendertage ab Anlagezeitpunkt bis zum Snapshot."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W047",
+      "title": "Fehler Gesellschaft",
+      "section": "booking",
+      "metricRef": "KA-W047",
+      "renderer": "bar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "m_company_a_statusError",
+        "fields": [
+          [
+            "m_company_a_statusError",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_statusError",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_statusError",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_statusError",
+            "Gesellschaft D"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Fehlerstatus nach lokal freigegebener Gesellschaftsgruppe."
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "company",
+        "fields": [
+          "errorStatus"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-W048",
+      "title": "Fehler Sparte",
+      "section": "booking",
+      "metricRef": "KA-W048",
+      "renderer": "bar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "m_sector_strom_statusError",
+        "fields": [
+          [
+            "m_sector_strom_statusError",
+            "Strom"
+          ],
+          [
+            "m_sector_gas_statusError",
+            "Gas"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Fehlerstatus nach lokal freigegebener Sparte."
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "sector",
+        "fields": [
+          "errorStatus"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-W049",
+      "title": "Ungebuchtes Rechnungsvolumen",
+      "section": "booking",
+      "metricRef": "KA-W049",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": null,
+      "sharedPopulation": null,
+      "qualification": {
+        "reason": "Das bestätigte Finanzprofil gilt für gebuchte KA_001-Rechnungen. Eine Betragsdefinition für ungebuchte KA_006-Rechnungen ist gesondert offen.",
+        "type": "Fachfreigabe"
+      }
+    },
+    {
+      "id": "KA-W050",
+      "title": "Bestandsbewegungen",
+      "section": "booking",
+      "metricRef": "KA-W050",
+      "renderer": "waterfall",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "incoming",
+        "fields": [
+          [
+            "incoming",
+            "Neu im Vergleich"
+          ],
+          [
+            "outgoing",
+            "Aus Bestand entfallen"
+          ],
+          [
+            "retained",
+            "Fortbestand"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Vergleich der letzten verfügbaren Wochenstände. Abgänge belegen keine Erledigung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W051",
+      "title": "Statusuebergaenge",
+      "section": "booking",
+      "metricRef": "KA-W051",
+      "renderer": "transitionMatrix",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot_transition",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "statusMove0",
+        "fields": [
+          [
+            "statusMove0",
+            "Unbekannt/sonstige → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove1",
+            "Unbekannt/sonstige → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove2",
+            "Unbekannt/sonstige → geprüft hat Fehler"
+          ],
+          [
+            "statusMove3",
+            "Unbekannt/sonstige → Prognose"
+          ],
+          [
+            "statusMove4",
+            "Unbekannt/sonstige → Entwurf"
+          ],
+          [
+            "statusMove5",
+            "Unbekannt/sonstige → für Buchung"
+          ],
+          [
+            "statusMove6",
+            "Unbekannt/sonstige → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove7",
+            "Unbekannt/sonstige → geprüft_OK"
+          ],
+          [
+            "statusMove8",
+            "Buchungsdaten fehlerhaft → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove9",
+            "Buchungsdaten fehlerhaft → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove10",
+            "Buchungsdaten fehlerhaft → geprüft hat Fehler"
+          ],
+          [
+            "statusMove11",
+            "Buchungsdaten fehlerhaft → Prognose"
+          ],
+          [
+            "statusMove12",
+            "Buchungsdaten fehlerhaft → Entwurf"
+          ],
+          [
+            "statusMove13",
+            "Buchungsdaten fehlerhaft → für Buchung"
+          ],
+          [
+            "statusMove14",
+            "Buchungsdaten fehlerhaft → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove15",
+            "Buchungsdaten fehlerhaft → geprüft_OK"
+          ],
+          [
+            "statusMove16",
+            "geprüft hat Fehler → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove17",
+            "geprüft hat Fehler → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove18",
+            "geprüft hat Fehler → geprüft hat Fehler"
+          ],
+          [
+            "statusMove19",
+            "geprüft hat Fehler → Prognose"
+          ],
+          [
+            "statusMove20",
+            "geprüft hat Fehler → Entwurf"
+          ],
+          [
+            "statusMove21",
+            "geprüft hat Fehler → für Buchung"
+          ],
+          [
+            "statusMove22",
+            "geprüft hat Fehler → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove23",
+            "geprüft hat Fehler → geprüft_OK"
+          ],
+          [
+            "statusMove24",
+            "Prognose → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove25",
+            "Prognose → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove26",
+            "Prognose → geprüft hat Fehler"
+          ],
+          [
+            "statusMove27",
+            "Prognose → Prognose"
+          ],
+          [
+            "statusMove28",
+            "Prognose → Entwurf"
+          ],
+          [
+            "statusMove29",
+            "Prognose → für Buchung"
+          ],
+          [
+            "statusMove30",
+            "Prognose → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove31",
+            "Prognose → geprüft_OK"
+          ],
+          [
+            "statusMove32",
+            "Entwurf → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove33",
+            "Entwurf → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove34",
+            "Entwurf → geprüft hat Fehler"
+          ],
+          [
+            "statusMove35",
+            "Entwurf → Prognose"
+          ],
+          [
+            "statusMove36",
+            "Entwurf → Entwurf"
+          ],
+          [
+            "statusMove37",
+            "Entwurf → für Buchung"
+          ],
+          [
+            "statusMove38",
+            "Entwurf → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove39",
+            "Entwurf → geprüft_OK"
+          ],
+          [
+            "statusMove40",
+            "für Buchung → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove41",
+            "für Buchung → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove42",
+            "für Buchung → geprüft hat Fehler"
+          ],
+          [
+            "statusMove43",
+            "für Buchung → Prognose"
+          ],
+          [
+            "statusMove44",
+            "für Buchung → Entwurf"
+          ],
+          [
+            "statusMove45",
+            "für Buchung → für Buchung"
+          ],
+          [
+            "statusMove46",
+            "für Buchung → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove47",
+            "für Buchung → geprüft_OK"
+          ],
+          [
+            "statusMove48",
+            "Buchungsdaten geprüft → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove49",
+            "Buchungsdaten geprüft → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove50",
+            "Buchungsdaten geprüft → geprüft hat Fehler"
+          ],
+          [
+            "statusMove51",
+            "Buchungsdaten geprüft → Prognose"
+          ],
+          [
+            "statusMove52",
+            "Buchungsdaten geprüft → Entwurf"
+          ],
+          [
+            "statusMove53",
+            "Buchungsdaten geprüft → für Buchung"
+          ],
+          [
+            "statusMove54",
+            "Buchungsdaten geprüft → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove55",
+            "Buchungsdaten geprüft → geprüft_OK"
+          ],
+          [
+            "statusMove56",
+            "geprüft_OK → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove57",
+            "geprüft_OK → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove58",
+            "geprüft_OK → geprüft hat Fehler"
+          ],
+          [
+            "statusMove59",
+            "geprüft_OK → Prognose"
+          ],
+          [
+            "statusMove60",
+            "geprüft_OK → Entwurf"
+          ],
+          [
+            "statusMove61",
+            "geprüft_OK → für Buchung"
+          ],
+          [
+            "statusMove62",
+            "geprüft_OK → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove63",
+            "geprüft_OK → geprüft_OK"
+          ],
+          [
+            "statusMove64",
+            "Unbekannt/sonstige → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove65",
+            "Buchungsdaten fehlerhaft → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove66",
+            "geprüft hat Fehler → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove67",
+            "Prognose → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove68",
+            "Entwurf → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove69",
+            "für Buchung → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove70",
+            "Buchungsdaten geprüft → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove71",
+            "geprüft_OK → Buchungsdaten vorbereitet"
+          ],
+          [
+            "statusMove72",
+            "Buchungsdaten vorbereitet → Unbekannt/sonstige"
+          ],
+          [
+            "statusMove73",
+            "Buchungsdaten vorbereitet → Buchungsdaten fehlerhaft"
+          ],
+          [
+            "statusMove74",
+            "Buchungsdaten vorbereitet → geprüft hat Fehler"
+          ],
+          [
+            "statusMove75",
+            "Buchungsdaten vorbereitet → Prognose"
+          ],
+          [
+            "statusMove76",
+            "Buchungsdaten vorbereitet → Entwurf"
+          ],
+          [
+            "statusMove77",
+            "Buchungsdaten vorbereitet → für Buchung"
+          ],
+          [
+            "statusMove78",
+            "Buchungsdaten vorbereitet → Buchungsdaten geprüft"
+          ],
+          [
+            "statusMove79",
+            "Buchungsdaten vorbereitet → geprüft_OK"
+          ],
+          [
+            "statusMove80",
+            "Buchungsdaten vorbereitet → Buchungsdaten vorbereitet"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Letzter vollständiger KA_006-Wochenstand. Status aus dem Export, unbekannte Werte bleiben separat."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W052",
+      "title": "Entwurf und sonstige Bearbeitungsstatus",
+      "section": "booking",
+      "metricRef": "KA-W052",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "status4",
+        "fields": [
+          [
+            "status4",
+            "Entwurf"
+          ],
+          [
+            "status5",
+            "Für Buchung"
+          ],
+          [
+            "status6",
+            "Buchungsdaten geprüft"
+          ],
+          [
+            "status7",
+            "Geprüft OK"
+          ],
+          [
+            "status0",
+            "Unbekannt/sonstige"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Letzter vollständiger KA_006-Wochenstand. Status aus dem Export, unbekannte Werte bleiben separat."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W060",
+      "title": "Abrechnungsforecast 12 Monate (Stichtage)",
+      "section": "forecast",
+      "metricRef": "KA-W060",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Termine",
+        "period": "stock",
+        "measure": "standard",
+        "fields": [
+          [
+            "standard",
+            "Standard"
+          ],
+          [
+            "fixed",
+            "FIX"
+          ],
+          [
+            "special",
+            "SA"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Gewichte der jüngsten Planversion. Reguläre Termine innerhalb der inklusiven Vertragslaufzeit."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W061",
+      "title": "Forecast Sparte",
+      "section": "forecast",
+      "metricRef": "KA-W061",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": null,
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "sector",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": {
+        "type": "Technisch offen",
+        "reason": "Diese Kennzahl ist in diesem Entwicklungsstand noch nicht angebunden."
+      }
+    },
+    {
+      "id": "KA-W062",
+      "title": "Forecast Vertragsversion",
+      "section": "forecast",
+      "metricRef": "KA-W062",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": null,
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "version",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": {
+        "type": "Technisch offen",
+        "reason": "Diese Kennzahl ist in diesem Entwicklungsstand noch nicht angebunden."
+      }
+    },
+    {
+      "id": "KA-W063",
+      "title": "Ablesearten",
+      "section": "forecast",
+      "metricRef": "KA-W063",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": null,
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "meter",
+        "fields": [
+          "count"
+        ]
+      },
+      "qualification": {
+        "type": "Technisch offen",
+        "reason": "Diese Kennzahl ist in diesem Entwicklungsstand noch nicht angebunden."
+      }
+    },
+    {
+      "id": "KA-W064",
+      "title": "Vertragsbeendigungen (keine automatische Schlussrechnung)",
+      "section": "forecast",
+      "metricRef": "KA-W064",
+      "renderer": "line",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Verträge",
+        "period": "stock",
+        "measure": "terminations",
+        "fields": [
+          [
+            "terminations",
+            "Vertragsbeendigungen"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Enddatum im verfügbaren, gewichteten Stand."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W065",
+      "title": "Historischer und zukuenftiger Plan-Ist",
+      "section": "forecast",
+      "metricRef": "KA-W065",
+      "renderer": "cohortComparison",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "cohort_comparison",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Termine / Rechnungen",
+        "period": "stock",
+        "measure": "plan",
+        "fields": [
+          [
+            "plan",
+            "Plan"
+          ],
+          [
+            "actual",
+            "Ist über BIS"
+          ],
+          [
+            "remaining",
+            "Rechnerischer Rest"
+          ],
+          [
+            "excess",
+            "Mehrmenge"
+          ],
+          [
+            "ratio",
+            "Ist/Plan in %"
+          ],
+          [
+            "planVersion",
+            "Planstichtag"
+          ],
+          [
+            "retrospective",
+            "Rückrechnung"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Plan nach Terminmonat. Ist nach BIS und bis zum Berichtsstichtag datiert. Aggregierte Rechnungssicht ohne individuellen Erfüllungsnachweis."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W066",
+      "title": "Erwarteter manueller Aufwand (Szenario)",
+      "section": "forecast",
+      "metricRef": "KA-W066",
+      "renderer": "line",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Stunden",
+        "period": "stock",
+        "measure": "effort",
+        "fields": [
+          [
+            "effort",
+            "Manueller Aufwand"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W067",
+      "title": "Personalbedarf je Monat",
+      "section": "forecast",
+      "metricRef": "KA-W067",
+      "renderer": "bar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Vollzeitstellen",
+        "period": "stock",
+        "measure": "fte",
+        "fields": [
+          [
+            "fte",
+            "Benötigte Vollzeitstellen"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W068",
+      "title": "Kapazitaetsluecke",
+      "section": "forecast",
+      "metricRef": "KA-W068",
+      "renderer": "divergingBar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Stunden",
+        "period": "stock",
+        "measure": "capacityGap",
+        "fields": [
+          [
+            "capacityGap",
+            "Bedarf minus produktive Kapazität"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W069",
+      "title": "Rueckstandssimulation",
+      "section": "forecast",
+      "metricRef": "KA-W069",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "scenario",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Rückstand"
+          ],
+          [
+            "incoming",
+            "Angenommene Zugänge"
+          ],
+          [
+            "outgoing",
+            "Begrenzte Abgänge"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden. Zu- und Abgänge je Woche als Szenario. Fehlende Manuelleingaben beenden die Fortschreibung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W070",
+      "title": "Saisonale Arbeitsbelastung",
+      "section": "forecast",
+      "metricRef": "KA-W070",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Stunden",
+        "period": "stock",
+        "measure": "effort",
+        "fields": [
+          [
+            "effort",
+            "Arbeitslast im Szenario"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W071",
+      "title": "Monatlich wiederkehrende Termine",
+      "section": "forecast",
+      "metricRef": "KA-W071",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Termine",
+        "period": "stock",
+        "measure": "monthly",
+        "fields": [
+          [
+            "monthly",
+            "Monatsendtermine"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Monatsletzter einschließlich Schaltjahr, bei gültiger Vertragslaufzeit."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W072",
+      "title": "Kohortenerfuellung und Restmenge",
+      "section": "forecast",
+      "metricRef": "KA-W072",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "cohort_comparison",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Termine / Rechnungen",
+        "period": "stock",
+        "measure": "plan",
+        "fields": [
+          [
+            "plan",
+            "Plan"
+          ],
+          [
+            "actual",
+            "Ist über BIS"
+          ],
+          [
+            "remaining",
+            "Rechnerischer Rest"
+          ],
+          [
+            "excess",
+            "Mehrmenge"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Rechnerische Plan-Ist-Sicht. Restmengen und Rückstandsbestände bleiben getrennt."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W073",
+      "title": "Nicht terminierbare/mehrdeutige Planmengen",
+      "section": "forecast",
+      "metricRef": "KA-W073",
+      "renderer": "bar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "plan",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Vertragsgewicht",
+        "period": "stock",
+        "measure": "open",
+        "fields": [
+          [
+            "open",
+            "Offene Fälle"
+          ],
+          [
+            "infinite",
+            "Unendlich"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Je Monat sichtbare Gewichte aus derselben Planversion. Die Zeilen dürfen nicht über Monate addiert werden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W074",
+      "title": "Erwarteter Rechnungsausgang (Latenzverteilung)",
+      "section": "forecast",
+      "metricRef": "KA-W074",
+      "renderer": "scenarioLine",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "expected",
+        "fields": [
+          [
+            "expected",
+            "Erwarteter Ausgang"
+          ],
+          [
+            "expectedSample",
+            "Trainingsfälle"
+          ],
+          [
+            "expectedBefore",
+            "Gewicht vor oder am Stichtag"
+          ],
+          [
+            "backtest",
+            "Früheres Szenario"
+          ],
+          [
+            "backtestActual",
+            "Beobachteter Output"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Szenario mit der empirischen Latenzverteilung bekannter, gebuchter Rechnungen. Auswahl- und Reifeeffekte sind offen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-W075",
+      "title": "Bedingte Restlaufzeit nach Alter/Fehler",
+      "section": "forecast",
+      "metricRef": "KA-W075",
+      "renderer": "heatmap",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "risk0",
+        "fields": [
+          [
+            "risk0",
+            "Negativ · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit0",
+            "Negativ · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk1",
+            "Negativ · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit1",
+            "Negativ · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk2",
+            "Negativ · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit2",
+            "Negativ · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk3",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit3",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk4",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit4",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk5",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit5",
+            "Negativ · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk6",
+            "0–7 Tage · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit6",
+            "0–7 Tage · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk7",
+            "0–7 Tage · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit7",
+            "0–7 Tage · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk8",
+            "0–7 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit8",
+            "0–7 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk9",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit9",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk10",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit10",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk11",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit11",
+            "0–7 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk12",
+            "8–28 Tage · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit12",
+            "8–28 Tage · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk13",
+            "8–28 Tage · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit13",
+            "8–28 Tage · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk14",
+            "8–28 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit14",
+            "8–28 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk15",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit15",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk16",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit16",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk17",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit17",
+            "8–28 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk18",
+            "29–90 Tage · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit18",
+            "29–90 Tage · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk19",
+            "29–90 Tage · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit19",
+            "29–90 Tage · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk20",
+            "29–90 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit20",
+            "29–90 Tage · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk21",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit21",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk22",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit22",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk23",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit23",
+            "29–90 Tage · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk24",
+            "Ab 91 Tagen · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit24",
+            "Ab 91 Tagen · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk25",
+            "Ab 91 Tagen · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit25",
+            "Ab 91 Tagen · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk26",
+            "Ab 91 Tagen · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit26",
+            "Ab 91 Tagen · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk27",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit27",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk28",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit28",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk29",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit29",
+            "Ab 91 Tagen · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk30",
+            "Datum fehlt · Ohne Fehlergrund · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit30",
+            "Datum fehlt · Ohne Fehlergrund · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk31",
+            "Datum fehlt · Ohne Fehlergrund · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit31",
+            "Datum fehlt · Ohne Fehlergrund · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk32",
+            "Datum fehlt · Ohne Fehlergrund · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit32",
+            "Datum fehlt · Ohne Fehlergrund · Unbekannter Sperrstatus · Abgänge"
+          ],
+          [
+            "risk33",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Anfang"
+          ],
+          [
+            "observedExit33",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Ohne Sperre · Abgänge"
+          ],
+          [
+            "risk34",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Anfang"
+          ],
+          [
+            "observedExit34",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Mit Sperre · Abgänge"
+          ],
+          [
+            "risk35",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Anfang"
+          ],
+          [
+            "observedExit35",
+            "Datum fehlt · Fehlergrund ohne freigegebene Klasse · Unbekannter Sperrstatus · Abgänge"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Beobachtete Abgänge nach Anfangsalter, Fehlerklasse und Sperre im letzten Stichtagspaar."
+      },
+      "sharedPopulation": null,
+      "qualification": {
+        "reason": "Beobachtete Abgänge sind auswertbar. Eine vergleichbare Latenzzuordnung ist fachlich offen. Bedingte Restlaufzeit und Intervallmodell sind technisch offen.",
+        "type": "Technisch offen"
+      }
+    },
+    {
+      "id": "KA-W076",
+      "title": "Manuelle Faelle und Bearbeitungszeit",
+      "section": "forecast",
+      "metricRef": "KA-W076",
+      "renderer": "kpiTrend",
+      "sources": [
+        "KA_005",
+        "KA_001",
+        "KA_003",
+        "ADMIN_CAPACITY"
+      ],
+      "timeSemantics": "scenario_or_calibrated_model",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "implementationStatus": "specification_seed",
+      "definition": {
+        "source": "forecast",
+        "version": 1,
+        "unit": "Fälle / Minuten",
+        "period": "stock",
+        "measure": "cases",
+        "fields": [
+          [
+            "cases",
+            "Manuelle Fälle"
+          ],
+          [
+            "minutes",
+            "Minuten je Fall"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Manuelles, versioniertes Szenario mit eigenen Fallzahlen und produktiven Stunden."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-INPUTS",
+      "title": "Gespeicherte KA_001-Lieferungen",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-INPUTS",
+      "renderer": "table",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "invoiceStats",
+        "version": 1,
+        "unit": "Exporte / Regelstand",
+        "period": "stock",
+        "measure": "baseFiles",
+        "fields": [
+          [
+            "baseFiles",
+            "BASE"
+          ],
+          [
+            "deltaFiles",
+            "DELTA"
+          ],
+          [
+            "unknownDelivery",
+            "Abweichender Exporttyp"
+          ],
+          [
+            "financeRevision",
+            "Freigegebener Regelstand"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Gezählt werden gespeicherte aktive KA_001-Exporte pro Ausführungstag. Der Regelstand gibt die lokal verwendete Betragsrevision an. Die Exportart allein bestätigt keine vollständige Jahresabdeckung."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-CONTRACTS",
+      "title": "Betroffene Verträge",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-CONTRACTS",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Verträge",
+        "period": "flow",
+        "measure": "contracts",
+        "fields": [
+          [
+            "contracts",
+            "Verträge mit gebuchter Rechnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Vertrags-IDs werden je vollständig ausgewähltem Kalenderjahr bis zum Berichtsstichtag genau einmal gezählt. Leere IDs fehlen in der Zahl."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-LAG-MEDIAN",
+      "title": "Median der Abrechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-LAG-MEDIAN",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Tage",
+        "period": "flow",
+        "measure": "median",
+        "fields": [
+          [
+            "median",
+            "Median der Abrechnungslatenz"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Median der nicht negativen Abrechnungslatenzen. Bei gerader Anzahl Mittel der beiden mittleren Werte. Basis ist ein Kalenderjahr bis zum Berichtsstichtag."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-LAG-MEAN",
+      "title": "Durchschnittliche Abrechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-LAG-MEAN",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Tage",
+        "period": "flow",
+        "measure": "mean",
+        "fields": [
+          [
+            "mean",
+            "Durchschnitt der Abrechnungslatenz"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Nicht negative Tage zwischen BIS und Rechnungsdatum, dividiert durch die Zahl gültiger Latenzen. Basis ist ein Kalenderjahr bis zum Berichtsstichtag."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-HISTOGRAM",
+      "title": "Verteilung der Abrechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-HISTOGRAM",
+      "renderer": "histogram",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "lag0",
+        "fields": [
+          [
+            "lag0",
+            "0–7 Tage"
+          ],
+          [
+            "lag1",
+            "8–28 Tage"
+          ],
+          [
+            "lag2",
+            "29–60 Tage"
+          ],
+          [
+            "lag3",
+            "61–90 Tage"
+          ],
+          [
+            "lag4",
+            "Über 90 Tage"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Jede gültige Latenz zählt in genau einer Klasse. Negative und unbekannte Werte stehen in der Wochentabelle."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-LAG-TREND",
+      "title": "Latenz je Rechnungswoche",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-LAG-TREND",
+      "renderer": "line",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputWeek",
+        "version": 1,
+        "unit": "Tage",
+        "period": "flow",
+        "measure": "median",
+        "fields": [
+          [
+            "median",
+            "Median"
+          ],
+          [
+            "mean",
+            "Durchschnitt"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Bezugsdatum ist das Rechnungsdatum. Auf Wochenränder zugeschnittene Wochen bleiben für diese Kennzahl offen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-LAG-WEEKS",
+      "title": "Wochenvergleich der Abrechnungslatenz",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-LAG-WEEKS",
+      "renderer": "table",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputWeek",
+        "version": 1,
+        "unit": "Rechnungen / Tage",
+        "period": "flow",
+        "measure": "issued",
+        "fields": [
+          [
+            "issued",
+            "Gebuchte Rechnungen"
+          ],
+          [
+            "contracts",
+            "Verträge"
+          ],
+          [
+            "withoutContract",
+            "Ohne Vertrags-ID"
+          ],
+          [
+            "validLag",
+            "Gültige Latenzen"
+          ],
+          [
+            "median",
+            "Median in Tagen"
+          ],
+          [
+            "mean",
+            "Durchschnitt in Tagen"
+          ],
+          [
+            "over30",
+            "Über 30 Tage"
+          ],
+          [
+            "over60",
+            "Über 60 Tage"
+          ],
+          [
+            "over90",
+            "Über 90 Tage"
+          ],
+          [
+            "invalidLag",
+            "Ungültige Latenzen"
+          ],
+          [
+            "negativeLag",
+            "Davon negativ"
+          ],
+          [
+            "lagMismatch",
+            "Abweichung vom Export"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Ausreißergrenzen überlappen. Wochenränder müssen vollständig ausgewählt sein."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-RECEIVABLE",
+      "title": "Forderungsvolumen",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-RECEIVABLE",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "receivableCents",
+        "fields": [
+          [
+            "receivableCents",
+            "Forderungsvolumen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Negierte Summe RESTBETRAG für Forderung im historischen Rechnungsregister. Unerwartete Vorzeichen bleiben Bestandteil der Summe."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-CREDIT",
+      "title": "Guthabenvolumen",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-CREDIT",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "creditCents",
+        "fields": [
+          [
+            "creditCents",
+            "Guthabenvolumen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Summe RESTBETRAG für Guthaben im historischen Rechnungsregister mit Originalvorzeichen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-VOLUME",
+      "title": "Rechnungsvolumen",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-VOLUME",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "volumeCents",
+        "fields": [
+          [
+            "volumeCents",
+            "Rechnungsvolumen"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Summe gültiger GESAMTRECHNUNG einschließlich Null und unklassifizierter Rechnungen. Historisches Rechnungsvolumen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-AVERAGE",
+      "title": "Durchschnittlicher Rechnungsbetrag",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-AVERAGE",
+      "renderer": "kpi",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "averageCents",
+        "fields": [
+          [
+            "averageCents",
+            "Durchschnittlicher Betrag"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Rechnungsvolumen je Rechnung mit gültigem eingeschlossenem Betrag. Das Ergebnis wird auf Cent angezeigt."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-COMPANY-AMOUNTS",
+      "title": "Forderungen und Guthaben je Gesellschaft",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-COMPANY-AMOUNTS",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "EUR",
+        "period": "flow",
+        "measure": "m_company_a_receivableCents",
+        "fields": [
+          [
+            "m_company_a_receivableCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_receivableCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_receivableCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_receivableCents",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_creditCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_creditCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_creditCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_creditCents",
+            "Gesellschaft D"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Vergleicht Forderungen und Guthaben pro Gesellschaft. Angezeigt werden ausschließlich lokal zugeordnete Gruppen. Gruppen-Vertragszahlen können sich überschneiden.",
+        "group": {
+          "dimension": "company",
+          "metrics": [
+            [
+              "receivableCents",
+              "Forderungen"
+            ],
+            [
+              "creditCents",
+              "Guthaben"
+            ]
+          ]
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "company",
+        "fields": [
+          "receivable",
+          "credit"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-COMPANY-COUNTS",
+      "title": "Rechnungsmengen je Gesellschaft",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-COMPANY-COUNTS",
+      "renderer": "groupedBar",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "m_company_a_receivableCount",
+        "fields": [
+          [
+            "m_company_a_receivableCount",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_receivableCount",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_receivableCount",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_receivableCount",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_creditCount",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_creditCount",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_creditCount",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_creditCount",
+            "Gesellschaft D"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Zeigt die Anzahl der gültigen Rechnungen mit bestätigter Betragsklassifikation. Angezeigt werden ausschließlich lokal zugeordnete Gruppen. Gruppen-Vertragszahlen können sich überschneiden.",
+        "group": {
+          "dimension": "company",
+          "metrics": [
+            [
+              "receivableCount",
+              "Forderungsrechnungen"
+            ],
+            [
+              "creditCount",
+              "Guthabenrechnungen"
+            ]
+          ]
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "company",
+        "fields": [
+          "receivableCount",
+          "creditCount"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-COMPANY-TABLE",
+      "title": "Gesellschaften im Vergleich",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-COMPANY-TABLE",
+      "renderer": "table",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Rechnungen / EUR",
+        "period": "flow",
+        "measure": "m_company_a_issued",
+        "fields": [
+          [
+            "m_company_a_issued",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_issued",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_issued",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_issued",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_contracts",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_contracts",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_contracts",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_contracts",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_receivableCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_receivableCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_receivableCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_receivableCents",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_creditCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_creditCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_creditCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_creditCents",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_volumeCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_volumeCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_volumeCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_volumeCents",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_averageCents",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_averageCents",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_averageCents",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_averageCents",
+            "Gesellschaft D"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Zeigt die je Gesellschaft beobachteten Rechnungen und Vertrags-IDs. Angezeigt werden ausschließlich lokal zugeordnete Gruppen. Gruppen-Vertragszahlen können sich überschneiden.",
+        "group": {
+          "dimension": "company",
+          "metrics": [
+            [
+              "issued",
+              "Rechnungen"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ],
+            [
+              "receivableCents",
+              "Forderungen"
+            ],
+            [
+              "creditCents",
+              "Guthaben"
+            ],
+            [
+              "volumeCents",
+              "Rechnungsvolumen"
+            ],
+            [
+              "averageCents",
+              "Ø Betrag"
+            ]
+          ]
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "company",
+        "fields": [
+          "count",
+          "contracts",
+          "volume",
+          "receivable",
+          "credit",
+          "mean"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-VERSION-TABLE",
+      "title": "Vertragsversionen im Vergleich",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-VERSION-TABLE",
+      "renderer": "table",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Rechnungen / EUR / Tage",
+        "period": "flow",
+        "measure": "m_version_a_issued",
+        "fields": [
+          [
+            "m_version_a_issued",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_issued",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_issued",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_issued",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_contracts",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_contracts",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_contracts",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_contracts",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_receivableCents",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_receivableCents",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_receivableCents",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_receivableCents",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_creditCents",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_creditCents",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_creditCents",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_creditCents",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_volumeCents",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_volumeCents",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_volumeCents",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_volumeCents",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_mean",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_mean",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_mean",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_mean",
+            "Vertragsversion D"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Zeigt die je Vertragsversion beobachteten Rechnungen und Vertrags-IDs. Angezeigt werden ausschließlich lokal zugeordnete Gruppen. Gruppen-Vertragszahlen können sich überschneiden.",
+        "group": {
+          "dimension": "version",
+          "metrics": [
+            [
+              "issued",
+              "Rechnungen"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ],
+            [
+              "receivableCents",
+              "Forderungen"
+            ],
+            [
+              "creditCents",
+              "Guthaben"
+            ],
+            [
+              "volumeCents",
+              "Rechnungsvolumen"
+            ],
+            [
+              "mean",
+              "Ø Latenz in Tagen"
+            ]
+          ]
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_001",
+        "dimension": "version",
+        "fields": [
+          "count",
+          "contracts",
+          "volume",
+          "receivable",
+          "credit",
+          "mean"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-OUTPUT-COVERAGE",
+      "title": "Abdeckung der Rechnungsbeträge",
+      "section": "output",
+      "metricRef": "KA-Q-OUTPUT-COVERAGE",
+      "renderer": "table",
+      "sources": [
+        "KA_001"
+      ],
+      "timeSemantics": "event",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outputYear",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "flow",
+        "measure": "financeCount",
+        "fields": [
+          [
+            "financeCount",
+            "Gültige Gesamtbeträge"
+          ],
+          [
+            "excluded",
+            "Gesamtbetrag fehlt oder ist nicht centgenau"
+          ],
+          [
+            "receivableValid",
+            "Gültige Forderungsrestbeträge"
+          ],
+          [
+            "creditValid",
+            "Gültige Guthabenrestbeträge"
+          ],
+          [
+            "missingRest",
+            "Klassifizierter Restbetrag fehlt"
+          ],
+          [
+            "unexpectedSign",
+            "Unerwartetes Restbetragsvorzeichen"
+          ],
+          [
+            "unclassified",
+            "Unklassifiziert"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Gesamtbetrag und klassifizierter Restbetrag verwenden getrennte Nenner. Vorzeichenabweichungen werden gezählt und behalten ihren signierten Beitrag."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-RISK",
+      "title": "Beobachtungsbasierter Ein-Wochen-Ausblick",
+      "section": "backlog",
+      "metricRef": "KA-Q-FORECAST-RISK",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "outlook",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "flow",
+        "measure": "base",
+        "fields": [
+          [
+            "base",
+            "Ausgangsbestand"
+          ],
+          [
+            "incoming",
+            "Angenommene Zugänge"
+          ],
+          [
+            "outgoing",
+            "Beobachtungsbasierte Abgänge"
+          ],
+          [
+            "stock",
+            "Erwarteter Bestand"
+          ],
+          [
+            "uncovered",
+            "Fälle ohne ausreichende Vergleichsgruppe"
+          ],
+          [
+            "exposures",
+            "Beobachtete Fälle in passenden Gruppen"
+          ],
+          [
+            "observedDepartures",
+            "Beobachtete Abgänge"
+          ],
+          [
+            "usableSegments",
+            "Abgedeckte Gruppen"
+          ],
+          [
+            "intervals",
+            "Vergleichbare Wochenpaare"
+          ],
+          [
+            "minimumWeeks",
+            "Mindestwochen je Gruppe"
+          ],
+          [
+            "minimumCases",
+            "Mindestfälle je Gruppe"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Ein-Wochen-Ausblick auf Basis beobachteter Abgänge je Fristalter, Fehler und Sperre. Nur beobachtete Abstände von sieben Tagen. Zugänge stammen aus einer dokumentierten Szenarioeingabe."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-SECTOR",
+      "title": "Termine je Sparte",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-SECTOR",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "terms",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "flow",
+        "measure": "m_sector_strom_scheduled",
+        "fields": [
+          [
+            "m_sector_strom_scheduled",
+            "Strom"
+          ],
+          [
+            "m_sector_gas_scheduled",
+            "Gas"
+          ],
+          [
+            "unknown_sector",
+            "Ohne bestätigte Sparte"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Gewicht der erzeugten Termine nach bestätigter Sparte.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "sector",
+        "fields": [
+          "count",
+          "weight"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-VERSION",
+      "title": "Termine je Vertragsversion",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-VERSION",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "terms",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "flow",
+        "measure": "m_version_a_scheduled",
+        "fields": [
+          [
+            "m_version_a_scheduled",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_scheduled",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_scheduled",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_scheduled",
+            "Vertragsversion D"
+          ],
+          [
+            "unknown_version",
+            "Ohne bestätigte Vertragsversion"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Gewicht der erzeugten Termine nach bestätigter Vertragsversion.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "version",
+        "fields": [
+          "count",
+          "weight"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-METER",
+      "title": "Termine je Ableseart",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-METER",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "terms",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "flow",
+        "measure": "m_meter_a_scheduled",
+        "fields": [
+          [
+            "m_meter_a_scheduled",
+            "Ablesegruppe A"
+          ],
+          [
+            "m_meter_b_scheduled",
+            "Ablesegruppe B"
+          ],
+          [
+            "m_meter_c_scheduled",
+            "Ablesegruppe C"
+          ],
+          [
+            "m_meter_d_scheduled",
+            "Ablesegruppe D"
+          ],
+          [
+            "unknown_meter",
+            "Ohne bestätigte Ableseart"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Gewicht der erzeugten Termine nach bestätigter Ableseart.",
+        "bucket": "month"
+      },
+      "sharedPopulation": {
+        "source": "KA_005",
+        "dimension": "meter",
+        "fields": [
+          "count",
+          "weight"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-TOTAL",
+      "title": "Terminplanung im Überblick",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-TOTAL",
+      "renderer": "table",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "forecastStats",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "stock",
+        "measure": "appointmentWeight",
+        "fields": [
+          [
+            "appointmentWeight",
+            "Gewicht aller geplanten Termine"
+          ],
+          [
+            "contractWeight",
+            "Gewicht der Gruppen mit Termin"
+          ],
+          [
+            "topMonth",
+            "Stärkster Monat"
+          ],
+          [
+            "topMonthWeight",
+            "Gewicht im stärksten Monat"
+          ],
+          [
+            "topWeek",
+            "Stärkste Kalenderwoche"
+          ],
+          [
+            "topWeekWeight",
+            "Gewicht in der stärksten Woche"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Zwölfmonatiger Horizont ab Beginn des Berichtsmonats, unabhängig vom sichtbaren Kalenderzeitraum. Jede Quellgruppe mit Termin zählt einmal im Vertragsgewicht."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-TERMS",
+      "title": "Planmonate und Kalenderwochen",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-TERMS",
+      "renderer": "table",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "terms",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "flow",
+        "measure": "scheduled",
+        "fields": [
+          [
+            "scheduled",
+            "Gesamtgewicht"
+          ],
+          [
+            "annualRule",
+            "Jährliche Frist"
+          ],
+          [
+            "monthlyRule",
+            "Monatsende"
+          ],
+          [
+            "singleRule",
+            "Einzeltermin"
+          ],
+          [
+            "standardRule",
+            "Standard"
+          ],
+          [
+            "fixedRule",
+            "FIX"
+          ],
+          [
+            "specialRule",
+            "SA"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Jeder gültige Termin zählt an seinem tatsächlichen Kalendertag. Fristlogik ist keine fachliche Rechnungsart.",
+        "termCalendar": true
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-FORECAST-TREND",
+      "title": "Geplante Termine je Monat",
+      "section": "forecast",
+      "metricRef": "KA-Q-FORECAST-TREND",
+      "renderer": "stackedBar",
+      "sources": [
+        "KA_005"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "terms",
+        "version": 1,
+        "unit": "Gewicht",
+        "period": "flow",
+        "measure": "annualRule",
+        "fields": [
+          [
+            "annualRule",
+            "Jährliche Frist"
+          ],
+          [
+            "monthlyRule",
+            "Monatsende"
+          ],
+          [
+            "singleRule",
+            "Einzeltermin"
+          ]
+        ],
+        "reducer": "series",
+        "note": "Terminmenge aus dem aktuellen KA_005-Plan. Nicht terminierbare Fristen werden gesondert geführt.",
+        "bucket": "month"
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-COMPANY",
+      "title": "Rückstand je Gesellschaft",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-COMPANY",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "m_company_a_stock",
+        "fields": [
+          [
+            "m_company_a_stock",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_stock",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_stock",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_stock",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_contracts",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_contracts",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_contracts",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_contracts",
+            "Gesellschaft D"
+          ],
+          [
+            "unknown_company",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "company",
+          "metrics": [
+            [
+              "stock",
+              "Aufträge"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_company"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_003",
+        "dimension": "company",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-VERSION",
+      "title": "Rückstand je Vertragsversion",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-VERSION",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "m_version_a_stock",
+        "fields": [
+          [
+            "m_version_a_stock",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_stock",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_stock",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_stock",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_contracts",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_contracts",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_contracts",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_contracts",
+            "Vertragsversion D"
+          ],
+          [
+            "unknown_version",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "version",
+          "metrics": [
+            [
+              "stock",
+              "Aufträge"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_version"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_003",
+        "dimension": "version",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-INVOICE",
+      "title": "Rückstand je Rechnungsart",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-INVOICE",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "m_invoice_jva_stock",
+        "fields": [
+          [
+            "m_invoice_jva_stock",
+            "JVA"
+          ],
+          [
+            "m_invoice_sr_stock",
+            "SR"
+          ],
+          [
+            "m_invoice_turnus_stock",
+            "Turnusrechnung"
+          ],
+          [
+            "m_invoice_schluss_stock",
+            "Schlussrechnung"
+          ],
+          [
+            "m_invoice_jva_contracts",
+            "JVA"
+          ],
+          [
+            "m_invoice_sr_contracts",
+            "SR"
+          ],
+          [
+            "m_invoice_turnus_contracts",
+            "Turnusrechnung"
+          ],
+          [
+            "m_invoice_schluss_contracts",
+            "Schlussrechnung"
+          ],
+          [
+            "unknown_invoice",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "invoice",
+          "metrics": [
+            [
+              "stock",
+              "Aufträge"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_invoice"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_003",
+        "dimension": "invoice",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-COMPANY",
+      "title": "Buchungsbestand je Gesellschaft",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-COMPANY",
+      "renderer": "table",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "m_company_a_stock",
+        "fields": [
+          [
+            "m_company_a_stock",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_stock",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_stock",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_stock",
+            "Gesellschaft D"
+          ],
+          [
+            "m_company_a_contracts",
+            "Gesellschaft A"
+          ],
+          [
+            "m_company_b_contracts",
+            "Gesellschaft B"
+          ],
+          [
+            "m_company_c_contracts",
+            "Gesellschaft C"
+          ],
+          [
+            "m_company_d_contracts",
+            "Gesellschaft D"
+          ],
+          [
+            "unknown_company",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "company",
+          "metrics": [
+            [
+              "stock",
+              "Rechnungen"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_company"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "company",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-VERSION",
+      "title": "Buchungsbestand je Vertragsversion",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-VERSION",
+      "renderer": "table",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "m_version_a_stock",
+        "fields": [
+          [
+            "m_version_a_stock",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_stock",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_stock",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_stock",
+            "Vertragsversion D"
+          ],
+          [
+            "m_version_a_contracts",
+            "Vertragsversion A"
+          ],
+          [
+            "m_version_b_contracts",
+            "Vertragsversion B"
+          ],
+          [
+            "m_version_c_contracts",
+            "Vertragsversion C"
+          ],
+          [
+            "m_version_d_contracts",
+            "Vertragsversion D"
+          ],
+          [
+            "unknown_version",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "version",
+          "metrics": [
+            [
+              "stock",
+              "Rechnungen"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_version"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "version",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-INVOICE",
+      "title": "Buchungsbestand je Rechnungsart",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-INVOICE",
+      "renderer": "table",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "m_invoice_jva_stock",
+        "fields": [
+          [
+            "m_invoice_jva_stock",
+            "JVA"
+          ],
+          [
+            "m_invoice_sr_stock",
+            "SR"
+          ],
+          [
+            "m_invoice_turnus_stock",
+            "Turnusrechnung"
+          ],
+          [
+            "m_invoice_schluss_stock",
+            "Schlussrechnung"
+          ],
+          [
+            "m_invoice_jva_contracts",
+            "JVA"
+          ],
+          [
+            "m_invoice_sr_contracts",
+            "SR"
+          ],
+          [
+            "m_invoice_turnus_contracts",
+            "Turnusrechnung"
+          ],
+          [
+            "m_invoice_schluss_contracts",
+            "Schlussrechnung"
+          ],
+          [
+            "unknown_invoice",
+            "Ohne bestätigte Zuordnung"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Erfasster Bestand je freigegebener Gruppe. Vertragszahlen können sich über Gruppen überschneiden.",
+        "group": {
+          "dimension": "invoice",
+          "metrics": [
+            [
+              "stock",
+              "Rechnungen"
+            ],
+            [
+              "contracts",
+              "Verträge"
+            ]
+          ],
+          "unknown": "unknown_invoice"
+        }
+      },
+      "sharedPopulation": {
+        "source": "KA_006",
+        "dimension": "invoice",
+        "fields": [
+          "count",
+          "contracts"
+        ]
+      },
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-PLAN-PERIODS",
+      "title": "Offene Aufträge nach Planmonat",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-PLAN-PERIODS",
+      "renderer": "planStock",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "stock",
+        "fields": [
+          [
+            "stock",
+            "Offene Aufträge"
+          ],
+          [
+            "planUnknown",
+            "Ohne lesbaren Planmonat"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Der Planmonat stammt aus dem gelieferten Feld Abrechnungsmonat. Gewichte aus KA_005 sind je Monat separat dargestellt, falls eine passende gespeicherte Planversion zum Bestandsstichtag verfügbar ist.",
+        "planStock": true
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-ERROR-MOVES",
+      "title": "Fehlerklassen im Rückstand",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-ERROR-MOVES",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge / Tage",
+        "period": "stock",
+        "measure": "errorClass_none_before",
+        "fields": [
+          [
+            "errorClass_none_before",
+            "Ohne Fehlergrund · Anfang"
+          ],
+          [
+            "errorClass_none_incoming",
+            "Ohne Fehlergrund · Neu"
+          ],
+          [
+            "errorClass_none_shiftIn",
+            "Ohne Fehlergrund · Wechsel hinein"
+          ],
+          [
+            "errorClass_none_outgoing",
+            "Ohne Fehlergrund · Entfallen"
+          ],
+          [
+            "errorClass_none_shiftOut",
+            "Ohne Fehlergrund · Wechsel hinaus"
+          ],
+          [
+            "errorClass_none_after",
+            "Ohne Fehlergrund · Ende"
+          ],
+          [
+            "errorClass_none_contracts",
+            "Ohne Fehlergrund · Verträge"
+          ],
+          [
+            "errorClass_none_share",
+            "Ohne Fehlergrund · Anteil in %"
+          ],
+          [
+            "errorClass_none_ageMean",
+            "Ohne Fehlergrund · Ø Liegetage"
+          ],
+          [
+            "errorClass_none_ageSample",
+            "Ohne Fehlergrund · Gültige Alter"
+          ],
+          [
+            "errorClass_unknown_before",
+            "Fehlergrund ohne bestätigte Klasse · Anfang"
+          ],
+          [
+            "errorClass_unknown_incoming",
+            "Fehlergrund ohne bestätigte Klasse · Neu"
+          ],
+          [
+            "errorClass_unknown_shiftIn",
+            "Fehlergrund ohne bestätigte Klasse · Wechsel hinein"
+          ],
+          [
+            "errorClass_unknown_outgoing",
+            "Fehlergrund ohne bestätigte Klasse · Entfallen"
+          ],
+          [
+            "errorClass_unknown_shiftOut",
+            "Fehlergrund ohne bestätigte Klasse · Wechsel hinaus"
+          ],
+          [
+            "errorClass_unknown_after",
+            "Fehlergrund ohne bestätigte Klasse · Ende"
+          ],
+          [
+            "errorClass_unknown_contracts",
+            "Fehlergrund ohne bestätigte Klasse · Verträge"
+          ],
+          [
+            "errorClass_unknown_share",
+            "Fehlergrund ohne bestätigte Klasse · Anteil in %"
+          ],
+          [
+            "errorClass_unknown_ageMean",
+            "Fehlergrund ohne bestätigte Klasse · Ø Liegetage"
+          ],
+          [
+            "errorClass_unknown_ageSample",
+            "Fehlergrund ohne bestätigte Klasse · Gültige Alter"
+          ],
+          [
+            "errorClass_a_before",
+            "Fehlerklasse A · Anfang"
+          ],
+          [
+            "errorClass_a_incoming",
+            "Fehlerklasse A · Neu"
+          ],
+          [
+            "errorClass_a_shiftIn",
+            "Fehlerklasse A · Wechsel hinein"
+          ],
+          [
+            "errorClass_a_outgoing",
+            "Fehlerklasse A · Entfallen"
+          ],
+          [
+            "errorClass_a_shiftOut",
+            "Fehlerklasse A · Wechsel hinaus"
+          ],
+          [
+            "errorClass_a_after",
+            "Fehlerklasse A · Ende"
+          ],
+          [
+            "errorClass_a_contracts",
+            "Fehlerklasse A · Verträge"
+          ],
+          [
+            "errorClass_a_share",
+            "Fehlerklasse A · Anteil in %"
+          ],
+          [
+            "errorClass_a_ageMean",
+            "Fehlerklasse A · Ø Liegetage"
+          ],
+          [
+            "errorClass_a_ageSample",
+            "Fehlerklasse A · Gültige Alter"
+          ],
+          [
+            "errorClass_b_before",
+            "Fehlerklasse B · Anfang"
+          ],
+          [
+            "errorClass_b_incoming",
+            "Fehlerklasse B · Neu"
+          ],
+          [
+            "errorClass_b_shiftIn",
+            "Fehlerklasse B · Wechsel hinein"
+          ],
+          [
+            "errorClass_b_outgoing",
+            "Fehlerklasse B · Entfallen"
+          ],
+          [
+            "errorClass_b_shiftOut",
+            "Fehlerklasse B · Wechsel hinaus"
+          ],
+          [
+            "errorClass_b_after",
+            "Fehlerklasse B · Ende"
+          ],
+          [
+            "errorClass_b_contracts",
+            "Fehlerklasse B · Verträge"
+          ],
+          [
+            "errorClass_b_share",
+            "Fehlerklasse B · Anteil in %"
+          ],
+          [
+            "errorClass_b_ageMean",
+            "Fehlerklasse B · Ø Liegetage"
+          ],
+          [
+            "errorClass_b_ageSample",
+            "Fehlerklasse B · Gültige Alter"
+          ],
+          [
+            "errorClass_c_before",
+            "Fehlerklasse C · Anfang"
+          ],
+          [
+            "errorClass_c_incoming",
+            "Fehlerklasse C · Neu"
+          ],
+          [
+            "errorClass_c_shiftIn",
+            "Fehlerklasse C · Wechsel hinein"
+          ],
+          [
+            "errorClass_c_outgoing",
+            "Fehlerklasse C · Entfallen"
+          ],
+          [
+            "errorClass_c_shiftOut",
+            "Fehlerklasse C · Wechsel hinaus"
+          ],
+          [
+            "errorClass_c_after",
+            "Fehlerklasse C · Ende"
+          ],
+          [
+            "errorClass_c_contracts",
+            "Fehlerklasse C · Verträge"
+          ],
+          [
+            "errorClass_c_share",
+            "Fehlerklasse C · Anteil in %"
+          ],
+          [
+            "errorClass_c_ageMean",
+            "Fehlerklasse C · Ø Liegetage"
+          ],
+          [
+            "errorClass_c_ageSample",
+            "Fehlerklasse C · Gültige Alter"
+          ],
+          [
+            "errorClass_d_before",
+            "Fehlerklasse D · Anfang"
+          ],
+          [
+            "errorClass_d_incoming",
+            "Fehlerklasse D · Neu"
+          ],
+          [
+            "errorClass_d_shiftIn",
+            "Fehlerklasse D · Wechsel hinein"
+          ],
+          [
+            "errorClass_d_outgoing",
+            "Fehlerklasse D · Entfallen"
+          ],
+          [
+            "errorClass_d_shiftOut",
+            "Fehlerklasse D · Wechsel hinaus"
+          ],
+          [
+            "errorClass_d_after",
+            "Fehlerklasse D · Ende"
+          ],
+          [
+            "errorClass_d_contracts",
+            "Fehlerklasse D · Verträge"
+          ],
+          [
+            "errorClass_d_share",
+            "Fehlerklasse D · Anteil in %"
+          ],
+          [
+            "errorClass_d_ageMean",
+            "Fehlerklasse D · Ø Liegetage"
+          ],
+          [
+            "errorClass_d_ageSample",
+            "Fehlerklasse D · Gültige Alter"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Die Listen verwenden lokal bestätigte Fehlerklassen. Liegezeit seit Abrechnungsdatum (KA_003) oder Anlage (KA_006) bis zum erfassten Stand.",
+        "matrix": {
+          "columns": [
+            "Anfang",
+            "Neu",
+            "Wechsel hinein",
+            "Entfallen",
+            "Wechsel hinaus",
+            "Ende",
+            "Verträge",
+            "Anteil in %",
+            "Ø Liegetage",
+            "Gültige Alter"
+          ],
+          "rows": [
+            {
+              "label": "Ohne Fehlergrund",
+              "fields": [
+                "errorClass_none_before",
+                "errorClass_none_incoming",
+                "errorClass_none_shiftIn",
+                "errorClass_none_outgoing",
+                "errorClass_none_shiftOut",
+                "errorClass_none_after",
+                "errorClass_none_contracts",
+                "errorClass_none_share",
+                "errorClass_none_ageMean",
+                "errorClass_none_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlergrund ohne bestätigte Klasse",
+              "fields": [
+                "errorClass_unknown_before",
+                "errorClass_unknown_incoming",
+                "errorClass_unknown_shiftIn",
+                "errorClass_unknown_outgoing",
+                "errorClass_unknown_shiftOut",
+                "errorClass_unknown_after",
+                "errorClass_unknown_contracts",
+                "errorClass_unknown_share",
+                "errorClass_unknown_ageMean",
+                "errorClass_unknown_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse A",
+              "fields": [
+                "errorClass_a_before",
+                "errorClass_a_incoming",
+                "errorClass_a_shiftIn",
+                "errorClass_a_outgoing",
+                "errorClass_a_shiftOut",
+                "errorClass_a_after",
+                "errorClass_a_contracts",
+                "errorClass_a_share",
+                "errorClass_a_ageMean",
+                "errorClass_a_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse B",
+              "fields": [
+                "errorClass_b_before",
+                "errorClass_b_incoming",
+                "errorClass_b_shiftIn",
+                "errorClass_b_outgoing",
+                "errorClass_b_shiftOut",
+                "errorClass_b_after",
+                "errorClass_b_contracts",
+                "errorClass_b_share",
+                "errorClass_b_ageMean",
+                "errorClass_b_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse C",
+              "fields": [
+                "errorClass_c_before",
+                "errorClass_c_incoming",
+                "errorClass_c_shiftIn",
+                "errorClass_c_outgoing",
+                "errorClass_c_shiftOut",
+                "errorClass_c_after",
+                "errorClass_c_contracts",
+                "errorClass_c_share",
+                "errorClass_c_ageMean",
+                "errorClass_c_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse D",
+              "fields": [
+                "errorClass_d_before",
+                "errorClass_d_incoming",
+                "errorClass_d_shiftIn",
+                "errorClass_d_outgoing",
+                "errorClass_d_shiftOut",
+                "errorClass_d_after",
+                "errorClass_d_contracts",
+                "errorClass_d_share",
+                "errorClass_d_ageMean",
+                "errorClass_d_ageSample"
+              ]
+            }
+          ]
+        }
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-ERROR-MOVES",
+      "title": "Fehlerklassen der Buchungsdaten",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-ERROR-MOVES",
+      "renderer": "table",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen / Tage",
+        "period": "stock",
+        "measure": "errorClass_none_before",
+        "fields": [
+          [
+            "errorClass_none_before",
+            "Ohne Fehlergrund · Anfang"
+          ],
+          [
+            "errorClass_none_incoming",
+            "Ohne Fehlergrund · Neu"
+          ],
+          [
+            "errorClass_none_shiftIn",
+            "Ohne Fehlergrund · Wechsel hinein"
+          ],
+          [
+            "errorClass_none_outgoing",
+            "Ohne Fehlergrund · Entfallen"
+          ],
+          [
+            "errorClass_none_shiftOut",
+            "Ohne Fehlergrund · Wechsel hinaus"
+          ],
+          [
+            "errorClass_none_after",
+            "Ohne Fehlergrund · Ende"
+          ],
+          [
+            "errorClass_none_contracts",
+            "Ohne Fehlergrund · Verträge"
+          ],
+          [
+            "errorClass_none_share",
+            "Ohne Fehlergrund · Anteil in %"
+          ],
+          [
+            "errorClass_none_ageMean",
+            "Ohne Fehlergrund · Ø Liegetage"
+          ],
+          [
+            "errorClass_none_ageSample",
+            "Ohne Fehlergrund · Gültige Alter"
+          ],
+          [
+            "errorClass_unknown_before",
+            "Fehlergrund ohne bestätigte Klasse · Anfang"
+          ],
+          [
+            "errorClass_unknown_incoming",
+            "Fehlergrund ohne bestätigte Klasse · Neu"
+          ],
+          [
+            "errorClass_unknown_shiftIn",
+            "Fehlergrund ohne bestätigte Klasse · Wechsel hinein"
+          ],
+          [
+            "errorClass_unknown_outgoing",
+            "Fehlergrund ohne bestätigte Klasse · Entfallen"
+          ],
+          [
+            "errorClass_unknown_shiftOut",
+            "Fehlergrund ohne bestätigte Klasse · Wechsel hinaus"
+          ],
+          [
+            "errorClass_unknown_after",
+            "Fehlergrund ohne bestätigte Klasse · Ende"
+          ],
+          [
+            "errorClass_unknown_contracts",
+            "Fehlergrund ohne bestätigte Klasse · Verträge"
+          ],
+          [
+            "errorClass_unknown_share",
+            "Fehlergrund ohne bestätigte Klasse · Anteil in %"
+          ],
+          [
+            "errorClass_unknown_ageMean",
+            "Fehlergrund ohne bestätigte Klasse · Ø Liegetage"
+          ],
+          [
+            "errorClass_unknown_ageSample",
+            "Fehlergrund ohne bestätigte Klasse · Gültige Alter"
+          ],
+          [
+            "errorClass_a_before",
+            "Fehlerklasse A · Anfang"
+          ],
+          [
+            "errorClass_a_incoming",
+            "Fehlerklasse A · Neu"
+          ],
+          [
+            "errorClass_a_shiftIn",
+            "Fehlerklasse A · Wechsel hinein"
+          ],
+          [
+            "errorClass_a_outgoing",
+            "Fehlerklasse A · Entfallen"
+          ],
+          [
+            "errorClass_a_shiftOut",
+            "Fehlerklasse A · Wechsel hinaus"
+          ],
+          [
+            "errorClass_a_after",
+            "Fehlerklasse A · Ende"
+          ],
+          [
+            "errorClass_a_contracts",
+            "Fehlerklasse A · Verträge"
+          ],
+          [
+            "errorClass_a_share",
+            "Fehlerklasse A · Anteil in %"
+          ],
+          [
+            "errorClass_a_ageMean",
+            "Fehlerklasse A · Ø Liegetage"
+          ],
+          [
+            "errorClass_a_ageSample",
+            "Fehlerklasse A · Gültige Alter"
+          ],
+          [
+            "errorClass_b_before",
+            "Fehlerklasse B · Anfang"
+          ],
+          [
+            "errorClass_b_incoming",
+            "Fehlerklasse B · Neu"
+          ],
+          [
+            "errorClass_b_shiftIn",
+            "Fehlerklasse B · Wechsel hinein"
+          ],
+          [
+            "errorClass_b_outgoing",
+            "Fehlerklasse B · Entfallen"
+          ],
+          [
+            "errorClass_b_shiftOut",
+            "Fehlerklasse B · Wechsel hinaus"
+          ],
+          [
+            "errorClass_b_after",
+            "Fehlerklasse B · Ende"
+          ],
+          [
+            "errorClass_b_contracts",
+            "Fehlerklasse B · Verträge"
+          ],
+          [
+            "errorClass_b_share",
+            "Fehlerklasse B · Anteil in %"
+          ],
+          [
+            "errorClass_b_ageMean",
+            "Fehlerklasse B · Ø Liegetage"
+          ],
+          [
+            "errorClass_b_ageSample",
+            "Fehlerklasse B · Gültige Alter"
+          ],
+          [
+            "errorClass_c_before",
+            "Fehlerklasse C · Anfang"
+          ],
+          [
+            "errorClass_c_incoming",
+            "Fehlerklasse C · Neu"
+          ],
+          [
+            "errorClass_c_shiftIn",
+            "Fehlerklasse C · Wechsel hinein"
+          ],
+          [
+            "errorClass_c_outgoing",
+            "Fehlerklasse C · Entfallen"
+          ],
+          [
+            "errorClass_c_shiftOut",
+            "Fehlerklasse C · Wechsel hinaus"
+          ],
+          [
+            "errorClass_c_after",
+            "Fehlerklasse C · Ende"
+          ],
+          [
+            "errorClass_c_contracts",
+            "Fehlerklasse C · Verträge"
+          ],
+          [
+            "errorClass_c_share",
+            "Fehlerklasse C · Anteil in %"
+          ],
+          [
+            "errorClass_c_ageMean",
+            "Fehlerklasse C · Ø Liegetage"
+          ],
+          [
+            "errorClass_c_ageSample",
+            "Fehlerklasse C · Gültige Alter"
+          ],
+          [
+            "errorClass_d_before",
+            "Fehlerklasse D · Anfang"
+          ],
+          [
+            "errorClass_d_incoming",
+            "Fehlerklasse D · Neu"
+          ],
+          [
+            "errorClass_d_shiftIn",
+            "Fehlerklasse D · Wechsel hinein"
+          ],
+          [
+            "errorClass_d_outgoing",
+            "Fehlerklasse D · Entfallen"
+          ],
+          [
+            "errorClass_d_shiftOut",
+            "Fehlerklasse D · Wechsel hinaus"
+          ],
+          [
+            "errorClass_d_after",
+            "Fehlerklasse D · Ende"
+          ],
+          [
+            "errorClass_d_contracts",
+            "Fehlerklasse D · Verträge"
+          ],
+          [
+            "errorClass_d_share",
+            "Fehlerklasse D · Anteil in %"
+          ],
+          [
+            "errorClass_d_ageMean",
+            "Fehlerklasse D · Ø Liegetage"
+          ],
+          [
+            "errorClass_d_ageSample",
+            "Fehlerklasse D · Gültige Alter"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Die Listen verwenden lokal bestätigte Fehlerklassen. Liegezeit seit Abrechnungsdatum (KA_003) oder Anlage (KA_006) bis zum erfassten Stand.",
+        "matrix": {
+          "columns": [
+            "Anfang",
+            "Neu",
+            "Wechsel hinein",
+            "Entfallen",
+            "Wechsel hinaus",
+            "Ende",
+            "Verträge",
+            "Anteil in %",
+            "Ø Liegetage",
+            "Gültige Alter"
+          ],
+          "rows": [
+            {
+              "label": "Ohne Fehlergrund",
+              "fields": [
+                "errorClass_none_before",
+                "errorClass_none_incoming",
+                "errorClass_none_shiftIn",
+                "errorClass_none_outgoing",
+                "errorClass_none_shiftOut",
+                "errorClass_none_after",
+                "errorClass_none_contracts",
+                "errorClass_none_share",
+                "errorClass_none_ageMean",
+                "errorClass_none_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlergrund ohne bestätigte Klasse",
+              "fields": [
+                "errorClass_unknown_before",
+                "errorClass_unknown_incoming",
+                "errorClass_unknown_shiftIn",
+                "errorClass_unknown_outgoing",
+                "errorClass_unknown_shiftOut",
+                "errorClass_unknown_after",
+                "errorClass_unknown_contracts",
+                "errorClass_unknown_share",
+                "errorClass_unknown_ageMean",
+                "errorClass_unknown_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse A",
+              "fields": [
+                "errorClass_a_before",
+                "errorClass_a_incoming",
+                "errorClass_a_shiftIn",
+                "errorClass_a_outgoing",
+                "errorClass_a_shiftOut",
+                "errorClass_a_after",
+                "errorClass_a_contracts",
+                "errorClass_a_share",
+                "errorClass_a_ageMean",
+                "errorClass_a_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse B",
+              "fields": [
+                "errorClass_b_before",
+                "errorClass_b_incoming",
+                "errorClass_b_shiftIn",
+                "errorClass_b_outgoing",
+                "errorClass_b_shiftOut",
+                "errorClass_b_after",
+                "errorClass_b_contracts",
+                "errorClass_b_share",
+                "errorClass_b_ageMean",
+                "errorClass_b_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse C",
+              "fields": [
+                "errorClass_c_before",
+                "errorClass_c_incoming",
+                "errorClass_c_shiftIn",
+                "errorClass_c_outgoing",
+                "errorClass_c_shiftOut",
+                "errorClass_c_after",
+                "errorClass_c_contracts",
+                "errorClass_c_share",
+                "errorClass_c_ageMean",
+                "errorClass_c_ageSample"
+              ]
+            },
+            {
+              "label": "Fehlerklasse D",
+              "fields": [
+                "errorClass_d_before",
+                "errorClass_d_incoming",
+                "errorClass_d_shiftIn",
+                "errorClass_d_outgoing",
+                "errorClass_d_shiftOut",
+                "errorClass_d_after",
+                "errorClass_d_contracts",
+                "errorClass_d_share",
+                "errorClass_d_ageMean",
+                "errorClass_d_ageSample"
+              ]
+            }
+          ]
+        }
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-CONTRACTS",
+      "title": "Betroffene Verträge",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-CONTRACTS",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Verträge",
+        "period": "stock",
+        "measure": "contracts",
+        "fields": [
+          [
+            "contracts",
+            "Eindeutige Verträge"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Gezählt werden eindeutige bekannte Vertrags-IDs in einem beobachteten KA_003-Stand."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-OVERDUE",
+      "title": "Durchschnittliche Überfälligkeit",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-OVERDUE",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Tage",
+        "period": "stock",
+        "measure": "overdueMean",
+        "fields": [
+          [
+            "overdueMean",
+            "Durchschnittlich überfällig"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Mittlere nicht negative Kalendertage seit Überfällig Am bis zum Snapshot. Fälle ohne gültige Frist stehen getrennt."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-LOCKED",
+      "title": "Gesperrte Aufträge",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-LOCKED",
+      "renderer": "kpi",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "lock1",
+        "fields": [
+          [
+            "lock1",
+            "Mit Abrechnungssperre"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Berücksichtigt Aufträge mit bestätigtem Sperrkennzeichen Ja. Diese bleiben Teil des Bestands."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BACKLOG-QUALITY",
+      "title": "Gültigkeit von Vertrags-ID und Frist",
+      "section": "backlog",
+      "metricRef": "KA-Q-BACKLOG-QUALITY",
+      "renderer": "table",
+      "sources": [
+        "KA_003"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "backlog",
+        "version": 1,
+        "unit": "Aufträge",
+        "period": "stock",
+        "measure": "overdueCases",
+        "fields": [
+          [
+            "overdueCases",
+            "Mit gültiger Fristüberschreitung"
+          ],
+          [
+            "overdue0",
+            "Negative Fristüberschreitung"
+          ],
+          [
+            "overdue5",
+            "Fehlendes Fristdatum"
+          ],
+          [
+            "missingContract",
+            "Ohne Vertrags-ID"
+          ],
+          [
+            "ageQuality",
+            "Abweichung vom Export"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Nenner, Datenlücken und Fristabweichungen im gewählten Snapshot."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-CONTRACTS",
+      "title": "Betroffene Verträge",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-CONTRACTS",
+      "renderer": "kpi",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 3,
+        "h": 2
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Verträge",
+        "period": "stock",
+        "measure": "contracts",
+        "fields": [
+          [
+            "contracts",
+            "Eindeutige Verträge"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Gezählt werden eindeutige bekannte Vertrags-IDs aus den im KA_006-Snapshot erfassten Rechnungen."
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    },
+    {
+      "id": "KA-Q-BOOKING-STATUS-MOVES",
+      "title": "Bilanz der Statuswechsel",
+      "section": "booking",
+      "metricRef": "KA-Q-BOOKING-STATUS-MOVES",
+      "renderer": "table",
+      "sources": [
+        "KA_006"
+      ],
+      "timeSemantics": "snapshot",
+      "filterPolicy": "capabilities_required_no_silent_ignore",
+      "missingData": "not_available",
+      "defaultSize": {
+        "w": 12,
+        "h": 4
+      },
+      "implementationStatus": "calculated",
+      "definition": {
+        "source": "booking",
+        "version": 1,
+        "unit": "Rechnungen",
+        "period": "stock",
+        "measure": "statusGroup0before",
+        "fields": [
+          [
+            "statusGroup0before",
+            "Unbekannt/sonstige · Anfang"
+          ],
+          [
+            "statusGroup0incoming",
+            "Unbekannt/sonstige · Neu"
+          ],
+          [
+            "statusGroup0shiftIn",
+            "Unbekannt/sonstige · Wechsel hinein"
+          ],
+          [
+            "statusGroup0outgoing",
+            "Unbekannt/sonstige · Entfallen"
+          ],
+          [
+            "statusGroup0shiftOut",
+            "Unbekannt/sonstige · Wechsel hinaus"
+          ],
+          [
+            "statusGroup0after",
+            "Unbekannt/sonstige · Ende"
+          ],
+          [
+            "statusGroup1before",
+            "Buchungsdaten fehlerhaft · Anfang"
+          ],
+          [
+            "statusGroup1incoming",
+            "Buchungsdaten fehlerhaft · Neu"
+          ],
+          [
+            "statusGroup1shiftIn",
+            "Buchungsdaten fehlerhaft · Wechsel hinein"
+          ],
+          [
+            "statusGroup1outgoing",
+            "Buchungsdaten fehlerhaft · Entfallen"
+          ],
+          [
+            "statusGroup1shiftOut",
+            "Buchungsdaten fehlerhaft · Wechsel hinaus"
+          ],
+          [
+            "statusGroup1after",
+            "Buchungsdaten fehlerhaft · Ende"
+          ],
+          [
+            "statusGroup2before",
+            "geprüft hat Fehler · Anfang"
+          ],
+          [
+            "statusGroup2incoming",
+            "geprüft hat Fehler · Neu"
+          ],
+          [
+            "statusGroup2shiftIn",
+            "geprüft hat Fehler · Wechsel hinein"
+          ],
+          [
+            "statusGroup2outgoing",
+            "geprüft hat Fehler · Entfallen"
+          ],
+          [
+            "statusGroup2shiftOut",
+            "geprüft hat Fehler · Wechsel hinaus"
+          ],
+          [
+            "statusGroup2after",
+            "geprüft hat Fehler · Ende"
+          ],
+          [
+            "statusGroup3before",
+            "Prognose · Anfang"
+          ],
+          [
+            "statusGroup3incoming",
+            "Prognose · Neu"
+          ],
+          [
+            "statusGroup3shiftIn",
+            "Prognose · Wechsel hinein"
+          ],
+          [
+            "statusGroup3outgoing",
+            "Prognose · Entfallen"
+          ],
+          [
+            "statusGroup3shiftOut",
+            "Prognose · Wechsel hinaus"
+          ],
+          [
+            "statusGroup3after",
+            "Prognose · Ende"
+          ],
+          [
+            "statusGroup4before",
+            "Entwurf · Anfang"
+          ],
+          [
+            "statusGroup4incoming",
+            "Entwurf · Neu"
+          ],
+          [
+            "statusGroup4shiftIn",
+            "Entwurf · Wechsel hinein"
+          ],
+          [
+            "statusGroup4outgoing",
+            "Entwurf · Entfallen"
+          ],
+          [
+            "statusGroup4shiftOut",
+            "Entwurf · Wechsel hinaus"
+          ],
+          [
+            "statusGroup4after",
+            "Entwurf · Ende"
+          ],
+          [
+            "statusGroup5before",
+            "für Buchung · Anfang"
+          ],
+          [
+            "statusGroup5incoming",
+            "für Buchung · Neu"
+          ],
+          [
+            "statusGroup5shiftIn",
+            "für Buchung · Wechsel hinein"
+          ],
+          [
+            "statusGroup5outgoing",
+            "für Buchung · Entfallen"
+          ],
+          [
+            "statusGroup5shiftOut",
+            "für Buchung · Wechsel hinaus"
+          ],
+          [
+            "statusGroup5after",
+            "für Buchung · Ende"
+          ],
+          [
+            "statusGroup6before",
+            "Buchungsdaten geprüft · Anfang"
+          ],
+          [
+            "statusGroup6incoming",
+            "Buchungsdaten geprüft · Neu"
+          ],
+          [
+            "statusGroup6shiftIn",
+            "Buchungsdaten geprüft · Wechsel hinein"
+          ],
+          [
+            "statusGroup6outgoing",
+            "Buchungsdaten geprüft · Entfallen"
+          ],
+          [
+            "statusGroup6shiftOut",
+            "Buchungsdaten geprüft · Wechsel hinaus"
+          ],
+          [
+            "statusGroup6after",
+            "Buchungsdaten geprüft · Ende"
+          ],
+          [
+            "statusGroup7before",
+            "geprüft_OK · Anfang"
+          ],
+          [
+            "statusGroup7incoming",
+            "geprüft_OK · Neu"
+          ],
+          [
+            "statusGroup7shiftIn",
+            "geprüft_OK · Wechsel hinein"
+          ],
+          [
+            "statusGroup7outgoing",
+            "geprüft_OK · Entfallen"
+          ],
+          [
+            "statusGroup7shiftOut",
+            "geprüft_OK · Wechsel hinaus"
+          ],
+          [
+            "statusGroup7after",
+            "geprüft_OK · Ende"
+          ],
+          [
+            "statusGroup8before",
+            "Buchungsdaten vorbereitet · Anfang"
+          ],
+          [
+            "statusGroup8incoming",
+            "Buchungsdaten vorbereitet · Neu"
+          ],
+          [
+            "statusGroup8shiftIn",
+            "Buchungsdaten vorbereitet · Wechsel hinein"
+          ],
+          [
+            "statusGroup8outgoing",
+            "Buchungsdaten vorbereitet · Entfallen"
+          ],
+          [
+            "statusGroup8shiftOut",
+            "Buchungsdaten vorbereitet · Wechsel hinaus"
+          ],
+          [
+            "statusGroup8after",
+            "Buchungsdaten vorbereitet · Ende"
+          ]
+        ],
+        "reducer": "latest",
+        "note": "Bewegungsbilanz je Status. Statuswechsel im fortbestehenden Bestand sind von Neuzugängen getrennt.",
+        "matrix": {
+          "columns": [
+            "Anfang",
+            "Neu",
+            "Wechsel hinein",
+            "Entfallen",
+            "Wechsel hinaus",
+            "Ende"
+          ],
+          "rows": [
+            {
+              "label": "Unbekannt/sonstige",
+              "fields": [
+                "statusGroup0before",
+                "statusGroup0incoming",
+                "statusGroup0shiftIn",
+                "statusGroup0outgoing",
+                "statusGroup0shiftOut",
+                "statusGroup0after"
+              ]
+            },
+            {
+              "label": "Buchungsdaten fehlerhaft",
+              "fields": [
+                "statusGroup1before",
+                "statusGroup1incoming",
+                "statusGroup1shiftIn",
+                "statusGroup1outgoing",
+                "statusGroup1shiftOut",
+                "statusGroup1after"
+              ]
+            },
+            {
+              "label": "geprüft hat Fehler",
+              "fields": [
+                "statusGroup2before",
+                "statusGroup2incoming",
+                "statusGroup2shiftIn",
+                "statusGroup2outgoing",
+                "statusGroup2shiftOut",
+                "statusGroup2after"
+              ]
+            },
+            {
+              "label": "Prognose",
+              "fields": [
+                "statusGroup3before",
+                "statusGroup3incoming",
+                "statusGroup3shiftIn",
+                "statusGroup3outgoing",
+                "statusGroup3shiftOut",
+                "statusGroup3after"
+              ]
+            },
+            {
+              "label": "Entwurf",
+              "fields": [
+                "statusGroup4before",
+                "statusGroup4incoming",
+                "statusGroup4shiftIn",
+                "statusGroup4outgoing",
+                "statusGroup4shiftOut",
+                "statusGroup4after"
+              ]
+            },
+            {
+              "label": "für Buchung",
+              "fields": [
+                "statusGroup5before",
+                "statusGroup5incoming",
+                "statusGroup5shiftIn",
+                "statusGroup5outgoing",
+                "statusGroup5shiftOut",
+                "statusGroup5after"
+              ]
+            },
+            {
+              "label": "Buchungsdaten geprüft",
+              "fields": [
+                "statusGroup6before",
+                "statusGroup6incoming",
+                "statusGroup6shiftIn",
+                "statusGroup6outgoing",
+                "statusGroup6shiftOut",
+                "statusGroup6after"
+              ]
+            },
+            {
+              "label": "geprüft_OK",
+              "fields": [
+                "statusGroup7before",
+                "statusGroup7incoming",
+                "statusGroup7shiftIn",
+                "statusGroup7outgoing",
+                "statusGroup7shiftOut",
+                "statusGroup7after"
+              ]
+            },
+            {
+              "label": "Buchungsdaten vorbereitet",
+              "fields": [
+                "statusGroup8before",
+                "statusGroup8incoming",
+                "statusGroup8shiftIn",
+                "statusGroup8outgoing",
+                "statusGroup8shiftOut",
+                "statusGroup8after"
+              ]
+            }
+          ]
+        }
+      },
+      "sharedPopulation": null,
+      "qualification": null
+    }
+  ]
+}

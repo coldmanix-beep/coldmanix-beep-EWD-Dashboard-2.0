@@ -59,3 +59,20 @@ test('Normale KPI-Auswertung übernimmt Finance v2 ohne manuelle Eingaben und pu
   assert.doesNotThrow(() => checkedDraft(makeDraft(calculate([parsed.partition], '2028-01'), 'wide', report)));
   assert.doesNotMatch(JSON.stringify(report), /SYN-R1|SYN-V1/);
 });
+
+test('Nicht freigegebene v2-Regeln erzeugen keine Beträge; Übernahmebeleg erhält bewusst entzogene Altregeln',async()=>{
+ const {financeSettings,saveFinance,ensureKaProfile}=out('finance');
+ const files=new Map();const folder={names:async()=>[...files.keys()],read:async name=>files.get(name),create:async(name,text)=>{if(files.has(name))throw Error('exists');files.set(name,text);}};
+ const old={...kaFinanceV2,version:1,status:'withdrawn'};
+ await saveFinance(folder,old,[]);const before=[...files];
+ assert.equal(await ensureKaProfile(folder),true);assert.equal(await ensureKaProfile(folder),false);
+ for(const[n,text]of before)assert.equal(files.get(n),text);
+ assert.equal((await financeSettings(folder)).latest.status,'withdrawn');
+ const parsed=await parseCSV(name('KA_001','2028-01-10'),new TextEncoder().encode(csv('KA_001',[values.invoice('PRIVATE-R','PRIVATE-A','PRIVATE-V','03.01.2028',{RECHNUNGSSTATUS:'Gebucht',EXPORT_TYP:'BASE'})])).buffer);
+ for(const status of ['draft','withdrawn']){
+  const registry=invoiceRegister([],{...kaFinanceV2,status});registry.add(parsed.partition);
+  assert.equal([...registry.rows()][0].financialV2,undefined);
+  const session=out('kpi').kpiSession({},{finance:{...kaFinanceV2,status}});session.add([parsed.partition]);const report=session.finish().report;
+  assert.equal(report.version,1);assert.equal(report.cube,undefined);assert.equal(report.series.outputYear[0].values.volumeCents,undefined);
+ }
+});

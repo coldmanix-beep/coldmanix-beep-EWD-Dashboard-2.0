@@ -29,7 +29,7 @@ export function invoiceRegister(mappings: Mapping[] = [], finance?: Finance) {
         const original = cell('KA_001', row, 'LATENZ_RECHNUNG_TAGE');
         records.set(id, { id, order: cell('KA_001', row, 'ABRAUFTRAGID'), contract: cell('KA_001', row, 'VERTRAGSID'),
           date: dateOnly(cell('KA_001', row, 'RECHNUNGSDATUM')), bis: dateOnly(cell('KA_001', row, 'BIS')),
-          financialV2: finance?.version === 2 ? financeV2(cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, 'GESAMTRECHNUNG'), cell('KA_001', row, 'RESTBETRAG')) : undefined,
+          financialV2: finance?.version === 2 && finance.status === 'approved' ? financeV2(cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, 'GESAMTRECHNUNG'), cell('KA_001', row, 'RESTBETRAG')) : undefined,
           financial: finance ? amountFor(finance, cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, finance.basis)) : undefined,
           created: dateOnly(cell('KA_001', row, 'ANGELEGTAM')), booked: cell('KA_001', row, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht',
           invoiceType: rawTypes.findIndex(value => value === cell('KA_001', row, 'RECHNUNGSART')) + 1,
@@ -173,8 +173,8 @@ function values(counter: Counter, financial: boolean) {
     over30: counter.over30, over60: counter.over60, over90: counter.over90,
     ...Object.fromEntries(counter.bins.map((count, i) => ['lag' + i, count])),
     ...(financial ? {
-      receivableCents: (counter.v2 ? counter.receivableValid : count) ? safeCents(counter.receivableCents) : null,
-      creditCents: (counter.v2 ? counter.creditValid : count) ? safeCents(counter.creditCents) : null,
+      receivableCents: (counter.v2 ? counter.receivableValid || !counter.receivableCount : count) ? safeCents(counter.receivableCents) : null,
+      creditCents: (counter.v2 ? counter.creditValid || !counter.creditCount : count) ? safeCents(counter.creditCents) : null,
       volumeCents: count ? volume : null,
       averageCents: count && volume !== null ? volume / count : null,
       financeCount: count, receivableValid: counter.receivableValid, creditValid: counter.creditValid, unexpectedSign: counter.unexpectedSign, missingRest: counter.missingRest, receivableCount: counter.receivableCount,

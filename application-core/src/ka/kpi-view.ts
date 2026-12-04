@@ -1,3 +1,5 @@
+import { groupCube, type Query } from './cube';
+import { cubeWidgetGroups } from './widget-config';
 import { facetField, targets } from './mappings';
 import { groupChart, categoricalChart, trendChart, waterfallChart } from './charts';
 import { date, euroCents, isoWeek, month, number } from '../locale';
@@ -184,7 +186,40 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   card.dataset.kpi = id;
   const heading = element('h2', title(id));
   card.append(heading);
-  const base = kpis[id];
+  const groupDefinition = report.version === 2 ? cubeWidgetGroups[id] : undefined;
+  if (groupDefinition && report.cube) {
+    const source = report.cube.sources[groupDefinition.source];
+    if (!source) { card.append(element('p', 'Keine Quelle für diese Ansicht.')); return card; }
+    const day = source.observed.findLast(day => (!end || day <= end) && (!strictStart || !start || day >= start));
+    if (!day) { card.append(element('p', 'Kein beobachteter Stand in dieser Auswahl.')); return card; }
+    const filters = facet ? { [facet.dimension]: [targets[facet.dimension]?.[facet.code] ?? 'Nicht zugeordnet'] } : {};
+    const snapshot = groupDefinition.source === 'KA_003' || groupDefinition.source === 'KA_006';
+    const query: Query = { from: snapshot ? day : start, to: snapshot ? day : end, filters,
+      ...(groupDefinition.source === 'KA_005' ? { origin: source.observed.at(-1) } : {}) };
+    const rows = groupDefinition.history ? source.observed.filter(day => (!start || day >= start) && (!end || day <= end)).flatMap(day =>
+      groupCube(source, { ...query, from: day, to: day }, [groupDefinition.dimension]).map(row => ({ ...row, label: date(day) + ' · ' + row.label }))) :
+      groupCube(source, query, [groupDefinition.dimension]);
+    const names: Record<string, string> = { count: 'Anzahl', contracts: 'Verträge', volume: 'Rechnungsvolumen', receivable: 'Forderung', credit: 'Guthaben', mean: 'Ø Latenz · Tage', weight: 'Vertragsgewicht', errorStatus: 'Fehlerstatus', receivableCount: 'Forderungsrechnungen', creditCount: 'Guthabenrechnungen' };
+    const fields = groupDefinition.fields.map(field => [field, names[field] ?? field] as const);
+    const value = (row: typeof rows[number], field: string) => (row.values as unknown as Record<string, number | null>)[field] ?? null;
+    card.append(element('p', groupDefinition.source + ' · Fachprofil 0.4.7 · ' + (snapshot ? date(day) : 'gewählter Berichtszeitraum'), 'small'));
+    card.append(groupChart(rows.map(row => ({ label: row.label, values: fields.map(([field]) => value(row, field)) })), fields, groupDefinition.fields.every(field => ['volume', 'receivable', 'credit'].includes(field)) ? 'EUR' : ''));
+    const detail = element('div', '', 'table-scroll');
+    table(detail, ['Gruppe', ...fields.map(([, label]) => label)], rows.map(row => [row.label, ...fields.map(([field]) => ['volume', 'receivable', 'credit'].includes(field) ? euroCents(value(row, field)) : number(value(row, field)))]), 'Keine passenden Gruppen.');
+    card.append(detail);
+    if (exportAllowed) { const save = element('button', 'Angezeigte Werte speichern'); save.addEventListener('click', () => {
+      const quote = (v: string) => '"' + (/^[=+@\-\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
+      const data = [['Gruppe', ...fields.map(([, label]) => label)], ...rows.map(row => [row.label, ...fields.map(([field]) => ['volume', 'receivable', 'credit'].includes(field) ? euroCents(value(row, field)) : number(value(row, field)))])];
+      download('EWD-KA-' + id + '.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    }); card.append(save); }
+    return card;
+  }
+  let base = kpis[id];
+  if (base && report.version === 1 && base.fields.some(([field]) => field.endsWith('Cents') || field === 'financeCount')) {
+    base = { ...base, note: 'Historische Finanzdefinition v1: die damals lokal bestätigte gemeinsame Betragsbasis und Vorzeichenregel. Klassifizierte gültige Beträge bilden das Volumen und den Durchschnitt; keine RESTBETRAG-v2-Definition. Die Freigabe bleibt unverändert.',
+      fields: base.fields.map(([field, label]) => [field, label.replace(/RESTBETRAG/g, 'damalige Betragsbasis').replace('Gültige Gesamtbeträge', 'Klassifizierte gültige Beträge')]) };
+  }
+  if (base && report.version === 2 && ['outputWeek', 'outputMonth', 'outputYear'].includes(base.source)) base = { ...base, fields: base.fields.map(([field, label]) => [field, label.replace('8–28', '8–30').replace('29–60', '31–60')]) };
   const renderer = registry[id]?.renderer ?? '';
   const missing = availability(id);
   if (!base) {

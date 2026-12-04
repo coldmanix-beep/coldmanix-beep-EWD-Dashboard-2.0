@@ -292,3 +292,7 @@ export const businessKpis: Record<string, Kpi> = {
     ['missingDate', 'Ohne Rechnungsdatum'], ['backtests', 'Ausgewertete Modellläufe'], ['mae', 'Mittlerer absoluter Fehler']],
   'Tage / Rechnungen', modelNote),
 };
+
+// Stable original registry IDs now share the approved financial methods.
+businessKpis['KA-W012'] = businessKpis['KA-Q-OUTPUT-VOLUME'];
+businessKpis['KA-W013'] = measure('outputYear', [['receivableCents', 'Forderung'], ['creditCents', 'Guthaben']], 'latest', 'EUR', 'Profil v2: signierte RESTBETRAG-Beiträge getrennt nach bestätigter Originalklasse.');

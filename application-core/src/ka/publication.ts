@@ -146,8 +146,8 @@ export async function prepare(draft: Draft, generation: number, rollbackOf: stri
   const release: Release = { ...draft, schema: 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
   const payload = json(release);
   const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
-  if (new TextEncoder().encode(json({ format: 'ewd-ka-view-package-1', marker, payload })).length > 8 * 1024 * 1024) {
-    fail('Das Ergebnispaket überschreitet die Lesegrenze von 8 MiB. Es wurde keine Freigabe geschrieben.');
+  if (new TextEncoder().encode(json({ format: 'ewd-ka-view-package-1', marker, payload })).length > 64 * 1024 * 1024) {
+    fail('Das Ergebnispaket überschreitet die Lesegrenze von 64 MiB. Es wurde keine Freigabe geschrieben.');
   }
   await verify(marker, payload);
   return { payload, marker, release };

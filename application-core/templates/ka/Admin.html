@@ -138,14 +138,14 @@
 <div class="actions"><button id="designer-reset">Standardlayout laden</button><button id="designer-preview">Vorschau zeigen</button><button id="designer-save" class="primary">Board-Entwurf speichern</button></div>
 <div id="designer-preview-area"></div></div></section>
 <section id="catalog" data-panel hidden><h1>KPI-Katalog</h1>
-<div class="card"><h2>Fachlich freigegebene Zuordnungen</h2><p>Hinterlegen Sie bestätigte exakte Zuordnungen. Der Quellwert bleibt privat. Der Anwenderbereich zeigt nur die feste Gruppenbezeichnung und aggregierte Zahlen, wenn die Kennzahl sie unterstützt.</p>
+<div class="card"><h2>Fachlich freigegebene Zuordnungen</h2><p>Hinterlegen Sie bestätigte exakte Zuordnungen. Der Quellwert bleibt privat. Gesellschaft, Version, Rechnungs- und Ableseart verwenden im neuen Profil automatisch zulässige Originalbezeichnungen. Fehlertexte müssen hier einmalig geprüft und ausdrücklich freigegeben werden. Frühere A–D-Zuordnungen bleiben lesbar. Keine Kundendaten in Gruppenbezeichnungen.</p>
 <div class="filters"><label>Exporttyp <select id="mapping-kind"><option>KA_001</option><option>KA_003</option><option>KA_005</option><option>KA_006</option></select></label>
 <label>Merkmal <select id="mapping-dimension"></select></label><label>Quellwert <input id="mapping-raw" maxlength="512" autocomplete="off"></label>
-<label>Gruppe <select id="mapping-target"></select></label><label class="inline"><input id="mapping-confirm" type="checkbox"> Intern fachlich zur Anzeige freigegeben</label>
+<label>Freigabe <select id="mapping-target"></select></label><label>Freigegebene Bezeichnung <input id="mapping-label" maxlength="128" autocomplete="off"></label><label class="inline"><input id="mapping-confirm" type="checkbox"> Intern fachlich zur Anzeige freigegeben</label>
 <button id="mapping-save">Zuordnung speichern</button></div><div class="table-scroll" id="mapping-list"></div></div>
 <div class="card"><h2>Rechnungsbeträge</h2><p id="finance-profile"></p><p>Die bestätigte Definition wird bei neuen Berechnungen automatisch angewendet. Frühere Regeldateien bleiben als Nachweis verfügbar.</p>
 <p id="finance-state"></p>
-<p>Prüfen Sie die Zuordnung mit Ihrer lokalen Abrechnung. Guthaben und Forderungen bleiben getrennt. Abweichende Vorzeichen und unbekannte oder fehlende Werte bleiben außerhalb der veröffentlichten Beträge.</p>
+<p>Prüfen Sie die Zuordnung mit Ihrer lokalen Abrechnung. Guthaben und Forderungen bleiben getrennt. Unerwartete Vorzeichen bleiben signiert in den Beträgen enthalten und werden als Qualitätsfall gezählt. Fehlende Beträge werden getrennt ausgewiesen. Klassifikation und Gesamtbetrag sind unabhängig. Historische lokale Regeln bleiben schreibgeschützt erhalten.</p>
 <div class="filters"><label>Basis in Euro <select id="finance-basis"><option value="GESAMTRECHNUNG">Gesamtrechnung (Brutto-Vorschlag)</option><option value="GESAMTSUMME">Gesamtsumme (Netto-Vorschlag)</option></select></label>
 <label>Originaltext Forderung <input id="finance-receivable" placeholder="Forderung" maxlength="128" autocomplete="off"></label>
 <label>Vorzeichen Forderung <select id="finance-receivable-sign"><option value="positive">Positiv</option><option value="negative">Negativ</option></select></label>

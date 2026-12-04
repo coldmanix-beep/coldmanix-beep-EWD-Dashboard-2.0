@@ -1,0 +1,13 @@
+VertragFS;VertragID;VertragBeginn;VertragEnde;VertragVersion;Gesellschaft;Sparte;AbrechnungID;Rechnungsart;Abrechnungsmonat;Abrechnungsdatum;Überfällig Am;Überfällig IN Wochen;Abrechnungssperre;Fehlergrund;Überfälligkeit IN Tagen;Überfällig in Monaten
+SYN-FS;PRIVATE-V1;01.01.2026;31.12.4999;Vertragsstand 1;Beispielgesellschaft 2;Dienstleistung;PRIVATE-A1;SR;2027-12;01.01.2028;02.01.2028;1,5;Ja;Synthetische Messwerte fehlen;1;0,1
+SYN-FS;PRIVATE-V2;01.01.2026;31.12.4999;Vertragsstand 2;Beispielgesellschaft 3;Gas;PRIVATE-A2;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;;1;0,1
+SYN-FS;PRIVATE-V3;01.01.2026;31.12.4999;Vertragsstand 3;Beispielgesellschaft 4;Strom;PRIVATE-A3;SR;2027-12;01.01.2028;02.01.2028;1,5;Nein;;1;0,1
+SYN-FS;PRIVATE-V4;01.01.2026;31.12.4999;Vertragsstand 4;Beispielgesellschaft 5;Dienstleistung;PRIVATE-A4;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;Synthetische Messwerte fehlen;1;0,1
+SYN-FS;PRIVATE-V5;01.01.2026;31.12.4999;Vertragsstand 5;Beispielgesellschaft 6;Strom;PRIVATE-A5;SR;2027-12;01.01.2028;02.01.2028;1,5;Ja;;1;0,1
+SYN-FS;PRIVATE-V6;01.01.2026;31.12.4999;Vertragsstand 1;Beispielgesellschaft 1;Gas;PRIVATE-A6;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;;1;0,1
+SYN-FS;PRIVATE-V0;01.01.2026;31.12.4999;Vertragsstand 2;Beispielgesellschaft 2;Dienstleistung;PRIVATE-A7;SR;2027-12;01.01.2028;02.01.2028;1,5;Nein;Synthetische Messwerte fehlen;1;0,1
+SYN-FS;PRIVATE-V1;01.01.2026;31.12.4999;Vertragsstand 3;Beispielgesellschaft 3;Gas;PRIVATE-A8;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;;1;0,1
+SYN-FS;PRIVATE-V2;01.01.2026;31.12.4999;Vertragsstand 4;Beispielgesellschaft 4;Strom;PRIVATE-A9;SR;2027-12;01.01.2028;02.01.2028;1,5;Ja;;1;0,1
+SYN-FS;PRIVATE-V3;01.01.2026;31.12.4999;Vertragsstand 5;Beispielgesellschaft 5;Dienstleistung;PRIVATE-A10;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;Synthetische Messwerte fehlen;1;0,1
+SYN-FS;PRIVATE-V4;01.01.2026;31.12.4999;Vertragsstand 1;Beispielgesellschaft 6;Strom;PRIVATE-A11;SR;2027-12;01.01.2028;02.01.2028;1,5;Nein;;1;0,1
+SYN-FS;PRIVATE-V5;01.01.2026;31.12.4999;Vertragsstand 2;Beispielgesellschaft 1;Gas;PRIVATE-A12;JVA;2028-01;01.01.2028;02.01.2028;1,5;Nein;;1;0,1

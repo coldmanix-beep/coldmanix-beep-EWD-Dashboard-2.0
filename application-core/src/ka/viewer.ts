@@ -1,3 +1,4 @@
+import { renderCube } from './cube-view';
 import { week } from './analysis';
 import { types, type Kind } from './schema';
 import { projections } from './projection-view';
@@ -39,7 +40,9 @@ const chooseChartPeriod: ChoosePeriod = (day, duration) => {
   renderDates();
 };
 function calendarChoices(release: Release) {
-  const points = Object.values(release.kpi?.series ?? {}).flat();
+  const source = location.hash.slice(1).replace(/^registry-/, '');
+  const related = source === 'output' ? ['output'] : source === 'forecast' ? ['terms'] : source === 'booking' ? ['booking'] : source === 'backlog' ? ['backlog'] : [];
+  const points = related.flatMap(key => release.kpi?.series[key as keyof NonNullable<Release['kpi']>['series']] ?? []);
   const keys = new Set(points.map(point => point.date));
   const distinct = (items: string[]) => [...new Set(items)].sort().reverse();
   const dates = [...keys];
@@ -89,9 +92,11 @@ function observedComparison(report: NonNullable<Release['kpi']>, section: Sectio
 }
 let openProjection = false;
 function render() {
-  const code = location.hash.slice(1);
+  document.body.classList.remove('ka-population-view');
+  const requested = location.hash.slice(1);
+  const code = requested.replace(/^registry-/, '');
   const section = Object.hasOwn(sections, code) ? code as Section : code === 'ka' && current?.kpi ? 'overview' : undefined;
-  const underKa = code === 'ka' || code === 'ka-basis' || section !== undefined;
+  const underKa = code === 'projection' || code === 'ka' || code === 'ka-basis' || section !== undefined;
   const board = boards.find(item => item.id === (underKa ? 'ka' : code)) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
     if (link.hash === '#' + board.id) link.setAttribute('aria-current', 'page');
@@ -114,6 +119,8 @@ function render() {
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
+  if (underKa && !requested.startsWith('registry-') && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
+  calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();
   if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
     byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
@@ -286,6 +293,7 @@ function show(release: Release) {
     link.href = '#' + id;
     nav.append(link);
   }
+  if (release.kpi?.cube) { const projection = element('a', 'Bestandsprognose'); projection.href = '#projection'; nav.append(projection); }
   const legacy = element('a', 'Technische Übersicht');
   legacy.href = '#ka-basis';
   nav.append(legacy);
@@ -324,7 +332,7 @@ function bind(id: string, operation: () => Promise<string>, event = 'click') {
   });
 }
 async function connectResults(directory: Directory) {
-  const folder = asReader(directory, 8 * 1024 * 1024);
+  const folder = asReader(directory, 64 * 1024 * 1024);
   if (!(await folder.names()).includes(roleFile) || await folder.read(roleFile) !== roleText('results')) {
     return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
   }
@@ -368,7 +376,7 @@ bind('package', async () => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return 'Keine Datei ausgewählt.';
-  const released = await openPackage(await readText(file, 8 * 1024 * 1024));
+  const released = await openPackage(await readText(file, 64 * 1024 * 1024));
   if (released.pilot) return fail('Pilot-Ergebnisse werden aus dem geschützten Ergebnisordner geöffnet.');
   show(released);
   return 'Geprüftes Ergebnispaket geöffnet.';

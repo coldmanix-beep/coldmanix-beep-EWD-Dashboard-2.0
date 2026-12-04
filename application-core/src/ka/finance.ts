@@ -78,3 +78,21 @@ export function financeV2(raw: string | null, total: string | null, remainder: s
   return { category, volume, rest,
     unexpectedSign: rest !== null && (category === 'receivable' && rest > 0n || category === 'credit' && rest < 0n) };
 }
+
+// Separate immutable migration receipt: never rewrites local v1 rule files.
+export async function ensureKaProfile(folder: FileWriter) {
+  const name = 'ka-domain-047.json';
+  if ((await folder.names()).includes(name)) {
+    const old = await unseal(await folder.read(name));
+    if (!isRecord(old) || old.profile !== 'ka-0.4.7-finance-v2') fail('Der Fachprofilbeleg ist ungültig.');
+    return false;
+  }
+  const previous = await financeSettings(folder);
+  const content = await seal({ profile: 'ka-0.4.7-finance-v2', at: new Date().toISOString(),
+    previous: previous.names, previousStatus: previous.latest?.status ?? null,
+    effect: 'Neue Berechnungen verwenden die in Issue #23 bestätigte Definition. Lokale Altregeln und alte Freigaben bleiben unverändert und schreibgeschützt.',
+    finance: kaFinanceV2, openEnd: true });
+  await folder.create(name, content);
+  if (await folder.read(name) !== content) fail('Die Übernahme des Fachprofils konnte nicht bestätigt werden.');
+  return true;
+}

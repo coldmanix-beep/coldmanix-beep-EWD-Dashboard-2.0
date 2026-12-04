@@ -79,3 +79,13 @@ Die Lieferung ergänzt Termin- und Vertragsgewicht, Spitzenperioden, Auswertung 
 ## 0.4.6 · Quellenunabhängiger KA-Import
 
 Hotfix zu Issue #21 auf PR #20 bei `eadc5044c400afb47eec562ec4fa46cf0cfcbabe`. Der Produktverantwortliche meldete den bisherigen Pflichtwochen-Block im lokalen Pilot. Der neue Ordnerimport verarbeitet beliebige gültige KA-Lieferungen und wahrt ihre tatsächlichen Stichtage. Die Prüfanleitung und die Trennung von Cloud-Nachweis und Firmenprüfung stehen im [Prüfbericht](P46_PRUEFBERICHT.md). P5 bleibt gesperrt.
+
+## 0.4.7 · gemeinsame Lieferung aller KA-Bereiche
+
+Issue #23 und PR #24 wurden auf dem bestehenden Branch fortgeführt. Geliefert werden wirksames Fachprofil/Finanzdefinition 2, dynamische genehmigte Kategorien, gemeinsamer exakter Filtervertrag mit zwei Gruppierungen, die KA-Übersicht, Rechnungsoutput, überfällige Aufträge, Buchungsmonitor, Abrechnungsforecast und eigener Prognosebereich. Alte Regeldateien, historische Releases, normalisierte Partitionen, Archive und eingefrorene Prognosen bleiben erhalten.
+
+Technische Nachweise: TypeScript/Build, 62 Anwendungstests, 6 Lab-Kerntests, 14 bisherige KA-Browserabläufe, die getrennten P1/P2/P3-Browserprüfungen und 2 neue Paket-Browsertests. Die gemeinsame neue Prüfung enthält reale Interaktionen und Sollwerte aller sechs Bereiche sowie Update von 0.4.6 ohne Original-CSV und Freeze-Provenienz. Der Drei-Jahres-Fall wird tatsächlich im Browser gemessen. 24 gerenderte Aufnahmen zeigen zwei Desktopgrößen bei 100 % / dokumentierter CSS-Layoutskalierung 125 %.
+
+[Vollpaket](../application-core/delivery/EWD-Dashboard-0.4.7.zip) · [Sicheres Update](../application-core/delivery/EWD-Dashboard-0.4.7-Update.zip) · [Prüfbericht](P47_PRUEFBERICHT.md) · [Abdeckungsmatrix](P47_ABDECKUNG.md) · [Fachkonzept](FACHKONZEPT_KA_0.4.7.md).
+
+Gemeinsame lokale Echtdatenabnahme ist ausstehend. Windows file://, native Dialoge/Zoom, SMB/ACL, zehn Leser und betriebliche Schutzbedarfsprüfung bleiben externe Abnahmen. Zuständigkeit, eine gesonderte Gelddefinition ungebuchter KA_006-Rechnungen und das zusätzliche mehrmonatige Restlaufzeitmodell werden nicht erfunden. Keine Produktivfreigabe. P5 bleibt gesperrt. Kein Merge durchgeführt.

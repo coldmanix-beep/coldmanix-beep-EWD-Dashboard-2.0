@@ -1,11 +1,9 @@
-# Arbeitsstand zu Issue #23
+# Entwicklung 0.4.7 · gemeinsamer Abschlussstand
 
-Basis ist der geprüfte Kopf von PR #22 bei 014c0dd1a119e493b293b810b434edff9bf56f26.
+Fortsetzung von Commit 24cd232 auf demselben Branch und PR #24. Kein Neustart und keine konkurrierende Architektur. Finance-v2-Kern, alle Import-/Historien-/Archiv-/Backup-/Release-/Pilotfunktionen und die Registry wurden übernommen.
 
-Die erste Änderung ergänzt die Finanzberechnung v2 im vorhandenen Rechnungsregister. Gesamtbeträge einschließlich Nullbeträgen und unklassifizierten Rechnungen werden unabhängig vom Restbetrag erfasst. Forderungen verwenden den negierten signierten Restbetrag, Guthaben den signierten Restbetrag. Unerwartete Vorzeichen und fehlende Restbeträge erhalten eigene Qualitätszähler. Die bisherige explizite Finanzregel v1 bleibt auswertbar.
+Neu: versionierter wirksamer Profilbeleg; Reportformat 2 mit exakten gemeinsamen Gruppenzellen, Häufigkeiten und gezählten Mitgliedschaften; dynamische freigegebene Kategorien; Quellzeitachsen, AND/OR-Filter, zwei unabhängige Gruppierungen; kompakte KA-Übersicht und vier Quellboards; eigener Prognosebereich mit unveränderlicher Freeze-Provenienz. Gespeicherte Registry-Layouts bleiben separat erreichbar. Bestätigte Regeln benötigen keine erneute Freigabe.
 
-Der neue synthetische Sollwerttest und 14 bestehende fachliche Tests sind bestanden. TypeScript-Prüfung und Build sind erfolgreich. Die Berechnung v2 ist mit Admin, automatisiertem Import, historischer Neuberechnung und der öffentlichen KPI-Auswertung verbunden. Neue Berechnungen verwenden die bestätigte Finanzdefinition automatisch. Ältere Regeldateien bleiben lesbar.
+[Fachkonzept und Datenvertrag](FACHKONZEPT_KA_0.4.7.md) · [Architekturentscheidung](ADR-005.md) · [Anforderungsmatrix](P47_ABDECKUNG.md) · [65 Widget-IDs](P47_WIDGET_ABDECKUNG.md) · [Prüfbericht](P47_PRUEFBERICHT.md).
 
-Offen bleiben die automatische Profilübernahme, dynamische genehmigte Kategorien, kombinierte Filter, exakte beliebige Zeitpopulationen, zweifache Gruppierungen, Fachboard-Optimierung, vollständige Regression sowie das Lieferpaket 0.4.7. Dieser Arbeitsstand ist ein Entwicklungsentwurf. Die vollständige 0.4.7-Lieferung steht aus. P5 bleibt gesperrt.
-
-Fortsetzungsstand vom 04.12.2026. TypeScript-Prüfung, Build und 55 Node-Anwendungstests bestanden. Darin enthalten sind der neue Integrationsnachweis für Finance v2 und die vorhandenen Schutztests für Einzelimport, Archiv, Historie, Restore und Freigabe. Die Browserabnahme der neuen Integration steht noch aus.
+Voll-/Updatepaket 0.4.7 sind ausschließlich zur gemeinsamen lokalen Abnahme bestimmt. Keine Produktivfreigabe, P5 gesperrt. Externe Firmenprüfungen und konkrete Daten-/Einzelregelgrenzen stehen im Prüfbericht, nicht als fiktiv erledigte Aufgaben.

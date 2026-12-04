@@ -7,7 +7,7 @@ type Role = 'workspace' | 'results';
 type Member = { role: Role; file: string; sha256: string };
 const manifestFile = 'ewd-ka-vollsicherung.json';
 const roleFilePatterns: Record<Role, RegExp> = {
-  workspace: /^ka-(?:profile|archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)|(?:map|finance|freeze|week-(?:policy|run|backup|review))-[0-9]{13}-[a-f0-9]{32}|index-[0-9]{7}-[a-f0-9]{32}|part-[a-f0-9]{64}|policy-[0-9]{7}-[a-f0-9]{32}|log-[a-f0-9]{32}|draft-[0-9]{13}-[a-f0-9]{32}|batch-[a-f0-9]{32}(?:-[a-z0-9-]+)?|design-[0-9]{13}-[a-f0-9]{32}|model-[0-9]{13}-[a-f0-9]{32})\.json$/,
+  workspace: /^ka-(?:domain-047|profile|archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)|(?:map|finance|freeze|week-(?:policy|run|backup|review))-[0-9]{13}-[a-f0-9]{32}|index-[0-9]{7}-[a-f0-9]{32}|part-[a-f0-9]{64}|policy-[0-9]{7}-[a-f0-9]{32}|log-[a-f0-9]{32}|draft-[0-9]{13}-[a-f0-9]{32}|batch-[a-f0-9]{32}(?:-[a-z0-9-]+)?|design-[0-9]{13}-[a-f0-9]{32}|model-[0-9]{13}-[a-f0-9]{32})\.json$/,
   results: /^ka-(?:profile|view-(?:[a-f0-9]{32}|[0-9]{7}-[a-f0-9]{32}\.ok))\.json$/,
 };
 const segment = (role: Role, name: string) => role + '--' + name;

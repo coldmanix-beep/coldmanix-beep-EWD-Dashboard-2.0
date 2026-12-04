@@ -16,11 +16,11 @@ export const targets: Record<Dimension, Record<string, string>> = {
 };
 export const mappingColumns: Record<Mappable, Partial<Record<Dimension, string>>> = {
   KA_001: { sector: 'VERTRAGSART', company: 'LIEFERANT', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART' },
-  KA_003: { sector: 'Sparte', company: 'Gesellschaft', version: 'VertragVersion', invoice: 'Rechnungsart', meter: 'Ableseart', error: 'Fehlergrund' },
+  KA_003: { sector: 'Sparte', company: 'Gesellschaft', version: 'VertragVersion', invoice: 'Rechnungsart', error: 'Fehlergrund' },
   KA_005: { sector: 'VERTRAGSART', version: 'VERTRAGSVERSION', meter: 'ABLESEART' },
   KA_006: { sector: 'VERTRAGSART', company: 'LIEFERANT', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART', error: 'FEHLERGRUND' },
 };
-export type Mapping = { kind: Mappable; dimension: Dimension; raw: string; code: string };
+export type Mapping = { kind: Mappable; dimension: Dimension; raw: string; code: string; label?: string };
 export const mappingFields = (metrics: readonly string[]) => Object.entries(targets).flatMap(([dimension, codes]) =>
   Object.keys(codes).flatMap(code => metrics.map(metric => facetField(dimension, code, metric))));
 const direct = (kind: Mappable, dim: Dimension, raw: string) => {
@@ -31,11 +31,11 @@ const direct = (kind: Mappable, dim: Dimension, raw: string) => {
 export const facetField = (dim: string, code: string, metric: string) => 'm_' + dim + '_' + code + '_' + metric;
 
 export function approvedMap(value: unknown): Mapping {
-  if (!isRecord(value) || !hasKeys(value, ['kind', 'dimension', 'raw', 'code']) || typeof value.kind !== 'string' ||
+  if (!isRecord(value) || !hasKeys(value, ['kind', 'dimension', 'raw', 'code', ...(Object.hasOwn(value, 'label') ? ['label'] : [])]) || typeof value.kind !== 'string' ||
       typeof value.dimension !== 'string' || !Object.hasOwn(mappingColumns, value.kind) ||
       !Object.hasOwn(dimensionLabels, value.dimension) || !mappingColumns[value.kind as Mappable][value.dimension as Dimension] ||
       typeof value.raw !== 'string' || !value.raw.trim() || value.raw.length > 512 || typeof value.code !== 'string' ||
-      (value.code !== '' && !Object.hasOwn(targets[value.dimension as Dimension], value.code))) {
+      (value.code !== '' && !Object.hasOwn(targets[value.dimension as Dimension], value.code) && !(value.code === 'approved' && typeof value.label === 'string' && value.label.length > 0 && value.label.length <= 128 && !/[\x00-\x1f<>@]|https?:|\b\d{8,}\b/i.test(value.label)))) {
     return fail('Wählen Sie einen unterstützten Quellwert und eine erlaubte Gruppe.');
   }
   return value as Mapping;

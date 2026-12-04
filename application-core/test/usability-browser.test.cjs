@@ -73,6 +73,15 @@ async function environment() {
           };
         });
       }
+      if (process.env.EWD_P47_REGISTRY) await context.addInitScript(() => {
+        // Regression of the retained published widget layouts. The new shared
+        // population views are exercised separately in profile-browser.test.
+        addEventListener('hashchange', () => {
+          if (/^#(ka|overview|output|backlog|booking|forecast)$/.test(location.hash)) {
+            location.hash = 'registry-' + (location.hash === '#ka' ? 'overview' : location.hash.slice(1));
+          }
+        }, true);
+      });
       return context;
     },
     async restart(locale) { await context.close(); context = undefined; return this.launch(locale); },
@@ -156,7 +165,7 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
     const introduction = await page.title();
-    const is041 = /0\.4\.[1-6]/.test(introduction);
+    const is041 = /0\.4\.[1-7]/.test(introduction);
     assert.equal(await page.locator('ol > li').count(), is041 ? 4 : introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
@@ -646,7 +655,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       assert.ok(before.length >= 24);
 
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-6]/);
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-7]/);
       await choose(admin, 'data');
       await click(admin, 'data-folder', '12 gespeicherte Stände');
       await choose(admin, 'results');
@@ -916,11 +925,18 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       const volume = viewer.locator('[data-kpi="KA-Q-OUTPUT-VOLUME"]');
       await volume.waitFor();
-      assert.match(await volume.textContent(), /Betragsdefinition fehlt/);
+      const currentProfile = (await admin.locator('.version-label').textContent()) === '0.4.7';
+      if (currentProfile) assert.match(await volume.locator('.kpi-value').textContent(), /€$/);
+      else assert.match(await volume.textContent(), /Betragsdefinition fehlt/);
 
       await panel(admin, 'catalog');
       await click(admin, 'finance-preview', 'Private Vorschau bereit');
       assert.match(await admin.locator('#finance-preview-table').textContent(), /Forderung/);
+      if (currentProfile) {
+        assert.match(await admin.locator('#finance-profile').textContent(), /Finanzdefinition 2/);
+        assert.equal(await admin.locator('#finance-draft').isVisible(), false);
+        assert.equal(await admin.locator('#finance-approve').isVisible(), false);
+      } else {
       await admin.locator('#finance-receivable').fill('Forderung');
       await admin.locator('#finance-credit').fill('Gutschrift');
       await admin.locator('#finance-credit-sign').selectOption('negative');
@@ -929,6 +945,7 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
       await admin.locator('#finance-confirm').check();
       await click(admin, 'finance-approve', 'Betragsdefinition versioniert gespeichert');
       assert.match(await admin.locator('#finance-state').textContent(), /bestätigt/);
+      }
       await admin.locator('#mapping-dimension').selectOption('company');
       await admin.locator('#mapping-raw').fill('SYN-LIEFERANT');
       await admin.locator('#mapping-target').selectOption('a');
@@ -1011,6 +1028,7 @@ test('0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklasse
       assert.equal(await viewer.locator('#stock-compare').inputValue(), choices[2]);
       const status = viewer.locator('[data-kpi="KA-Q-BOOKING-STATUS-MOVES"]');
       const rows = status.locator('tbody tr');
+      await rows.first().waitFor();
       assert.equal(await rows.count(), 9);
       assert.match(await status.textContent(), /geprüft hat Fehler/);
       assert.match(await status.textContent(), /für Buchung/);

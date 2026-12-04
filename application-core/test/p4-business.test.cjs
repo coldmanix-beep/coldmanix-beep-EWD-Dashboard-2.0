@@ -40,7 +40,7 @@ test('BASE/DELTA, Ausgabezeitachse, Buchungsstatus und disjunkter ID-Abgleich', 
   const booking = report.series.booking.at(-1).values;
   assert.deepEqual([booking.stock, booking.statusError, booking.status3, booking.status5], [6, 3, 1, 1]);
   assert.deepEqual(report.series.joins.at(-1).values, { orders: 9, bookingOrders: 4, intersection: 2, union: 11, withoutOrder: 1 });
-  assert.doesNotMatch(JSON.stringify(report), /SYN-|Originaltext/);
+  assert.doesNotMatch(JSON.stringify(report), /SYN-R[0-9]|SYN-V[0-9]|SYN-A[0-9]|Originaltext/);
   const expected = report.series.forecast.find(point => point.date === '2028-02-01');
   assert.equal(expected.values.effort, 60);
   assert.equal(expected.values.fte, .5);

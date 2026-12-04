@@ -2,7 +2,7 @@ import { fail, hasKeys, isRecord, json, newId, type FileWriter } from '../contra
 import { seal, unseal } from './ledger';
 
 export type Finance = {
-  version: 1;
+  version: 1 | 2;
   status: 'draft' | 'approved' | 'withdrawn';
   currency: 'EUR';
   basis: 'GESAMTRECHNUNG' | 'GESAMTSUMME';
@@ -19,7 +19,7 @@ function checkedFinance(value: unknown): Finance {
   const validLabel = (label: unknown): label is string =>
     typeof label === 'string' && label.trim() === label && label.length > 0 && label.length <= 128;
   if (!isRecord(value) || !hasKeys(value, ['version', 'status', 'currency', 'basis', 'receivable',
-    'credit', 'receivableSign', 'creditSign', 'includeZero']) || value.version !== 1 ||
+    'credit', 'receivableSign', 'creditSign', 'includeZero']) || (value.version !== 1 && value.version !== 2) ||
     !['draft', 'approved', 'withdrawn'].includes(String(value.status)) || value.currency !== 'EUR' ||
     !['GESAMTRECHNUNG', 'GESAMTSUMME'].includes(String(value.basis)) ||
     !validLabel(value.receivable) || !validLabel(value.credit) || value.receivable === value.credit ||
@@ -32,7 +32,7 @@ export async function financeSettings(folder: FileWriter) {
   const names = (await folder.names()).filter(name => pattern.test(name)).sort();
   const last = names.at(-1);
   const latest = last ? checkedFinance(await unseal(await folder.read(last))) : undefined;
-  return { names, latest, approved: latest?.status === 'approved' ? latest : undefined };
+  return { names, latest, approved: latest?.status === 'approved' ? latest : undefined, effective: kaFinanceV2 };
 }
 
 export async function saveFinance(folder: FileWriter, value: Finance, expected: string[]) {
@@ -64,4 +64,35 @@ export function amountFor(rule: Finance, raw: string | null, amount: string | nu
     return { state: 'excluded' } as const;
   }
   return { state: 'included', category, cents: sign === 'negative' ? -cents : cents } as const;
+}
+
+// Issue #23 confirms these field roles for all new KA calculations.
+export const kaFinanceV2: Finance = {
+  version: 2, status: 'approved', currency: 'EUR', basis: 'GESAMTRECHNUNG',
+  receivable: 'Forderung', credit: 'Guthaben', receivableSign: 'negative', creditSign: 'positive', includeZero: true,
+};
+
+export function financeV2(raw: string | null, total: string | null, remainder: string | null) {
+  const category = raw?.trim() === 'Forderung' ? 'receivable' : raw?.trim() === 'Guthaben' ? 'credit' : null;
+  const volume = minorUnits(total), rest = minorUnits(remainder);
+  return { category, volume, rest,
+    unexpectedSign: rest !== null && (category === 'receivable' && rest > 0n || category === 'credit' && rest < 0n) };
+}
+
+// Separate immutable migration receipt: never rewrites local v1 rule files.
+export async function ensureKaProfile(folder: FileWriter) {
+  const name = 'ka-domain-047.json';
+  if ((await folder.names()).includes(name)) {
+    const old = await unseal(await folder.read(name));
+    if (!isRecord(old) || old.profile !== 'ka-0.4.7-finance-v2') fail('Der Fachprofilbeleg ist ungültig.');
+    return false;
+  }
+  const previous = await financeSettings(folder);
+  const content = await seal({ profile: 'ka-0.4.7-finance-v2', at: new Date().toISOString(),
+    previous: previous.names, previousStatus: previous.latest?.status ?? null,
+    effect: 'Neue Berechnungen verwenden die in Issue #23 bestätigte Definition. Lokale Altregeln und alte Freigaben bleiben unverändert und schreibgeschützt.',
+    finance: kaFinanceV2, openEnd: true });
+  await folder.create(name, content);
+  if (await folder.read(name) !== content) fail('Die Übernahme des Fachprofils konnte nicht bestätigt werden.');
+  return true;
 }

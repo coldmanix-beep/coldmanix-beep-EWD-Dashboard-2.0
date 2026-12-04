@@ -171,6 +171,7 @@ test('Offline-Build, getrennter Admin/Viewer, Speicherung, Abbruch, Versionen, L
     await viewer.getByRole('link', { name: 'Kundenabrechnung' }).click();
     await stock(viewer, 2);
     await viewer.getByRole('link', { name: 'Fachboard 2', exact: true }).click();
+    await viewer.getByText('Für dieses Fachboard sind noch keine Anzeigen vorgesehen.', { exact: true }).waitFor();
     assert.match(await viewer.locator('#board').textContent(), /noch keine Anzeigen/);
     await viewer.getByRole('link', { name: 'Mainboard' }).click();
     await viewer.locator('#company').selectOption('');

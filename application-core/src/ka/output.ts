@@ -1,4 +1,4 @@
-import { amountFor, type Finance } from './finance';
+import { amountFor, financeV2, type Finance } from './finance';
 import { facetField, lookupMappings, type Mapping } from './mappings';
 import { cell, rowKey, type Partition } from './schema';
 import { dateOnly, days } from './snapshots';
@@ -9,7 +9,7 @@ import type { Point } from './kpi';
 export const rawTypes = ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'] as const;
 type Invoice = {
   id: string; order: string | null; contract: string | null; date: string | null; bis: string | null;
-  financial?: ReturnType<typeof amountFor>; created: string | null; booked: boolean; invoiceType: number; originalLag: number | null; knownAt: string; facets: ReturnType<ReturnType<typeof lookupMappings>>;
+  financialV2?: ReturnType<typeof financeV2>; financial?: ReturnType<typeof amountFor>; created: string | null; booked: boolean; invoiceType: number; originalLag: number | null; knownAt: string; facets: ReturnType<ReturnType<typeof lookupMappings>>;
 };
 export function invoiceRegister(mappings: Mapping[] = [], finance?: Finance) {
   const groups = lookupMappings(mappings);
@@ -29,6 +29,7 @@ export function invoiceRegister(mappings: Mapping[] = [], finance?: Finance) {
         const original = cell('KA_001', row, 'LATENZ_RECHNUNG_TAGE');
         records.set(id, { id, order: cell('KA_001', row, 'ABRAUFTRAGID'), contract: cell('KA_001', row, 'VERTRAGSID'),
           date: dateOnly(cell('KA_001', row, 'RECHNUNGSDATUM')), bis: dateOnly(cell('KA_001', row, 'BIS')),
+          financialV2: finance?.version === 2 && finance.status === 'approved' ? financeV2(cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, 'GESAMTRECHNUNG'), cell('KA_001', row, 'RESTBETRAG')) : undefined,
           financial: finance ? amountFor(finance, cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, finance.basis)) : undefined,
           created: dateOnly(cell('KA_001', row, 'ANGELEGTAM')), booked: cell('KA_001', row, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht',
           invoiceType: rawTypes.findIndex(value => value === cell('KA_001', row, 'RECHNUNGSART')) + 1,
@@ -94,22 +95,38 @@ export const outputPeriodKinds = ['outputWeek', 'outputMonth', 'outputYear'] as 
 export type OutputPeriod = typeof outputPeriodKinds[number];
 export const outputPeriodMetrics = ['issued', 'contracts', 'withoutContract', 'validLag', 'invalidLag', 'negativeLag',
   'lagMismatch', 'median', 'mean', 'over30', 'over60', 'over90', 'lag0', 'lag1', 'lag2', 'lag3', 'lag4',
-  'receivableCents', 'creditCents', 'volumeCents', 'financeCount', 'averageCents', 'receivableCount', 'creditCount', 'excluded', 'unclassified'] as const;
+  'receivableCents', 'creditCents', 'volumeCents', 'financeCount', 'unexpectedSign', 'missingRest', 'receivableValid', 'creditValid', 'averageCents', 'receivableCount', 'creditCount', 'excluded', 'unclassified'] as const;
 
 type Counter = {
   invoices: number; contracts: Set<string>; withoutContract: number; withoutBis: number; negative: number; mismatch: number;
   lag: Map<number, number>; samples: number; days: number; over30: number; over60: number; over90: number;
   bins: number[];
+  receivableValid: number; creditValid: number; volumeCents: bigint; volumeCount: number; v2: boolean; unexpectedSign: number; missingRest: number;
   receivableCents: bigint; creditCents: bigint; receivableCount: number; creditCount: number; excluded: number; unclassified: number;
 };
 const counter = (): Counter => ({ invoices: 0, contracts: new Set(), withoutContract: 0, withoutBis: 0, negative: 0,
   mismatch: 0, lag: new Map(), samples: 0, days: 0, over30: 0, over60: 0, over90: 0,
   bins: [0, 0, 0, 0, 0],
+  receivableValid: 0, creditValid: 0, volumeCents: 0n, volumeCount: 0, v2: false, unexpectedSign: 0, missingRest: 0,
   receivableCents: 0n, creditCents: 0n, receivableCount: 0, creditCount: 0, excluded: 0, unclassified: 0 });
 
 function capture(counter: Counter, invoice: Invoice, lag: number | null) {
   counter.invoices++;
-  const amount = invoice.financial;
+  const v2 = invoice.financialV2;
+  if (v2) {
+    counter.v2 = true;
+    if (v2.volume !== null) { counter.volumeCents += v2.volume; counter.volumeCount++; }
+    else counter.excluded++;
+    if (!v2.category) counter.unclassified++;
+    else {
+      counter[v2.category === 'receivable' ? 'receivableCount' : 'creditCount']++;
+      if (v2.rest === null) counter.missingRest++;
+      else if (v2.category === 'receivable') { counter.receivableCents -= v2.rest; counter.receivableValid++; }
+      else { counter.creditCents += v2.rest; counter.creditValid++; }
+    }
+    if (v2.unexpectedSign) counter.unexpectedSign++;
+  }
+  const amount = v2 ? undefined : invoice.financial;
   if (amount?.state === 'unclassified') counter.unclassified++;
   if (amount?.state === 'excluded') counter.excluded++;
   if (amount?.state === 'included') {
@@ -142,13 +159,13 @@ function exactlyMedian(counter: Counter) {
   throw new Error('Die Latenzverteilung ist unvollständig.');
 }
 function safeCents(cents: bigint) {
-  if (cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  if (cents > BigInt(Number.MAX_SAFE_INTEGER) || cents < -BigInt(Number.MAX_SAFE_INTEGER)) return null;
   return Number(cents);
 }
 
 function values(counter: Counter, financial: boolean) {
-  const count = counter.receivableCount + counter.creditCount;
-  const volume = safeCents(counter.receivableCents + counter.creditCents);
+  const count = counter.v2 ? counter.volumeCount : counter.receivableCount + counter.creditCount;
+  const volume = safeCents(counter.v2 ? counter.volumeCents : counter.receivableCents + counter.creditCents);
   return {
     issued: counter.invoices, contracts: counter.contracts.size, withoutContract: counter.withoutContract,
     validLag: counter.samples, invalidLag: counter.withoutBis + counter.negative, negativeLag: counter.negative,
@@ -156,11 +173,11 @@ function values(counter: Counter, financial: boolean) {
     over30: counter.over30, over60: counter.over60, over90: counter.over90,
     ...Object.fromEntries(counter.bins.map((count, i) => ['lag' + i, count])),
     ...(financial ? {
-      receivableCents: count ? safeCents(counter.receivableCents) : null,
-      creditCents: count ? safeCents(counter.creditCents) : null,
+      receivableCents: (counter.v2 ? counter.receivableValid || !counter.receivableCount : count) ? safeCents(counter.receivableCents) : null,
+      creditCents: (counter.v2 ? counter.creditValid || !counter.creditCount : count) ? safeCents(counter.creditCents) : null,
       volumeCents: count ? volume : null,
       averageCents: count && volume !== null ? volume / count : null,
-      financeCount: count, receivableCount: counter.receivableCount,
+      financeCount: count, receivableValid: counter.receivableValid, creditValid: counter.creditValid, unexpectedSign: counter.unexpectedSign, missingRest: counter.missingRest, receivableCount: counter.receivableCount,
       creditCount: counter.creditCount, excluded: counter.excluded, unclassified: counter.unclassified,
     } : {}),
   };

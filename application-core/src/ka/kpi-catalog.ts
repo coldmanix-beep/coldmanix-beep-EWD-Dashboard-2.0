@@ -251,16 +251,18 @@ export const businessKpis: Record<string, Kpi> = {
     ['financeRevision', 'Freigegebener Regelstand']],
     'Exporte / Regelstand', 'Gezählt werden gespeicherte aktive KA_001-Exporte pro Ausführungstag. Der Regelstand gibt die lokal verwendete Betragsrevision an. Die Exportart allein bestätigt keine vollständige Jahresabdeckung.'),
   'KA-Q-OUTPUT-RECEIVABLE': measure('outputYear', [['receivableCents', 'Forderungsvolumen']], 'latest', 'EUR',
-    'Summe gültiger Forderungsbeträge nach der lokal freigegebenen Definition.', { period: 'flow' }),
+    'Negierte Summe RESTBETRAG für Forderung im historischen Rechnungsregister. Unerwartete Vorzeichen bleiben Bestandteil der Summe.', { period: 'flow' }),
   'KA-Q-OUTPUT-CREDIT': measure('outputYear', [['creditCents', 'Guthabenvolumen']], 'latest', 'EUR',
-    'Summe gültiger Gutschriftbeträge als positive Betragsgröße nach der lokal freigegebenen Definition.', { period: 'flow' }),
+    'Summe RESTBETRAG für Guthaben im historischen Rechnungsregister mit Originalvorzeichen.', { period: 'flow' }),
   'KA-Q-OUTPUT-VOLUME': measure('outputYear', [['volumeCents', 'Rechnungsvolumen']], 'latest', 'EUR',
-    'Summe der eingeschlossenen Forderungs- und Guthabenbeträge vor Saldierung. Die Summe misst keinen Umsatz.', { period: 'flow' }),
+    'Summe gültiger GESAMTRECHNUNG einschließlich Null und unklassifizierter Rechnungen. Historisches Rechnungsvolumen.', { period: 'flow' }),
   'KA-Q-OUTPUT-AVERAGE': measure('outputYear', [['averageCents', 'Durchschnittlicher Betrag']], 'latest', 'EUR',
     'Rechnungsvolumen je Rechnung mit gültigem eingeschlossenem Betrag. Das Ergebnis wird auf Cent angezeigt.', { period: 'flow' }),
-  'KA-Q-OUTPUT-COVERAGE': measure('outputYear', [['financeCount', 'Mit eingeschlossenem Betrag'], ['excluded', 'Ausgeschlossen'],
-    ['unclassified', 'Ohne bestätigte Zuordnung']], 'latest', 'Rechnungen',
-    'Abdeckung der lokal freigegebenen Betragsregel. Fehlende, ungenaue und nicht zur Vorzeichenregel passende Werte sind ausgeschlossen.', { period: 'flow' }),
+  'KA-Q-OUTPUT-COVERAGE': measure('outputYear', [['financeCount', 'Gültige Gesamtbeträge'], ['excluded', 'Gesamtbetrag fehlt oder ist nicht centgenau'],
+    ['receivableValid', 'Gültige Forderungsrestbeträge'], ['creditValid', 'Gültige Guthabenrestbeträge'],
+    ['missingRest', 'Klassifizierter Restbetrag fehlt'], ['unexpectedSign', 'Unerwartetes Restbetragsvorzeichen'],
+    ['unclassified', 'Unklassifiziert']], 'latest', 'Rechnungen',
+    'Gesamtbetrag und klassifizierter Restbetrag verwenden getrennte Nenner. Vorzeichenabweichungen werden gezählt und behalten ihren signierten Beitrag.', { period: 'flow' }),
   'KA-Q-OUTPUT-COMPANY-AMOUNTS': groupOutput('company', amountFields.slice(0, 2), 'EUR',
     'Vergleicht Forderungen und Guthaben pro Gesellschaft.'),
   'KA-Q-OUTPUT-COMPANY-COUNTS': groupOutput('company', [['receivableCount', 'Forderungsrechnungen'],
@@ -290,3 +292,7 @@ export const businessKpis: Record<string, Kpi> = {
     ['missingDate', 'Ohne Rechnungsdatum'], ['backtests', 'Ausgewertete Modellläufe'], ['mae', 'Mittlerer absoluter Fehler']],
   'Tage / Rechnungen', modelNote),
 };
+
+// Stable original registry IDs now share the approved financial methods.
+businessKpis['KA-W012'] = businessKpis['KA-Q-OUTPUT-VOLUME'];
+businessKpis['KA-W013'] = measure('outputYear', [['receivableCents', 'Forderung'], ['creditCents', 'Guthaben']], 'latest', 'EUR', 'Profil v2: signierte RESTBETRAG-Beiträge getrennt nach bestätigter Originalklasse.');

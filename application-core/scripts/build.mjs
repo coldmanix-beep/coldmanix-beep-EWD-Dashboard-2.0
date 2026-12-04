@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = file => readFile(join(root, file), 'utf8');
-const { version } = JSON.parse(await read('package.json'));
+// The retained P2 application keeps its own schema/program version.
+const version = /^export const appVersion = '([^']+)';/.exec(await read('src/contracts.ts'))?.[1];
+if (!version) throw new Error('Die Version des erhaltenen P2-Programms fehlt.');
 const css = await read('templates/style.css');
 const target = ['chrome110', 'edge110'];
 async function bundle(entry, define) {

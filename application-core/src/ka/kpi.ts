@@ -1,16 +1,17 @@
-import { facetField, mappingFields, type Dimension } from './mappings';
+import { cubeSession, checkedCube, profile, queryCube, histogram, type Cube } from './cube';
+import { facetField, targets, mappingFields, type Dimension } from './mappings';
 import { fail, hasKeys, isRecord } from '../contracts';
 import { type Dataset, type Kpi, referenceKpis, businessKpis } from './kpi-catalog';
 import { orderRelation } from './relations';
 import { distinctOrders, snapshotSeries, type Filter, type Measures, type Snapshot } from './snapshots';
 import { week } from './analysis';
 import { businessSession, type ModelOptions } from './business';
-import { outputPeriodKinds, outputPeriodMetrics, type OutputPeriod } from './output';
+import { outputPeriodKinds, outputPeriodMetrics, type OutputPeriod, periodEnd } from './output';
 import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
 export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks', 'terms', 'forecastStats', 'outlook', 'backlogWeekly', 'bookingWeekly', 'bookingLinksWeekly', ...outputPeriodKinds];
-export type Report = { version: 1; series: Partial<Record<Dataset, Point[]>> };
+export type Report = { version: 1 | 2; series: Partial<Record<Dataset, Point[]>>; profile?: typeof profile; cube?: Cube };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
 export type Facet = { dimension: Dimension; code: string };
@@ -47,9 +48,10 @@ export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
 }
 
 export function checkedReport(value: unknown): Report {
-  if (!isRecord(value) || !hasKeys(value, ['version', 'series']) || value.version !== 1 || !isRecord(value.series)) {
+  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube'] : ['version', 'series']) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
     return fail('Das veröffentlichte KPI-Format ist ungültig.');
   }
+  if (value.version === 2) { if (value.profile !== profile) fail('Unbekanntes Fachprofil.'); checkedCube(value.cube); }
   for (const [dataset, points] of Object.entries(value.series)) {
     if (!Object.hasOwn(dataKeys, dataset) || !Array.isArray(points) || points.length > 10000) {
       return fail('Die Freigabe enthält eine unbekannte oder zu große KPI-Zeitreihe.');
@@ -71,6 +73,25 @@ export function checkedReport(value: unknown): Report {
 export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
   bucket?: Kpi['bucket'], facet?: Facet, strictStart = false) {
   if (facet && !facetAvailable(report, definition, facet)) return [];
+  if (report.version === 2 && report.cube?.sources.KA_001 && outputPeriodKinds.includes(definition.source as OutputPeriod)) {
+    const source = report.cube.sources.KA_001;
+    const filters = facet ? { [facet.dimension]: [targets[facet.dimension]?.[facet.code] ?? 'Nicht zugeordnet'] } : {};
+    const dates = [...new Set(source.cells.map(cell => cell.date))].filter(day => (!start || day >= start) && (!end || day <= end)).sort();
+    const period = definition.source === 'outputWeek' ? 'week' : definition.source === 'outputMonth' ? 'month' : 'year';
+    const buckets = definition.reducer === 'latest' || definition.reducer === 'sum' ? [start || dates[0]] :
+      [...new Set(dates.map(day => period === 'week' ? week(day) : period === 'month' ? day.slice(0, 7) + '-01' : day.slice(0, 4) + '-01-01'))];
+    return buckets.filter((day): day is string => Boolean(day)).map(day => {
+      const limit = definition.reducer === 'latest' || definition.reducer === 'sum' ? end : periodEnd(definition.source as OutputPeriod, day);
+      const query = { from: start && start > day ? start : day, to: end && (!limit || end < limit) ? end : limit, filters };
+      const values = queryCube(source, query), hist = histogram(source, query, 'lag');
+      const translated = { ...values, issued: values.count, mean: values.mean, median: values.median, p90: values.p90,
+        volumeCents: values.volume, averageCents: values.average, receivableCents: values.receivable, creditCents: values.credit,
+        financeCount: (values as Record<string, unknown>).volumeCount, excluded: (values as Record<string, unknown>).missingTotal,
+        ...Object.fromEntries([[0, 7], [8, 30], [31, 60], [61, 90], [91, Infinity]].map(([lo, hi], i) => ['lag' + i, hist.reduce((n, [d, count]) => n + (d >= lo && d <= hi ? count : 0), 0)])) };
+      return { date: day, values: Object.fromEntries(definition.fields.map(([field]) => [field, (translated as Record<string, number | boolean | null>)[field] as number | null ?? null])) };
+    });
+  }
+
   let source = definition.source;
   if (source === 'outputYear' && start && end) {
     const endNumber = Number(end.replaceAll('-', ''));
@@ -84,6 +105,7 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
   const exactPeriod = outputPeriodKinds.includes(definition.source as OutputPeriod);
   const nonAdditive = exactPeriod && original.filter(point =>
     (!start || point.date >= start) && (!end || Number(end.replaceAll('-', '')) >= (point.values.windowEnd ?? Infinity)));
+  if (nonAdditive && nonAdditive.length > 1 && definition.fields.some(([field]) => ['contracts', 'median', 'mean', 'averageCents'].includes(field))) return [];
   const population = nonAdditive || original;
   const available = facet ? population.map(point => ({
     date: point.date, values: Object.fromEntries(definition.fields.map(([field]) => [
@@ -123,6 +145,7 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
 }
 
 export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
+  const cube = cubeSession(model.mappings);
   const backlog = snapshotSeries('KA_003', filter, model.mappings);
   const booking = snapshotSeries('KA_006', {}, model.mappings);
   const backlogWeekly = snapshotSeries('KA_003', filter, model.mappings, true);
@@ -136,6 +159,7 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
       if (model.asOf) partitions = partitions.filter(part => part.execution <= model.asOf!);
       if (!partitions.length) return;
       business.add(partitions, originalPlans);
+      cube.add(partitions);
       let changed = false;
       for (const part of partitions) {
         if (part.kind === 'KA_003') { backlog.add(part); backlogWeekly.add(part); orders = { ...part, kind: part.kind }; changed = true; }
@@ -163,7 +187,7 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
         booking: monitored.series, backlogWeekly: weekOrders, bookingWeekly: weekBookings,
         joins, output, created, invoiceStats, forecast, scenario, orderLinks,
         bookingLinks: transitions, bookingLinksWeekly: weeklyTransitions.filter(point => weekBookings.some(snapshot => snapshot.date === point.date)) };
-      const report = checkedReport({ version: 1, series: Object.fromEntries(datasets.map(dataset =>
+      const report = checkedReport({ ...(model.finance && (model.finance.version === 1 || model.finance.status !== 'approved') ? { version: 1 } : { version: 2, profile, cube: cube.finish() }), series: Object.fromEntries(datasets.map(dataset =>
         [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, training, groups: current.rawGroups, dimensions: current.dimensions };
     },

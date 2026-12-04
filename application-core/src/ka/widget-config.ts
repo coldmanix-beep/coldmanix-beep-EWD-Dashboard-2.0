@@ -114,23 +114,11 @@ export const title = (id: string) => (registry[id]?.title ?? qualityTitles[id] ?
   .replaceAll('Zustaendigkeit', 'Zuständigkeit');
 
 export const unavailable: Readonly<Record<string, { reason: string; type: 'Fachfreigabe' | 'Datenquelle' | 'Technisch offen' }>> = {
-  'KA-W008': { reason: 'Die Auswertung benötigt eine lokal freigegebene Sparte je Vertragsart.', type: 'Fachfreigabe' },
-  'KA-W009': { reason: 'Die Auswertung benötigt die lokal freigegebene Zuordnung des gelieferten Felds zur Gesellschaft.', type: 'Fachfreigabe' },
-  'KA-W010': { reason: 'Kennzahlen verwenden ausschließlich lokal freigegebene Gruppen für Vertragsversionen.', type: 'Fachfreigabe' },
-  'KA-W012': { reason: 'Für Eurobeträge fehlen die bestätigte Währung, Vorzeichenregeln und Behandlung von Korrekturen.', type: 'Fachfreigabe' },
-  'KA-W013': { reason: 'Die fachliche Zuordnung von Forderungen, Gutschriften und Stornos fehlt.', type: 'Fachfreigabe' },
-  'KA-W026': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Der fachliche Fehlerklassen-Katalog fehlt.', type: 'Fachfreigabe' },
-  'KA-W027': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Der fachliche Fehlerklassen-Katalog fehlt.', type: 'Fachfreigabe' },
+  'KA-W026': { reason: 'Dynamische Fehlerkategorien benötigen eine einmalige lokale Prüfung und Freigabe ihrer öffentlichen Bezeichnung.', type: 'Fachfreigabe' },
+  'KA-W027': { reason: 'Dynamische Fehlerkategorien benötigen eine einmalige lokale Prüfung und Freigabe ihrer öffentlichen Bezeichnung.', type: 'Fachfreigabe' },
   'KA-W031': { reason: 'KA_003 enthält keine Zuständigkeit.', type: 'Datenquelle' },
-  'KA-W045': { reason: 'Die zwei geschützten Basisklassen sind berechnet. Das Fachmapping der KA_006-Fehlertexte fehlt.', type: 'Fachfreigabe' },
-  'KA-W047': { reason: 'KA_006 enthält keine Gesellschaft. Die Auswertung benötigt eine lokal freigegebene Zuordnung.', type: 'Fachfreigabe' },
-  'KA-W048': { reason: 'KA_006 enthält keine Sparte. Die Auswertung benötigt eine lokal freigegebene Zuordnung.', type: 'Fachfreigabe' },
-  'KA-W049': { reason: 'Die fachliche Währungs-, Vorzeichen- und Summenfreigabe fehlt.', type: 'Fachfreigabe' },
-  'KA-W061': { reason: 'In KA_005 fehlt die fachlich bestätigte Zuordnung von Vertragsart zur Sparte.', type: 'Fachfreigabe' },
-  'KA-W062': { reason: 'Kennzahlen verwenden ausschließlich lokal freigegebene Gruppen für Vertragsversionen.', type: 'Fachfreigabe' },
-  'KA-W063': { reason: 'Für die Veröffentlichung der gelieferten Ablesearten fehlt ein freigegebener öffentlicher Katalog.', type: 'Fachfreigabe' },
-  'KA-Q-OUTPUT-COMPANY-AMOUNTS': { reason: 'Gesellschaftszuordnungen und Betragsdefinition werden lokal bestätigt.', type: 'Fachfreigabe' },
-  'KA-Q-OUTPUT-COMPANY-COUNTS': { reason: 'Gesellschaftszuordnungen und Betragsklassifikation werden lokal bestätigt.', type: 'Fachfreigabe' },
+  'KA-W045': { reason: 'Original-Fehlertexte bleiben bis zur lokalen Freigabe ihrer öffentlichen Bezeichnung geschützt.', type: 'Fachfreigabe' },
+  'KA-W049': { reason: 'Das bestätigte Finanzprofil gilt für gebuchte KA_001-Rechnungen. Eine Betragsdefinition für ungebuchte KA_006-Rechnungen ist gesondert offen.', type: 'Fachfreigabe' },
   'KA-W075': { reason: 'Beobachtete Abgänge sind auswertbar. Eine vergleichbare Latenzzuordnung ist fachlich offen. Bedingte Restlaufzeit und Intervallmodell sind technisch offen.', type: 'Technisch offen' },
 };
 export const availability = (id: string) => unavailable[id] ?? (kpis[id] ? undefined :
@@ -153,3 +141,31 @@ export function checkedLayout(value: unknown): Placement[] {
   }
   return result;
 }
+
+// Version-2 public group widgets use the shared query engine. Old IDs and layouts
+// remain registered; version-1 releases retain their original fixed facets.
+export const cubeWidgetGroups: Record<string, { source: 'KA_001' | 'KA_003' | 'KA_005' | 'KA_006'; dimension: string; fields: string[]; history?: boolean }> = {
+  'KA-W008': { source: 'KA_001', dimension: 'sector', fields: ['count'] },
+  'KA-W009': { source: 'KA_001', dimension: 'company', fields: ['count'] },
+  'KA-W010': { source: 'KA_001', dimension: 'version', fields: ['count'] },
+  'KA-W026': { source: 'KA_003', dimension: 'error', fields: ['count'] },
+  'KA-W027': { source: 'KA_003', dimension: 'error', fields: ['count'], history: true },
+  'KA-W045': { source: 'KA_006', dimension: 'error', fields: ['count'] },
+  'KA-W047': { source: 'KA_006', dimension: 'company', fields: ['errorStatus'] },
+  'KA-W048': { source: 'KA_006', dimension: 'sector', fields: ['errorStatus'] },
+  'KA-W061': { source: 'KA_005', dimension: 'sector', fields: ['count'] },
+  'KA-W062': { source: 'KA_005', dimension: 'version', fields: ['count'] },
+  'KA-W063': { source: 'KA_005', dimension: 'meter', fields: ['count'] },
+};
+for (const [prefix, source, fields] of [
+  ['BACKLOG', 'KA_003', ['count', 'contracts']], ['BOOKING', 'KA_006', ['count', 'contracts']],
+  ['FORECAST', 'KA_005', ['count', 'weight']],
+] as const) for (const [suffix, dimension] of [['COMPANY', 'company'], ['VERSION', 'version'], ['INVOICE', 'invoice'], ['SECTOR', 'sector'], ['METER', 'meter']]) {
+  const id = 'KA-Q-' + prefix + '-' + suffix;
+  if (registry[id]) cubeWidgetGroups[id] = { source, dimension, fields: [...fields] };
+}
+for (const [suffix, dimension, fields] of [
+  ['COMPANY-AMOUNTS', 'company', ['receivable', 'credit']], ['COMPANY-COUNTS', 'company', ['receivableCount', 'creditCount']],
+  ['COMPANY-TABLE', 'company', ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean']],
+  ['VERSION-TABLE', 'version', ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean']],
+] as const) cubeWidgetGroups['KA-Q-OUTPUT-' + suffix] = { source: 'KA_001', dimension, fields: [...fields] };

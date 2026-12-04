@@ -110,7 +110,7 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   return [box, details];
 }
 
-export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string) {
+export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string, choose?: (index: number) => void) {
   const box = element('div', '', 'bi-plot');
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', 'Gruppenvergleich. Die einzelnen Werte stehen unter Werte und Berechnung.');
@@ -120,10 +120,11 @@ export function groupChart(rows: { label: string; values: (number | null)[] }[],
     grid: { left: 100, right: 24, top: 24, bottom: 76 },
     legend: { type: 'scroll', bottom: 0 },
     tooltip: { renderMode: 'richText', trigger: 'axis', valueFormatter: formatter },
+    ...(rows.length > 12 ? { dataZoom: [{ type: 'slider', bottom: 24, height: 14, startValue: 0, endValue: 11, filterMode: 'none' }] } : {}),
     xAxis: { type: 'category', data: rows.map(row => row.label), axisLabel: { width: 110, overflow: 'truncate' } },
     yAxis: { type: 'value', axisLabel: { formatter } },
     series: fields.map(([, name], index) => ({ type: 'bar', name, data: rows.map(row => row.values[index]) })),
-  });
+  }, choose);
   return box;
 }
 

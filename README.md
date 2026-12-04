@@ -2,9 +2,15 @@
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.
 
-Status: P0 Bootstrap. Pilot Kundenabrechnung (KA_001, KA_003, KA_005, KA_006). Keine produktive Software und keine fachlich abgenommenen KPIs.
+Entwicklungsstand: Kundenabrechnung 0.4.7 zur gemeinsamen lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
 
 Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisierte Tests. Produktivbetrieb ohne Installation, eigene EXE, Server oder Internet. Keine produktiven Daten, internen SQL-Abfragen, Zugangsdaten oder personenbezogenen Daten in GitHub/Cloud. Unternehmensfreigabe vorausgesetzt.
+
+## Kundenabrechnung 0.4.7
+
+Das [vollständige ZIP](application-core/delivery/EWD-Dashboard-0.4.7.zip) entpacken und **START_HIER.html** öffnen. Vier quellenunabhängige Importe, sechs KA-Bereiche, bestätigte Finanzdefinition, kombinierte Filter und zwei Gruppierungen. Die neue Offline-Anleitung enthält acht verständliche Prüfschritte mit synthetischen Beispielen.
+
+[Updatepaket](application-core/delivery/EWD-Dashboard-0.4.7-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.4.7.zip.sha256) · [Prüfbericht](docs/P47_PRUEFBERICHT.md) · [Abdeckungsmatrix](docs/P47_ABDECKUNG.md) · [Fachkonzept](docs/FACHKONZEPT_KA_0.4.7.md). Betriebliche Windows-/Netzlaufwerks- und Echtdatenprüfungen bleiben offen.
 
 ## P1 Technical Lab
 

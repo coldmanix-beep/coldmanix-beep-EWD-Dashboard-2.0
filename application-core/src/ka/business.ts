@@ -1,5 +1,5 @@
 import { riskOutlook } from './risk-outlook';
-import type { Finance } from './finance';
+import { kaFinanceV2, type Finance } from './finance';
 import type { Mapping } from './mappings';
 import { week } from './analysis';
 import { removedBookings } from './relations';
@@ -16,7 +16,8 @@ const oneMonth = (period: string) => [period + '-01', plusDays(shiftMonth(period
 const finite = (n: number) => Number.isSafeInteger(n) ? n : null;
 
 export function businessSession(options: ModelOptions = {}) {
-  const invoices = invoiceRegister(options.mappings, options.finance);
+  const finance = options.finance ?? kaFinanceV2;
+  const invoices = invoiceRegister(options.mappings, finance);
   const plans: Plan[] = [];
   const originalPlans = new Map<string, Partition>();
   let previousOrderWeek: Partition | undefined;
@@ -78,7 +79,7 @@ export function businessSession(options: ModelOptions = {}) {
         const target = shiftMonth(period, 1);
         const training = outputByDate(invoices.rows(), asOf).latency;
         if (training.count) {
-          const catalog = schedule(plan.part.rows, ...oneMonth(target), { details: false, openEnd: options.openEnd });
+          const catalog = schedule(plan.part.rows, ...oneMonth(target), { details: false, openEnd: options.openEnd ?? true });
           origins.push({ date: asOf, target, forecast: expectedOutput(catalog.terms, training, asOf).expected.get(target) ?? 0 });
           if (origins.length > 12) origins.shift();
         }
@@ -103,7 +104,7 @@ export function businessSession(options: ModelOptions = {}) {
         return sum + Math.abs(actual - origin.forecast);
       }, 0) / evaluated.length : null;
       const stats = hasInvoices ? [{ date: invoiceDay, values: {
-        ...invoices.coverage(), financeRevision: options.finance?.status === 'approved' ? options.financeRevision ?? null : null,
+        ...invoices.coverage(), financeRevision: finance.version === 2 ? 2 : options.financeRevision ?? null,
         future: invoice.future, invoiceStock: invoice.stock, confirmedOutput, missingDate: invoice.missingDate, missingBis: invoice.missingBis,
         negativeLag: invoice.negativeLag, lagMismatch: invoice.lagMismatch, p50: invoice.latency.p50, p75: invoice.latency.p75,
         p90: invoice.latency.p90, mean: invoice.latency.mean, samples: invoice.latency.count, backtests: evaluated.length, mae,
@@ -113,7 +114,7 @@ export function businessSession(options: ModelOptions = {}) {
       const availablePlans = options.planChoice === 'first' ? plans.map(item => ({ ...item, part: originalPlans.get(item.date) ?? item.part })) : plans;
       const horizon = shiftMonth(period, 11);
       const latest = plans.at(-1);
-      const catalog = latest ? schedule(latest.part.rows, period + '-01', oneMonth(horizon)[1], { mappings: options.mappings, openEnd: options.openEnd }) : undefined;
+      const catalog = latest ? schedule(latest.part.rows, period + '-01', oneMonth(horizon)[1], { mappings: options.mappings, openEnd: options.openEnd ?? true }) : undefined;
       const terms: Point[] = [...(catalog?.byDay ?? [])].sort(([a], [b]) => a.localeCompare(b))
         .map(([date, values]) => ({ date, values }));
       const weeks = new Map<string, number>(), months = new Map<string, number>();
@@ -141,7 +142,7 @@ export function businessSession(options: ModelOptions = {}) {
         month = shiftMonth(month, 1)) {
         const choice = options.planChoice ?? 'before';
         const chosen = pickPlan(availablePlans, asOf, month, choice, options.planDate);
-        const planned = chosen ? schedule(chosen.part.rows, ...oneMonth(month), { details: false, openEnd: options.openEnd }) : undefined;
+        const planned = chosen ? schedule(chosen.part.rows, ...oneMonth(month), { details: false, openEnd: options.openEnd ?? true }) : undefined;
         const total = planned ? finite(planned.terms.reduce((sum, term) => sum + term.weight, 0)) : null;
         const valid = month >= period && month <= horizon;
         const current = valid ? catalog?.terms.filter(term => monthKey(term.date) === month) : undefined;
@@ -185,7 +186,7 @@ export function businessSession(options: ModelOptions = {}) {
       }
       const quality = [...evidence].map(([date, values]) => ({ date, values }));
       const weeklyQuality = [...weeklyEvidence].map(([date, values]) => ({ date, values }));
-      return { outlook: riskOutlook(backlog, asOf, staffPlans.get(monthKey(plusDays(asOf, 7)))), terms, forecastStats, training: invoice.latency, ...outputPeriods(invoices.rows(), invoiceDay || asOf, options.finance?.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions };
+      return { outlook: riskOutlook(backlog, asOf, staffPlans.get(monthKey(plusDays(asOf, 7)))), terms, forecastStats, training: invoice.latency, ...outputPeriods(invoices.rows(), invoiceDay || asOf, finance.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions };
     },
   };
 }

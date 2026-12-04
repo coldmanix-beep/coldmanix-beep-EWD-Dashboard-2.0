@@ -308,7 +308,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     };
     await beforeCommit();
     const previous = old.versions[0];
-    const legacyUnchanged = previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
+    const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
       previous.weekly.policyHash === weekly.policyHash && previous.weekly.mappingRevision === weekly.mappingRevision &&
       previous.layout === api.layout && json(previous.design) === json(api.design) &&

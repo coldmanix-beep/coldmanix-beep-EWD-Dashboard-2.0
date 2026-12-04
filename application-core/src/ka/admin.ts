@@ -1,5 +1,5 @@
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
-import { financeSettings, minorUnits, saveFinance, type Finance } from './finance';
+import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
@@ -52,7 +52,7 @@ let weeklyRun: WeekRun | undefined;
 let weekAbort: AbortController | undefined;
 let mappingFiles: string[] = [];
 let mappingRules: Mapping[] = [];
-let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined };
+let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined, effective: kaFinanceV2 };
 const analysisConfiguration = () => json([modelFiles, mappingFiles, finance.names]);
 
 const profile = () => select('profile-mode').value as Profile;
@@ -178,6 +178,7 @@ select('severity').addEventListener('change', renderLogs);
 select('phase').addEventListener('change', renderLogs);
 
 function render() {
+  displayFinance();
   const active = ledger?.active() ?? [];
   const all = ledger?.entries ?? [];
   byId('folders').textContent = (ledger ? memory ? 'Arbeitsstand in diesem Fenster. Sichern Sie Ihre Ergebnisse.' : 'Privater Datenordner verbunden.' :
@@ -392,7 +393,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
   foundVersions = scan;
 }
 async function readTextHandle(folder: Directory, name: string) {
-  return readText(await (await folder.getFileHandle(name)).getFile(), 8 * 1024 * 1024);
+  return readText(await (await folder.getFileHandle(name)).getFile(), 64 * 1024 * 1024);
 }
 
 async function loadDraft(folder: FileWriter) {
@@ -416,6 +417,7 @@ async function connect(folder: FileWriter) {
   const settings = await next.settings();
   const boardSettings = await readBoardSettings(folder);
   const mapping = await readMappings(folder);
+  const migratedProfile = await ensureKaProfile(folder);
   const financeRules = await financeSettings(folder);
   const frozen = await savedFrozen(folder);
   const existingDraft = await loadDraft(folder);
@@ -443,6 +445,7 @@ async function connect(folder: FileWriter) {
   mappingFiles = mapping.names;
   mappingRules = mapping.rules;
   finance = financeRules;
+  if (migratedProfile) byId('finance-profile').textContent = 'Fachprofil 0.4.7 einmalig übernommen. Historische lokale Regeln bleiben unverändert erhalten.';
   byId('freeze-state').textContent = number(frozen.items.length) + ' Prognosen im geschützten Datenordner.';
   byId('frist-audit-table').replaceChildren();
   byId('finance-preview-table').replaceChildren();
@@ -523,7 +526,7 @@ async function rootChildren(root: Directory) {
 async function connectRoot(root: Directory, provision = false) {
   const dirs = await rootChildren(root);
   const data = openWriter(dirs.get('03_DATA')!, 192 * 1024 * 1024);
-  const results = openWriter(dirs.get('04_RELEASE')!, 8 * 1024 * 1024);
+  const results = openWriter(dirs.get('04_RELEASE')!, 64 * 1024 * 1024);
   if (!(await data.names()).includes(roleFile) || await data.read(roleFile) !== roleText('workspace') ||
       !(await results.names()).includes(roleFile) || await results.read(roleFile) !== roleText('results')) {
     return fail('Die Kennzeichnungen von 03_DATA und 04_RELEASE fehlen oder stimmen nicht. Verwenden Sie die vollständige Paketstruktur.');
@@ -597,7 +600,7 @@ async function reconnect() {
     await openWorkspace(workspace, false);
   }
   if (!releaseFolder && folders.results) {
-    const results = openWriter(folders.results, 8 * 1024 * 1024);
+    const results = openWriter(folders.results, 64 * 1024 * 1024);
     if (await results.read(roleFile) !== roleText('results')) return fail('Der gespeicherte Ergebnisordner ist nicht mehr gültig.');
     await openResults(results, false);
   }
@@ -994,7 +997,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
   if (asOf === null || asOf && earliest && asOf < earliest) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
   const policy = await savedPolicy(privateFolder!);
   const result = await computeAnalysis(store, period, select('frist').value as Fristart | '',
-    { openEnd: policy.policy.openEnd, planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
+    { openEnd: true, planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.effective, financeRevision: finance.names.length }, referenceFilter, undefined,
     (done, total) => status('Gespeicherte Stände werden gelesen · ' + number(done) + ' / ' + number(total)));
   track({ phase: 'Partitionen lesen', ms: result.readMs, read: result.bytes, written: 0,
     rows: result.rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -1069,7 +1072,7 @@ action('freeze-projection', 'Prognose einfrieren', async () => {
   const archive = {
     label: input('freeze-title').value.trim(), program: __KA_VERSION__, observedAsOf: day, requestedAsOf: reportDate.value(),
     input: store.active().filter(entry => entry.execution <= day).map(entry => ({ kind: entry.kind, execution: entry.execution, partition: entry.payloadHash })),
-    openEnd: policy.policy.openEnd ?? false,
+    openEnd: true, profile: 'ka-0.4.7-finance-v2', financeDefinition: finance.effective,
     plan: { choice: select('plan-choice').value, fixed: planDate.value() },
     model: modelFiles, finance: finance.names, mapping: mappingFiles, staffPlans, population: 'unfiltered',
     training: reference.training, kpi: Object.fromEntries(Object.entries(kpis).map(([id, definition]) => [id, definition.version])),
@@ -1181,18 +1184,21 @@ navigate();
 render();
 
 function displayFinance() {
+  byId('finance-profile').textContent = 'KA-Fachprofil 0.4.7 · Finanzdefinition 2 · Gesamtbetrag GESAMTRECHNUNG, Forderung −RESTBETRAG, Guthaben RESTBETRAG. Bestätigt durch Issue #23.';
+
   const definition = finance.latest;
-  byId('finance-state').textContent = !definition ? 'Die finanziellen Kennzahlen warten auf eine Betragsdefinition.' :
-    'Regelstand ' + number(finance.names.length) + ' · ' + ({
-      draft: 'Entwurf zur Prüfung', approved: 'Fachlich bestätigt', withdrawn: 'Freigabe zurückgezogen',
-    })[definition.status];
-  if (!definition) return;
-  select('finance-basis').value = definition.basis;
-  select('finance-receivable-sign').value = definition.receivableSign;
-  select('finance-credit-sign').value = definition.creditSign;
-  input('finance-receivable').value = definition.receivable;
-  input('finance-credit').value = definition.credit;
-  input('finance-zero').checked = definition.includeZero;
+  byId('finance-state').textContent = 'Wirksam: bestätigtes KA-Fachprofil 0.4.7. ' +
+    (definition ? 'Historie: ' + finance.names.length + ' lokale Finanzregelstände; letzter Stand ' + ({ draft: 'Entwurf', approved: 'bestätigt', withdrawn: 'zurückgezogen' })[definition.status] +
+      '. Diese Regeln bleiben für alte Veröffentlichungen erhalten und werden nicht überschrieben.' : 'Keine frühere lokale Finanzregel gespeichert.');
+  for (const id of ['finance-basis', 'finance-receivable-sign', 'finance-credit-sign', 'finance-receivable', 'finance-credit', 'finance-zero', 'finance-confirm', 'finance-draft', 'finance-approve', 'finance-withdraw']) {
+    const control = byId<HTMLInputElement>(id); control.disabled = true;
+    if (control.tagName === 'BUTTON') control.hidden = true;
+  }
+  select('finance-basis').closest<HTMLElement>('.filters')!.hidden = true;
+  input('finance-confirm').parentElement!.hidden = true;
+  select('finance-basis').value = 'GESAMTRECHNUNG';
+  input('finance-receivable').value = 'Forderung'; input('finance-credit').value = 'Guthaben';
+  select('finance-receivable-sign').value = 'negative'; select('finance-credit-sign').value = 'positive'; input('finance-zero').checked = true;
 }
 
 action('finance-preview', 'Betragsspalte lokal prüfen', async () => {
@@ -1231,39 +1237,10 @@ action('finance-preview', 'Betragsspalte lokal prüfen', async () => {
   return 'Private Vorschau bereit.';
 }, 'click', false);
 
-function proposedFinance(): Finance {
-  return { version: 1, status: 'draft', currency: 'EUR', basis: select('finance-basis').value as Finance['basis'],
-    receivable: input('finance-receivable').value.trim(), credit: input('finance-credit').value.trim(),
-    receivableSign: select('finance-receivable-sign').value as Finance['receivableSign'],
-    creditSign: select('finance-credit-sign').value as Finance['creditSign'], includeZero: input('finance-zero').checked };
-}
-function financeAction(id: string, state: Finance['status']) {
-  action(id, 'Betragsdefinition versionieren', async () => {
-    await requireImport().assertUnchanged();
-    if (state === 'draft') {
-      // Preview drafts are private. Editing an active rule creates a new, unapproved revision.
-      finance = await saveFinance(privateFolder!, proposedFinance(), finance.names);
-    } else {
-      const current = finance.latest;
-      if (!current || (state === 'approved' && current.status !== 'draft')) return fail('Speichern Sie zuerst einen neuen Regelentwurf.');
-      if (state === 'approved' && json(current) !== json(proposedFinance())) {
-        return fail('Die Eingabefelder wurden geändert. Speichern Sie den geprüften Regelentwurf erneut.');
-      }
-      if (!input('finance-confirm').checked) return fail('Bestätigen Sie den fachlichen Prüfschritt.');
-      finance = await saveFinance(privateFolder!, { ...current, status: state }, finance.names);
-    }
-    input('finance-confirm').checked = false;
-    displayFinance();
-    return 'Betragsdefinition versioniert gespeichert.';
-  });
-}
-financeAction('finance-draft', 'draft');
-financeAction('finance-approve', 'approved');
-financeAction('finance-withdraw', 'withdrawn');
 
 function displayMapping() {
   table(byId('mapping-list'), ['Exporttyp', 'Merkmal', 'Quellwert (privat)', 'Freigegebene Gruppe'], mappingRules.map(rule =>
-    [rule.kind, dimensionLabels[rule.dimension], rule.raw, targets[rule.dimension][rule.code] ?? 'Unbekannt']), 'Keine lokalen Zuordnungen erfasst.');
+    [rule.kind, dimensionLabels[rule.dimension], rule.raw, rule.label ?? targets[rule.dimension][rule.code] ?? 'Unbekannt']), 'Keine lokalen Zuordnungen erfasst.');
 }
 function mappingSource() {
   const columns = mappingColumns[select('mapping-kind').value as Mappable];
@@ -1273,7 +1250,7 @@ function mappingSource() {
 }
 function mappingTargets() {
   const labels = targets[select('mapping-dimension').value as Dimension];
-  options(select('mapping-target'), [['', 'Unbekannt / Freigabe zurückziehen'], ...Object.entries(labels)]);
+  options(select('mapping-target'), [['approved', 'Fachlich freigegebene Bezeichnung'], ['', 'Unbekannt / Freigabe zurückziehen'], ...Object.entries(labels)]);
 }
 select('mapping-kind').addEventListener('change', mappingSource);
 select('mapping-dimension').addEventListener('change', mappingTargets);
@@ -1282,7 +1259,7 @@ action('mapping-save', 'Freigegebene Zuordnung speichern', async () => {
   await requireImport().assertUnchanged();
   if (!input('mapping-confirm').checked) return fail('Bestätigen Sie zuerst die interne fachliche Freigabe der Zuordnung.');
   const result = await saveMapping(privateFolder!, { kind: select('mapping-kind').value, dimension: select('mapping-dimension').value,
-    raw: input('mapping-raw').value.trim(), code: select('mapping-target').value }, mappingFiles);
+    raw: input('mapping-raw').value.trim(), code: select('mapping-target').value, ...(select('mapping-target').value === 'approved' ? { label: input('mapping-label').value.trim() } : {}) }, mappingFiles);
   mappingRules = result.rules;
   mappingFiles = result.names;
   displayMapping();
@@ -1365,8 +1342,8 @@ action('review-run', 'Lokale Referenz vergleichen', async () => {
   } else {
     const release = asOf ? undefined : (await releases(resultFolder())).versions[0];
     const review = asOf ? await computeAnalysis(store, asOf.slice(0, 7), '', {
-      asOf, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length, staffPlans,
-      openEnd: (await savedPolicy(privateFolder!)).policy.openEnd,
+      asOf, mappings: mappingRules, finance: finance.effective, financeRevision: finance.names.length, staffPlans,
+      openEnd: true,
     }) : undefined;
     const report = review?.kpi.report ?? release?.kpi;
     if (!report) return fail('Für den Vergleich wird eine geprüfte KA-Freigabe benötigt.');
@@ -1403,7 +1380,8 @@ async function displayBackup() {
 
 function displayWeekPolicy(policy: WeekPolicy) {
   select('week-invoice-mode').value = policy.invoiceMode;
-  input('week-open-end').checked = policy.openEnd === true;
+  input('week-open-end').checked = true;
+  input('week-open-end').disabled = true;
   for (const kind of types) {
     input('week-offset-' + kind).value = String(policy.deliveries[kind].offset);
     select('week-frequency-' + kind).value = policy.deliveries[kind].cadence;
@@ -1440,7 +1418,7 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
   await requireImport().assertUnchanged();
   const bound = (id: string) => input(id).value ? input(id).valueAsNumber : null;
   const policy = checkedPolicy({ version: 1,
-    openEnd: input('week-open-end').checked,
+    openEnd: true,
     limits: Object.fromEntries(types.map(kind => [kind, { minimum: bound('week-min-' + kind), maximum: bound('week-max-' + kind) }])),
  invoiceMode: select('week-invoice-mode').value,
     deliveries: Object.fromEntries(types.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
@@ -1527,7 +1505,7 @@ async function launchWeek() {
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
-          { openEnd: configuration.policy.openEnd, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
+          { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);

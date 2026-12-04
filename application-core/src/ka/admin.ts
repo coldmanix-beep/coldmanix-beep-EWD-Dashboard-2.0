@@ -518,7 +518,7 @@ action('compare', 'Historischen Stand vergleichen', async () => {
 action('backup', 'Sicherung erstellen', async () => {
   const store = requireLedger();
   if (!store.entries.length) return fail('Übernehmen Sie zuerst eine Testdatei.');
-  download('EWD-KA-Historie-0.3.1.json', await store.backup());
+  download('EWD-KA-Historie-0.3.2.json', await store.backup());
   return 'Geprüfte Sicherung steht zum Herunterladen bereit.';
 });
 action('restore', 'Sicherung wiederherstellen', async () => {
@@ -597,6 +597,7 @@ function viewAudit(current: Audit) {
 }
 action('calculate', 'Analyse', async track => {
   const store = requireLedger();
+  store.assertReadableHistory();
   const active = store.active();
   const period = monthField.value();
   if (!period) fail('Geben Sie einen gültigen Vorschaumonat im Format MM.JJJJ ein.');
@@ -642,13 +643,14 @@ action('calculate', 'Analyse', async track => {
 });
 
 function requireDraft() {
-  requireImport();
+  requireImport().assertReadableHistory();
   if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
   return draft.draft;
 }
 action('draft', 'Entwurf speichern', async () => {
+  requireLedger().assertReadableHistory();
   if (!audit || auditFingerprint !== fingerprint() || audit.filter !== '' ||
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
@@ -702,8 +704,8 @@ function readableBatch(batch: BatchSnapshot) {
 }
 action('report', 'Bericht bereitstellen', () => {
   const summary = journal.slice(-60).map(entry => time(entry.time) + ' · ' + entry.outcome + ' · ' + localeMessage(entry.message));
-  download('EWD-KA-Pruefbericht-0.3.1.txt', '\ufeff' + [
-    'EWD Dashboard 0.3.1 · Lesbarer Prüfbericht · Testdaten',
+  download('EWD-KA-Pruefbericht-0.3.2.txt', '\ufeff' + [
+    'EWD Dashboard 0.3.2 · Lesbarer Prüfbericht · Testdaten',
     'Browser: ' + (navigator.userAgent.includes('Edg/') ? 'Microsoft Edge' : navigator.userAgent.includes('Chrome/') ? 'Chrome / Chromium' : 'Anderer Browser'),
     'Speicher: ' + (memory ? 'Fenster' : 'ausgewählter Ordner'),
     ...(previousBatch || activeBatch ? readableBatch((previousBatch ?? activeBatch)!) : []),
@@ -715,7 +717,7 @@ action('report', 'Bericht bereitstellen', () => {
   return 'Lesbarer Bericht steht zum Herunterladen bereit.';
 }, 'click', false);
 action('technical', 'Protokoll bereitstellen', () => {
-  download('EWD-KA-Technisches-Protokoll-0.3.1.json', json({ version: '0.3.1', protocol: location.protocol,
+  download('EWD-KA-Technisches-Protokoll-0.3.2.json', json({ version: '0.3.2', protocol: location.protocol,
     browser: navigator.userAgent, medium: memory ? 'Fenster' : 'Ausgewählter Ordner', unreadableLogs, events: journal }));
   return 'Technisches Protokoll steht zum Herunterladen bereit.';
 }, 'click', false);

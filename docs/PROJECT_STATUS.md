@@ -37,3 +37,7 @@ Für P3 0.3.0 meldete der Produktverantwortliche Chrome lokal mit **10/10** Anwe
 ## P4 · Fachkonzept KA 1.0 (Spezifikation)
 
 Fachabstimmung am 03.12.2026 übernommen: [Fachkonzept](fachboards/kundenabrechnung/FACHKONZEPT_KA.md), [Umsetzungsauftrag](fachboards/kundenabrechnung/GITHUB_UMSETZUNGSAUFTRAG.md), [Widget-Katalog](fachboards/kundenabrechnung/widget_registry_KA.json). Grundlage ist P3.1/PR #12 bei 35794fa5b3863d5506e1db4a456d0bf94b25f2c9. Die begrenzte P4A-Freigabe in Issue #5 bleibt maßgeblich; P4B nach fachlichem Feedback. Admin-Layoutausbau als neue Zielanforderung, für P4A weiterhin codebasiert. 65 konzeptionelle Widgets; keine produktive Implementierung, keine Laufzeitabnahme in diesem Spezifikations-PR. Produktive Kontrollwerte bleiben lokal. Keine bestehenden Programmdateien geändert.
+
+## P3.1 Abschlussprüfung und Wartung
+
+Die Ausgangspakete bis 0.3.1 wurden anhand ihrer Prüfsummen verifiziert. 0.3.2 sichert den Umgang mit beschädigter Historie und übernimmt das vorhandene Speicherformat. Die Chrome-Anwenderprüfung am lokalen Firmenrechner (8 von 8, zusätzlich erfolgreicher Abbruch und Programmupdate) ist Produktverantwortlichen-Rückmeldung. 24 Matrixzellen und drei Abbruchprüfungen bleiben offen. Der technische Prüfbericht steht in [P31_ABSCHLUSS.md](P31_ABSCHLUSS.md).

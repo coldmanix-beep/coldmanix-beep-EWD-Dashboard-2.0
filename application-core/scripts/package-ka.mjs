@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(root, 'dist/ka');
-const version = '0.3.1';
+const version = '0.3.2';
 const roles = ['workspace', 'results'];
 await mkdir(join(dist, '03_DATA'), { recursive: true });
 for (const [index, path] of ['03_DATA', '04_RELEASE'].entries()) {
@@ -76,6 +76,7 @@ const inputs = {
   '08_DOKUMENTATION/P3_MESSUNGEN.json': join(root, '../docs/P3_MESSUNGEN.json'),
   '08_DOKUMENTATION/DESIGNSYSTEM.md': join(root, '../docs/P31_DESIGNSYSTEM.md'),
   '08_DOKUMENTATION/LIZENZEN.md': join(root, '../docs/P2_LIZENZEN.md'),
+  '08_DOKUMENTATION/ABSCHLUSS_032.md': join(root, '../docs/P31_ABSCHLUSS.md'),
   '08_DOKUMENTATION/TESTBERICHT.md': join(root, '../docs/P31_TESTBERICHT.md'),
   '08_DOKUMENTATION/MESSUNGEN.json': measures,
   '08_DOKUMENTATION/ANWENDERPROTOKOLL.txt': join(root, '../docs/P31_ANWENDERPROTOKOLL.txt'),

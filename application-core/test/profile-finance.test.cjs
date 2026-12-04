@@ -35,3 +35,27 @@ test('Bestätigtes Profil trennt Gesamtvolumen von Restbeträgen und zählt Null
   assert.equal(year.unexpectedSign, 2);
   assert.equal(year.excluded, 1);
 });
+
+test('Normale KPI-Auswertung übernimmt Finance v2 ohne manuelle Eingaben und publiziert lesbare Aggregate', async () => {
+  const { kpiSession } = out('kpi');
+  const { calculate } = out('analysis');
+  const { makeDraft, checkedDraft } = out('publication');
+  const rows = [
+    values.invoice('SYN-R1', 'SYN-A1', 'SYN-V1', '03.01.2028', {
+      RECHNUNGSSTATUS: 'Gebucht', EXPORT_TYP: 'BASE', GESAMTRECHNUNG: '100,00', RESTBETRAG: '-40,00', 'Gutschrift/Forderung': 'Forderung',
+    }),
+    values.invoice('SYN-R2', 'SYN-A2', 'SYN-V2', '03.01.2028', {
+      RECHNUNGSSTATUS: 'Gebucht', EXPORT_TYP: 'BASE', GESAMTRECHNUNG: '50,00', RESTBETRAG: '10,00', 'Gutschrift/Forderung': 'Guthaben',
+    }),
+  ];
+  const parsed = await parseCSV(name('KA_001', '2028-01-10'), new TextEncoder().encode(csv('KA_001', rows)).buffer);
+  const session = kpiSession();
+  session.add([parsed.partition]);
+  const { report } = session.finish();
+  assert.equal(report.series.outputYear[0].values.volumeCents, 15000);
+  assert.equal(report.series.outputYear[0].values.receivableCents, 4000);
+  assert.equal(report.series.outputYear[0].values.creditCents, 1000);
+  assert.equal(report.series.invoiceStats[0].values.financeRevision, 2);
+  assert.doesNotThrow(() => checkedDraft(makeDraft(calculate([parsed.partition], '2028-01'), 'wide', report)));
+  assert.doesNotMatch(JSON.stringify(report), /SYN-R1|SYN-V1/);
+});

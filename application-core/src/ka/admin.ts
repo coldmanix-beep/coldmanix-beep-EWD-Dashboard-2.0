@@ -1,5 +1,5 @@
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
-import { financeSettings, minorUnits, saveFinance, type Finance } from './finance';
+import { kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
@@ -52,7 +52,7 @@ let weeklyRun: WeekRun | undefined;
 let weekAbort: AbortController | undefined;
 let mappingFiles: string[] = [];
 let mappingRules: Mapping[] = [];
-let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined };
+let finance: Awaited<ReturnType<typeof financeSettings>> = { names: [], latest: undefined, approved: undefined, effective: kaFinanceV2 };
 const analysisConfiguration = () => json([modelFiles, mappingFiles, finance.names]);
 
 const profile = () => select('profile-mode').value as Profile;
@@ -994,7 +994,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
   if (asOf === null || asOf && earliest && asOf < earliest) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
   const policy = await savedPolicy(privateFolder!);
   const result = await computeAnalysis(store, period, select('frist').value as Fristart | '',
-    { openEnd: policy.policy.openEnd, planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
+    { openEnd: true, planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.effective, financeRevision: finance.names.length }, referenceFilter, undefined,
     (done, total) => status('Gespeicherte Stände werden gelesen · ' + number(done) + ' / ' + number(total)));
   track({ phase: 'Partitionen lesen', ms: result.readMs, read: result.bytes, written: 0,
     rows: result.rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -1181,6 +1181,8 @@ navigate();
 render();
 
 function displayFinance() {
+  byId('finance-profile').textContent = 'KA-Fachprofil 0.4.7 · Finanzdefinition 2 · Gesamtbetrag GESAMTRECHNUNG, Forderung −RESTBETRAG, Guthaben RESTBETRAG. Bestätigt durch Issue #23.';
+
   const definition = finance.latest;
   byId('finance-state').textContent = !definition ? 'Die finanziellen Kennzahlen warten auf eine Betragsdefinition.' :
     'Regelstand ' + number(finance.names.length) + ' · ' + ({
@@ -1365,8 +1367,8 @@ action('review-run', 'Lokale Referenz vergleichen', async () => {
   } else {
     const release = asOf ? undefined : (await releases(resultFolder())).versions[0];
     const review = asOf ? await computeAnalysis(store, asOf.slice(0, 7), '', {
-      asOf, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length, staffPlans,
-      openEnd: (await savedPolicy(privateFolder!)).policy.openEnd,
+      asOf, mappings: mappingRules, finance: finance.effective, financeRevision: finance.names.length, staffPlans,
+      openEnd: true,
     }) : undefined;
     const report = review?.kpi.report ?? release?.kpi;
     if (!report) return fail('Für den Vergleich wird eine geprüfte KA-Freigabe benötigt.');
@@ -1403,7 +1405,8 @@ async function displayBackup() {
 
 function displayWeekPolicy(policy: WeekPolicy) {
   select('week-invoice-mode').value = policy.invoiceMode;
-  input('week-open-end').checked = policy.openEnd === true;
+  input('week-open-end').checked = true;
+  input('week-open-end').disabled = true;
   for (const kind of types) {
     input('week-offset-' + kind).value = String(policy.deliveries[kind].offset);
     select('week-frequency-' + kind).value = policy.deliveries[kind].cadence;
@@ -1440,7 +1443,7 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
   await requireImport().assertUnchanged();
   const bound = (id: string) => input(id).value ? input(id).valueAsNumber : null;
   const policy = checkedPolicy({ version: 1,
-    openEnd: input('week-open-end').checked,
+    openEnd: true,
     limits: Object.fromEntries(types.map(kind => [kind, { minimum: bound('week-min-' + kind), maximum: bound('week-max-' + kind) }])),
  invoiceMode: select('week-invoice-mode').value,
     deliveries: Object.fromEntries(types.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
@@ -1527,7 +1530,7 @@ async function launchWeek() {
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
-          { openEnd: configuration.policy.openEnd, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
+          { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);

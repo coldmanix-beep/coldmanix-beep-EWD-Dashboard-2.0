@@ -32,7 +32,7 @@ export async function financeSettings(folder: FileWriter) {
   const names = (await folder.names()).filter(name => pattern.test(name)).sort();
   const last = names.at(-1);
   const latest = last ? checkedFinance(await unseal(await folder.read(last))) : undefined;
-  return { names, latest, approved: latest?.status === 'approved' ? latest : undefined };
+  return { names, latest, approved: latest?.status === 'approved' ? latest : undefined, effective: kaFinanceV2 };
 }
 
 export async function saveFinance(folder: FileWriter, value: Finance, expected: string[]) {

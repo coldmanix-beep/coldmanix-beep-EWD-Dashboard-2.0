@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const out = dir => require('../dist/ka/test/' + dir + '.cjs');
 const { KaLedger, encodePartition } = out('ledger');
-const { parseCSV } = out('schema');
+const { parseCSV, identity } = out('schema');
 const { runWeek, checkedBalances, defaultWeekPolicy, latestRun } = out('weekly');
 const { kpiSession } = out('kpi');
 const { calculate } = out('analysis');
@@ -197,4 +197,67 @@ test('Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel'
   const failed = await local.run(groups[0], { policy: limit });
   assert.equal(failed.status, 'BLOCK');
   assert.match(failed.notes.join(' '), /Zeilengrenzen/);
+});
+
+test('Archivierte Eingänge sind bytegleich und Auswertung und Wiederherstellung benötigen keine CSV', async () => {
+  const { archiveIntake, archiveSlot } = out('intake-archive');
+  const state = await setup();
+  const physical = new Map(groups[0]);
+  const archived = new Map();
+  const files = [...physical].map(([name, text]) => ({
+    ...source([[name, text]])[0],
+    async remove() { assert.ok(physical.delete(name)); },
+  }));
+  const target = async segments => ({
+    async inspect(name) { return archived.get([...segments, name].join('/')) ?? null; },
+    async write(name, file) { archived.set([...segments, name].join('/'), file); },
+  });
+  const archive = (item, entry) => archiveIntake(item, entry, state.workspace, target, state.controller.signal, true);
+  const started = await state.run([], { files, archive });
+  assert.equal(started.released, 1, started.notes.join(' '));
+  assert.deepEqual(started.archive.map(item => item.state), Array(4).fill('archived'));
+  assert.equal(physical.size, 0);
+  assert.equal(archived.size, 4);
+  for (const [name, text] of groups[0]) {
+    const file = archived.get([...archiveSlot(identity(name).execution), name].join('/'));
+    assert.ok(file, name);
+    assert.equal(await file.text(), text);
+  }
+  assert.equal((await state.workspace.names()).filter(name => /^ka-archive-/.test(name)).length, 8);
+  const again = await state.run([], { archive });
+  assert.equal(again.released, 1, again.notes.join(' '));
+  assert.equal(again.checkedKpis, started.checkedKpis);
+  const backup = memory(), restored = memory(), resultCopy = memory();
+  await fullBackup(state.workspace, state.results, backup, '0.4.2');
+  await fullRestore(backup, restored, resultCopy);
+  assert.equal((await restored.names()).filter(name => /^ka-archive-/.test(name)).length, 8);
+  assert.equal((await releases(resultCopy)).versions.length, 1);
+});
+
+test('Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang stehen', async () => {
+  const { archiveIntake } = out('intake-archive');
+  const state = await setup();
+  const [[name, text]] = groups[0];
+  const entry = await parseCSV(name, new TextEncoder().encode(text).buffer, () => {});
+  const original = new File([text], name, { lastModified: 1 });
+  const data = { kind: entry.partition.kind, execution: entry.partition.execution, bytes: original.size, hash: entry.hash };
+  let reads = 0, removes = 0;
+  const item = { file: original, async reread() { return ++reads >= 2 ? new File(['neu'], name, { lastModified: 2 }) : original; },
+    async remove() { removes++; } };
+  const existing = new File(['bestehender Export'], name);
+  const map = new Map([[name, existing]]);
+  let corrupt = true;
+  const target = async () => ({
+    async inspect(key) { return map.get(key) ?? null; },
+    async write(key, file) { map.set(key, corrupt ? new File(['defekt'], key) : file); },
+  });
+  const run = allowed => archiveIntake(item, data, state.workspace, target, state.controller.signal, allowed);
+  assert.match((await run(true)).detail, /Archivkopie/);
+  corrupt = false;
+  reads = 0;
+  assert.equal((await run(false)).state, 'copy-only');
+  reads = 0;
+  assert.match((await run(true)).detail, /geändert/);
+  assert.equal(removes, 0);
+  assert.equal(map.get(name), existing);
 });

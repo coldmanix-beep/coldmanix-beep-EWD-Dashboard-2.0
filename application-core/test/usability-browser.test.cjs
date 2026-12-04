@@ -110,7 +110,11 @@ const status = async (page, value) => {
   }
 };
 const click = async (page, id, result) => {
-  await page.locator('#' + id).click();
+  const control = page.locator('#' + id);
+  await control.evaluate(element => {
+    for (let details = element.closest('details'); details; details = details.parentElement?.closest('details')) details.open = true;
+  });
+  await control.click();
   if (result) await status(page, result);
 };
 const choose = (page, directory) => page.evaluate(value => { window.pickFolder = value; }, directory);
@@ -151,7 +155,7 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
     const introduction = await page.title();
-    const is041 = introduction.includes('0.4.1');
+    const is041 = /0\.4\.[1-5]/.test(introduction);
     assert.equal(await page.locator('ol > li').count(), is041 ? 4 : introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
@@ -638,7 +642,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       assert.ok(before.length >= 24);
 
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[01]/);
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-5]/);
       await choose(admin, 'data');
       await click(admin, 'data-folder', '12 gespeicherte Stände');
       await choose(admin, 'results');
@@ -809,5 +813,78 @@ test('0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetisc
       assert.doesNotMatch(await viewer.locator('#board').textContent(), /SYN-STROM/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });
+
+test('0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang erneut',
+  { skip: !process.env.EWD_P42_BROWSER || !loopback, timeout: 100000 }, async t => {
+    const env = await environment();
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      const incoming = await fromDisk('Wochenlauf/Folgewoche');
+      await admin.evaluate(async files => {
+        const storage = await navigator.storage.getDirectory();
+        const root = await storage.getDirectoryHandle('delivery', { create: true });
+        const folders = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'];
+        const children = await Promise.all(folders.map(name => root.getDirectoryHandle(name, { create: true })));
+        const write = async (directory, name, text) => {
+          const stream = await (await directory.getFileHandle(name, { create: true })).createWritable();
+          await stream.write(text);
+          await stream.close();
+        };
+        for (const [i, role] of [[2, 'workspace'], [3, 'results']]) {
+          await write(children[i], 'ewd-p2-ordner.json', JSON.stringify({ format: 'ewd-p2-folder-1', role }));
+        }
+        for (const [name, text] of files) await write(children[1], name, text);
+      }, incoming);
+      await choose(admin, 'delivery');
+      await click(admin, 'dashboard-root', 'Stammordner verbunden');
+      assert.equal(await admin.evaluate(() => window.picked), 1);
+      await panel(admin, 'wochenlauf');
+      await admin.locator('#archive-exclusive').check();
+      const start = performance.now();
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
+      const archiveMs = performance.now() - start;
+      const inventory = await admin.evaluate(async () => {
+        const storage = await navigator.storage.getDirectory();
+        const root = await storage.getDirectoryHandle('delivery');
+        const source = await root.getDirectoryHandle('02_IMPORT');
+        const archive = await root.getDirectoryHandle('06_ARCHIV');
+        const files = [];
+        async function collect(directory) {
+          for await (const handle of directory.values()) {
+            if (handle.kind === 'directory') await collect(handle);
+            else files.push([handle.name, await (await handle.getFile()).text()]);
+          }
+        }
+        await collect(archive);
+        return { remaining: !(await source.values().next()).done, files };
+      });
+      assert.equal(inventory.remaining, false);
+      assert.deepEqual(inventory.files.sort(), incoming.sort());
+      await admin.evaluate(() => window.scrollTo(0, 0));
+      await image(admin, '01-Wochenimport-mit-Archiv');
+      assert.equal(await admin.evaluate(() => window.picked), 1);
+      // Remove only the browser-managed synthetic copies to test complete source independence.
+      await admin.evaluate(async () => {
+        const storage = await navigator.storage.getDirectory();
+        const root = await storage.getDirectoryHandle('delivery');
+        await root.removeEntry('06_ARCHIV', { recursive: true });
+        await root.getDirectoryHandle('06_ARCHIV', { create: true });
+      });
+      const reopened = await context.newPage();
+      await reopened.goto(env.url('01_ADMIN/Admin.html'));
+      await choose(reopened, 'delivery');
+      await click(reopened, 'dashboard-root', 'Stammordner verbunden');
+      await panel(reopened, 'wochenlauf');
+      const repeat = performance.now();
+      await click(reopened, 'week-run', 'Die aktuelle Freigabe ist bereits vorhanden');
+      const emptyMs = performance.now() - repeat;
+      assert.equal(await reopened.evaluate(() => window.picked), 1);
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+      t.diagnostic(JSON.stringify({ archiveMs, emptyMs, files: incoming.length }));
     } finally { await env.close(); }
   });

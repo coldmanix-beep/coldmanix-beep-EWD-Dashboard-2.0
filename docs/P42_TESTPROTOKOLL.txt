@@ -1,0 +1,108 @@
+Fri Dec  4 09:42:36 UTC 2026
+v24.22.3
+Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+
+P1 · Node
+
+> ewd-technical-lab@1.1.0 test
+> node --test test/core.test.cjs
+
+✔ synthetische SQLite- und Partitionsabfrage gegen festen Referenzwert (82.080159ms)
+✔ Benchmark prüft dieselbe Referenz in beiden Formaten und variiert die Reihenfolge (22.384757ms)
+✔ Leser sehen bis zum Marker Version 1 und behalten sie als Rückfallversion (56.895717ms)
+✔ Unterbrechung, defekter Marker und defekte Nutzlast verdrängen Version 1 nicht (17.339483ms)
+✔ Gleiche höchste Generation erfordert manuelle Auflösung (21.838501ms)
+✔ Manuelles Paket weist Manipulation und falsches Schema ab (5.1639ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 486.067695
+
+Anwendung · Node
+✔ UTF-8/BOM, Anführungszeichen, semikolongetrennte Spalten und Fortschritt (18.865747ms)
+✔ ungültige Datei, echtes Datum, doppelte Testschlüssel und Schutz gegen fremde Daten (12.066929ms)
+✔ Identischer Hash und überlappender Testschlüssel ändern den bisherigen Stand nicht (5.487216ms)
+✔ Bestand, Bewegungen, Zeitfilter und fehlende Gruppen haben feste Referenzwerte (21.383375ms)
+✔ Bis zum letzten Marker bleibt Version 1 für zehn unabhängige Lesevorgänge sichtbar (82.139466ms)
+✔ Kaputte Nutzlast, doppelte Generationen und bereits belegte Marker werden erkannt (27.932898ms)
+✔ Viewer-Paket lässt Rohdaten selbst bei nachberechneten Prüfsummen nicht passieren (13.305454ms)
+✔ Arbeitsordner-Neustart, Sicherung und Wiederöffnung nach kaputtem Journalstand (11.050152ms)
+✔ Protokoll erfasst getrennte Laufzeiten und zeigt Perzentile erst ab 20 vergleichbaren Messungen (6.377286ms)
+✔ Vier exakte CSV-Verträge mit je drei Wochen, UTF-8/BOM, langen IDs, Quoting und Null (30.14676ms)
+✔ Validierung erklärt fehlerhafte Felder ohne Quellwerte und entdoppelt identische Zeilen (8.280498ms)
+✔ Delta-Upsert, Snapshotwechsel, Fehlwochen, exakte Summen und 1:n-Verknüpfungen (26.702696ms)
+✔ KA_005 trennt FIX, SA, unendlich und ungeklärte Vertragsgrenzen (6.566831ms)
+✔ Korrektur, umbenannte Dublette, verspätete Woche, Neustart und sichere Restore-Reihenfolge (166.738361ms)
+✔ Defekte Nutzlast wird beim Lesen erkannt und parallele veraltete Schreibsicht abgewehrt (7.895172ms)
+✔ Die eigene synthetische Originalkopie bleibt bis Wiederöffnung und verifiziertem Restore bestehen (31.900511ms)
+✔ Release-Isolation, Freigabemarker zuletzt, Rückfall, manipulierter Stand und privates Paket (23.550398ms)
+✔ BASE/DELTA, Ausgabezeitachse, Buchungsstatus und disjunkter ID-Abgleich (255.131545ms)
+✔ Terminkalender bildet den verbindlichen Referenzfall und markiert offene Regeln (48.722803ms)
+✔ Plan 100/Ist 60, BIS Dezember und Rechnungsdatum Januar, keine Zukunft im historischen Planlauf (57.238072ms)
+✔ Gewichtete Latenz, getrennte Modellhorizonte und null Kapazität (3.198479ms)
+✔ 65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich Rückfall (203.481209ms)
+✔ Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neue Freigabe (1491.374104ms)
+✔ Release-Schema weist private und unbekannte KPI-Felder zurück und liest alte Entwürfe (2.222579ms)
+✔ 69-MiB-Klasse KA_001 BASE durchläuft Parser, Partition, Sicherung und Restore (29318.785859ms)
+ℹ {"rawBytes":72500907,"rows":1216,"storedBytes":433816,"creationAndParseMs":16325,"storageMs":8048,"fullBackupMs":2121,"fullRestoreMs":1868}
+✔ Deutsche Formatierung ist explizit, exakt und unabhängig von Browser-Locale (4.959251ms)
+✔ 12 Dateien, Wiederholung, gemischter Ordner und explizite Korrektur behalten alle Stände (200.353127ms)
+✔ Auch ohne Altstand werden konkurrierende Dateien zurückgestellt (5.398269ms)
+✔ Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und lässt den Rest offen (14.917258ms)
+✔ Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fehlern getrennt (6.411765ms)
+✔ Ein fehlender Partitionsinhalt sperrt Neuberechnung und fachliche Sicherung (8.734264ms)
+✔ Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände (1113.412837ms)
+ℹ {"initialMs":347.604507,"followingMs":92.68478800000003,"repeatMs":211.196736,"files":52,"originalBytes":283147,"steps":[{"phase":"Bestandsprüfung und Eingang","ms":3.0793390000000045,"read":0,"written":0},{"phase":"Import und Kontrolllesen","ms":10.01885500000003,"read":5018,"written":5018},{"phase":"Berechnung und Bilanzkontrolle","ms":61.278039000000035,"read":37572,"written":0},{"phase":"Freigabeentwurf","ms":4.515535999999997,"read":0,"written":0},{"phase":"Freigabe","ms":13.773368000000005,"read":0,"written":0}]}
+✔ Pflichtlieferungen, beschädigte CSV und Korrekturbedarf halten die bestehende Freigabe (108.242935ms)
+✔ Ändernde Quelle, Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe (81.305909ms)
+✔ Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederanlauf (76.293997ms)
+✔ Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe (39.750715ms)
+✔ Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel (15.418927ms)
+✔ Archivierte Eingänge sind bytegleich und Auswertung und Wiederherstellung benötigen keine CSV (45.19394ms)
+✔ Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang stehen (2.487795ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 39
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31803.710576
+
+Anwendung · Chromium, Loopback und Testordner
+✔ Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte Freigabe mit Rückfall (23477.502578ms)
+✔ Gemessener Batch mit drei Dateien von rund 2, 10 und 30 MB, Worker-Abbruch und Wiederanlauf (14156.507494ms)
+✔ P3-Altbestand ohne Batchmesswerte bleibt bytegleich und benutzbar (1676.878396ms)
+✔ Mehrfachdateiauswahl und manuelles Paket bleiben ohne Ordnerfreigabe nutzbar (2268.787477ms)
+✔ P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle berechenbar (9847.585847ms)
+✔ P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigabe und Rückfall (32582.774459ms)
+✔ P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe bytegleich (7324.356508ms)
+✔ 0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlichung (24977.183199ms)
+ℹ {"initialMs":8421.772009000008,"followingMs":4010.3077730000077,"openMs":795.6822669999965,"filterMs":166.92281899999944,"initialFiles":48,"followingFiles":4}
+✔ 0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetischen Testkopien (5782.40362ms)
+✔ 0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang erneut (12129.030296ms)
+ℹ {"archiveMs":858.844310000015,"emptyMs":390.08395400000154,"files":4}
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 135970.222075
+
+Neustart ohne Ursprungs- oder Archiv-CSV · Chromium
+✔ 0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang erneut (5093.108076ms)
+ℹ {"archiveMs":1081.1345560000004,"emptyMs":254.05200100000002,"files":4}
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5690.090508

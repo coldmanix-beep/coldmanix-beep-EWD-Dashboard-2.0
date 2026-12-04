@@ -16,11 +16,11 @@ export async function readScope(folder: FileReader) {
   return value as Scope;
 }
 
-export async function initPilot(folder: FileWriter, id = newId()) {
+export async function initPilot(folder: FileWriter, id = newId(), programs: readonly string[] = []) {
   const names = await folder.names();
   const existing = await readScope(folder);
   if (existing) return existing;
-  if (names.some(name => name !== roleFile)) return fail('Der lokale Echtdatenpilot benötigt neue, getrennte Ordner.');
+  if (names.some(name => name !== roleFile && !programs.includes(name))) return fail('Der lokale Echtdatenpilot benötigt neue, getrennte Ordner.');
   const scope: Scope = { profile: 'pilot', id };
   await folder.create(profileFile, await seal(scope));
   if (json(await readScope(folder)) !== json(scope)) fail('Die Pilotkennung konnte nicht bestätigt werden.');

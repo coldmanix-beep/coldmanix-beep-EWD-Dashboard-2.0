@@ -1,3 +1,4 @@
+import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
@@ -41,6 +42,8 @@ type Phase = { phase: string; done: number; total: number };
 
 let ledger: KaLedger | undefined;
 let sourceHandle: Directory | undefined;
+let rootHandle: Directory | undefined;
+let archiveHandle: Directory | undefined;
 let pilotScope: Scope | null = null;
 let weeklyRun: WeekRun | undefined;
 let weekAbort: AbortController | undefined;
@@ -179,6 +182,7 @@ function render() {
     ['Freigabe', foundVersions?.versions[0] ? 'Version ' + foundVersions.versions[0].generation : 'Noch keine geprüft'],
   ];
   select('profile-mode').disabled = Boolean(ledger);
+  byId('root-status').textContent = rootHandle ? 'Stammordner verbunden · ' + profileLabel(profile()) : 'Stammordner fehlt.';
   byId('week-folders').textContent = (sourceHandle ? 'Eingang verbunden' : 'Eingang fehlt') + ' · ' +
     (privateHandle ? 'Datenordner verbunden' : 'Datenordner fehlt') + ' · ' + (releaseFolder ? 'Ergebnisse verbunden' : 'Ergebnisordner fehlt');
   byId('workspace-badge').textContent = ledger ? memory ? 'Probelauf im Fenster' : 'Datenordner verbunden' : 'Datenordner fehlt';
@@ -337,7 +341,7 @@ async function compatibleDirectories(a: Directory | undefined, b: Directory | un
 function selectedProfile() {
   byId('profile-label').textContent = profileLabel(profile());
   byId('profile-hint').textContent = profile() === 'pilot' ?
-    'Wählen Sie getrennte Ordner im intern genehmigten, geschützten Firmenbereich. Ergebnisse und Berichte bleiben dort.' :
+    'Wählen Sie den Dashboard-Stammordner im intern genehmigten, geschützten Firmenbereich. Ergebnisse und Berichte bleiben dort.' :
     'Verwenden Sie für diesen Betriebsstand ausschließlich synthetische Dateien.';
 }
 select('profile-mode').addEventListener('change', selectedProfile);
@@ -355,6 +359,7 @@ async function openWorkspace(folder: FolderWriter, provision: boolean) {
   const next = await connect(folder);
   pilotScope = scope;
   privateHandle = folder.directory;
+  rootHandle = archiveHandle = undefined;
   memory = false;
   select('profile-mode').disabled = true;
   weeklyRun = await latestRun(folder).catch(() => undefined);
@@ -377,6 +382,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
     return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   }
   releaseFolder = selected;
+  rootHandle = archiveHandle = undefined;
   foundVersions = scan;
 }
 async function readTextHandle(folder: Directory, name: string) {
@@ -471,6 +477,7 @@ action('memory', 'Test im Fenster starten', async () => {
     },
   });
   privateHandle = undefined;
+  rootHandle = archiveHandle = undefined;
   weeklyRun = undefined;
   memory = true;
   select('profile-mode').disabled = true;
@@ -482,17 +489,84 @@ action('release-folder', 'Ergebnisordner öffnen', async () => {
   return 'Ergebnisordner geöffnet.';
 }, 'click', false);
 
+const childNames = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'] as const;
+async function rootChildren(root: Directory) {
+  const handles = new Map<string, Directory>();
+  for (const name of childNames) {
+    try { handles.set(name, await root.getDirectoryHandle(name) as Directory); }
+    catch (error) {
+      if (error instanceof DOMException && ['NotFoundError', 'TypeMismatchError'].includes(error.name)) {
+        return fail('Im Stammordner fehlt der Unterordner ' + name + '. Prüfen Sie die Paketstruktur.');
+      }
+      throw error;
+    }
+  }
+  for (const [name, handle] of handles) {
+    const path = await root.resolve(handle);
+    if (path?.length !== 1 || path[0] !== name) return fail('Die Ordnerrolle ' + name + ' ist nicht eindeutig.');
+  }
+  return handles;
+}
+async function connectRoot(root: Directory, provision = false) {
+  const dirs = await rootChildren(root);
+  const data = openWriter(dirs.get('03_DATA')!, 192 * 1024 * 1024);
+  const results = openWriter(dirs.get('04_RELEASE')!, 8 * 1024 * 1024);
+  if (!(await data.names()).includes(roleFile) || await data.read(roleFile) !== roleText('workspace') ||
+      !(await results.names()).includes(roleFile) || await results.read(roleFile) !== roleText('results')) {
+    return fail('Die Kennzeichnungen von 03_DATA und 04_RELEASE fehlen oder stimmen nicht. Verwenden Sie die vollständige Paketstruktur.');
+  }
+  let scope = await readScope(data);
+  const existingResultScope = await readScope(results);
+  if (profile() === 'pilot' && provision && !existingResultScope) {
+    const programs = ['Dashboard.html', 'P2-Dashboard.html'];
+    if ((await results.names()).some(name => name !== roleFile && !programs.includes(name))) {
+      return fail('Für die Einrichtung benötigt der Echtdatenpilot einen neuen Ergebnisordner.');
+    }
+    scope ??= await initPilot(data);
+    await initPilot(results, scope.id, programs);
+  }
+  if (profile() === 'pilot' && !scope) return fail('Der Stammordner ist noch nicht als Echtdatenpilot eingerichtet.');
+  if (profile() === 'synthetic' && scope) return fail('Wählen Sie für diesen Stammordner das lokale Pilotprofil.');
+  await checkScope(results, scope);
+  const scan = await releases(results);
+  if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Die Freigaben gehören zu einem anderen Betriebsprofil.');
+  await connect(data);
+  select('profile-mode').disabled = true;
+  privateHandle = data.directory;
+  releaseFolder = results;
+  foundVersions = scan;
+  pilotScope = scope;
+  rootHandle = root;
+  sourceHandle = dirs.get('02_IMPORT');
+  archiveHandle = dirs.get('06_ARCHIV');
+  memory = false;
+  weeklyRun = await latestRun(data).catch(() => undefined);
+  const settings = await savedPolicy(data).catch(() => undefined);
+  displayWeekPolicy(settings?.policy ?? defaultWeekPolicy);
+  displayWeek();
+  return 'Stammordner verbunden. Starten Sie den Wochenimport.';
+}
+action('dashboard-root', 'Stammordner verbinden', async () => {
+  const pilot = profile() === 'pilot';
+  const root = await directoryPicker('readwrite');
+  if (pilot && !confirm('Liegt dieser Dashboard-Ordner vollständig im intern genehmigten, geschützten Firmenbereich?')) {
+    return 'Die Einrichtung des lokalen Echtdatenpiloten wurde abgebrochen.';
+  }
+  return connectRoot(root, pilot);
+}, 'click', false);
+
 action('week-source', 'Eingangsordner verbinden', async () => {
   const folder = await directoryPicker('read');
   await compatibleDirectories(folder, privateHandle);
   await compatibleDirectories(folder, releaseFolder?.directory);
   sourceHandle = folder;
+  rootHandle = archiveHandle = undefined;
   return 'Eingangsordner verbunden. Sie können den Wochenlauf starten.';
 }, 'click', false);
 action('week-remember', 'Browser-Freigaben speichern', async () => {
   if (!input('remember-consent').checked) return fail('Bestätigen Sie zuerst, dass dauerhaft gespeicherte Ordnerzugriffe erlaubt sind.');
   if (!privateHandle || !sourceHandle || !releaseFolder) return fail('Verbinden Sie zuerst alle drei Ordner.');
-  await rememberFolders(profile(), { data: privateHandle, source: sourceHandle, results: releaseFolder.directory });
+  await rememberFolders(profile(), rootHandle ? { root: rootHandle } : { data: privateHandle, source: sourceHandle, results: releaseFolder.directory });
   return 'Ordnerzugriffe hinterlegt. Sie gelten im Browser, solange dessen Berechtigung erteilt ist.';
 }, 'click', false);
 action('week-forget', 'Browser-Freigaben vergessen', async () => {
@@ -503,6 +577,7 @@ action('week-forget', 'Browser-Freigaben vergessen', async () => {
 async function reconnect() {
   const folders = await permittedFolders(profile());
   if (!folders) return 'Keine gespeicherten Ordnerzugriffe für dieses Betriebsprofil.';
+  if (folders.root && !rootHandle) return connectRoot(folders.root);
   if (!privateHandle && folders.data) {
     const workspace = openWriter(folders.data, 192 * 1024 * 1024);
     if (await workspace.read(roleFile) !== roleText('workspace')) return fail('Der gespeicherte Datenordner ist nicht mehr gültig.');
@@ -540,7 +615,7 @@ const archiveProgress = (done: number, total: number) => status(number(done) + '
 action('system-backup', 'Vollständige Sicherung', async () => {
   requireLedger().assertReadableHistory();
   if (!releaseFolder) return fail('Öffnen Sie zuerst unter Cockpit den Ergebnisordner, damit seine Freigaben mitgesichert werden.');
-  const folder = await chooseSeparate([privateHandle, releaseFolder.directory], 'readwrite');
+  const folder = await chooseSeparate([privateHandle, releaseFolder.directory, sourceHandle, archiveHandle], 'readwrite');
   const files = await fullBackup(privateFolder!, releaseFolder, openWriter(folder, archiveLimit), __KA_VERSION__, archiveProgress);
   await saveWeeklyValue(privateFolder!, 'backup', { at: new Date().toISOString(), files,
     latestEntry: requireLedger().entries.at(-1)?.id ?? null });
@@ -1129,6 +1204,11 @@ function displayWeek() {
     ' · Vorherige Freigabe: ' + number(result.previous) + ' · Bestätigte Freigabe: ' + number(result.released) +
     ' · Dauer: ' + number(result.ms / 1000) + ' s' : '';
   byId('week-notes').replaceChildren(...(result?.notes ?? []).map(note => element('li', note)));
+  const archive = result?.archive ?? [];
+  byId('archive-counts').textContent = archive.length ? number(archive.filter(item => item.state === 'archived').length) +
+    ' archiviert · ' + number(archive.filter(item => item.state !== 'archived').length) + ' Archivierung offen' : '';
+  table(byId('week-archive'), ['Exporttyp', 'Stichtag', 'Archivstatus'], archive.map(item =>
+    [item.kind, date(item.execution), item.detail]), 'Keine Archivvorgänge in diesem Lauf.');
   table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], Object.entries(result?.sources ?? {}).map(([kind, day]) =>
     [kind, date(day)]), 'Noch keine überprüfte Lieferung.');
   table(byId('week-files'), ['Exporttyp', 'Ausgeführt am', 'Dateigröße', 'Gelesene Zeilen', 'Übernommene Zeilen', 'Dauer', 'Ergebnis'],
@@ -1154,20 +1234,21 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
 async function weekFiles(directory: Directory, recursive: boolean, signal: AbortSignal) {
   const files: SourceFile[] = [];
   let checked = 0;
-  async function visit(folder: Directory, depth: number) {
+  async function visit(folder: Directory, depth: number, prefix: string) {
     if (depth > 20) fail('Der Importordner ist zu tief verschachtelt. Wählen Sie kleinere Archivabschnitte.');
     for await (const [name, handle] of folder.entries()) {
       signal.throwIfAborted();
       if (++checked > 20000 || files.length >= 10000) fail('Der Eingang enthält zu viele Einträge. Teilen Sie historische Lieferungen in kleinere Archivabschnitte.');
       if (handle.kind === 'directory') {
-        if (recursive) await visit(handle as Directory, depth + 1);
+        if (recursive) await visit(handle as Directory, depth + 1, prefix + name + '/');
       } else {
         const reread = async () => (await folder.getFileHandle(name)).getFile();
-        files.push({ file: identity(name) ? await reread() : new File([], name), reread });
+        files.push({ file: identity(name) ? await reread() : new File([], name), reread,
+          remove: () => folder.removeEntry(name), relativePath: prefix + name });
       }
     }
   }
-  await visit(directory, 0);
+  await visit(directory, 0, '');
   return files;
 }
 button('week-cancel').addEventListener('click', () => {
@@ -1194,9 +1275,18 @@ async function launchWeek(mode: 'initial' | 'weekly') {
     const bar = byId<HTMLProgressElement>('week-progress');
     bar.value = 0;
     try {
+      if (rootHandle) {
+        const dirs = await rootChildren(rootHandle);
+        for (const [name, expected] of [['02_IMPORT', sourceHandle], ['03_DATA', privateHandle], ['04_RELEASE', results.directory], ['06_ARCHIV', archiveHandle]] as const) {
+          if (!expected || !await dirs.get(name)!.isSameEntry(expected)) fail('Der Stammordner wurde geändert. Verbinden Sie ihn erneut.');
+        }
+      }
+      const target = archiveHandle && archiveTarget(archiveHandle);
+      const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
       const files = await weekFiles(sourceHandle!, mode === 'initial', signal);
       weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, mode, files,
         scope: pilotScope, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+        archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
         progress(phase, step, done, total) {
           bar.value = Math.max(0, step - 1) + (step === 6 ? 1 : total && done !== undefined ? done / total : 0);
           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');

@@ -16,3 +16,7 @@ KPI-Berechnung und Darstellungsparameter sind getrennt. Der kontrollierte Layout
 ## 0.4.1 · Automatischer Wochenlauf im kontrollierten Profil
 
 Issue #17 autorisiert die automatische Freigabe ausschließlich für einen ausdrücklich gestarteten Wochenlauf mit verbundenem Daten-, Eingangs- und Ergebnisordner. Die frühere manuelle Freigaberegel gilt weiter für den separaten Ausnahmeimport. Kritische Fehler und unbestätigte Korrekturen sperren den neuen Marker. Die Profilkennung des lokalen Echtdatenpiloten muss zwischen privaten Daten und Ergebnissen übereinstimmen. Pilotdaten dürfen ausschließlich im intern genehmigten geschützten Firmenbereich verarbeitet werden. Auswertungen gelangen nur als geprüfte Aggregate in den geschützten Pilot-Viewer. P5 bleibt gesperrt.
+
+## 0.4.2 · Stammordner und Archiv
+
+Issue #19 erlaubt die Übertragung aus 02_IMPORT nach 06_ARCHIV im ausdrücklich gestarteten Wochenlauf. Vor dem Entfernen sind die persistierte Partition, die eingelesene Archivkopie, der geschriebene Archivbeleg und die aktuelle Eingangsdatei zu prüfen. Ohne bestätigte Exklusivität bleibt die Eingangsdatei erhalten. Datenordner und Roharchiv haben getrennte Sicherungspfade. Offene Korrekturen und fehlgeschlagene Dateien bleiben im Eingang. P5 bleibt gesperrt.

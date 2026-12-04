@@ -17,15 +17,15 @@
 <div class="main-frame">
 <header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><span class="version-label">{{VERSION}}</span></div></header>
 <main id="content" tabindex="-1">
-<p id="status" class="status" role="status">Bereit. Öffnen Sie zuerst den privaten Datenordner.</p>
+<p id="status" class="status" role="status">Bereit. Wählen Sie den Dashboard-Stammordner.</p>
 <section id="cockpit" data-panel>
 <div class="hero"><div><p class="eyebrow">Kundenabrechnung · <span id="profile-label"></span></p><h1>Ihr Arbeitsstand</h1><p>Importieren, prüfen und freigeben. Alle Arbeitsdaten bleiben in Ihren ausgewählten Ordnern.</p><a class="button-link" href="#wochenlauf">Zum Wochenimport <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></div>
 <div id="overview" class="metrics-strip" aria-label="Übersicht"></div>
-<div class="grid columns-12 cockpit-grid"><div class="card span-7"><h2>Ordner einrichten</h2><p>Wählen Sie <strong>03_DATA</strong> für den privaten Arbeitsstand und getrennt <strong>04_RELEASE</strong> für die freigegebenen Ergebnisse.</p>
+<div class="grid columns-12 cockpit-grid"><div class="card span-7"><h2>Ordner einrichten</h2><p>Wählen Sie den entpackten Hauptordner. Die Anwendung prüft seine Betriebsordner.</p>
 <div class="filters"><label>Betriebsprofil <select id="profile-mode"><option value="synthetic">Synthetischer Test</option><option value="pilot">Lokaler Echtdatenpilot</option></select></label></div>
-<p class="small" id="profile-hint"></p><div class="actions"><button id="data-folder" class="primary">Datenordner auswählen</button><button id="release-folder">Ergebnisordner auswählen</button><button id="memory" class="quiet">Ohne Datenordner testen</button></div><p id="folders" class="small"></p></div>
-<div class="card span-5"><h2>Vom Import zur Freigabe</h2><p>Verbinden Sie einmalig den Eingang, die privaten Daten und die Ergebnisse. Der Wochenlauf übernimmt danach die Pflichtprüfungen, die Auswertung und die Freigabe.</p>
-<div class="actions"><button id="week-source">Eingangsordner auswählen</button><button id="week-reconnect">Ordner wieder verbinden</button></div>
+<p class="small" id="profile-hint"></p><div class="actions"><button id="dashboard-root" class="primary">Dashboard-Stammordner auswählen</button><button id="week-reconnect">Stammordner wieder verbinden</button></div><p id="root-status"></p>
+<details><summary>Ausnahmeweg mit getrennten Ordnern</summary><div class="actions"><button id="data-folder">Datenordner auswählen</button><button id="release-folder">Ergebnisordner auswählen</button><button id="memory" class="quiet">Ohne Datenordner testen</button><button id="week-source">Eingangsordner auswählen</button></div></details><p id="folders" class="small"></p></div>
+<div class="card span-5"><h2>Vom Import zur Freigabe</h2><p>Starten Sie nach der Ordnerwahl den Wochenimport. Archivierung und Freigabe erscheinen getrennt im Laufbericht.</p>
 <details><summary>Ordnerzugriffe im Browser merken</summary>
 <label class="inline"><input id="remember-consent" type="checkbox"> Das Unternehmen erlaubt gespeicherte Ordnerzugriffe.</label>
 <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
@@ -33,6 +33,8 @@
 <section id="wochenlauf" data-panel hidden>
 <div class="page-head"><div><p class="eyebrow">Kundenabrechnung</p><h1>Wochenimport</h1><p class="lead">Ein Start prüft und verarbeitet die Lieferwoche. Eine vollständige, geprüfte Lieferung wird im verbundenen Ergebnisordner veröffentlicht.</p></div></div>
 <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
+<label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
+<p class="small">Ohne diese Bestätigung bleibt die verifizierte Archivkopie zusätzlich zum Eingang erhalten.</p>
 <div class="actions"><button id="week-run" class="primary">Wochenimport starten – prüfen und bei Erfolg automatisch veröffentlichen</button>
 <button id="week-cancel" disabled>Wochenlauf abbrechen</button></div>
 <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Wochenlaufs"></progress>
@@ -44,9 +46,9 @@
 <label>KA_001 Exporttyp <select id="week-invoice-mode"><option value="base-or-delta">BASE oder DELTA</option><option value="delta">DELTA im Wochenlauf</option><option value="documented-legacy">Bestätigter Alt-Exporttyp zulässig</option></select></label>
 <button id="week-save-policy">Lieferregel speichern</button>
 </details></div>
-<div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><ul id="week-notes"></ul>
+<div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
 <div class="table-scroll" id="week-sources"></div>
-<details><summary>Dateiprüfung und Laufzeit</summary><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Wochenlauf-Protokoll speichern</button></details>
+<details><summary>Dateiprüfung, Archiv und Laufzeit</summary><div class="table-scroll" id="week-archive"></div><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Wochenlauf-Protokoll speichern</button></details>
 <p>Für gezielte Korrekturen und Sonderfälle öffnen Sie das <a href="#import">Import Center</a>.</p></div>
 </section>
 <section id="import" data-panel hidden>

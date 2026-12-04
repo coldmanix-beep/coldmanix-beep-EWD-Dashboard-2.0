@@ -59,3 +59,7 @@ Firmenrechner, ACL/Netzlaufwerk und fachliche Abnahmen bleiben offen. Es gibt ke
 Issue #17 folgt auf PR #16 bei `b2530e12ad5af353bbee9a35445e5644bd4200ec`. Die neue Lieferung umfasst den automatisierten Wochenlauf mit Pflichtprüfungen und vier Sideboards unter Kundenabrechnung. Das Paket bereitet den geschützten lokalen Pilot und den lokalen Referenzabgleich vor. Die automatisierten Nachweise nutzen synthetische Daten. [Entwicklung](P41_ENTWICKLUNG.md) · [Prüfbericht](P41_PRUEFBERICHT.md) · [Widget-Abdeckung](P41_WIDGET_ABDECKUNG.md)
 
 Betriebliche und fachliche Abnahmen bleiben offen. P5 bleibt gesperrt.
+
+## P3.3 · Ein-Ordner-Import 0.4.2
+
+Issue #19 startet auf dem Stand von PR #18. Der Entwicklungsbranch `p4/ka-refinement` ergänzt den Stammordnerzugriff, verifizierte Rohdateiarchivierung und einen Lauf ohne ursprüngliche CSVs zur Überprüfung der Quellenunabhängigkeit. Automatisierte Nachweise und offene betriebliche Prüfungen stehen im [Prüfbericht](P42_PRUEFBERICHT.md). Weitere Lieferstufen von Issue #19 werden separat geprüft. P5 bleibt gesperrt.

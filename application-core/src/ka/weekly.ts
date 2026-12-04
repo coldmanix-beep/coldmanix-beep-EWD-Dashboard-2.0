@@ -1,3 +1,4 @@
+import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
 import { digest, fail, hasKeys, isHash, isRecord, json, newId, type FileWriter } from '../contracts';
 import { week, type Audit } from './analysis';
@@ -54,7 +55,7 @@ export async function latestRun(folder: FileWriter) {
   return name ? await unseal(await folder.read(name)) as WeekRun : undefined;
 }
 
-export type SourceFile = { file: File; reread(): Promise<File> };
+export type SourceFile = Intake;
 type Analysis = { audit: Audit; kpi: Calculation };
 export type WeekRun = {
   version: 1; at: string; mode: 'initial' | 'weekly'; week: string | null; cutoff: string | null;
@@ -62,6 +63,7 @@ export type WeekRun = {
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
   previous: number | null; released: number | null; checkedKpis: number; batch: BatchSnapshot | null;
+  archive?: ArchiveResult[];
 };
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
@@ -70,6 +72,7 @@ type Setup = {
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
   assertConfiguration(): Promise<void>;
+  archive?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   progress(phase: string, step: number, done?: number, total?: number): void;
 };
 const weekFor = (kind: Kind, day: string, policy: WeekPolicy) => week(plusDays(day, -policy.deliveries[kind].offset));
@@ -179,7 +182,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (!id) { run.unknown++; return []; }
       return [{ ...source, ...id }];
     });
-    const target = known.map(item => weekFor(item.kind, item.execution, policy)).sort().at(-1);
+    const inputWeek = known.map(item => weekFor(item.kind, item.execution, policy)).sort().at(-1);
+    const target = inputWeek ?? (api.archive && !files.length ? ledger.active()
+      .map(entry => weekFor(entry.kind, entry.execution, policy)).sort().at(-1) : undefined);
     if (!target) fail('Im Eingang wurden keine unterstützten KA-Exporte gefunden.');
     run.week = target;
     if (mode === 'weekly' && old.versions[0]?.weekly && target < old.versions[0].weekly!.week) {
@@ -196,8 +201,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
     const sources = new Map(selected.map(item => [item.file, item]));
+    const verifiedSources = new Map<File, string>();
     if (sources.size) {
-      run.batch = await execute(queue(selected.map(item => item.file)), 'Ordner', {
+      const items = queue(selected.map(item => item.file));
+      run.batch = await execute(items, 'Ordner', {
         ledger, journal: new BatchJournal(api.workspace),
         parse: async (file, progress) => {
           if (!file.size || file.size > csvLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
@@ -211,12 +218,35 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           }
           invoiceCalendar(result.parsed, run);
           invoiceControl(result.parsed, mode === 'initial' && policy.invoiceMode === 'delta' ? 'base-or-delta' : policy.invoiceMode, run);
+          verifiedSources.set(file, result.parsed.hash);
           return result;
         },
         progress: (index, item) => api.progress(item.phase, 2, index, selected.length),
         result: index => api.progress(run.phase, 2, index + 1, selected.length), begun: () => {},
         aborted: () => signal.aborted,
       });
+      if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
+        run.archive = [];
+        await ledger.assertUnchanged();
+        const reopened = await new KaLedger(api.workspace).open();
+        reopened.assertReadableHistory();
+        for (const [index, item] of items.entries()) {
+          if (signal.aborted) break;
+          if (!accepted.has(run.batch.results[index].state)) continue;
+          const source = sources.get(item.file)!;
+          const entry = reopened.entries.find(candidate => candidate.hash === verifiedSources.get(item.file) &&
+            candidate.kind === source.kind && candidate.execution === source.execution);
+          if (!entry) continue;
+          api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
+          try {
+            await reopened.load(entry);
+            run.archive.push(await api.archive(source, entry));
+          } catch {
+            run.archive.push({ kind: entry.kind, execution: entry.execution, state: 'open', detail: 'Historischer Inhalt konnte nicht geprüft werden.' });
+          }
+        }
+        if (run.archive.some(item => item.state !== 'archived')) run.notes.push('Einzelne Archiveingänge sind noch offen.');
+      }
       signal.throwIfAborted();
       if (run.batch.end?.state !== 'Beendet' || run.batch.results.some(result => !accepted.has(result.state))) {
         const diagnosis = run.batch.results.find(result => !accepted.has(result.state));

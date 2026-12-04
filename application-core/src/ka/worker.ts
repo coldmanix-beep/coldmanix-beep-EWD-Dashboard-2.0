@@ -1,14 +1,18 @@
+import { kpiSession } from './kpi';
+import type { Filter } from './snapshots';
 import { analysisSession } from './analysis';
 import type { Fristart } from './forecast';
-import { parseCSV, type Partition } from './schema';
+import { csvLimit, identity, parseCSV, type Partition } from './schema';
 import { encodePartition } from './ledger';
 
-type Task = { file: File } | { month: string; filter: Fristart | '' } | { partitions: Partition[] } | { finish: true };
+type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter } | { partitions: Partition[] } | { finish: true };
+let kpis: ReturnType<typeof kpiSession> | undefined;
 let analysis: ReturnType<typeof analysisSession> | undefined;
 self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
   try {
     if ('file' in data) {
-      if (data.file.size > 64 * 1024 * 1024) throw new Error('Die Datei ist größer als 64 MiB.');
+      const limit = csvLimit(identity(data.file.name)?.kind ?? null);
+      if (data.file.size > limit) throw new Error('Die Datei ist größer als ' + limit / (1024 * 1024) + ' MiB.');
       self.postMessage({ progress: { phase: 'Datei lesen', done: 0, total: data.file.size } });
       const parsed = await parseCSV(data.file.name, await data.file.arrayBuffer(),
         (phase, done, total) => self.postMessage({ progress: { phase, done, total } }));
@@ -17,12 +21,14 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
       self.postMessage({ result: { parsed, payload } });
     } else if ('month' in data) {
       analysis = analysisSession(data.month, data.filter);
+      kpis = kpiSession(data.referenceFilter);
       self.postMessage({ result: null });
     } else if ('partitions' in data) {
       analysis!.add(data.partitions);
+      kpis!.add(data.partitions);
       self.postMessage({ result: null });
     } else {
-      self.postMessage({ result: analysis!.finish() });
+      self.postMessage({ result: { audit: analysis!.finish(), kpi: kpis!.finish() } });
     }
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : 'Die Hintergrundverarbeitung ist fehlgeschlagen.' });

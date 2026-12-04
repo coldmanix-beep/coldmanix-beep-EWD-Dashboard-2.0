@@ -11,11 +11,11 @@
 <div class="nav-links">
 <a href="#cockpit">Cockpit</a><a href="#import">Import Center</a><a href="#data">Data Manager</a>
 <a href="#analysis">KA-Validierung</a><a href="#performance">Performance Center</a><a href="#logs">Log Center</a>
-<a href="#release">Freigabe und Rückfall</a><a href="#layout">Boards und Layout</a></div>
+<a href="#release">Freigabe und Rückfall</a><a href="#layout">Boards und Layout</a><a href="#catalog">KPI-Katalog</a></div>
 <div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
 </nav>
 <div class="main-frame">
-<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><span class="version-label">0.3.2</span></div></header>
+<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><span class="version-label">{{VERSION}}</span></div></header>
 <main id="content" tabindex="-1">
 <p id="status" class="status" role="status">Bereit. Öffnen Sie zuerst den privaten Datenordner.</p>
 <section id="cockpit" data-panel>
@@ -46,7 +46,9 @@
 <div class="card"><h2>Importverlauf</h2><p>Bei einer Korrektur bleibt der frühere Stand erhalten. Die Zeitangabe in der Datei gilt als Ausführungsdatum und dient bei Snapshots als Beobachtungsstichtag.</p>
 <div class="table-scroll" id="history"></div><div class="filters"><label>Stand für Vergleich <select id="entry"></select></label><button id="compare">Mit vorherigem Stand vergleichen</button></div><p id="comparison"></p></div>
 <div class="grid"><div class="card"><h2>Sicherung und Wiederherstellung</h2><p>Die Sicherung enthält private Importdaten. Öffnen Sie zur Wiederherstellung einen getrennten, leeren Datenordner. Legen Sie die Sicherung geschützt unter 07_BACKUP ab.</p>
-<div class="actions"><button id="backup">Historie sichern</button><label>Sicherung wiederherstellen <input id="restore" type="file" accept=".json,application/json"></label></div></div>
+<div class="actions"><button id="backup">Historie sichern</button><button id="system-backup">Vollständige Sicherung wählen</button><label>Sicherung wiederherstellen <input id="restore" type="file" accept=".json,application/json"></label></div>
+<details><summary>Vollständige Sicherung wiederherstellen</summary><p>Wählen Sie den Sicherungsordner und neue, vollständig leere Zielordner. Die Anwendung zeigt an, ob Sie einen Ergebnisordner benötigen.</p>
+<div class="actions"><button id="restore-source">1. Sicherungsordner</button><button id="restore-data">2. Leerer Datenordner</button><button id="restore-results">3. Leerer Ergebnisordner</button><button id="system-restore">Wiederherstellung starten</button></div></details></div>
 <div class="card"><h2>Aufbewahrung planen</h2><p>0 Wochen bedeutet unbegrenzt. Die Planung zeigt betroffene ältere Stände. Das System entfernt keine Daten.</p>
 <div class="filters"><label>Typ <select id="policy-kind"></select></label><label>Wochen <input id="policy-weeks" type="number" min="0" max="5200" value="0"></label>
 <label>Granularität <select id="policy-grain"><option value="source">Alle Exportstände</option><option value="weekly">Einen Stand pro Woche</option></select></label>
@@ -56,6 +58,15 @@
 <h1>KA-Validierung</h1><p class="lead">Technische Kontrollwerte für synthetische Daten. Verknüpfungen zeigen Übereinstimmungen, keine Ursache für Abgänge.</p>
 <div class="card"><div class="filters"><div><label for="month">Vorschaumonat</label><div class="date-control"><input id="month" type="text" placeholder="MM.JJJJ" inputmode="numeric" maxlength="7" autocomplete="off"><button type="button" id="month-picker" aria-label="Monat aus Kalender wählen">▦</button></div></div><label>Fristart der Vorschau <select id="frist"><option value="">Alle</option><option>Standard</option><option>FIX</option><option>SA</option></select></label><button id="calculate" class="primary">Historie auswerten</button></div>
 <p id="gaps"></p><div class="table-scroll" id="audit"></div></div>
+<div class="card"><h2>Privates KA_003-Referenzboard</h2><p>Werten Sie zuerst die Historie aus. Die Auswahl hier schränkt die private Vorschau ein. Veröffentlichungen enthalten nur den unfiltrierten, zusammengefassten Stand.</p>
+<div class="filters"><label>Gesellschaft <select id="ref-company"><option value="">Alle</option></select></label>
+<label>Sparte <select id="ref-sector"><option value="">Alle</option></select></label>
+<label>Vertragsversion <select id="ref-version"><option value="">Alle</option></select></label>
+<label>Rechnungsart <select id="ref-invoiceType"><option value="">Alle</option></select></label>
+<label>Abrechnungssperre <select id="ref-locked"><option value="">Alle</option></select></label>
+<label>Fehlergrund <select id="ref-error"><option value="">Alle</option></select></label>
+<button id="reference-filter">Private Vorschau auswerten</button></div><div id="reference-preview" class="kpi-section"></div>
+<h3>Bilanz nach privatem Fehlergrund, letzter Wochenstand</h3><div id="reference-groups" class="table-scroll"></div></div>
 <div class="card"><h2>Bestandswechsel und Qualität</h2><div class="table-scroll" id="quality"></div></div>
 <div class="card"><h2>Gelieferte Gruppen aus KA_003</h2><p>Gesellschaft und Sparte stammen direkt aus KA_003. Fehlende Zuordnungen bleiben unbekannt. Die Gruppierung wird nicht auf andere Exporte übertragen.</p><div class="table-scroll" id="dimensions"></div></div>
 <div class="card"><h2>Gewichtete Vorschau</h2><p>Offene Laufzeitgrenzen und Sonderfristen erscheinen getrennt. Für KA_005 gibt es keinen Gesellschaftsfilter.</p><div class="table-scroll" id="forecast"></div></div>
@@ -73,5 +84,6 @@
 <section id="layout" data-panel hidden>
 <h1>Boards und Layout</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
 <div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div></section>
+<section id="catalog" data-panel hidden><h1>KPI-Katalog</h1><p class="lead">Quelle, Berechnung und Verfügbarkeit je Kennzahl.</p><div class="card table-scroll" id="kpi-catalog"></div></section>
 </main></div></div><!-- SCRIPT -->
 </body></html>

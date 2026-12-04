@@ -41,3 +41,9 @@ Fachabstimmung am 03.12.2026 übernommen: [Fachkonzept](fachboards/kundenabrechn
 ## P3.1 Abschlussprüfung und Wartung
 
 Die Ausgangspakete bis 0.3.1 wurden anhand ihrer Prüfsummen verifiziert. 0.3.2 sichert den Umgang mit beschädigter Historie und übernimmt das vorhandene Speicherformat. Die Chrome-Anwenderprüfung am lokalen Firmenrechner (8 von 8, zusätzlich erfolgreicher Abbruch und Programmupdate) ist Produktverantwortlichen-Rückmeldung. 24 Matrixzellen und drei Abbruchprüfungen bleiben offen. Der technische Prüfbericht steht in [P31_ABSCHLUSS.md](P31_ABSCHLUSS.md).
+
+## P4A · KA_003-Referenzboard und Quellenunabhängigkeit
+
+Issue #14 gibt beide P4-Stufen mit internem P4A-Qualitätsgate frei. Der Referenzstand 0.4.0-alpha.1 übernimmt den P3.1-Abschluss und die Fachspezifikation aus PR #13. [P4A-Nachweis](P4_ALPHA.md)
+
+P5 bleibt gesperrt. Betriebliche und fachliche Abnahmen kommen gesondert hinzu.

@@ -1,6 +1,11 @@
+import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
+import { renderCatalog, renderGrid } from './kpi-view';
+import { alphaOverview } from './widget-config';
+import type { Calculation } from './kpi';
+import type { Filter } from './snapshots';
 import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
-import { directoryPicker, readText } from '../files';
-import { chooseWritable, type FolderWriter } from '../write-files';
+import { asReader, directoryPicker, readText } from '../files';
+import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
 import { byId, download, element, options, status, table, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
@@ -15,6 +20,7 @@ import { dateField } from './date-field';
 import { initShell } from './shell';
 
 declare const __KA_WORKER__: string;
+declare const __KA_VERSION__: string;
 const select = (id: string) => byId<HTMLSelectElement>(id);
 const input = (id: string) => byId<HTMLInputElement>(id);
 const button = (id: string) => byId<HTMLButtonElement>(id);
@@ -30,6 +36,7 @@ let releaseFolder: FolderWriter | undefined;
 let foundVersions: Awaited<ReturnType<typeof releases>> | undefined;
 let draft: Saved | undefined;
 let audit: Audit | undefined;
+let reference: Calculation | undefined;
 let auditFingerprint = '';
 let layout: Draft['layout'] = 'compact';
 let policies: Policy[] = [];
@@ -52,6 +59,7 @@ let elapsed: number | null = null;
 let filePage = 0;
 const monthField = dateField('month', 'month');
 initShell();
+renderCatalog(byId('kpi-catalog'));
 
 function navigate() {
   const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(location.hash) ? location.hash : '#cockpit'));
@@ -322,6 +330,9 @@ async function connect(folder: FileWriter) {
   unreadableLogs = log.unreadable;
   draft = existingDraft;
   audit = undefined;
+  reference = undefined;
+  byId('reference-preview').replaceChildren();
+  byId('reference-groups').replaceChildren();
   auditFingerprint = '';
   for (const id of ['audit', 'gaps', 'quality', 'forecast', 'dimensions', 'comparison', 'policy-result']) byId(id).textContent = '';
   monthField.set(next.active().at(-1)?.execution.slice(0, 7) ?? new Date().toISOString().slice(0, 7));
@@ -360,6 +371,61 @@ action('release-folder', 'Ergebnisordner öffnen', async () => {
   };
   foundVersions = await releases(releaseFolder);
   return 'Ergebnisordner geöffnet.';
+}, 'click', false);
+
+const archiveLimit = 200 * 1024 * 1024;
+async function chooseSeparate(folders: (FolderWriter['directory'] | undefined)[], mode: 'read' | 'readwrite') {
+  const chosen = await directoryPicker(mode);
+  for (const folder of folders) {
+    if (folder && (await chosen.resolve(folder) !== null || await folder.resolve(chosen) !== null)) {
+      return fail('Wählen Sie getrennte Ordner. Sicherung, Arbeitsordner und Ergebnisordner dürfen sich nicht überschneiden.');
+    }
+  }
+  if (mode === 'readwrite') {
+    for await (const _entry of chosen.entries()) return fail('Wählen Sie einen vollständig leeren Zielordner.');
+  }
+  return chosen;
+}
+const archiveProgress = (done: number, total: number) => status(number(done) + ' von ' + number(total) + ' Sicherungsteilen verarbeitet.');
+action('system-backup', 'Vollständige Sicherung', async () => {
+  requireLedger().assertReadableHistory();
+  if (!releaseFolder) return fail('Öffnen Sie zuerst unter Cockpit den Ergebnisordner, damit seine Freigaben mitgesichert werden.');
+  const folder = await chooseSeparate([privateHandle, releaseFolder.directory], 'readwrite');
+  const files = await fullBackup(privateFolder!, releaseFolder, openWriter(folder, archiveLimit), __KA_VERSION__, archiveProgress);
+  return number(files) + ' Sicherungsteile geprüft. Bewahren Sie den gesamten Ordner geschützt auf.';
+}, 'click', false);
+let restoreSource: FolderWriter['directory'] | undefined;
+let restoreTarget: FolderWriter['directory'] | undefined;
+let restoreResults: FolderWriter['directory'] | undefined;
+let restoreNeedsResults = false;
+action('restore-source', 'Sicherungsordner öffnen', async () => {
+  const source = await chooseSeparate([privateHandle, releaseFolder?.directory], 'read');
+  const needsResults = await backupIncludesResults(asReader(source, archiveLimit));
+  restoreSource = source;
+  restoreTarget = undefined;
+  restoreResults = undefined;
+  restoreNeedsResults = needsResults;
+  return 'Sicherung gewählt. Wählen Sie jetzt den leeren Datenordner' + (needsResults ? ' und den leeren Ergebnisordner.' : '.');
+}, 'click', false);
+action('restore-data', 'Leeren Datenordner wählen', async () => {
+  if (!restoreSource) return fail('Wählen Sie zuerst den Sicherungsordner.');
+  restoreTarget = await chooseSeparate([privateHandle, releaseFolder?.directory, restoreSource, restoreResults], 'readwrite');
+  return 'Leerer Datenordner gewählt.';
+}, 'click', false);
+action('restore-results', 'Leeren Ergebnisordner wählen', async () => {
+  if (!restoreSource || !restoreNeedsResults) return fail('Ein Ergebnisordner ist erforderlich, sobald die gewählte Sicherung Freigaben enthält.');
+  restoreResults = await chooseSeparate([privateHandle, releaseFolder?.directory, restoreSource, restoreTarget], 'readwrite');
+  return 'Leerer Ergebnisordner gewählt.';
+}, 'click', false);
+action('system-restore', 'Vollständige Wiederherstellung', async () => {
+  if (!restoreSource || !restoreTarget || restoreNeedsResults && !restoreResults) {
+    return fail('Wählen Sie den Sicherungsordner und die benötigten leeren Zielordner.');
+  }
+  if (!confirm('Wiederherstellung in die ausgewählten leeren Ordner starten?')) return 'Die Wiederherstellung wurde abgebrochen.';
+  const result = await fullRestore(asReader(restoreSource, archiveLimit), openWriter(restoreTarget, archiveLimit),
+    restoreResults && openWriter(restoreResults, archiveLimit), archiveProgress);
+  restoreSource = restoreTarget = restoreResults = undefined;
+  return number(result.files) + ' Teile wiederhergestellt. Öffnen Sie jetzt die neuen Ordner unter Cockpit.';
 }, 'click', false);
 
 function refreshHistory(id?: string) {
@@ -595,7 +661,7 @@ function viewAudit(current: Audit) {
         number(result.infiniteRows) + ' / ' + exactCount(result.infinite), number(result.openRows) + ' / ' + exactCount(result.open)];
     }), 'Noch kein Forecast-Export vorhanden.');
 }
-action('calculate', 'Analyse', async track => {
+async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: Filter) {
   const store = requireLedger();
   store.assertReadableHistory();
   const active = store.active();
@@ -606,7 +672,7 @@ action('calculate', 'Analyse', async track => {
   let readMs = 0, index = 0;
   const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
   let instance: Worker | undefined;
-  let result: Audit;
+  let result: { audit: Audit; kpi: Calculation };
   try {
     instance = new Worker(url);
     const send = <T>(task: unknown) => new Promise<T>((resolve, reject) => {
@@ -614,7 +680,7 @@ action('calculate', 'Analyse', async track => {
       instance!.onerror = () => reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.'));
       instance!.postMessage(task);
     });
-    await send({ month: period, filter: select('frist').value as Fristart | '' });
+    await send({ month: period, filter: select('frist').value as Fristart | '', referenceFilter });
     while (index < active.length) {
       const execution = active[index].execution;
       const partitions: Partition[] = [];
@@ -626,7 +692,7 @@ action('calculate', 'Analyse', async track => {
       readMs += performance.now() - readStarted;
       await send({ partitions });
     }
-    result = await send<Audit>({ finish: true });
+    result = await send<typeof result>({ finish: true });
   } finally {
     instance?.terminate();
     URL.revokeObjectURL(url);
@@ -636,11 +702,32 @@ action('calculate', 'Analyse', async track => {
     rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
   track({ phase: 'Analyse und Übergabe', ms: performance.now() - started - readMs, read: 0, written: 0,
     rows, outcome: 'Info', message: 'Testmengen und Zuordnungen berechnet.' });
-  audit = result;
-  auditFingerprint = fingerprint();
-  viewAudit(result);
-  return result.series.length + ' Stichtage ausgewertet.';
+  if (!referenceFilter) {
+    audit = result.audit;
+    reference = result.kpi;
+    auditFingerprint = fingerprint();
+    viewAudit(result.audit);
+    for (const [field, values] of Object.entries(result.kpi.dimensions)) {
+      options(select('ref-' + field), [['', 'Alle'], ...values.filter((value): value is string => value !== null)
+        .map((value): [string, string] => [value, value])]);
+    }
+  }
+  byId('reference-preview').replaceChildren(renderGrid(alphaOverview, result.kpi.report));
+  const groups = result.kpi.groups;
+  const previous = result.kpi.report.series.backlog?.at(-1)?.values.interval != null;
+  table(byId('reference-groups'), ['Fehlergrund (privat)', 'Anfang', 'Zugang', 'Wechsel hinein', 'Abgang', 'Wechsel hinaus', 'Ende'],
+    groups.map(({ name, changes }) => [name ?? 'Ohne Fehlergrund', ...[changes.before, changes.incoming, changes.shiftIn,
+      changes.outgoing, changes.shiftOut].map(value => number(previous ? value : null)), number(changes.after)]), 'Keine KA_003-Stände erfasst.');
+  return number(result.audit.series.length) + ' Stichtage ausgewertet.' +
+    (referenceFilter ? ' Die Filterung gilt für die private KA_003-Vorschau.' : '');
+}
+action('calculate', 'Analyse', track => runAnalysis(track));
+action('reference-filter', 'KA_003-Vorschau', track => {
+  const keys = ['company', 'sector', 'version', 'invoiceType', 'locked', 'error'] as const;
+  const filter = Object.fromEntries(keys.map(key => [key, select('ref-' + key).value]).filter(([, value]) => value));
+  return runAnalysis(track, filter);
 });
+
 
 function requireDraft() {
   requireImport().assertReadableHistory();
@@ -655,7 +742,7 @@ action('draft', 'Entwurf speichern', async () => {
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
-  const saved = { fingerprint: auditFingerprint, draft: checkedDraft(makeDraft(audit, layout)) };
+  const saved = { fingerprint: auditFingerprint, draft: checkedDraft(makeDraft(audit, layout, reference?.report)) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
   await privateFolder!.create(name, text);
@@ -689,7 +776,8 @@ action('rollback', 'Rückfall', async () => {
   const state = await releases(folder);
   const earlier = state.versions.find(item => item.id === select('versions').value);
   if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
-  const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout }, false, earlier.id);
+  const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
+    ...(earlier.kpi ? { kpi: earlier.kpi } : {}) }, false, earlier.id);
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });

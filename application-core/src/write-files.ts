@@ -8,14 +8,28 @@ export async function chooseWritable(role: 'workspace' | 'results', other?: Dire
   if (other && (await directory.resolve(other) !== null || await other.resolve(directory) !== null)) {
     fail('Arbeitsordner und Ergebnisordner dürfen nicht ineinander liegen. Wählen Sie zwei getrennte Ordner.');
   }
-  const reader = asReader(directory, role === 'workspace' ? 192 * 1024 * 1024 : 128 * 1024);
-  const writer: FolderWriter = {
+  const writer = openWriter(directory, role === 'workspace' ? 192 * 1024 * 1024 : 128 * 1024);
+  const entries = [];
+  for await (const [name] of directory.entries()) entries.push(name);
+  if (!entries.length) await writer.create(roleFile, roleText(role));
+  else if (!entries.includes(roleFile) || await writer.read(roleFile) !== roleText(role)) {
+    fail('Wählen Sie einen leeren Testordner oder einen Ordner derselben Art. Arbeits- und Ergebnisordner müssen getrennt sein.');
+  }
+  return writer;
+}
+
+export function openWriter(directory: Directory, maxBytes: number): FolderWriter {
+  const reader = asReader(directory, maxBytes);
+  return {
     ...reader,
     directory,
     async fileBytes(name) { return (await (await directory.getFileHandle(name)).getFile()).size; },
     async create(name, text) {
-      for await (const [entry] of directory.entries()) {
-        if (entry === name) fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
+      try {
+        await directory.getFileHandle(name);
+        fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error;
       }
       const handle = await directory.getFileHandle(name, { create: true });
       const writable = await handle.createWritable();
@@ -28,11 +42,4 @@ export async function chooseWritable(role: 'workspace' | 'results', other?: Dire
       }
     },
   };
-  const entries = [];
-  for await (const [name] of directory.entries()) entries.push(name);
-  if (!entries.length) await writer.create(roleFile, roleText(role));
-  else if (!entries.includes(roleFile) || await writer.read(roleFile) !== roleText(role)) {
-    fail('Wählen Sie einen leeren Testordner oder einen Ordner derselben Art. Arbeits- und Ergebnisordner müssen getrennt sein.');
-  }
-  return writer;
 }

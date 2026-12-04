@@ -1,4 +1,4 @@
-import './build-ka.mjs';
+import { version } from './build-ka.mjs';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(root, 'dist/ka');
-const version = '0.3.2';
 const roles = ['workspace', 'results'];
 await mkdir(join(dist, '03_DATA'), { recursive: true });
 for (const [index, path] of ['03_DATA', '04_RELEASE'].entries()) {
@@ -83,6 +82,13 @@ const inputs = {
 };
 for await (const path of find(fixtures)) {
   inputs['08_DOKUMENTATION/Testdaten/' + relative(fixtures, path).replaceAll('\\', '/')] = path;
+}
+inputs['08_DOKUMENTATION/P4_ALPHA.md'] = join(root, '../docs/P4_ALPHA.md');
+inputs['08_DOKUMENTATION/KA_FACHKONZEPT.md'] = join(root, '../docs/fachboards/kundenabrechnung/FACHKONZEPT_KA.md');
+inputs['08_DOKUMENTATION/WIDGET_REGISTRY.json'] = join(root, '../docs/fachboards/kundenabrechnung/widget_registry_KA.json');
+const alphaCaptures = join(root, '../docs/P4_ALPHA_SCREENSHOTS');
+for (const name of (await readdir(alphaCaptures)).filter(name => name.endsWith('.png')).sort()) {
+  inputs['08_DOKUMENTATION/P4_ALPHA_SCREENSHOTS/' + name] = join(alphaCaptures, name);
 }
 const captures = join(root, '../docs/P31_SCREENSHOTS');
 const views = ['01-Cockpit', '02-Import-Laeuft', '03-Import-Ergebnis', '04-Import-Fehler',

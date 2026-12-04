@@ -6,6 +6,8 @@ export type Cell = string | null;
 export type Row = Cell[];
 export type Partition = { kind: Kind; execution: string; rows: Row[] };
 export type Parsed = { partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number };
+const mib = 1024 * 1024;
+export const csvLimit = (kind: Kind | null) => (kind === 'KA_001' ? 96 : 64) * mib;
 export type Progress = (phase: string, done: number, total: number) => void;
 
 const invoiceTail = 'GESAMTSUMME;GESAMTSTEUERN;GESAMTRECHNUNG;RESTBETRAG;VERTRAGSID;VERTRAG;VERTRAGSVERSION;VERTRAGSART;VERTRAGSBEGINN;VERTRAGSENDE;LIEFERANT;Gutschrift/Forderung;RECHNUNGSART;EXPORT_GRUND;LATENZ_RECHNUNG_TAGE;LATENZ_NACH_ANLAGE_TAGE;EXPORT_TYP';
@@ -117,7 +119,7 @@ function normalize(name: string, text: string, line: number): Cell {
 export async function parseCSV(name: string, input: ArrayBuffer, progress: Progress = () => {}): Promise<Parsed> {
   const id = identity(name);
   if (!id) return fail('Dateiname nicht erkannt. Verwenden Sie den Exportnamen mit KA-Typ und Ausführungsdatum.');
-  if (!input.byteLength || input.byteLength > 64 * 1024 * 1024) return fail('Die CSV muss gefüllt und höchstens 64 MiB groß sein.');
+  if (!input.byteLength || input.byteLength > csvLimit(id.kind)) return fail('Die CSV muss gefüllt und höchstens ' + csvLimit(id.kind) / mib + ' MiB groß sein.');
   progress('Original prüfen', 0, input.byteLength);
   const hash = await digest(input);
   let text: string;
@@ -140,6 +142,9 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
       if (++readRows > 1_000_000) fail('Höchstens eine Million CSV-Zeilen pro Import.');
       if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
       const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
+      if (input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
+        fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
+      }
       const key = rowKey(id.kind, row);
       if (definition.key && !key?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');
       if (id.kind === 'KA_005' && (row[0] === null || BigInt(row[0]) < 0n || BigInt(row[0]) > BigInt(Number.MAX_SAFE_INTEGER))) {
@@ -159,6 +164,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
     progress('CSV-Zeilen gezählt', readRows, 0);
     throw error;
   }
+  if (input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
   return { partition: { ...id, rows }, hash, bytes: input.byteLength, readRows, duplicates };
 }

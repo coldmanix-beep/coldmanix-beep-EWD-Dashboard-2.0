@@ -413,3 +413,78 @@ test('Mehrfachdateiauswahl und manuelles Paket bleiben ohne Ordnerfreigabe nutzb
     assert.deepEqual(env.external, []);
   } finally { await env.close(); }
 });
+
+test('P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle berechenbar',
+  { skip: !process.env.EWD_P4_BROWSER || !loopback, timeout: 180000 }, async () => {
+    const env = await environment();
+    const chooseAndClick = async (page, folder, id, result) => {
+      await choose(page, folder);
+      await click(page, id, result);
+    };
+    try {
+      let context = await env.launch('en-US');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await seed(admin, 'source', await fromDisk('Basis'));
+      await chooseAndClick(admin, 'data', 'data-folder', 'Datenordner geöffnet');
+      await chooseAndClick(admin, 'results', 'release-folder', 'Ergebnisordner geöffnet');
+      await panel(admin, 'import');
+      await chooseAndClick(admin, 'source', 'source-folder', '12 übernommen');
+      await panel(admin, 'analysis');
+      await click(admin, 'calculate', '3 Stichtage ausgewertet');
+      assert.match(await admin.locator('#reference-preview [data-kpi="KA-W020"]').textContent(), /Aufträge/);
+      const fullStock = await admin.locator('#reference-preview [data-kpi="KA-W020"] .kpi-value').textContent();
+      const rawGroups = await admin.locator('#reference-groups').textContent();
+      await admin.locator('#ref-sector').selectOption('Wärme');
+      await click(admin, 'reference-filter', 'private KA_003-Vorschau');
+      await panel(admin, 'catalog');
+      assert.equal(await admin.locator('#kpi-catalog tbody tr').count(), 65);
+      await image(admin, 'P4-KPI-Katalog');
+      await panel(admin, 'release');
+      await click(admin, 'draft', 'Entwurf separat gespeichert');
+      await click(admin, 'publish', 'Version 1 veröffentlicht');
+      await panel(admin, 'data');
+      await chooseAndClick(admin, 'backup', 'system-backup', 'Sicherungsteile geprüft');
+      await details(admin, '#data details summary');
+      await chooseAndClick(admin, 'backup', 'restore-source', 'Sicherung gewählt');
+      await chooseAndClick(admin, 'restored', 'restore-data', 'Leerer Datenordner gewählt');
+      await chooseAndClick(admin, 'restored-results', 'restore-results', 'Leerer Ergebnisordner gewählt');
+      admin.once('dialog', dialog => dialog.accept());
+      await click(admin, 'system-restore', 'Teile wiederhergestellt');
+      await admin.evaluate(async () => {
+        const root = await navigator.storage.getDirectory();
+        const source = await root.getDirectoryHandle('source');
+        const quarantine = await root.getDirectoryHandle('quarantine', { create: true });
+        for await (const [file, handle] of source.entries()) {
+          const content = await handle.getFile();
+          const stream = await (await quarantine.getFileHandle(file, { create: true })).createWritable();
+          await stream.write(content);
+          await stream.close();
+        }
+        await root.removeEntry('source', { recursive: true });
+      });
+      context = await env.restart('en-US');
+      const reopened = context.pages()[0];
+      await reopened.goto(env.url('01_ADMIN/Admin.html'));
+      await chooseAndClick(reopened, 'restored', 'data-folder', '12 gespeicherte Stände');
+      await chooseAndClick(reopened, 'restored-results', 'release-folder', 'Ergebnisordner geöffnet');
+      await panel(reopened, 'analysis');
+      await click(reopened, 'calculate', '3 Stichtage ausgewertet');
+      assert.equal(await reopened.locator('#reference-preview [data-kpi="KA-W020"] .kpi-value').textContent(), fullStock);
+      assert.equal(await reopened.locator('#reference-groups').textContent(), rawGroups);
+      await image(reopened, 'P4-Referenz-Admin');
+      await panel(reopened, 'release');
+      await click(reopened, 'draft', 'Entwurf separat gespeichert');
+      await click(reopened, 'publish', 'Version 2 veröffentlicht');
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await chooseAndClick(viewer, 'restored-results', 'folder', 'Freigaben geprüft');
+      await viewer.getByRole('link', { name: 'Rückstandsmanagement' }).click();
+      assert.equal(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent(), fullStock);
+      assert.match(await viewer.locator('#active').textContent(), /Version 2/);
+      assert.doesNotMatch(await viewer.locator('#board').textContent(), /Prüfung nötig|SYN-Nord/);
+      await image(viewer, 'P4-Referenz-Anwender');
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });

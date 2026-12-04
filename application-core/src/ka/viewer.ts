@@ -1,3 +1,5 @@
+import { renderGrid } from './kpi-view';
+import { sections, standardLayouts } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText } from '../files';
 import { byId, element, options, status, userError } from '../ui';
@@ -19,12 +21,13 @@ for (const item of boards) {
   byId('boards').append(link);
 }
 function render() {
+  const reportBacklog = location.hash === '#backlog';
   const board = boards.find(item => '#' + item.id === location.hash) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
-    if (link.hash === '#' + board.id) link.setAttribute('aria-current', 'page');
+    if (link.hash === (reportBacklog ? '#backlog' : '#' + board.id)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  byId('title').textContent = board.label;
+  byId('title').textContent = reportBacklog ? sections.backlog : board.label;
   const container = byId('board');
   byId('filters').hidden = !current || !board.widgets.length;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
@@ -33,6 +36,12 @@ function render() {
   if (start === null || end === null || start && end && start > end) {
     byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
     container.replaceChildren(element('p', 'Die Ansicht wartet auf einen gültigen Zeitraum.', 'card'));
+    return;
+  }
+  if (current.kpi && reportBacklog) {
+    byId('filter-note').textContent = 'Der Zeitraum gilt für die Beobachtungen. Bestandskacheln zeigen den letzten Stand bis zum Enddatum.';
+    container.replaceChildren(renderGrid(standardLayouts.backlog.filter(item => item.widgetId !== 'KA-W033'),
+      current.kpi, start, end));
     return;
   }
   const visible = current.rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
@@ -56,6 +65,13 @@ function render() {
 
 function show(release: Release) {
   current = release;
+  byId('ka-backlog-nav')?.remove();
+  if (release.kpi) {
+    const link = element('a', sections.backlog);
+    link.href = '#backlog';
+    link.id = 'ka-backlog-nav';
+    byId('boards').append(link);
+  }
   byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + date(release.rows.at(-1)!.date) +
     ' · Freigegeben ' + time(release.at) + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
   render();

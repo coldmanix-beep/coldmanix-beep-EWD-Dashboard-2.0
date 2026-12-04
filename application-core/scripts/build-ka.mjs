@@ -5,13 +5,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+export const version = process.env.EWD_KA_VERSION ?? '0.4.0-alpha.1';
+if (!['0.4.0-alpha.1', '0.4.0'].includes(version)) throw new Error('Unbekannte P4-Version');
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
 const target = ['chrome110', 'edge110'];
 async function bundle(name, define) {
   const result = await build({ absWorkingDir: root, entryPoints: ['src/ka/' + name + '.ts'], bundle: true,
-    write: false, format: 'iife', target, define, legalComments: 'none' });
+    write: false, format: 'iife', target, define: { __KA_VERSION__: JSON.stringify(version), ...define }, legalComments: 'none' });
   return result.outputFiles[0].text;
 }
 const worker = await bundle('worker');
@@ -24,7 +26,7 @@ const programs = [
 for (const [file, template, script] of programs) {
   if (/<\/script/i.test(script)) throw new Error('JavaScript kann nicht eingebettet werden.');
   await mkdir(join(root, dist, dirname(file)), { recursive: true });
-  const html = (await read('templates/ka/' + template)).replace('<!-- STYLE -->', () => '<style>\n' + css + '</style>')
+  const html = (await read('templates/ka/' + template)).replaceAll('{{VERSION}}', version).replace('<!-- STYLE -->', () => '<style>\n' + css + '</style>')
     .replace('<!-- SCRIPT -->', () => script ? '<script>\n' + script + '</script>' : '');
   await writeFile(join(root, dist, file), html);
 }
@@ -34,7 +36,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
 await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
-  absWorkingDir: root, entryPoints: Object.fromEntries([...['schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch']
+  absWorkingDir: root, entryPoints: Object.fromEntries([...['schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config']
     .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts']]),
   bundle: true, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

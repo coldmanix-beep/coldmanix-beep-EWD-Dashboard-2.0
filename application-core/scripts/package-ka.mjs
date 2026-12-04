@@ -134,7 +134,7 @@ if (version !== '0.4.2') {
     inputs['08_DOKUMENTATION/P43_SCREENSHOTS/' + name] = join(outputCaptures, name);
   }
 }
-if (version === '0.4.4' || version === '0.4.5') {
+if (['0.4.4', '0.4.5', '0.4.6'].includes(version)) {
   for (const name of ['P44_PRUEFBERICHT.md', 'P44_WIDGET_ABDECKUNG.md', 'P44_TESTPROTOKOLL.txt']) {
     inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   }
@@ -143,7 +143,7 @@ if (version === '0.4.4' || version === '0.4.5') {
     inputs['08_DOKUMENTATION/P44_SCREENSHOTS/' + name] = join(snapshots, name);
   }
 }
-if (version === '0.4.5') {
+if (version === '0.4.5' || version === '0.4.6') {
   const require = createRequire(import.meta.url);
   const { registry, availability } = require(join(dist, 'test/widget-config.cjs'));
   const { kpis } = require(join(dist, 'test/kpi.cjs'));
@@ -158,6 +158,15 @@ if (version === '0.4.5') {
   const projections = join(root, '../docs/P45_SCREENSHOTS');
   for (const name of (await readdir(projections)).filter(name => name.endsWith('.png')).sort()) {
     inputs['08_DOKUMENTATION/P45_SCREENSHOTS/' + name] = join(projections, name);
+  }
+}
+if (version === '0.4.6') {
+  for (const name of ['P46_PRUEFBERICHT.md', 'P46_TESTPROTOKOLL.txt', 'P46_PERFORMANCE.json']) {
+    inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+  }
+  const screenshots = join(root, '../docs/P46_SCREENSHOTS');
+  for (const name of (await readdir(screenshots)).filter(name => name.endsWith('.png')).sort()) {
+    inputs['08_DOKUMENTATION/P46_SCREENSHOTS/' + name] = join(screenshots, name);
   }
 }
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {

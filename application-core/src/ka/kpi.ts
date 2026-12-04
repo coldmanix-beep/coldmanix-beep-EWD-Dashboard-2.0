@@ -9,7 +9,7 @@ import { outputPeriodKinds, outputPeriodMetrics, type OutputPeriod } from './out
 import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
-export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks', 'terms', 'forecastStats', 'outlook', ...outputPeriodKinds];
+export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks', 'terms', 'forecastStats', 'outlook', 'backlogWeekly', 'bookingWeekly', 'bookingLinksWeekly', ...outputPeriodKinds];
 export type Report = { version: 1; series: Partial<Record<Dataset, Point[]>> };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
@@ -27,15 +27,19 @@ export function facetAvailable(report: Report, definition: Kpi, facet: Facet) {
     Object.keys(point.values).some(field => field.startsWith(prefix))));
 }
 
-const extras: Record<Dataset, readonly string[]> = {
-  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before', 'planUnknown'], booking: ['interval', 'missingOrder', 'retained', 'shifts'], output: [], created: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
+const extras: Record<Exclude<Dataset, 'backlogWeekly' | 'bookingWeekly' | 'bookingLinksWeekly'>, readonly string[]> = {
+  backlog: ['interval', 'bookedEvidence', 'retained', 'shifts', 'newOnly', 'error0before', 'error1before', 'planUnknown', 'planMissing', 'planInvalid'], booking: ['interval', 'missingOrder', 'retained', 'shifts'], output: [], created: [], invoiceStats: ['invoiceStock', 'confirmedOutput'], forecast: [], scenario: [],
   orderLinks: [], bookingLinks: [], terms: ['unknown_sector', 'unknown_version', 'unknown_meter'], forecastStats: [], outlook: [],
   outputWeek: ['windowEnd', ...outputPeriodMetrics], outputMonth: ['windowEnd', ...outputPeriodMetrics], outputYear: ['windowEnd', ...outputPeriodMetrics],
   joins: ['orders', 'bookingOrders', 'intersection', 'union', 'withoutOrder'],
 };
-const dataKeys = Object.fromEntries(datasets.map(dataset => [dataset, new Set([...extras[dataset], ...mappingFields(facetMetrics[dataset] ?? []),
-  ...Object.values(kpis).filter(definition => definition.source === dataset).flatMap(definition => definition.fields.map(([field]) => field))])]));
-const isPlanMeasure = (dataset: string, field: string) => dataset === 'backlog' && /^plan_20\d{2}(0[1-9]|1[0-2])$/.test(field);
+const weeklySource = { backlogWeekly: 'backlog', bookingWeekly: 'booking', bookingLinksWeekly: 'bookingLinks' } as const;
+const dataKeys = Object.fromEntries(datasets.map(dataset => {
+  const definition = weeklySource[dataset as keyof typeof weeklySource] ?? dataset as keyof typeof extras;
+  return [dataset, new Set([...extras[definition], ...mappingFields(facetMetrics[definition] ?? []),
+    ...Object.values(kpis).filter(item => item.source === definition).flatMap(item => item.fields.map(([field]) => field))])];
+}));
+const isPlanMeasure = (dataset: string, field: string) => ['backlog', 'backlogWeekly'].includes(dataset) && /^plan_20\d{2}(0[1-9]|1[0-2])$/.test(field);
 const isPublicField = (dataset: string, field: string) => dataKeys[dataset].has(field) || isPlanMeasure(dataset, field);
 export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
   return series.map(({ date, values }) => ({ date, values: Object.fromEntries(
@@ -121,6 +125,8 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
 export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
   const backlog = snapshotSeries('KA_003', filter, model.mappings);
   const booking = snapshotSeries('KA_006', {}, model.mappings);
+  const backlogWeekly = snapshotSeries('KA_003', filter, model.mappings, true);
+  const bookingWeekly = snapshotSeries('KA_006', {}, model.mappings, true);
   const business = businessSession(model);
   const joins: Point[] = [], orderLinks: Point[] = [];
   let orders: Snapshot | undefined;
@@ -132,8 +138,8 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
       business.add(partitions, originalPlans);
       let changed = false;
       for (const part of partitions) {
-        if (part.kind === 'KA_003') { backlog.add(part); orders = { ...part, kind: part.kind }; changed = true; }
-        if (part.kind === 'KA_006') { booking.add(part); bookings = { ...part, kind: part.kind }; changed = true; }
+        if (part.kind === 'KA_003') { backlog.add(part); backlogWeekly.add(part); orders = { ...part, kind: part.kind }; changed = true; }
+        if (part.kind === 'KA_006') { booking.add(part); bookingWeekly.add(part); bookings = { ...part, kind: part.kind }; changed = true; }
       }
       if (!Object.keys(filter).length && changed && orders && bookings && orders.execution === bookings.execution) {
         joins.push({ date: orders.execution, values: distinctOrders(orders, bookings) });
@@ -143,14 +149,20 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
     finish() {
       const current = backlog.finish();
       const monitored = booking.finish();
-      const { output, created, invoiceStats, forecast, scenario, quality, transitions, outputWeek, outputMonth, outputYear, training, terms, forecastStats, outlook } = business.finish(current.series);
-      const evidence = new Map(quality.map(point => [point.date, point.values]));
-      for (const point of current.series) {
-        const observed = evidence.get(point.date);
-        if (!Object.keys(filter).length && observed) Object.assign(point.values, observed);
-      }
-      const full = { outlook, terms, forecastStats, outputWeek, outputMonth, outputYear, backlog: current.series, booking: monitored.series, joins, output, created, invoiceStats, forecast, scenario, orderLinks,
-        bookingLinks: transitions.filter(point => monitored.series.some(snapshot => snapshot.date === point.date)) };
+      const weekOrders = backlogWeekly.finish().series, weekBookings = bookingWeekly.finish().series;
+      const { output, created, invoiceStats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions,
+        outputWeek, outputMonth, outputYear, training, terms, forecastStats, outlook } = business.finish(weekOrders);
+      const addEvidence = (series: typeof weekOrders, data: Point[]) => {
+        if (Object.keys(filter).length) return;
+        const evidence = new Map(data.map(point => [point.date, point.values]));
+        for (const point of series) Object.assign(point.values, evidence.get(point.date));
+      };
+      addEvidence(current.series, quality);
+      addEvidence(weekOrders, weeklyQuality);
+      const full = { outlook, terms, forecastStats, outputWeek, outputMonth, outputYear, backlog: current.series,
+        booking: monitored.series, backlogWeekly: weekOrders, bookingWeekly: weekBookings,
+        joins, output, created, invoiceStats, forecast, scenario, orderLinks,
+        bookingLinks: transitions, bookingLinksWeekly: weeklyTransitions.filter(point => weekBookings.some(snapshot => snapshot.date === point.date)) };
       const report = checkedReport({ version: 1, series: Object.fromEntries(datasets.map(dataset =>
         [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, training, groups: current.rawGroups, dimensions: current.dimensions };

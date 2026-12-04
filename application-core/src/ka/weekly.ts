@@ -15,6 +15,7 @@ import type { StaffPlan } from './planning';
 
 export type Delivery = { offset: number; cadence: 'weekly' | 'carry' };
 export type WeekPolicy = { version: 1; deliveries: Record<Kind, Delivery>; invoiceMode: 'base-or-delta' | 'delta' | 'documented-legacy';
+  openEnd?: boolean;
   limits?: Record<Kind, { minimum: number | null; maximum: number | null }> };
 
 export const defaultWeekPolicy: WeekPolicy = {
@@ -22,7 +23,8 @@ export const defaultWeekPolicy: WeekPolicy = {
   invoiceMode: 'base-or-delta',
 };
 export function checkedPolicy(value: unknown): WeekPolicy {
-  if (!isRecord(value) || !hasKeys(value, ['version', 'deliveries', 'invoiceMode', ...(Object.hasOwn(value, 'limits') ? ['limits'] : [])]) || value.version !== 1 ||
+  if (!isRecord(value) || !hasKeys(value, ['version', 'deliveries', 'invoiceMode', ...(Object.hasOwn(value, 'limits') ? ['limits'] : []), ...(Object.hasOwn(value, 'openEnd') ? ['openEnd'] : [])]) || value.version !== 1 ||
+      Object.hasOwn(value, 'openEnd') && typeof value.openEnd !== 'boolean' ||
       !['base-or-delta', 'delta', 'documented-legacy'].includes(String(value.invoiceMode)) ||
       !isRecord(value.deliveries) || !hasKeys(value.deliveries, types) ||
       Object.values(value.deliveries).some(setting => !isRecord(setting) || !hasKeys(setting, ['offset', 'cadence']) ||
@@ -59,7 +61,7 @@ export async function latestRun(folder: FileWriter) {
 export type SourceFile = Intake;
 type Analysis = { audit: Audit; kpi: Calculation };
 export type WeekRun = {
-  version: 1; at: string; mode: 'initial' | 'weekly'; week: string | null; cutoff: string | null;
+  version: 1; at: string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
   sources: Partial<Record<Kind, string>>; status: 'PASS' | 'WARN' | 'BLOCK';
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
@@ -68,7 +70,7 @@ export type WeekRun = {
 };
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
-  policy: WeekPolicy; mode: WeekRun['mode']; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
+  policy: WeekPolicy; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
   signal: AbortSignal; frozen?: FrozenForecast[];
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
@@ -76,7 +78,6 @@ type Setup = {
   archive?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   progress(phase: string, step: number, done?: number, total?: number): void;
 };
-const weekFor = (kind: Kind, day: string, policy: WeekPolicy) => week(plusDays(day, -policy.deliveries[kind].offset));
 const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Dublette']);
 
 function invoiceCalendar(parsed: Parsed, run: WeekRun) {
@@ -101,11 +102,11 @@ function invoiceCalendar(parsed: Parsed, run: WeekRun) {
     if (y !== null && !pair || w !== null && (w < 1 || w > lastWeek)) {
       fail(kind + ': Ungültiges ISO-Jahr oder Kalenderwoche im normalisierten Datensatz ' + numberText(index) + '.');
     }
-    const created = cell(kind, row, 'ANGELEGTAM');
-    if (kind === 'KA_006' && created && pair && w !== null &&
-        week(created.slice(0, 10)) !== plusDays(pair.first, (w - 1) * 7)) mismatch++;
+    const event = cell(kind, row, kind === 'KA_001' ? 'RECHNUNGSDATUM' : 'ANGELEGTAM');
+    if (event && pair && w !== null &&
+        week(event.slice(0, 10)) !== plusDays(pair.first, (w - 1) * 7)) mismatch++;
   }
-  if (mismatch) run.notes.push(kind + ': ' + numberText(mismatch) + ' abweichende Anlagewochen im Export.');
+  if (mismatch) run.notes.push(kind + ': ' + numberText(mismatch) + ' abweichende ' + (kind === 'KA_001' ? 'Rechnungswochen' : 'Anlagewochen') + ' im Export.');
 }
 
 function invoiceControl(parsed: Parsed, mode: WeekPolicy['invoiceMode'], run: WeekRun) {
@@ -113,7 +114,7 @@ function invoiceControl(parsed: Parsed, mode: WeekPolicy['invoiceMode'], run: We
   const values = new Set(parsed.partition.rows.map(row => cell('KA_001', row, 'EXPORT_TYP')?.trim().toUpperCase() ?? ''));
   if (!values.size) return;
   if (values.has('BASE') && values.has('DELTA')) fail('KA_001: BASE und DELTA sind in derselben Datei gemischt.');
-  if (mode === 'delta' && (values.size !== 1 || !values.has('DELTA'))) fail('KA_001: Für diese Wochenlieferung ist DELTA eingestellt.');
+  if (mode === 'delta' && values.has('BASE')) run.notes.push('KA_001: BASE ergänzt den gespeicherten Lieferhinweis DELTA.');
   const unknown = [...values].some(value => value !== 'BASE' && value !== 'DELTA');
   if (unknown && mode !== 'documented-legacy') fail('KA_001: EXPORT_TYP benötigt BASE oder DELTA. Prüfen Sie die Lieferung.');
   if (unknown && !run.notes.includes('KA_001: Alt-Exporttyp gemäß gespeicherter Lieferregel übernommen.')) {
@@ -158,8 +159,8 @@ export function checkedBalances(analysis: Analysis) {
 }
 
 export async function runWeek(api: Setup): Promise<WeekRun> {
-  const started = performance.now(), { ledger, files, policy, mode, signal } = api;
-  const run: WeekRun = { version: 1, at: new Date().toISOString(), mode, week: null, cutoff: null, sources: {},
+  const started = performance.now(), { ledger, files, policy, signal } = api;
+  const run: WeekRun = { version: 1, at: new Date().toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
     status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
     unknown: 0, outside: 0, batch: null };
   let mark = started, io = { ...ledger.io };
@@ -188,21 +189,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (!id) { run.unknown++; return []; }
       return [{ ...source, ...id }];
     });
-    const inputWeek = known.map(item => weekFor(item.kind, item.execution, policy)).sort().at(-1);
-    const target = inputWeek ?? (api.archive && !files.length ? ledger.active()
-      .map(entry => weekFor(entry.kind, entry.execution, policy)).sort().at(-1) : undefined);
-    if (!target) fail('Im Eingang wurden keine unterstützten KA-Exporte gefunden.');
-    run.week = target;
-    if (mode === 'weekly' && old.versions[0]?.weekly && target < old.versions[0].weekly!.week) {
-      fail('Der Eingang enthält nur eine bereits überholte Lieferwoche. Verwenden Sie für Nachträge den getrennten Erst- und Nachimport.');
-    }
-    const selected = mode === 'initial' ? known : known.filter(item => weekFor(item.kind, item.execution, policy) === target);
-    run.outside = known.length - selected.length;
-    const available = [...ledger.active(), ...selected];
-    const missing = types.filter(kind => !available.some(item => item.kind === kind &&
-      (mode === 'initial' || weekFor(kind, item.execution, policy) === target ||
-       policy.deliveries[kind].cadence === 'carry' && weekFor(kind, item.execution, policy) < target)));
-    if (missing.length) fail('Pflichtlieferungen fehlen: ' + missing.join(', ') + '. Ergänzen Sie die Exporte im Eingang.');
+    const selected = known;
     if (run.unknown) run.notes.push(numberText(run.unknown) + ' nicht unterstützte Dateien wurden ignoriert.');
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
@@ -223,7 +210,12 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }
           invoiceCalendar(result.parsed, run);
-          invoiceControl(result.parsed, mode === 'initial' && policy.invoiceMode === 'delta' ? 'base-or-delta' : policy.invoiceMode, run);
+          invoiceControl(result.parsed, policy.invoiceMode, run);
+          const bound = policy.limits?.[result.parsed.partition.kind];
+          const rows = result.parsed.partition.rows.length;
+          if (bound && (bound.minimum !== null && rows < bound.minimum || bound.maximum !== null && rows > bound.maximum)) {
+            fail('Die Datei liegt außerhalb der gespeicherten fachlichen Zeilengrenzen.');
+          }
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
@@ -254,29 +246,32 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         if (run.archive.some(item => item.state !== 'archived')) run.notes.push('Einzelne Archiveingänge sind noch offen.');
       }
       signal.throwIfAborted();
-      if (run.batch.end?.state !== 'Beendet' || run.batch.results.some(result => !accepted.has(result.state))) {
-        const diagnosis = run.batch.results.find(result => !accepted.has(result.state));
-        fail(diagnosis?.detail ? 'Import gestoppt. ' + diagnosis.detail : 'Der Import konnte nicht vollständig bestätigt werden. Öffnen Sie den Datenordner erneut.');
-      }
+      if (run.batch.end?.state !== 'Beendet') fail('Der Import konnte nicht vollständig bestätigt werden. Öffnen Sie den Datenordner erneut.');
       const sum = totals(run.batch.results);
-      if (run.batch.results.some(result => result.duplicates)) run.notes.push('Identische Zeilen innerhalb einer Datei wurden zusammengeführt.');
-      if (sum.successful === 0 && !sum.duplicate) fail('Es gibt keine überprüfte Lieferung.');
-    }
-    for (const kind of types) {
-      const candidates = ledger.active().filter(entry => entry.kind === kind && (mode === 'initial' ||
-        weekFor(kind, entry.execution, policy) === target || policy.deliveries[kind].cadence === 'carry' && weekFor(kind, entry.execution, policy) < target));
-      const latest = candidates.at(-1);
-      if (!latest) fail(kind + ': Der Pflichtstand konnte nicht im Register bestätigt werden.');
-      const bound = policy.limits?.[kind];
-      if (bound && (bound.minimum !== null && latest.rows < bound.minimum || bound.maximum !== null && latest.rows > bound.maximum)) {
-        fail(kind + ': Der aktuelle Stand liegt außerhalb der gespeicherten fachlichen Zeilengrenzen.');
+      for (const result of run.batch.results.filter(result => !accepted.has(result.state))) {
+        run.notes.push([result.kind, result.execution, result.state, result.detail].filter(Boolean).join(' · '));
       }
-      run.sources[kind] = latest.execution;
-      if (mode === 'weekly' && weekFor(kind, latest.execution, policy) < target) run.notes.push(kind + ': Älterer Export gemäß gespeicherter Lieferregel.');
+      if (run.batch.results.some(result => result.duplicates)) run.notes.push('Identische Zeilen innerhalb einer Datei wurden zusammengeführt.');
+      if (sum.successful === 0 && !sum.duplicate && !ledger.active().length) fail('Es gibt keine überprüfte Lieferung.');
     }
-    run.cutoff = Object.values(run.sources).sort().at(-1)!;
     const active = ledger.active();
-    if (active.some(entry => entry.execution > run.cutoff!)) fail('Der private Arbeitsstand enthält neuere Exporte. Prüfen Sie die Lieferwoche und den Berichtsstichtag.');
+    if (!active.length) fail('Es gibt noch keinen gültigen Quellstand für eine Freigabe.');
+    const coverage: Partial<Record<Kind, { first: string; count: number }>> = {};
+    for (const entry of active) {
+      run.sources[entry.kind] = entry.execution;
+      const previous = coverage[entry.kind];
+      coverage[entry.kind] = { first: previous?.first ?? entry.execution, count: (previous?.count ?? 0) + 1 };
+    }
+    run.cutoff = active.at(-1)!.execution;
+    const target = week(run.cutoff);
+    run.week = target;
+    for (const kind of types) {
+      const day = run.sources[kind];
+      if (!day) run.notes.push(kind + ': Keine Quelle verfügbar.');
+      else if (week(plusDays(day, -policy.deliveries[kind].offset)) < target && policy.deliveries[kind].cadence === 'weekly') {
+        run.notes.push(kind + ': Älterer erfasster Quellstand ' + day + '.');
+      }
+    }
     measure('Import und Kontrolllesen');
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
     const analysis = await api.analyze(run.cutoff, signal);
@@ -301,7 +296,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
     const checksum = await digest(json([content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
       api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
-    const weekly: WeekRelease = { rule: 1, week: target, cutoff: run.cutoff, sources: run.sources as Record<Kind, string>, fingerprint: checksum,
+    const weekly: WeekRelease = { rule: 2, week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
       program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };
     const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
     const beforeCommit = async () => {
@@ -312,7 +307,17 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       signal.throwIfAborted();
     };
     await beforeCommit();
-    if (old.versions[0]?.weekly?.fingerprint !== checksum) {
+    const previous = old.versions[0];
+    const legacyUnchanged = previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
+      !totals(run.batch?.results ?? []).successful &&
+      previous.weekly.policyHash === weekly.policyHash && previous.weekly.mappingRevision === weekly.mappingRevision &&
+      previous.layout === api.layout && json(previous.design) === json(api.design) &&
+      (previous.kpi?.series.invoiceStats?.at(-1)?.values.financeRevision ?? null) ===
+        (analysis.kpi.report.series.invoiceStats?.at(-1)?.values.financeRevision ?? null) &&
+      json(previous.frozen ?? []) === json(api.frozen ?? []) &&
+      types.every(kind => previous.weekly?.sources[kind] === run.sources[kind] &&
+        previous.rows.filter(row => row.totals[kind] !== null).length === coverage[kind]?.count);
+    if (!legacyUnchanged && previous?.weekly?.fingerprint !== checksum) {
       const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
       const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });
       await api.workspace.create(draftName, text);

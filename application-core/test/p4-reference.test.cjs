@@ -64,7 +64,9 @@ test('Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neu
     await ledger.import(await parseCSV(filename, encoded(await imports.read(filename))), false);
   }
   const before = await fromLedger(ledger);
-  const [a, b, c] = before.report.series.backlog;
+  const [history, a, b, c] = before.report.series.backlog;
+  assert.equal(history.date, weeks[0]);
+  assert.equal(history.values.stock, 1);
   assert.equal(a.date, weeks[1]);
   assert.deepEqual([a.values.stock, b.values.stock, b.values.incoming, b.values.outgoing, b.values.retained, b.values.shifts],
     [10, 9, 2, 3, 7, 1]);
@@ -80,8 +82,8 @@ test('Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neu
   assert.deepEqual(before.report.series.joins[0].values,
     { orders: 9, bookingOrders: 4, intersection: 2, union: 11, withoutOrder: 1 });
   const filtered = await fromLedger(ledger, { company: 'SYN-Nord' });
-  assert.equal(filtered.report.series.backlog[1].values.stock, 1);
-  assert.equal(filtered.report.series.backlog[2].values.stock, 0);
+  assert.equal(filtered.report.series.backlog[2].values.stock, 1);
+  assert.equal(filtered.report.series.backlog[3].values.stock, 0);
   assert.equal(before.audit.series.at(-1).forecast.regular, '100');
   const draft = makeDraft(before.audit, 'wide', before.report);
   await publish(output, draft);

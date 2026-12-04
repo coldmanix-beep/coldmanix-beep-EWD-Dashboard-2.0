@@ -1,0 +1,222 @@
+0.4.6 · Synthetische Prüfung · Linux · Node 24.22.3 · Chromium
+
+P1 · Node
+
+> ewd-technical-lab@1.1.0 test
+> node --test test/core.test.cjs
+
+✔ synthetische SQLite- und Partitionsabfrage gegen festen Referenzwert (106.735851ms)
+✔ Benchmark prüft dieselbe Referenz in beiden Formaten und variiert die Reihenfolge (41.597545ms)
+✔ Leser sehen bis zum Marker Version 1 und behalten sie als Rückfallversion (38.109405ms)
+✔ Unterbrechung, defekter Marker und defekte Nutzlast verdrängen Version 1 nicht (9.640716ms)
+✔ Gleiche höchste Generation erfordert manuelle Auflösung (19.576965ms)
+✔ Manuelles Paket weist Manipulation und falsches Schema ab (10.852188ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 433.653047
+
+Anwendung · Node
+✔ UTF-8/BOM, Anführungszeichen, semikolongetrennte Spalten und Fortschritt (25.325329ms)
+✔ ungültige Datei, echtes Datum, doppelte Testschlüssel und Schutz gegen fremde Daten (7.581534ms)
+✔ Identischer Hash und überlappender Testschlüssel ändern den bisherigen Stand nicht (4.665096ms)
+✔ Bestand, Bewegungen, Zeitfilter und fehlende Gruppen haben feste Referenzwerte (19.112754ms)
+✔ Bis zum letzten Marker bleibt Version 1 für zehn unabhängige Lesevorgänge sichtbar (57.015118ms)
+✔ Kaputte Nutzlast, doppelte Generationen und bereits belegte Marker werden erkannt (17.797069ms)
+✔ Viewer-Paket lässt Rohdaten selbst bei nachberechneten Prüfsummen nicht passieren (5.940081ms)
+✔ Arbeitsordner-Neustart, Sicherung und Wiederöffnung nach kaputtem Journalstand (7.540206ms)
+✔ Protokoll erfasst getrennte Laufzeiten und zeigt Perzentile erst ab 20 vergleichbaren Messungen (4.558601ms)
+✔ Vier exakte CSV-Verträge mit je drei Wochen, UTF-8/BOM, langen IDs, Quoting und Null (52.263123ms)
+✔ Validierung erklärt fehlerhafte Felder ohne Quellwerte und entdoppelt identische Zeilen (9.068919ms)
+✔ Delta-Upsert, Snapshotwechsel, Fehlwochen, exakte Summen und 1:n-Verknüpfungen (35.657907ms)
+✔ KA_005 trennt FIX, SA, unendlich und ungeklärte Vertragsgrenzen (3.588189ms)
+✔ Korrektur, umbenannte Dublette, verspätete Woche, Neustart und sichere Restore-Reihenfolge (143.334527ms)
+✔ Defekte Nutzlast wird beim Lesen erkannt und parallele veraltete Schreibsicht abgewehrt (10.194597ms)
+✔ Die eigene synthetische Originalkopie bleibt bis Wiederöffnung und verifiziertem Restore bestehen (24.87751ms)
+✔ Release-Isolation, Freigabemarker zuletzt, Rückfall, manipulierter Stand und privates Paket (10.394413ms)
+✔ BASE/DELTA, Ausgabezeitachse, Buchungsstatus und disjunkter ID-Abgleich (115.238217ms)
+✔ Terminkalender bildet den verbindlichen Referenzfall und markiert offene Regeln (4.598925ms)
+✔ Plan 100/Ist 60, BIS Dezember und Rechnungsdatum Januar, keine Zukunft im historischen Planlauf (19.001393ms)
+✔ Gewichtete Latenz, getrennte Modellhorizonte und null Kapazität (1.117128ms)
+✔ 65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich Rückfall (92.529524ms)
+✔ Kalenderfilter schneiden Datumsgrenzen inklusive ISO-Woche 53 und Schaltjahr (23.63514ms)
+✔ Wochen- und Jahresoutput entdoppeln Verträge und berechnen Latenz aus derselben Population (5.02393ms)
+✔ Betragsdefinition veröffentlicht exakte Cent nur nach Fachfreigabe und lässt abweichende Vorzeichen offen (9.599082ms)
+✔ KA_003 trennt eindeutige Verträge, Sperren, Fristnenner und nicht vergleichbare Zeiträume (4.933872ms)
+✔ KA_006 Statuswechsel verändert bei derselben Rechnungs-ID die Statusgruppe ohne neuen Bestand (7.755291ms)
+✔ Fehlerklassen bilanzieren Wechsel über bestätigte Zuordnung und veröffentlichen keine Quelltexte (6.566532ms)
+✔ Terminplanung zählt Quellgewicht einmal und Monatsende bei Schaltjahr als eigenen Termin (2.219845ms)
+✔ Eingefrorene Prognose bleibt bei späterer Historie unverändert und weist fehlende Ist-Wochen aus (121.558746ms)
+✔ Ein-Wochen-Ausblick nutzt Fallrisiko je Gruppe und lässt unzureichend beobachtete Gruppen offen (3.806002ms)
+✔ Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neue Freigabe (705.718916ms)
+✔ Release-Schema weist private und unbekannte KPI-Felder zurück und liest alte Entwürfe (2.296187ms)
+✔ 69-MiB-Klasse KA_001 BASE durchläuft Parser, Partition, Sicherung und Restore (24075.911141ms)
+ℹ {"rawBytes":72500907,"rows":1216,"storedBytes":433816,"creationAndParseMs":15889,"storageMs":5998,"fullBackupMs":722,"fullRestoreMs":764}
+✔ Deutsche Formatierung ist explizit, exakt und unabhängig von Browser-Locale (3.012721ms)
+✔ 12 Dateien, Wiederholung, gemischter Ordner und explizite Korrektur behalten alle Stände (113.726436ms)
+✔ Auch ohne Altstand werden konkurrierende Dateien zurückgestellt (5.70302ms)
+✔ Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und lässt den Rest offen (21.756244ms)
+✔ Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fehlern getrennt (5.721964ms)
+✔ Ein fehlender Partitionsinhalt sperrt Neuberechnung und fachliche Sicherung (7.528706ms)
+✔ Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände (1873.232748ms)
+ℹ {"initialMs":604.232374,"followingMs":671.637882,"repeatMs":189.66741300000012,"files":52,"originalBytes":283147,"steps":[{"phase":"Bestandsprüfung und Eingang","ms":23.934611000000018,"read":0,"written":0},{"phase":"Import und Kontrolllesen","ms":289.00533499999995,"read":5018,"written":5018},{"phase":"Berechnung und Bilanzkontrolle","ms":184.78155700000002,"read":37560,"written":0},{"phase":"Freigabeentwurf","ms":109.22217999999998,"read":0,"written":0},{"phase":"Freigabe","ms":64.66588500000012,"read":0,"written":0}]}
+✔ Unabhängige Quellen werden trotz fehlerhafter oder ungeklärter Dateien freigegeben (418.597068ms)
+✔ Ändernde Quelle bleibt zurück; Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe (228.962898ms)
+✔ Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederanlauf (166.815518ms)
+✔ Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe (104.591088ms)
+✔ Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel (45.102348ms)
+✔ Archivierte Eingänge sind bytegleich und Auswertung und Wiederherstellung benötigen keine CSV (87.171631ms)
+✔ Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang stehen (2.8462ms)
+✔ Jeder Exporttyp kann aus leerem Bestand veröffentlicht werden; Archivierung und Wiederholung sind unabhängig (65.79765ms)
+✔ Gemischte Stichtage, ältere Originale und unveränderte Bestandsbytes behalten ihre eigenen Tage (42.751188ms)
+✔ Kodierung, unveränderte Hashes, Monatsklassen und Minutenpräzision sind nachvollziehbar (6.176878ms)
+✔ Freigaben mit vollständigem altem Quellvertrag bleiben lesbar und die unveränderte Wiederholung hält die Version (42.770616ms)
+✔ Bestätigte positive Forderung und Guthaben bleiben disjunkt; späterer DELTA ersetzt den Rechnungsdatensatz (7.971987ms)
+ℹ tests 53
+ℹ suites 0
+ℹ pass 53
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25633.133979
+
+P1 · Chromium
+
+> ewd-technical-lab@1.1.0 test:browser
+> node --test test/browser.test.cjs
+
+✔ Loopback-Testursprung: Worker/WASM, Benchmark, Paket und Cache nach Browserneustart (51837.515208ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52349.733697
+
+P2 · Chromium
+
+> ewd-application-core@0.2.0 test:browser
+> node --test test/browser.test.cjs
+
+✔ Offline-Build, getrennter Admin/Viewer, Speicherung, Abbruch, Versionen, Layout und Rückfall (44421.993124ms)
+✔ Manuelle Pakete und Arbeitsstand-Sicherung funktionieren ohne Ordnerzugriff (3095.045093ms)
+✔ Worker-Abbruch und 30-MB-Testimport mit echten Fortschritts- und Laufzeitdaten (9632.317447ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57655.334298
+
+P3-Referenzpaket · Chromium
+
+> ewd-application-core@0.2.0 test:ka:browser
+> node scripts/test-ka-baseline.cjs
+
+✔ Vier Imports, Fehler und Korrektur, Historie, Veröffentlichung, Rückfall und Wiederöffnung im Browser (17205.058456ms)
+✔ Mitgelieferter P2-Einstieg öffnet den bestehenden P2-Stand und bleibt vom KA-Register getrennt (2164.465212ms)
+✔ Manueller Ersatzweg ohne Ordnerzugriff liefert ein verifiziertes Viewer-Paket (2017.916792ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21909.037894
+
+Erster Browserdurchlauf mit alter Sollzahl für Buchungsstatus
+✔ Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte Freigabe mit Rückfall (20912.449319ms)
+✔ Gemessener Batch mit drei Dateien von rund 2, 10 und 30 MB, Worker-Abbruch und Wiederanlauf (16950.797029ms)
+✔ P3-Altbestand ohne Batchmesswerte bleibt bytegleich und benutzbar (2214.09936ms)
+✔ Mehrfachdateiauswahl und manuelles Paket bleiben ohne Ordnerfreigabe nutzbar (3670.346574ms)
+✔ P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle berechenbar (25446.403793ms)
+✔ P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigabe und Rückfall (29854.118697ms)
+✔ P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe bytegleich (7941.523257ms)
+✔ Historie, unvollständige Lieferung und Nachtrag mit je einem Start bis zur Veröffentlichung (22641.613956ms)
+ℹ {"initialMs":4123.119789999997,"followingMs":5052.660967000003,"openMs":584.3298759999889,"filterMs":96.93129600000975,"initialFiles":48,"followingFiles":4}
+✔ 0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetischen Testkopien (4477.658535ms)
+✔ 0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang erneut (4038.4717ms)
+ℹ {"archiveMs":1215.990776999999,"emptyMs":196.07316199998604,"files":4}
+✔ 0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilter über Sideboards (29846.769122ms)
+✖ 0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklassen (8848.161949ms)
+✔ 0.4.5 friert eine Prognose ein und vergleicht sie nach neuer Lieferung ohne Neuberechnung (13415.499368ms)
+✔ 0.4.6 veröffentlicht aus leerem Stammordner jeden Export eigenständig und behält bei gemischten Nachträgen gültige Quellen (17131.315556ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 13
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 208515.604015
+
+✖ failing tests:
+
+test at application-core/test/usability-browser.test.cjs:972:1
+✖ 0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklassen (8848.161949ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  9 !== 8
+
+      at TestContext.<anonymous> (application-core/test/usability-browser.test.cjs:1014:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 9,
+    expected: 8,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+Vollständige Browserregression aus entpacktem ZIP
+✔ Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte Freigabe mit Rückfall (27585.47817ms)
+✔ Gemessener Batch mit drei Dateien von rund 2, 10 und 30 MB, Worker-Abbruch und Wiederanlauf (12309.421708ms)
+✔ P3-Altbestand ohne Batchmesswerte bleibt bytegleich und benutzbar (1734.007202ms)
+✔ Mehrfachdateiauswahl und manuelles Paket bleiben ohne Ordnerfreigabe nutzbar (2429.237178ms)
+✔ P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle berechenbar (11140.553062ms)
+✔ P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigabe und Rückfall (28735.917076ms)
+✔ P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe bytegleich (5470.443444ms)
+✔ Historie, unvollständige Lieferung und Nachtrag mit je einem Start bis zur Veröffentlichung (22629.238313ms)
+ℹ {"initialMs":3305.6692110000004,"followingMs":6080.304078000001,"openMs":364.221550000002,"filterMs":121.46409100000164,"initialFiles":48,"followingFiles":4}
+✔ 0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetischen Testkopien (3460.46751ms)
+✔ 0.4.2 verbindet mit einer Auswahl und berechnet aus dem leeren Eingang erneut (2857.256565ms)
+ℹ {"archiveMs":780.7357349999947,"emptyMs":180.84361399999761,"files":4}
+✔ 0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilter über Sideboards (27883.173335ms)
+✔ 0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklassen (7032.575195ms)
+✔ 0.4.5 friert eine Prognose ein und vergleicht sie nach neuer Lieferung ohne Neuberechnung (12180.713536ms)
+✔ 0.4.6 veröffentlicht aus leerem Stammordner jeden Export eigenständig und behält bei gemischten Nachträgen gültige Quellen (16661.315939ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 182905.124045
+
+Erneute Einzelquellenprüfung und Aufnahmen des Paketstands
+✔ 0.4.6 veröffentlicht aus leerem Stammordner jeden Export eigenständig und behält bei gemischten Nachträgen gültige Quellen (18157.902869ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18889.390199
+
+Direkter Dateistart unter der Cloud-Browserrichtlinie
+page.goto: net::ERR_BLOCKED_BY_ADMINISTRATOR at file:///tmp/ewd46-final/START_HIER.html
+Call log:
+  - navigating to "file:///tmp/ewd46-final/START_HIER.html", waiting until "load"

@@ -20,7 +20,7 @@ const safe = (value: number) => {
   return value;
 };
 
-export function schedule(rows: Row[], from: string, to: string, config: { details?: boolean; mappings?: Mapping[] } = {}) {
+export function schedule(rows: Row[], from: string, to: string, config: { details?: boolean; mappings?: Mapping[]; openEnd?: boolean } = {}) {
   if (!isoDate(from) || !isoDate(to) || from > to || days(to, from) > 3700) fail('Wählen Sie einen gültigen Prognosezeitraum.');
   const result = new Map<string, Term>();
   const detailed = config.details !== false;
@@ -35,8 +35,8 @@ export function schedule(rows: Row[], from: string, to: string, config: { detail
     const weight = Number(cell('KA_005', row, 'ANZAHL_VERTRAEGE'));
     const start = dateOnly(cell('KA_005', row, 'VERTRAGSBEGINN'));
     const end = dateOnly(cell('KA_005', row, 'VERTRAGSENDE'));
-    const usable = start && end && end !== '4999-12-31' && start <= end;
-    if (usable && end >= from && end <= to) {
+    const usable = start && end && (config.openEnd || end !== '4999-12-31') && start <= end;
+    if (usable && end !== '4999-12-31' && end >= from && end <= to) {
       const month = monthKey(end);
       terminations.set(month, safe((terminations.get(month) ?? 0) + weight));
     }

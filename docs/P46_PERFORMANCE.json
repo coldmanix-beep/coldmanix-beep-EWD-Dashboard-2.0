@@ -1,0 +1,32 @@
+{
+  "node": "v24.22.3",
+  "os": "linux",
+  "architecture": "x64",
+  "weeks": 156,
+  "files": 1248,
+  "history": 624,
+  "rowsPerWeeklyPackage": {
+    "invoices": 60,
+    "orders": 300,
+    "plan": 1,
+    "bookings": 1
+  },
+  "rows": 56472,
+  "ledgerBytes": {
+    "csv": 8060094,
+    "partitionWrites": 811416,
+    "firstAnalysisRead": 811416,
+    "repeatAnalysisRead": 811416,
+    "release": 3317336
+  },
+  "timeMs": {
+    "generateParseAndImport": 4196,
+    "coldOpenLedger": 804,
+    "firstAnalysis": 3554,
+    "repeatAnalysis": 3306,
+    "prepareRelease": 146,
+    "filter250Runs": 6,
+    "fullBackup": 3316,
+    "fullRestore": 2200
+  }
+}

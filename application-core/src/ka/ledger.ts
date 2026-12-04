@@ -145,9 +145,6 @@ export class KaLedger {
     const { kind, execution, rows } = parsed.partition;
     const versions = this.entries.filter(entry => entry.kind === kind && entry.execution === execution);
     if (versions.some(entry => entry.hash === parsed.hash)) return { state: 'duplicate' as const };
-    if (this.entries.some(entry => entry.kind === kind && entry.hash === parsed.hash)) {
-      fail('Der Inhalt ist bereits unter einem anderen Datum gespeichert. Prüfen Sie Ausführungsdatum und Dateiname beim Export.');
-    }
     const previous = versions.at(-1);
     if (previous && !correction) fail('Für diesen Stichtag gibt es einen anderen Stand. Prüfen Sie die Datei und bestätigen Sie eine Korrektur.');
     const late = this.active().some(entry => entry.kind === kind && entry.execution > execution);

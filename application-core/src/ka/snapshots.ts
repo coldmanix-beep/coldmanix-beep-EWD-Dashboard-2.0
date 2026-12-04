@@ -1,7 +1,7 @@
 import { errorBreakdown } from './snapshot-groups';
 import { facetField, lookupMappings, type Mapping } from './mappings';
 import { week } from './analysis';
-import { cell, rowKey, type Partition, type Row } from './schema';
+import { cell, planMonth, rowKey, type Partition, type Row } from './schema';
 
 export type SnapshotKind = 'KA_003' | 'KA_006';
 export type Snapshot = { kind: SnapshotKind; execution: string; rows: Row[] };
@@ -9,7 +9,7 @@ export const days = (later: string, earlier: string) => (Date.parse(later) - Dat
 export const dateOnly = (value: string | null) => value?.slice(0, 10) ?? null;
 
 export const safeStatus = ['Buchungsdaten fehlerhaft', 'geprüft hat Fehler', 'Prognose', 'Entwurf',
-  'für Buchung', 'Buchungsdaten geprüft', 'geprüft_OK'] as const;
+  'für Buchung', 'Buchungsdaten geprüft', 'geprüft_OK', 'Buchungsdaten vorbereitet'] as const;
 export type Filter = { company?: string; sector?: string; version?: string; invoiceType?: string; locked?: string; error?: string };
 const columns: Record<keyof Filter, string> = { company: 'Gesellschaft', sector: 'Sparte', version: 'VertragVersion',
   invoiceType: 'Rechnungsart', locked: 'Abrechnungssperre', error: 'Fehlergrund' };
@@ -41,7 +41,7 @@ export function dimensionChoices(rows: Row[]) {
     [field, [...new Set(rows.map(row => canonical(row, column)))].sort((a, b) => (a ?? '').localeCompare(b ?? '', 'de'))]));
 }
 
-export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mappings: Mapping[] = []) {
+export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mappings: Mapping[] = [], weekly = false) {
   const compiled = lookupMappings(mappings);
   const series: SnapshotPoint[] = [];
   let previous: Snapshot | undefined;
@@ -62,14 +62,14 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       if (!groups.has(reason)) groups.set(reason, groupInitial());
       return groups.get(reason)!;
     };
-    const statusMoves = Array.from({ length: 64 }, () => 0);
+    const statusMoves = Array.from({ length: (safeStatus.length + 1) ** 2 }, () => 0);
     const errorMoves = [0, 0, 0, 0];
     const age = Array.from({ length: 6 }, () => 0), overdue = age.slice(), bookingAge = age.slice();
     const sectors = [0, 0, 0], types = [0, 0, 0, 0, 0];
     const knownTypes = ['JVA', 'SR', 'Turnusrechnung', 'Schlussrechnung'];
     const risk = Array.from({ length: 36 }, () => 0), observedExit = risk.slice(), riskNow = risk.slice();
     const ageError = Array.from({ length: 12 }, () => 0);
-    const statuses = Array.from({ length: 8 }, () => 0), locks = [0, 0, 0];
+    const statuses = Array.from({ length: safeStatus.length + 1 }, () => 0), locks = [0, 0, 0];
     const statusFlow = statuses.map(() => groupInitial());
     const contracts = new Set<string>();
     const contractGroups = new Map<string, Set<string>>();
@@ -107,9 +107,12 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       byError(error).after++;
       publicGroups[category].after++;
       if (kind === 'KA_003') {
-        const plan = cell(kind, row, 'Abrechnungsmonat')?.trim() ?? '';
-        if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(plan)) addValue('plan_' + plan.replace('-', ''), 1);
-        else addValue('planUnknown', 1);
+        const plan = planMonth(cell(kind, row, 'Abrechnungsmonat'));
+        if (plan) addValue('plan_' + plan.replace('-', ''), 1);
+        else {
+          addValue('planUnknown', 1);
+          addValue(cell(kind, row, 'Abrechnungsmonat')?.trim() ? 'planInvalid' : 'planMissing', 1);
+        }
         const a = ageGroup(current.execution, cell(kind, row, 'Abrechnungsdatum'));
         const b = ageGroup(current.execution, cell(kind, row, 'Überfällig Am'));
         age[a]++;
@@ -152,7 +155,10 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
         }
         bookingAge[ageGroup(current.execution, cell(kind, row, 'ANGELEGTAM'))]++;
         if (!clean(cell(kind, row, 'ABRAUFTRAGID'))) missingOrders++;
-        if (old) statusMoves[statusCode(old) * 8 + statusCode(row)]++;
+        if (old) {
+          const from = statusCode(old), to = statusCode(row);
+          statusMoves[from < 8 && to < 8 ? from * 8 + to : from === 8 ? 72 + to : 64 + from]++;
+        }
       }
       if (!old) {
         incoming++;
@@ -223,6 +229,8 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       add('observedExit', observedExit, pair);
       values.ageQuality = mismatchedAge;
       values.planUnknown ??= 0;
+      values.planMissing ??= 0;
+      values.planInvalid ??= 0;
       values.overdueCases = overdueCases;
       values.overdueMean = overdueCases ? overdueDays / overdueCases : null;
       for (const field of Object.keys(values).filter(key => key.endsWith('_overdueCases'))) {
@@ -255,6 +263,7 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
     add(part: Partition) {
       if (part.kind !== kind) return;
       const snapshot: Snapshot = { ...part, kind };
+      if (!weekly) { evaluate(snapshot); return; }
       if (pending && week(pending.execution) !== week(snapshot.execution)) evaluate(pending);
       pending = snapshot;
     },

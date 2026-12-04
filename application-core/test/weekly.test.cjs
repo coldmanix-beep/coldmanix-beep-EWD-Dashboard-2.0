@@ -49,21 +49,21 @@ async function setup(options = {}) {
       return { audit: calculate(parts, cutoff.slice(0, 7)), kpi: session.finish() };
     },
   };
-  return { ...api, controller, run: (entries, props = {}) => runWeek({ ...api, files: source(entries), mode: 'weekly', ...props }) };
+  return { ...api, controller, run: (entries, props = {}) => runWeek({ ...api, files: source(entries), ...props }) };
 }
 
 test('Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände', async t => {
   const state = await setup();
   const history = groups.slice(0, -1).flat();
-  const start = await state.run(history, { mode: 'initial' });
+  const start = await state.run(history);
   assert.equal(start.status, 'WARN', start.notes.join(' '));
   assert.equal(start.released, 1);
   assert.equal(state.ledger.entries.length, 48);
   const next = await state.run([...history, ...groups.at(-1)]);
   assert.equal(next.released, 2, next.notes.join(' '));
-  assert.equal(next.outside, 48);
+  assert.equal(next.outside, 0);
   assert.equal(next.checkedKpis >= 40, true);
-  assert.equal(next.batch.results.length, 4);
+  assert.equal(next.batch.results.length, 52);
   const repeated = await state.run(groups.at(-1));
   assert.equal(repeated.released, 2, repeated.notes.join(' '));
   assert.equal((await releases(state.results)).versions.length, 2);
@@ -78,37 +78,44 @@ test('Erstimport, automatische Folgewoche und unveränderte Wiederholung behalte
     originalBytes: state.ledger.entries.reduce((sum, entry) => sum + entry.bytes, 0), steps: next.steps }));
 });
 
-test('Pflichtlieferungen, beschädigte CSV und Korrekturbedarf halten die bestehende Freigabe', async () => {
+test('Unabhängige Quellen werden trotz fehlerhafter oder ungeklärter Dateien freigegeben', async () => {
   const state = await setup();
   assert.equal((await state.run(groups[0])).released, 1);
-  const missing = await state.run(groups[1].slice(0, 3));
-  assert.equal(missing.status, 'BLOCK');
-  assert.match(missing.notes.join(' '), /KA_006/);
-  assert.equal(state.ledger.entries.length, 4);
+  const partial = await state.run(groups[1].slice(0, 3));
+  assert.equal(partial.status, 'WARN');
+  assert.match(partial.notes.join(' '), /KA_006/);
+  assert.equal(partial.released, 2);
+  assert.equal(state.ledger.entries.length, 7);
   const invalidWeek = await state.run(groups[1].map(([file, text], i) => {
     if (i !== 0) return [file, text];
     const lines = text.split('\n');
     return [file, [lines[0], lines[1].replace(/^([^;]*;[^;]*;)\d+;/, (_match, prefix) => prefix + '99;'), ...lines.slice(2)].join('\n')];
   }));
   assert.match(invalidWeek.notes.join(' '), /ISO-Jahr oder Kalenderwoche/);
-  const corrupt = await state.run(groups[1].map(([file, text], i) => [file, i === 1 ? 'DEFECT' : text]));
-  assert.equal(corrupt.status, 'BLOCK');
-  assert.equal((await releases(state.results)).versions.length, 1);
-  const retry = await state.run(groups[1]);
-  assert.equal(retry.released, 2, retry.notes.join(' '));
-  const substitution = groups[1].map(([file, text], index) => [file, index === 1 ? text.replace('SYN-FS', 'SYN-ÄNDERUNG') : text]);
+  assert.equal(invalidWeek.released, 3);
+  const corrupt = await state.run(groups[2].map(([file, text], i) => [file, i === 1 ? 'DEFECT' : text]));
+  assert.equal(corrupt.status, 'WARN');
+  assert.equal(corrupt.released, 4);
+  const [previous] = (await releases(state.results)).versions;
+  assert.equal(previous.weekly.sources.KA_003, groups[1][1][0].slice(-14, -4));
+  const retry = await state.run(groups[2]);
+  assert.equal(retry.released, 5, retry.notes.join(' '));
+  const substitution = groups[2].map(([file, text], index) => [file, index === 1 ? text.replace('SYN-FS', 'SYN-ÄNDERUNG') : text]);
   const conflict = await state.run(substitution);
-  assert.equal(conflict.status, 'BLOCK');
+  assert.equal(conflict.status, 'WARN');
   assert.match(conflict.notes.join(' '), /anderer Stand/);
-  assert.equal((await releases(state.results)).versions.length, 2);
+  assert.equal((await releases(state.results)).versions.length, 5);
 });
 
-test('Ändernde Quelle, Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe', async () => {
+test('Ändernde Quelle bleibt zurück; Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe', async () => {
   const state = await setup();
   const files = source(groups[0]);
   files[0].reread = () => Promise.resolve(new File(['SYN'], files[0].file.name, { lastModified: 1 }));
   const changed = await state.run([], { files });
-  assert.equal(changed.status, 'BLOCK');
+  assert.equal(changed.status, 'WARN');
+  assert.equal(changed.released, 1);
+  assert.equal(changed.sources.KA_001, undefined);
+  assert.equal(state.ledger.entries.length, 3);
   assert.match(changed.notes.join(' '), /verändert/);
   for (const stopAt of [1, 2, 3, 4, 5]) {
     const target = await setup();
@@ -142,7 +149,7 @@ test('Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederan
 
 test('Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe', async () => {
   const state = await setup();
-  const failure = await state.run(groups.slice(0, 2).flat(), { mode: 'initial', async analyze(cutoff) {
+  const failure = await state.run(groups.slice(0, 2).flat(), { async analyze(cutoff) {
     const result = await state.analyze(cutoff);
     result.kpi.report.series.backlog.at(-1).values.incoming = 100000;
     return result;
@@ -195,7 +202,9 @@ test('Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel'
   const limit = { ...defaultWeekPolicy, limits: Object.fromEntries(
     Object.keys(defaultWeekPolicy.deliveries).map(kind => [kind, { minimum: kind === 'KA_001' ? 100 : null, maximum: null }])) };
   const failed = await local.run(groups[0], { policy: limit });
-  assert.equal(failed.status, 'BLOCK');
+  assert.equal(failed.status, 'WARN');
+  assert.equal(failed.released, 1);
+  assert.equal(failed.sources.KA_001, undefined);
   assert.match(failed.notes.join(' '), /Zeilengrenzen/);
 });
 
@@ -260,4 +269,113 @@ test('Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang 
   assert.match((await run(true)).detail, /geändert/);
   assert.equal(removes, 0);
   assert.equal(map.get(name), existing);
+});
+
+test('Jeder Exporttyp kann aus leerem Bestand veröffentlicht werden; Archivierung und Wiederholung sind unabhängig', async () => {
+  const { singles } = require('../scripts/fixtures-source-autonomy.cjs');
+  const datasets = { KA_001: 'output', KA_003: 'backlog', KA_005: 'forecastStats', KA_006: 'booking' };
+  for (const [name, bytes] of singles) {
+    const state = await setup();
+    const run = await state.run([[name, bytes]]);
+    assert.equal(run.released, 1, run.notes.join(' '));
+    const [release] = (await releases(state.results)).versions;
+    const kind = name.slice(0, 6), day = name.slice(-14, -4);
+    assert.deepEqual(release.weekly.sources, { [kind]: day });
+    assert.deepEqual(release.weekly.coverage, { [kind]: { first: day, count: 1 } });
+    assert.ok(release.kpi.series[datasets[kind]].length);
+    assert.equal(release.kpi.series.orderLinks.length, 0);
+    assert.equal(release.kpi.series.bookingLinks.length, 0);
+    assert.equal((await state.run([[name, bytes]])).released, 1);
+    assert.equal((await state.run([])).released, 1);
+  }
+});
+
+test('Gemischte Stichtage, ältere Originale und unveränderte Bestandsbytes behalten ihre eigenen Tage', async () => {
+  const { singles, mixed, malformed } = require('../scripts/fixtures-source-autonomy.cjs');
+  const state = await setup();
+  const first = await state.run(singles);
+  assert.equal(first.released, 1, first.notes.join(' '));
+  const next = await state.run([...mixed, malformed]);
+  assert.equal(next.released, 2, next.notes.join(' '));
+  const [released] = (await releases(state.results)).versions;
+  assert.deepEqual(released.weekly.sources, { KA_001: '2028-01-10', KA_003: '2028-01-12', KA_005: '2028-01-17', KA_006: '2028-01-26' });
+  assert.equal(released.weekly.coverage.KA_005.first, '2028-01-09');
+  assert.equal(released.kpi.series.backlog.length, 2);
+  assert.equal(released.kpi.series.backlog.at(-1).values.incoming, 0);
+  assert.equal(released.kpi.series.backlog[0].values.plan_202801, 1);
+  assert.equal(released.kpi.series.backlog[0].values.ageQuality, 1);
+  assert.equal(released.kpi.series.booking[0].values.status8, 1);
+  assert.equal(released.kpi.series.booking.at(-1).values.statusMove80, 1);
+  assert.equal(released.kpi.series.booking.at(-1).values.statusGroup8shiftIn, 0);
+  assert.equal(released.kpi.series.invoiceStats[0].date, '2028-01-10');
+  assert.equal(released.kpi.series.invoiceStats[0].values.future, 1);
+  assert.equal(released.kpi.series.invoiceStats[0].values.confirmedOutput, 3);
+  assert.equal(next.batch.results.find(file => file.kind === 'KA_005').encoding, 'Windows-1252');
+  assert.equal(next.batch.results.find(file => file.state === 'Fehler').execution, '2028-02-01');
+});
+
+test('Kodierung, unveränderte Hashes, Monatsklassen und Minutenpräzision sind nachvollziehbar', async () => {
+  const { singles } = require('../scripts/fixtures-source-autonomy.cjs');
+  const { cell, planMonth } = out('schema');
+  const { schedule } = out('planning');
+  const load = ([file, bytes]) => parseCSV(file, new Uint8Array(bytes).buffer);
+  const [invoice, orders, plan, bookings] = await Promise.all(singles.map(load));
+  assert.deepEqual([invoice.encoding, orders.encoding, plan.encoding, bookings.encoding],
+    ['UTF-8', 'UTF-8 mit BOM', 'Windows-1252', 'UTF-8']);
+  assert.equal(cell('KA_003', orders.partition.rows[0], 'Abrechnungsmonat'), '2028.01');
+  assert.equal(planMonth('2028.01'), '2028-01');
+  assert.equal(planMonth('2028.13'), null);
+  assert.equal(cell('KA_003', orders.partition.rows[1], 'Überfällig in Monaten'), '3 - 6 Monate');
+  assert.equal(cell('KA_006', bookings.partition.rows[0], 'ANGELEGTAM'), '2028-01-10T09:00');
+  const original = singles[2];
+  const utf8 = Buffer.from(original[1].toString('latin1'));
+  assert.notEqual((await load([original[0], utf8])).hash, plan.hash);
+  assert.deepEqual((await load([original[0], utf8])).partition, plan.partition);
+  await assert.rejects(load([original[0], Buffer.concat([Buffer.from('\ufeff'), original[1]])]), /Codierung|codierung/);
+  await assert.rejects(load([original[0], Buffer.concat([original[1], Buffer.from('Ü')])]), /gemischt/);
+  await assert.rejects(load([original[0], Buffer.concat([original[1], Buffer.from([0x81])])]), /Steuer/);
+  const calc = openEnd => schedule(plan.partition.rows, '2028-02-01', '2028-02-29', { openEnd });
+  assert.equal(calc(false).terms.reduce((n, term) => n + term.weight, 0), 3);
+  assert.equal(calc(true).terms.reduce((n, term) => n + term.weight, 0), 10);
+  assert.equal(calc(true).infinite, 8);
+  assert.equal(calc(true).terminations.size, 0);
+});
+
+test('Freigaben mit vollständigem altem Quellvertrag bleiben lesbar und die unveränderte Wiederholung hält die Version', async () => {
+  const { checkedDraft, publish } = out('publication');
+  const state = await setup();
+  const outcome = await state.run(groups[0]);
+  assert.equal(outcome.released, 1, outcome.notes.join(' '));
+  const [fromNew] = (await releases(state.results)).versions;
+  const { coverage, ...oldFields } = fromNew.weekly;
+  const { month, rows, layout, design, kpi } = fromNew;
+  const previous = memory();
+  const legacy = checkedDraft({ month, rows, layout, design, kpi, weekly: { ...oldFields, rule: 1, program: '0.4.5' } });
+  await publish(previous, legacy);
+  assert.equal((await releases(previous)).versions[0].weekly.rule, 1);
+  assert.equal((await state.run(groups[0], { results: previous })).released, 1);
+  const tampered = { ...fromNew.weekly, coverage: { ...coverage, KA_003: { ...coverage.KA_003, count: 99 } } };
+  assert.throws(() => checkedDraft({ month, rows, layout, design, kpi, weekly: tampered }), /Quellenabdeckung/);
+});
+
+test('Bestätigte positive Forderung und Guthaben bleiben disjunkt; späterer DELTA ersetzt den Rechnungsdatensatz', async () => {
+  const { singles, mixed } = require('../scripts/fixtures-source-autonomy.cjs');
+  const state = await setup();
+  const base = singles.find(([name]) => name.startsWith('KA_001'));
+  const delta = mixed.find(([name]) => name.startsWith('KA_001'));
+  const { kpiSession } = out('kpi');
+  const finance = { status: 'approved', basis: 'GESAMTRECHNUNG', currency: 'EUR', receivable: 'Forderung', credit: 'Guthaben',
+    receivableSign: 'positive', creditSign: 'positive', includeZero: false, version: 1 };
+  const analyze = async cutoff => {
+    const session = kpiSession({}, { finance, asOf: cutoff });
+    for (const entry of state.ledger.active()) session.add([await state.ledger.load(entry)]);
+    const { audit } = await state.analyze(cutoff);
+    return { audit, kpi: session.finish() };
+  };
+  assert.equal((await state.run([base, delta], { analyze })).released, 1);
+  const [release] = (await releases(state.results)).versions;
+  const { values } = release.kpi.series.outputYear[0];
+  assert.deepEqual([values.issued, values.receivableCents, values.creditCents, values.unclassified], [3, 1600, 250, 1]);
+  assert.equal(release.kpi.series.output.find(row => row.date === '2028-01-03').values.issued, 2);
+  assert.equal(release.kpi.series.output.find(row => row.date === '2028-01-05').values.issued, 1);
 });

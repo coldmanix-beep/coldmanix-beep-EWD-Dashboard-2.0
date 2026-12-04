@@ -33,7 +33,7 @@ function compare(kind: 'KA_003' | 'KA_006', rows: Row[], before: Partition | und
     if (!old) incoming++;
     else {
       if (JSON.stringify(row) !== JSON.stringify(old)) changed++;
-      if (cell(kind, row, status) !== cell(kind, old, status)) statusChanges++;
+      if ((cell(kind, row, status)?.trim() || null) !== (cell(kind, old, status)?.trim() || null)) statusChanges++;
       if (kind === 'KA_003' && cell(kind, row, 'Abrechnungssperre') !== cell(kind, old, 'Abrechnungssperre')) blocks++;
     }
   }
@@ -120,7 +120,7 @@ function groupDays(partitions: Partition[]) {
   return [...byDate].sort(([a], [b]) => a.localeCompare(b));
 }
 
-export function analysisSession(month: string, filter: Fristart | '' = '') {
+export function analysisSession(month: string, filter: Fristart | '' = '', openEnd = false) {
   const delta = new Map<string, Row>();
   const issuedByOrder = new Map<string, Map<string, Row>>();
   const previous = new Map<Kind, Partition>();
@@ -174,7 +174,7 @@ export function analysisSession(month: string, filter: Fristart | '' = '') {
       amounts: invoices ? addAmounts([...delta.values()].map(row => cell('KA_001', row, 'GESAMTRECHNUNG'))) : null,
       orderChanges, unpostedChanges, links,
       ageChecks: orders ? ageDiscrepancies(orders.rows, execution) : null, dimensions: [...dimensions.values()],
-      forecast: weighted ? forecast(weighted.rows, month, filter) : null,
+      forecast: weighted ? forecast(weighted.rows, month, filter, openEnd) : null,
     };
   }
   const series: ReturnType<typeof oneDay>[] = [];

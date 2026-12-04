@@ -75,3 +75,7 @@ KA_003 und KA_006 zeigen beobachtete Stichtage, Bestandsdifferenzen, bestätigte
 ## P4.4 · Forecast und eingefrorene Prognose 0.4.5
 
 Die Lieferung ergänzt Termin- und Vertragsgewicht, Spitzenperioden, Auswertung der gelieferten Fristlogik, genehmigungsabhängige Gruppierungen und eingefrorene Prognosebelege. Der Bestandsvergleich nutzt später gespeicherte Ist-Beobachtungen derselben ISO-Woche. Der [Prüfbericht](P45_PRUEFBERICHT.md) hält fachlich, technisch und betrieblich offene Arbeiten getrennt. P5 und die Produktivfreigabe bleiben gesperrt.
+
+## 0.4.6 · Quellenunabhängiger KA-Import
+
+Hotfix zu Issue #21 auf PR #20 bei `eadc5044c400afb47eec562ec4fa46cf0cfcbabe`. Der Produktverantwortliche meldete den bisherigen Pflichtwochen-Block im lokalen Pilot. Der neue Ordnerimport verarbeitet beliebige gültige KA-Lieferungen und wahrt ihre tatsächlichen Stichtage. Die Prüfanleitung und die Trennung von Cloud-Nachweis und Firmenprüfung stehen im [Prüfbericht](P46_PRUEFBERICHT.md). P5 bleibt gesperrt.

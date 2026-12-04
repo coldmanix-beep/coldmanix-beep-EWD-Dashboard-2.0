@@ -1,3 +1,5 @@
+import { week } from './analysis';
+import { types, type Kind } from './schema';
 import { projections } from './projection-view';
 import { dimensionLabels, targets, type Dimension } from './mappings';
 import { kpis, pointsFor, type Facet } from './kpi';
@@ -103,6 +105,8 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
+  const stockView = section === 'backlog' || section === 'booking';
+  byId('stock-grain-field').hidden = !stockView || !current;
   byId('stock-compare-field').hidden = true;
   byId('filters').hidden = !current || !board.widgets.length;
   byId('output-granularity').hidden = section !== 'output';
@@ -136,7 +140,44 @@ function render() {
         'Das jüngste Berichtsjahr ist nur bis zum Stichtag berücksichtigt. ') : '') + 'Zeitrollen je Kennzahl stehen unter „Werte und Berechnung“. ' + (strictStart ?
       'Bestandskacheln zeigen den letzten Stand im gewählten Zeitraum. ' : 'Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ') +
       'Der Gruppenfilter verwendet freigegebene Einzelaggregate. Fehlende Unterstützung steht an der jeweiligen Kennzahl.';
+    const sources = current.weekly?.sources;
+    const sourceKinds = (section === 'overview' ? types : [primarySource[section]]) as readonly Kind[];
+    const relevant = sourceKinds.map(kind => {
+      const known = sources?.[kind] ?? current!.rows.findLast(row => row.totals[kind] !== null)?.date;
+      const snapshot = kind === 'KA_003' || kind === 'KA_006';
+      const day = snapshot && end ? current!.rows.findLast(row => row.totals[kind] !== null && row.date <= end)?.date : known;
+      const coverage = current!.weekly?.rule === 2 ? current!.weekly.coverage[kind] : undefined;
+      const label = kind + ' · ' + (day ? date(day) : known ? 'Kein Stand bis zur Auswahl' : 'Keine Quelle verfügbar');
+      return { label: label + (day && coverage ? ' · Historie ab ' + date(coverage.first) + ' (' + number(coverage.count) + (coverage.count === 1 ? ' Stand)' : ' Stände)') : '') +
+        (day && current!.weekly && day < current!.weekly.cutoff ? ' · älter als letzter Quelltag der Freigabe' : ''), day };
+    });
+    byId('board-context').textContent = 'Kundenabrechnung · ' + relevant.map(item => item.label).join(' | ');
+    if (relevant.every(item => !item.day)) {
+      container.replaceChildren(element('p', 'Keine für diese Ansicht verfügbare Quelle im gewählten Stand.', 'card'));
+      return;
+    }
     const report = current.kpi;
+    if (section === 'output' && report.series.invoiceStats?.at(-1)?.values.baseFiles === 0) {
+      byId('filter-note').textContent += ' Kein BASE im Rechnungsbestand. Die Jahresabdeckung ist offen.';
+    }
+    const grain = byId<HTMLSelectElement>('stock-grain').value;
+    let plotReport = report;
+    if (stockView && grain === 'week') {
+      const days = report.series[section] ?? [];
+      const weeks = (report.series[section === 'backlog' ? 'backlogWeekly' : 'bookingWeekly'] ?? days)
+        .filter(point => !end || point.date <= end);
+      const interim = days.findLast(point => !end || point.date <= end);
+      const showed = weeks.at(-1);
+      const appendInterim = Boolean(interim && interim !== showed && interim.date !== showed?.date &&
+        (!showed || week(interim.date) > week(showed.date)));
+      const snapshot = appendInterim ? [...weeks, {
+        date: interim!.date, values: { ...interim!.values, incoming: null, outgoing: null, retained: null, interval: null },
+      }] : weeks;
+      plotReport = { ...report, series: { ...report.series, [section]: snapshot,
+        bookingLinks: report.series.bookingLinksWeekly ?? report.series.bookingLinks } };
+      byId('filter-note').textContent += ' Wochenansicht zeigt den letzten erfassten Stand je Woche. Bewegungen vergleichen diese Wochenstände.';
+      if (appendInterim) byId('filter-note').textContent += ' Die letzte angezeigte Woche enthält einen Zwischenstand. Wochenbewegungen stehen dort noch aus.';
+    }
     const custom = current.design?.boards[section];
     const advancedOutput = section === 'output' && Boolean(report.series.outputYear?.length);
     const items = custom ?? (advancedOutput ? outputLayout : defaultWidgets(section));
@@ -152,7 +193,7 @@ function render() {
       jump.addEventListener('click', () => { openProjection = true; });
     }
     const comparison = observedComparison(report, section, start, end, strictStart, facet);
-    const grid = renderGrid(items, report, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod);
+    const grid = renderGrid(items, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod);
     const supplement = {
       overview: ['KA-Q-JOIN'], output: advancedOutput ? [] : ['KA-Q-CREATED', 'KA-Q-LAG', 'KA-Q-BOOKED'], backlog: ['KA-Q-BACKLOG-CONTRACTS', 'KA-Q-BACKLOG-OVERDUE', 'KA-Q-BACKLOG-LOCKED', 'KA-Q-BACKLOG-QUALITY',
         'KA-Q-BACKLOG-ERROR-MOVES', 'KA-Q-ORDER-LINKS', 'KA-Q-ALTER'],
@@ -160,7 +201,7 @@ function render() {
     };
     const relationships = element('div', '', 'bi-context' +
       (section === 'backlog' || section === 'booking' || section === 'forecast' ? ' snapshot-context' : ''));
-    relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, report, start, end, undefined, facet, exportAllowed, strictStart, chooseChartPeriod)));
+    relationships.append(...supplement[section].filter(id => !items.some(item => item.widgetId === id)).map(id => renderWidget(id, plotReport, start, end, undefined, facet, exportAllowed, strictStart, chooseChartPeriod)));
     const additional = section === 'backlog' ? [
       { title: 'Gesellschaften, Vertragsversionen und Rechnungsarten', ids: ['KA-Q-BACKLOG-COMPANY', 'KA-Q-BACKLOG-VERSION', 'KA-Q-BACKLOG-INVOICE'] },
       { title: 'Planmonate und Planvergleich', ids: ['KA-Q-BACKLOG-PLAN-PERIODS'] },
@@ -187,7 +228,7 @@ function render() {
     const more = element('details', '', 'card bi-more');
     more.append(element('summary', 'Weitere Kennzahlen (' + extras.length + ')'));
     more.addEventListener('toggle', () => {
-      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, report, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
+      if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
     container.replaceChildren(...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     if (projection && openProjection) {
@@ -250,8 +291,10 @@ function show(release: Release) {
   nav.append(legacy);
   byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + date(release.rows.at(-1)!.date) +
     ' · Freigegeben ' + time(release.at) + (release.design ? ' · Layout ' + release.design.revision : '') + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
-  byId('view-sources').textContent = release.weekly ? Object.entries(release.weekly.sources)
-    .map(([source, day]) => source + ' · ' + date(day)).join('  |  ') : '';
+  byId('view-sources').textContent = release.weekly ? types.map(kind => {
+    const day = release.weekly?.sources[kind];
+    return kind + ' · ' + (day ? date(day) : 'Keine Quelle verfügbar');
+  }).join('  |  ') : '';
   render();
 }
 
@@ -373,5 +416,6 @@ for (const id of ['from', 'to']) {
   byId(id).addEventListener('input', renderDates);
   byId(id).addEventListener('change', renderDates);
 }
+byId('stock-grain').addEventListener('change', render);
 byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); comparisonDay = ''; calendar.forEach(control => { control.value = ''; }); byId<HTMLSelectElement>('category-choice').value = ''; renderedDates = '/reset'; renderDates(); });
 render();

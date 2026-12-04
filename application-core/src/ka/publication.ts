@@ -26,15 +26,35 @@ const amount = (value: unknown) => typeof value === 'string' && /^\d{1,32}$/.tes
 const date = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-export type WeekRelease = { rule: 1; week: string; cutoff: string; sources: Record<Kind, string>; fingerprint: string; program: string; policyHash: string; mappingRevision: number };
+type SourceDates = Partial<Record<Kind, string>>;
+type Coverage = { first: string; count: number };
+type ReleaseRun = { week: string; cutoff: string; fingerprint: string; program: string; policyHash: string; mappingRevision: number };
+export type WeekRelease = ReleaseRun & (
+  { rule: 1; sources: Record<Kind, string> } |
+  { rule: 2; sources: SourceDates; coverage: Partial<Record<Kind, Coverage>> }
+);
 export function checkedWeekRelease(value: unknown): WeekRelease {
-  if (!isRecord(value) || !hasKeys(value, ['rule', 'week', 'cutoff', 'sources', 'fingerprint', 'program', 'policyHash', 'mappingRevision']) || value.rule !== 1 ||
+  const keys = ['rule', 'week', 'cutoff', 'sources', 'fingerprint', 'program', 'policyHash', 'mappingRevision'];
+  if (!isRecord(value) || !hasKeys(value, value.rule === 2 ? [...keys, 'coverage'] : keys) ||
+      (value.rule !== 1 && value.rule !== 2) ||
       typeof value.week !== 'string' || !isoDate(value.week) || week(value.week) !== value.week ||
       typeof value.cutoff !== 'string' || !isoDate(value.cutoff) || !isHash(value.fingerprint) || !isHash(value.policyHash) || !count(value.mappingRevision) ||
-      typeof value.program !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.program) ||
-      !isRecord(value.sources) || !hasKeys(value.sources, types) ||
-      Object.values(value.sources).some(day => typeof day !== 'string' || !isoDate(day) || day > String(value.cutoff))) {
-    return fail('Die Herkunftsangaben für den Wochenlauf sind ungültig.');
+      typeof value.program !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.program) || !isRecord(value.sources)) {
+    return fail('Die Herkunftsangaben für den Importlauf sind ungültig.');
+  }
+  const sources = Object.entries(value.sources);
+  if (!sources.length || value.rule === 1 && !hasKeys(value.sources, types) ||
+      sources.some(([kind, day]) => !types.includes(kind as Kind) || typeof day !== 'string' || !isoDate(day) || day > String(value.cutoff))) {
+    return fail('Die Quellstichtage der Freigabe sind ungültig.');
+  }
+  if (value.rule === 2) {
+    const coverage = value.coverage;
+    if (!isRecord(coverage) || !hasKeys(coverage, sources.map(([kind]) => kind)) ||
+        sources.some(([kind, day]) => {
+          const info = coverage[kind];
+          return !isRecord(info) || !hasKeys(info, ['first', 'count']) || typeof info.first !== 'string' ||
+            !isoDate(info.first) || info.first > String(day) || !count(info.count) || info.count === 0;
+        })) return fail('Die Quellenabdeckung der Freigabe ist ungültig.');
   }
   return value as WeekRelease;
 }
@@ -72,6 +92,19 @@ export function checkedDraft(value: unknown): Draft {
       fail('Die veröffentlichte Vorschau hat ein ungültiges Aggregatformat.');
     }
     previous = String(row.date);
+  }
+  if (isRecord(value.weekly) && value.weekly.rule === 2) {
+    const run = value.weekly as WeekRelease & { rule: 2 };
+    const rows = value.rows as PublicRow[];
+    for (const kind of types) {
+      const observed = rows.filter(row => row.totals[kind] !== null);
+      const coverage = run.coverage[kind];
+      if (run.sources[kind] !== observed.at(-1)?.date ||
+          coverage?.first !== observed[0]?.date || (coverage?.count ?? 0) !== observed.length) {
+        fail('Die Quellenabdeckung stimmt nicht mit den geprüften Ergebnissen überein.');
+      }
+    }
+    if (run.cutoff !== rows.at(-1)?.date) fail('Der Berichtsstichtag stimmt nicht mit dem letzten Quellstand überein.');
   }
   return value as Draft;
 }

@@ -20,3 +20,7 @@ Issue #17 autorisiert die automatische Freigabe ausschließlich für einen ausdr
 ## 0.4.2 · Stammordner und Archiv
 
 Issue #19 erlaubt die Übertragung aus 02_IMPORT nach 06_ARCHIV im ausdrücklich gestarteten Wochenlauf. Vor dem Entfernen sind die persistierte Partition, die eingelesene Archivkopie, der geschriebene Archivbeleg und die aktuelle Eingangsdatei zu prüfen. Ohne bestätigte Exklusivität bleibt die Eingangsdatei erhalten. Datenordner und Roharchiv haben getrennte Sicherungspfade. Offene Korrekturen und fehlgeschlagene Dateien bleiben im Eingang. P5 bleibt gesperrt.
+
+## 0.4.6 · Quellenunabhängiger Import
+
+Issue #21 ersetzt die verpflichtenden Wochenlieferungen und die Trennung von Erst-, Folge- und Nachimport. Ein ausdrücklich gestarteter Ordnerimport darf jede gültige Quelle eigenständig übernehmen, prüfen und veröffentlichen. Fehlende und ältere Quellen werden im Ergebnis kenntlich gemacht. Datei- und Korrekturkonflikte halten die jeweilige Quelle zurück. Systemische Integritätsfehler verhindern eine neue Freigabe. Die verifizierte Archivierung erfordert weiterhin bestätigte Exklusivität für die Entfernung aus dem Eingang. P5 bleibt gesperrt.

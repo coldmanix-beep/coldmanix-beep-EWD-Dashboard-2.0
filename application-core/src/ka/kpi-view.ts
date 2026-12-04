@@ -82,7 +82,11 @@ function planTable(point: Point, report: Report) {
       return [month(period, true), number(value), number(comparable ? plan.plan : null),
         comparable ? displayValue('planVersion', plan.planVersion) : 'Kein passender Plan'];
     });
-  if (point.values.planUnknown) rows.push(['Ohne lesbaren Planmonat', number(point.values.planUnknown), 'Keine Daten', 'Keine Daten']);
+  if (point.values.planMissing) rows.push(['Planmonat fehlt', number(point.values.planMissing), 'Keine Daten', 'Keine Daten']);
+  if (point.values.planInvalid) rows.push(['Planmonat ungültig', number(point.values.planInvalid), 'Keine Daten', 'Keine Daten']);
+  if (point.values.planUnknown && point.values.planMissing == null && point.values.planInvalid == null) {
+    rows.push(['Ohne lesbaren Planmonat', number(point.values.planUnknown), 'Keine Daten', 'Keine Daten']);
+  }
   const container = element('div', '', 'table-scroll');
   const summary = element('p', [...groups].map(([year, count]) => year + ' · ' + number(count) + ' Aufträge').join(' | '), 'small');
   const grid = element('div');
@@ -202,7 +206,8 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     const missingFinance = definition.fields.some(([field]) => field.endsWith('Cents') || field === 'financeCount') &&
       !report.series[definition.source]?.some(point => Object.hasOwn(point.values, 'financeCount'));
     card.append(element('p', missingFinance ? 'Die veröffentlichte Betragsdefinition fehlt.' :
-      'Keine Daten für die gewählte Auswahl.', 'small'), element('p', definition.note, 'small'));
+      ['joins', 'orderLinks', 'bookingLinks'].includes(definition.source) ?
+        'Kein fachlich vergleichbarer Stand der benötigten Quellen für diese Auswahl.' : 'Keine Daten für die gewählte Auswahl.', 'small'), element('p', definition.note, 'small'));
     return card;
   }
   const source = registry[id]?.sources.join(' · ') ?? ({
@@ -239,7 +244,7 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   } else if (renderer === 'waterfall' && (definition.source === 'backlog' || definition.source === 'booking')) {
     const plot = waterfallChart(latest, definition, source);
     if (plot) card.append(plot);
-  } else if (definition.reducer === 'series' && definition.fields.length <= 8 && !definition.termCalendar) {
+  } else if (definition.reducer === 'series' && definition.fields.length <= 9 && !definition.termCalendar) {
     const exclude = new Set(['ratio', 'planVersion', 'retrospective', 'expectedSample', 'expectedBefore', 'minutes']);
     const chart = { ...definition, fields: definition.fields.filter(([field]) => !exclude.has(field)) };
     const period = definition.source === 'outputWeek' ? 'week' : definition.bucket;

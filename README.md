@@ -33,3 +33,9 @@ Das [Offline-ZIP 0.3.0](application-core/delivery/EWD-Dashboard-0.3.0.zip) volls
 ## P3.1 Sammelimport und BI-Oberfläche 0.3.1
 
 Das [Offline-ZIP 0.3.1](application-core/delivery/EWD-Dashboard-0.3.1.zip) entpacken und **START_HIER.html** öffnen. Eine Ordnerwahl startet den Sammelimport. Messwerte und deutsch formatierte Ansichten werden aus dem bestehenden Datenstand aufgebaut. [Separates Updatepaket](application-core/delivery/EWD-Dashboard-0.3.1-Update.zip) · [Testbericht](docs/P31_TESTBERICHT.md) · [Designsystem](docs/P31_DESIGNSYSTEM.md) · [Entwicklung](docs/P31_ENTWICKLUNG.md)
+
+## 0.4.1 · Automatisierter KA-Wochenimport
+
+Das [Installationspaket 0.4.1](application-core/delivery/EWD-Dashboard-0.4.1.zip) vollständig entpacken und **START_HIER.html** öffnen. Nach Einrichtung der drei Ordner reicht für eine vollständige Folgewoche ein Start. Die Anwendung dokumentiert Prüfung, Verarbeitung und Freigabe. Kundenabrechnung bündelt die vier primären Sideboards. Der geschützte lokale Echtdatenpilot besitzt ein eigenes Profil und eine gesonderte Anleitung.
+
+[Updatepaket](application-core/delivery/EWD-Dashboard-0.4.1-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.4.1.zip.sha256) · [Technischer Prüfbericht](docs/P41_PRUEFBERICHT.md) · [Widget-Abdeckung](docs/P41_WIDGET_ABDECKUNG.md)

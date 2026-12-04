@@ -484,6 +484,7 @@ test('P4-Referenzboard und Vollsicherung bleiben im Browser ohne CSV-Quelle bere
       const viewer = await context.newPage();
       await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
       await chooseAndClick(viewer, 'restored-results', 'folder', 'Freigaben geprüft');
+      if (await viewer.locator('#ka-navigation').count()) await viewer.locator('#boards a[href="#ka"]').click();
       await viewer.getByRole('link', { name: /^(Rückstandsmanagement|Überfällige Abrechnungsaufträge)$/ }).click();
       assert.equal(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent(), fullStock);
       assert.match(await viewer.locator('#active').textContent(), /Version 2/);
@@ -524,6 +525,9 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       await choose(viewer, 'results');
       await click(viewer, 'folder', 'Freigaben geprüft');
       await context.setOffline(true);
+      if (await viewer.locator('#ka-navigation').count() && !await viewer.locator('#ka-navigation').isVisible()) {
+        await viewer.locator('#boards a[href="#ka"]').click();
+      }
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       const outputValue = viewer.locator('[data-kpi="KA-W001"] .kpi-value');
       assert.equal(await outputValue.textContent(), '10');
@@ -581,6 +585,9 @@ test('P4-Fachboard zeigt den Rechnungsoutput, Szenario, Tastatur-Layout, Freigab
       await viewer.reload();
       await choose(viewer, 'results');
       await click(viewer, 'folder', 'Freigaben geprüft');
+      if (await viewer.locator('#ka-navigation').count() && !await viewer.locator('#ka-navigation').isVisible()) {
+        await viewer.locator('#boards a[href="#ka"]').click();
+      }
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       assert.equal(await viewer.locator('[data-kpi="KA-W001"]').count(), 0);
       assert.equal(await viewer.locator('[data-kpi="KA-W041"] .kpi-value').textContent(), '3');
@@ -710,6 +717,7 @@ test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlich
       await findOption(viewer, 'versions', /^Version 2/);
       await click(viewer, 'switch', 'Gewählte Version angezeigt');
       assert.equal(await viewer.locator('#versions option').count(), 2);
+      await viewer.locator('.version-tools summary').click();
 
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
       started = performance.now();
@@ -728,6 +736,7 @@ test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlich
         ['Buchungsdaten fehlerhaft', 'KA_006', '06-Buchungsdaten'],
       ]) {
         await viewer.getByRole('link', { name: label, exact: true }).click();
+        await viewer.waitForFunction(source => document.querySelector('#board-context').textContent.includes(source), expected);
         assert.match(await viewer.locator('#board-context').textContent(), new RegExp(expected));
         await position(viewer);
         await image(viewer, capture);
@@ -738,12 +747,67 @@ test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlich
       assert.equal(await viewer.locator('#category-choice').inputValue(), 'sector/strom');
       assert.ok(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent());
       await viewer.evaluate(() => { document.documentElement.style.zoom = '1.25'; });
-      assert.ok(await viewer.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1));
+      try {
+        await viewer.waitForFunction(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1, null, { timeout: 5000 });
+      } catch (error) {
+        const overflow = await viewer.evaluate(() => [...document.querySelectorAll('body *')].map(node => [node.tagName, node.className,
+          Math.round(node.getBoundingClientRect().right)]).filter(entry => entry[2] > window.innerWidth + 1).slice(0, 15));
+        throw new Error('125 % Zoom: ' + JSON.stringify(overflow), { cause: error });
+      }
       await context.setOffline(true);
       await click(viewer, 'reset-filters');
       assert.ok(await viewer.locator('[data-kpi="KA-W020"] .kpi-value').textContent());
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
       t.diagnostic(JSON.stringify({ initialMs, followingMs, openMs, filterMs, initialFiles: original.length, followingFiles: follow.length }));
+    } finally { await env.close(); }
+  });
+
+test('0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetischen Testkopien',
+  { skip: !process.env.EWD_P41_BROWSER || !loopback, timeout: 100000 }, async () => {
+    const env = await environment();
+    const chooseAndClick = async (page, folder, id, result) => { await choose(page, folder); await click(page, id, result); };
+    try {
+      const context = await env.launch('de-DE');
+      const admin = context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await admin.locator('#profile-mode').selectOption('pilot');
+      admin.once('dialog', dialog => dialog.accept());
+      await chooseAndClick(admin, 'pilot-data', 'data-folder', 'Datenordner geöffnet');
+      await chooseAndClick(admin, 'pilot-results', 'release-folder', 'Ergebnisordner geöffnet');
+      await seed(admin, 'pilot-source', await fromDisk('Wochenlauf/Folgewoche'));
+      await chooseAndClick(admin, 'pilot-source', 'week-source', 'Eingangsordner verbunden');
+      await panel(admin, 'catalog');
+      await admin.locator('#mapping-dimension').selectOption('sector');
+      await admin.locator('#mapping-target').selectOption('strom');
+      await admin.locator('#mapping-raw').fill('SYN-STROM');
+      await admin.locator('#mapping-confirm').check();
+      await click(admin, 'mapping-save', 'Zuordnung versioniert gespeichert');
+      await panel(admin, 'wochenlauf');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
+      await panel(admin, 'catalog');
+      await admin.locator('#review-kind').selectOption('KA_005');
+      await admin.locator('#review-expected').fill('4');
+      await click(admin, 'review-run', 'Kontrollwert lokal geprüft');
+      assert.match(await admin.locator('#review-result').textContent(), /Referenz 4.*Anwendung 4.*Abweichung 0/);
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+      await chooseAndClick(viewer, 'pilot-data', 'folder', 'private Datenordner darf nicht geöffnet werden');
+      await chooseAndClick(viewer, 'pilot-results', 'folder', 'Freigaben geprüft');
+      assert.equal(await viewer.locator('#view-profile').textContent(), 'Lokaler Echtdatenpilot');
+      await viewer.locator('#boards a[href="#ka"]').click();
+      await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
+      await viewer.locator('[data-kpi="KA-W001"] .kpi-value').waitFor();
+      const whole = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
+      await viewer.locator('#category-choice').selectOption('sector/strom');
+      const partial = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
+      assert.notEqual(whole, partial);
+      const output = viewer.locator('[data-kpi="KA-W001"]');
+      await output.locator('summary').click();
+      await output.locator('table').waitFor();
+      assert.equal(await output.getByRole('button', { name: 'Angezeigte Werte speichern' }).count(), 0);
+      assert.doesNotMatch(await viewer.locator('#board').textContent(), /SYN-STROM/);
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
     } finally { await env.close(); }
   });

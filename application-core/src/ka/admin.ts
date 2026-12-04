@@ -452,7 +452,7 @@ action('data-folder', 'Datenordner öffnen', async () => {
   if (profile() === 'pilot' && !confirm('Liegen alle drei Ordner im intern genehmigten, geschützten Firmenbereich?')) {
     return 'Die Einrichtung des lokalen Echtdatenpiloten wurde abgebrochen.';
   }
-  const chosen = await chooseWritable('workspace', releaseFolder?.directory, true);
+  const chosen = await chooseWritable('workspace', [releaseFolder?.directory, sourceHandle].filter((item): item is Directory => Boolean(item)), true);
   const next = await openWorkspace(chosen, true);
   return 'Datenordner geöffnet. ' + next.entries.length + ' gespeicherte Stände.' +
     (next.rejected ? ' Registerfehler: ' + next.rejected + '. Weitere Änderungen sind gesperrt.' : '') +
@@ -478,7 +478,7 @@ action('memory', 'Test im Fenster starten', async () => {
 });
 action('release-folder', 'Ergebnisordner öffnen', async () => {
   if (profile() === 'pilot' && !pilotScope) return fail('Wählen Sie zuerst den geschützten Pilot-Datenordner.');
-  await openResults(await chooseWritable('results', privateHandle, true), true);
+  await openResults(await chooseWritable('results', [privateHandle, sourceHandle].filter((item): item is Directory => Boolean(item)), true), true);
   return 'Ergebnisordner geöffnet.';
 }, 'click', false);
 
@@ -1121,6 +1121,7 @@ function displayWeekPolicy(policy: WeekPolicy) {
 }
 function displayWeek() {
   const result = weeklyRun;
+  if (ledger && privateFolder) void displayBackup().catch(() => {});
   byId('week-outcome').textContent = result ?
     ({ PASS: 'Bestanden', WARN: 'Bestanden mit Hinweisen', BLOCK: 'Angehalten' })[result.status] +
     ' · ' + time(result.at) + (result.week ? ' · ' + isoWeek(result.week) : '') : 'Noch kein gespeicherter Wochenlauf.';

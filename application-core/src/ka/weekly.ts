@@ -75,6 +75,35 @@ type Setup = {
 const weekFor = (kind: Kind, day: string, policy: WeekPolicy) => week(plusDays(day, -policy.deliveries[kind].offset));
 const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Dublette']);
 
+function invoiceCalendar(parsed: Parsed, run: WeekRun) {
+  const { kind, rows } = parsed.partition;
+  if (kind !== 'KA_001' && kind !== 'KA_006') return;
+  const yearField = kind === 'KA_001' ? 'JAHR' : 'ANGELEGT_JAHR';
+  const weekField = kind === 'KA_001' ? 'KALENDERWOCHE' : 'ANGELEGT_KW';
+  let mismatch = 0;
+  let index = 0;
+  const years = new Map<number, { first: string; last: number }>();
+  for (const row of rows) {
+    index++;
+    const year = cell(kind, row, yearField), wk = cell(kind, row, weekField);
+    const y = year === null ? null : Number(year), w = wk === null ? null : Number(wk);
+    if (y !== null && y >= 1 && y <= 9999 && !years.has(y)) {
+      const prefix = String(y).padStart(4, '0');
+      const first = week(prefix + '-01-04');
+      years.set(y, { first, last: 1 + (Date.parse(week(prefix + '-12-28')) - Date.parse(first)) / (7 * 86400000) });
+    }
+    const pair = y === null ? undefined : years.get(y);
+    const lastWeek = pair?.last ?? 53;
+    if (y !== null && !pair || w !== null && (w < 1 || w > lastWeek)) {
+      fail(kind + ': Ungültiges ISO-Jahr oder Kalenderwoche im normalisierten Datensatz ' + numberText(index) + '.');
+    }
+    const created = cell(kind, row, 'ANGELEGTAM');
+    if (kind === 'KA_006' && created && pair && w !== null &&
+        week(created.slice(0, 10)) !== plusDays(pair.first, (w - 1) * 7)) mismatch++;
+  }
+  if (mismatch) run.notes.push(kind + ': ' + numberText(mismatch) + ' abweichende Anlagewochen im Export.');
+}
+
 function invoiceControl(parsed: Parsed, mode: WeekPolicy['invoiceMode'], run: WeekRun) {
   if (parsed.partition.kind !== 'KA_001') return;
   const values = new Set(parsed.partition.rows.map(row => cell('KA_001', row, 'EXPORT_TYP')?.trim().toUpperCase() ?? ''));
@@ -180,6 +209,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
               await digest(await again.arrayBuffer()) !== result.parsed.hash) {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }
+          invoiceCalendar(result.parsed, run);
           invoiceControl(result.parsed, mode === 'initial' && policy.invoiceMode === 'delta' ? 'base-or-delta' : policy.invoiceMode, run);
           return result;
         },

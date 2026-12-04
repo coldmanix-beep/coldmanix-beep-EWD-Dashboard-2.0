@@ -85,6 +85,12 @@ test('Pflichtlieferungen, beschädigte CSV und Korrekturbedarf halten die besteh
   assert.equal(missing.status, 'BLOCK');
   assert.match(missing.notes.join(' '), /KA_006/);
   assert.equal(state.ledger.entries.length, 4);
+  const invalidWeek = await state.run(groups[1].map(([file, text], i) => {
+    if (i !== 0) return [file, text];
+    const lines = text.split('\n');
+    return [file, [lines[0], lines[1].replace(/^([^;]*;[^;]*;)\d+;/, (_match, prefix) => prefix + '99;'), ...lines.slice(2)].join('\n')];
+  }));
+  assert.match(invalidWeek.notes.join(' '), /ISO-Jahr oder Kalenderwoche/);
   const corrupt = await state.run(groups[1].map(([file, text], i) => [file, i === 1 ? 'DEFECT' : text]));
   assert.equal(corrupt.status, 'BLOCK');
   assert.equal((await releases(state.results)).versions.length, 1);

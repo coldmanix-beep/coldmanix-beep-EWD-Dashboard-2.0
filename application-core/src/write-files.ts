@@ -3,10 +3,12 @@ import { asReader, directoryPicker, roleText, roleFile, type Directory } from '.
 
 export type FolderWriter = FileWriter & { directory: Directory; fileBytes(name: string): Promise<number> };
 
-export async function chooseWritable(role: 'workspace' | 'results', other?: Directory, allowPilot = false): Promise<FolderWriter> {
+export async function chooseWritable(role: 'workspace' | 'results', other?: Directory | Directory[], allowPilot = false): Promise<FolderWriter> {
   const directory = await directoryPicker('readwrite');
-  if (other && (await directory.resolve(other) !== null || await other.resolve(directory) !== null)) {
-    fail('Arbeitsordner und Ergebnisordner dürfen nicht ineinander liegen. Wählen Sie zwei getrennte Ordner.');
+  for (const related of (Array.isArray(other) ? other : other ? [other] : [])) {
+    if (await directory.resolve(related) !== null || await related.resolve(directory) !== null) {
+      fail('Arbeitsordner, Eingang und Ergebnisordner dürfen nicht ineinander liegen. Wählen Sie getrennte Ordner.');
+    }
   }
   const writer = openWriter(directory, role === 'workspace' ? 192 * 1024 * 1024 : 128 * 1024);
   const entries = [];

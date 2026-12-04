@@ -83,6 +83,16 @@ function render() {
     container.replaceChildren(grid, relationships, ...(extras.length ? [more] : []));
     return;
   }
+  if (board.id === 'main' && current.weekly) {
+    byId('filters').hidden = true;
+    const card = element('section', '', 'card');
+    const link = element('a', 'Kundenabrechnung öffnen', 'button-link');
+    link.href = '#ka';
+    card.append(element('h2', 'Verfügbare Fachboards'), element('p', 'Kundenabrechnung · Geprüfte Daten bis ' +
+      date(current.weekly.cutoff)), link);
+    container.replaceChildren(card);
+    return;
+  }
   const visible = current.rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
   byId('filter-note').textContent = start || end ? 'Zeitraum ' + (start ? date(start) : 'ab Beginn') + ' bis ' + (end ? date(end) : 'zuletzt') :
     'Alle freigegebenen Ausführungsdaten.';

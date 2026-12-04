@@ -1,7 +1,7 @@
 import { categoricalChart, trendChart, waterfallChart } from './charts';
 import { date, isoWeek, number } from '../locale';
 import { download, element, table } from '../ui';
-import { weekGaps } from './analysis';
+import { week, weekGaps } from './analysis';
 import { facetAvailable, kpis, pointsFor, type Point, type Report, type Facet } from './kpi';
 import type { Kpi } from './kpi-catalog';
 import { availability, registry, title, type Placement } from './widget-config';
@@ -37,7 +37,7 @@ function valueTable(points: Point[], definition: Kpi) {
   return section;
 }
 
-function tileTrend(points: Point[], field: string) {
+function tileTrend(points: Point[], field: string, weekly: boolean) {
   const values = points.slice(-13);
   const known = values.flatMap(point => point.values[field] == null ? [] : [point.values[field]!]);
   if (known.length < 2) return null;
@@ -55,6 +55,7 @@ function tileTrend(points: Point[], field: string) {
     values.forEach((point, index) => {
       const value = point.values[field];
       if (value == null) { live = false; return; }
+      if (weekly && index && Date.parse(week(point.date)) - Date.parse(week(values[index - 1].date)) > 7 * 86400000) live = false;
       const x = 4 + index * 182 / (values.length - 1), y = 27 - (value - floor) * 23 / extent;
       if (live) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       live = true;
@@ -81,11 +82,13 @@ function matrix(points: Point[], definition: Kpi) {
 }
 const barsModes = new Set(['bar', 'groupedBar', 'stackedBar', 'divergingBar', 'divergingStackedBar', 'histogram', 'pareto', 'waterfall']);
 export type Granularity = Kpi['bucket'];
+const bucketLabel: Record<NonNullable<Granularity>, string> = { week: 'Kalenderwoche', month: 'Monat', quarter: 'Quartal', year: 'Jahr' };
 
 export function renderWidget(id: string, report: Report, start = '', end = '', bucket?: Granularity, facet?: Facet, exportAllowed = true) {
   const card = element('section', '', 'card kpi-card');
   card.dataset.kpi = id;
-  card.append(element('h2', title(id)));
+  const heading = element('h2', title(id));
+  card.append(heading);
   const base = kpis[id];
   const renderer = registry[id]?.renderer ?? '';
   const missing = availability(id);
@@ -94,6 +97,10 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     return card;
   }
   const definition = bucket && base.source === 'output' && base.reducer === 'series' ? { ...base, bucket } : base;
+  if (definition !== base && bucket) {
+    heading.textContent = base.fields.length === 1 ? 'Rechnungsoutput nach ' + bucketLabel[bucket] :
+      title(id) + ' · je ' + bucketLabel[bucket];
+  }
   if (facet && !facetAvailable(report, definition, facet)) {
     card.append(element('p', 'Diese Kennzahl hat für die gewählte Gruppe keine freigegebene Filtergrundlage.', 'small'));
     return card;
@@ -112,14 +119,21 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   if (definition.reducer !== 'series' && definition.fields.length === 1) {
     card.classList.add('bi-tile');
     card.append(element('strong', number(latest.values[definition.measure]), 'kpi-value'));
-    const trend = (facet ? points : report.series[definition.source] ?? []).filter(point => (!start || point.date >= start) && (!end || point.date <= end));
+    const aggregateTrend = definition.reducer === 'sum'
+      ? { ...definition, reducer: 'series' as const, window: undefined, bucket: definition.window ?? 'week' as const }
+      : { ...definition, reducer: 'series' as const };
+    const trend = pointsFor(report, aggregateTrend, start, end, undefined, facet);
     const prior = definition.reducer === 'latest' && trend.filter(point => point.values[definition.measure] != null).at(-2);
     if (prior) {
       const difference = latest.values[definition.measure]! - prior.values[definition.measure]!;
       card.append(element('p', (difference > 0 ? '+' : '') + number(difference) + ' zum Stand ' + date(prior.date), 'bi-delta'));
     }
-    const spark = tileTrend(trend, definition.measure);
-    if (spark) card.append(spark);
+    const weekly = aggregateTrend.bucket === 'week' || ['backlog', 'booking'].includes(definition.source);
+    const spark = tileTrend(trend, definition.measure, weekly);
+    if (spark) {
+      const caption = aggregateTrend.bucket ? 'Verlauf je ' + bucketLabel[aggregateTrend.bucket] : 'Verlauf je Beobachtung';
+      card.append(element('span', caption, 'small'), spark);
+    }
   } else if (renderer === 'transitionMatrix') {
     card.append(matrix(points, definition));
   } else if (renderer === 'waterfall' && (definition.source === 'backlog' || definition.source === 'booking')) {

@@ -49,7 +49,9 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   box.setAttribute('aria-label', definition.fields.map(([, label]) => label).join(', ') + '. Einzelwerte stehen unter Werte und Berechnung.');
   const dates = points.map(point => months(point, definition));
   const tooltip = { trigger: 'axis', renderMode: 'richText', confine: true,
-    valueFormatter: textValue };
+    formatter: (items: { axisValueLabel: string; seriesName: string; value: unknown }[]) =>
+      [items[0]?.axisValueLabel, ...items.map(item => item.seriesName + ' · ' + textValue(item.value)),
+        sourceTitle(source, definition.unit)].filter(Boolean).join('\n') };
   const zoom = points.length > 10;
   const isBar = ['groupedBar', 'stackedBar', 'divergingBar', 'divergingStackedBar', 'bar'].includes(mode);
   const stack = ['stackedBar', 'divergingStackedBar'].includes(mode);

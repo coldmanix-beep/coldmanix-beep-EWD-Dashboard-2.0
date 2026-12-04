@@ -3,14 +3,15 @@
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { csv, name, values } = require('./fixtures-ka.cjs');
-const { date } = require('../dist/ka/test/locale.cjs');
+const { date, isoWeek } = require('../dist/ka/test/locale.cjs');
 const groups = [];
 for (let week = 0; week < 14; week++) {
   if (week === 4) continue;
   const day = new Date(Date.UTC(2028, 0, 3 + 7 * week)).toISOString().slice(0, 10);
   const local = date(day);
+  const [, kw, year] = /^KW (\d+) \/ (\d+)$/.exec(isoWeek(day));
   const invoice = (i, extra = {}) => values.invoice('SYN-R' + week + '-' + i, 'SYN-A' + (i + week), 'SYN-V' + (i + week), local, {
-    RECHNUNGSSTATUS: 'Gebucht', EXPORT_TYP: week ? 'DELTA' : 'BASE', ANGELEGTAM: local + ' 09:00:00',
+    JAHR: year, KALENDERWOCHE: kw, ANGELEGT_JAHR: year, ANGELEGT_KW: kw, RECHNUNGSSTATUS: 'Gebucht', EXPORT_TYP: week ? 'DELTA' : 'BASE', ANGELEGTAM: local + ' 09:00:00',
     BIS: date(new Date(Date.parse(day) - 7 * 86400000).toISOString().slice(0, 10)), LATENZ_RECHNUNG_TAGE: '7',
     RECHNUNGSART: ['JVA', 'Turnusrechnung', 'SR'][i % 3], VERTRAGSART: ['SYN-STROM', 'SYN-GAS'][i % 2],
     VERTRAGSVERSION: i % 2 === 0 ? '02' : '03', ...extra,

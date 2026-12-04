@@ -27,7 +27,9 @@ export async function unseal(text: string): Promise<unknown> {
   return JSON.parse(wrapper.payload);
 }
 
-async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'decompress', limit = 192 * 1024 * 1024) {
+const partitionLimit = 192 * 1024 * 1024;
+
+async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'decompress', limit = partitionLimit) {
   const source = new Blob([data]).stream().pipeThrough(mode === 'compress' ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
   const reader = source.getReader();
   const chunks: Uint8Array[] = [];
@@ -47,7 +49,9 @@ async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'deco
   return combined;
 }
 export async function encodePartition(partition: Partition) {
-  const compressed = await transform(new TextEncoder().encode(json(partition)), 'compress');
+  const normalized = new TextEncoder().encode(json(partition));
+  if (normalized.length > partitionLimit) fail('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden.');
+  const compressed = await transform(normalized, 'compress');
   let binary = '';
   for (let i = 0; i < compressed.length; i += 32768) binary += String.fromCharCode(...compressed.subarray(i, i + 32768));
   return json({ format: 'ka-columns-gzip-1', data: btoa(binary) });
@@ -154,6 +158,10 @@ export class KaLedger {
     return { state: previous ? 'correction' as const : late ? 'late' as const : 'new' as const, entry };
   }
 
+  assertReadableHistory() {
+    if (this.rejected) fail('Das Importregister ist unvollständig. Prüfen Sie eine Sicherung, bevor Sie neu auswerten, sichern oder freigeben.');
+  }
+
   async load(entry: Entry) { return decodePartition(await this.read(payloadName(entry.payloadHash)), entry); }
 
   private async commit(incoming: Entry[], payloads: Map<string, string>) {
@@ -183,6 +191,7 @@ export class KaLedger {
   }
 
   async backup() {
+    this.assertReadableHistory();
     const parts: Record<string, string> = {};
     for (const entry of this.entries) {
       const name = entry.payloadHash;

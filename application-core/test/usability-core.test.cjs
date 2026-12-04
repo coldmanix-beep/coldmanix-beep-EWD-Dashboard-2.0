@@ -131,3 +131,16 @@ test('Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fe
   assert.deepEqual(failed.results.map(item => item.state), ['Speicherung prüfen', 'Offen', 'Offen']);
   assert.equal((await new KaLedger(folder).open()).entries.length, 0);
 });
+
+test('Ein fehlender Partitionsinhalt sperrt Neuberechnung und fachliche Sicherung', async () => {
+  const folder = memory();
+  const ledger = await new KaLedger(folder).open();
+  const input = (await load('Basis'))[0];
+  const { parsed } = await adapter(input, () => {});
+  const { entry } = await ledger.import(parsed, false);
+  folder.values.delete('ka-part-' + entry.payloadHash + '.json');
+  const reopened = await new KaLedger(folder).open();
+  assert.equal(reopened.rejected, 1);
+  assert.throws(() => reopened.assertReadableHistory(), /unvollständig/);
+  await assert.rejects(reopened.backup(), /unvollständig/);
+});

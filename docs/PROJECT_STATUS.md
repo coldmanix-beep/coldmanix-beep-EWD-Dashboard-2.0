@@ -32,3 +32,7 @@ P3.1–P3.5 liegen auf `p3/ka-data-engine`, ausgehend von PR #9 bei `55b8b73e3e0
 Für P3 0.3.0 meldete der Produktverantwortliche Chrome lokal mit **10/10** Anwenderprüfungen. Rohprotokolle, Edge lokal, beide Netzlaufwerkszellen und das betriebliche Update blieben offen. [Rückmeldung in PR #10](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/pull/10)
 
 0.3.1 basiert auf dem geprüften Kopf `e5cbd6367513af2f289d3f7a8e01bc6a419f92e7`. Das Paket bietet Sammelimport mit persistenter Messhistorie, deutsches Anzeigeformat und ein neues BI-Design. Historie, Releases und Betriebsordner bleiben kompatibel. Neue Messbelege liegen getrennt im privaten Bereich. Build, Tests und offene Firmenprüfungen stehen im [P3.1-Testbericht](P31_TESTBERICHT.md). P4 ist in Issue #5 vorbereitet und bleibt bis zur dokumentierten Zwischenabnahme ausstehend.
+
+## P3.1 Abschlussprüfung und Wartung
+
+Die Ausgangspakete bis 0.3.1 wurden anhand ihrer Prüfsummen verifiziert. 0.3.2 sichert den Umgang mit beschädigter Historie und übernimmt das vorhandene Speicherformat. Die Chrome-Anwenderprüfung am lokalen Firmenrechner (8 von 8, zusätzlich erfolgreicher Abbruch und Programmupdate) ist Produktverantwortlichen-Rückmeldung. 24 Matrixzellen und drei Abbruchprüfungen bleiben offen. Der technische Prüfbericht steht in [P31_ABSCHLUSS.md](P31_ABSCHLUSS.md).

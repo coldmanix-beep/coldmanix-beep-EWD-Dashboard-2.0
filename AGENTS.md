@@ -8,3 +8,7 @@ Für anwenderseitige Lieferungen eine offline lesbare deutsche Anleitung bereits
 ## Anzeige, Import und Updates ab 0.3.1
 
 Sichtbare Zeit- und Zahlenwerte über den deutschen Formatierungsservice ausgeben. Maschinenlesbare ISO-Daten, CSV-Dateinamen und bestehende Speicherformate erhalten. Sammelläufe nur nach ausdrücklicher Quellwahl starten. Jede Datei einzeln bestätigen, Konflikte einzeln entscheiden lassen, Quellen erhalten und keine automatische Freigabe auslösen. Updates enthalten nur zugelassene Programmdateien und eine Sicherungs- und Rückfallanleitung. Änderungen an der Oberfläche mit Aufnahmen der laufenden Anwendung und synthetischen Testdaten belegen. Boarddefinitionen bleiben bis zur Freigabe einer anderen Lösung im Code.
+
+## P4 · KPI Engine und verwaltete Layouts
+
+KPI-Berechnung und Darstellungsparameter sind getrennt. Der kontrollierte Layoutdesigner erlaubt ausschließlich registrierte Widget-IDs im 12-Spalten-Raster. Bearbeitungen werden vor Freigabe gegen Kollisionen und das erlaubte Schema geprüft. Es gibt keine freie Codeausführung. Programmpakete und frühere Freigaben bleiben versioniert. Issue #14 erteilt die Entwicklungsfreigabe für P4A und P4B. P5 bleibt gesperrt. Betriebliche und fachliche Freigaben erfordern gesonderte Nachweise.

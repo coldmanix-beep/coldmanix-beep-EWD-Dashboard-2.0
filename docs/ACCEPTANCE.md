@@ -11,3 +11,7 @@ Der Prüflauf trennt Browser-Protokoll und Host, Cache-Status, Berechtigungsmodu
 ## Anwenderprüfung ab P1.1
 
 `START_HIER.html` muss aus dem entpackten Testpaket ohne Internet lesbar sein. Sie beschreibt die neun Schritte, erwartete Ergebnisse und die Rückgabe des lesbaren Berichts und des technischen Protokolls. Die Oberfläche zeigt den nächsten Schritt und den Messfortschritt. Manuelle Rückmeldungen, automatisierte Testläufe und ausstehende Matrixzellen werden getrennt geführt.
+
+## P4 · Entwicklungsstand und getrennte Abnahmen
+
+Testbar sind der KA_003-Referenzstand, das KA-Fachboard und die vorbereiteten Szenarien. Automatisierte Nachweise, Teilfunktionen und fachliche Voraussetzungen stehen im [Prüfbericht](P4_PRUEFBERICHT.md) und in der [Widget-Abdeckung](P4_WIDGET_ABDECKUNG.md). Die Prüfung auf dem Firmenrechner bleibt offen. Verwenden Sie für die Prüfung das neue Paket und die mitgelieferten synthetischen Dateien. Der Test der Quellenunabhängigkeit setzt eine verifizierte Sicherung und Wiederherstellung voraus. Er betrifft ausschließlich entbehrliche synthetische Kopien. P5 ist ausdrücklich gesperrt.

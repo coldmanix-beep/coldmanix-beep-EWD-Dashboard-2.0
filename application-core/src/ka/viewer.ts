@@ -1,3 +1,5 @@
+import { renderGrid, renderWidget } from './kpi-view';
+import { sections, standardLayouts, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText } from '../files';
 import { byId, element, options, status, userError } from '../ui';
@@ -19,12 +21,14 @@ for (const item of boards) {
   byId('boards').append(link);
 }
 function render() {
+  const code = location.hash.slice(1);
+  const reportSection = current?.kpi && Object.hasOwn(sections, code) ? code as Section : undefined;
   const board = boards.find(item => '#' + item.id === location.hash) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
-    if (link.hash === '#' + board.id) link.setAttribute('aria-current', 'page');
+    if (link.hash === (reportSection ? '#' + reportSection : '#' + board.id)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  byId('title').textContent = board.label;
+  byId('title').textContent = reportSection ? sections[reportSection] : board.label;
   const container = byId('board');
   byId('filters').hidden = !current || !board.widgets.length;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
@@ -33,6 +37,15 @@ function render() {
   if (start === null || end === null || start && end && start > end) {
     byId('filter-note').textContent = 'Geben Sie einen gültigen Zeitraum im Format TT.MM.JJJJ ein.';
     container.replaceChildren(element('p', 'Die Ansicht wartet auf einen gültigen Zeitraum.', 'card'));
+    return;
+  }
+  if (current.kpi && reportSection) {
+    byId('filter-note').textContent = 'Der Zeitraum gilt für die Zeitachse der Kennzahl. Bestandskacheln zeigen den letzten Stand bis zum Enddatum. ' +
+      'Gruppenfilter sind in der privaten KA_003-Vorschau verfügbar.';
+    const grid = renderGrid(current.design?.boards[reportSection] ?? standardLayouts[reportSection], current.kpi, start, end);
+    const supplementary = { overview: 'KA-Q-JOIN', forecast: 'KA-Q-LAG', backlog: 'KA-Q-ALTER' };
+    const quality = reportSection in supplementary ? supplementary[reportSection as keyof typeof supplementary] : undefined;
+    container.replaceChildren(grid, ...(quality ? [renderWidget(quality, current.kpi, start, end)] : []));
     return;
   }
   const visible = current.rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
@@ -56,8 +69,15 @@ function render() {
 
 function show(release: Release) {
   current = release;
+  byId('boards').querySelectorAll('[data-report-section]').forEach(node => node.remove());
+  if (release.kpi) for (const [id, label] of Object.entries(sections)) {
+    const link = element('a', label);
+    link.href = '#' + id;
+    link.dataset.reportSection = id;
+    byId('boards').append(link);
+  }
   byId('active').textContent = 'Geöffnet: Version ' + release.generation + ' · Daten bis ' + date(release.rows.at(-1)!.date) +
-    ' · Freigegeben ' + time(release.at) + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
+    ' · Freigegeben ' + time(release.at) + (release.design ? ' · Layout ' + release.design.revision : '') + (release.rollbackOf ? ' · Rückfall auf einen früheren Stand' : '');
   render();
 }
 
@@ -121,7 +141,16 @@ bind('package', async () => {
 }, 'change');
 
 window.addEventListener('hashchange', render);
-for (const id of ['from', 'to']) byId(id).addEventListener('input', render);
-for (const id of ['from', 'to']) byId(id).addEventListener('change', render);
-byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); render(); });
+function renderDates() {
+  const values = [byId<HTMLInputElement>('from').value, byId<HTMLInputElement>('to').value].join('/');
+  if (values === renderedDates) return;
+  renderedDates = values;
+  render();
+}
+let renderedDates = '/';
+for (const id of ['from', 'to']) {
+  byId(id).addEventListener('input', renderDates);
+  byId(id).addEventListener('change', renderDates);
+}
+byId('reset-filters').addEventListener('click', () => { from.set(''); to.set(''); renderDates(); });
 render();

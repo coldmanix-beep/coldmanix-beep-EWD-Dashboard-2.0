@@ -1,6 +1,14 @@
+import { defaultDesign, readBoardSettings, storeDesign, storeStaff, type Design } from './board-settings';
+import { layoutDesigner } from './layout-designer';
+import { checkedStaff, type PlanChoice, type StaffPlan } from './planning';
+import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
+import { renderCatalog, renderGrid } from './kpi-view';
+import { alphaOverview } from './widget-config';
+import type { Calculation } from './kpi';
+import type { Filter } from './snapshots';
 import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
-import { directoryPicker, readText } from '../files';
-import { chooseWritable, type FolderWriter } from '../write-files';
+import { asReader, directoryPicker, readText } from '../files';
+import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
 import { byId, download, element, options, status, table, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
@@ -15,12 +23,13 @@ import { dateField } from './date-field';
 import { initShell } from './shell';
 
 declare const __KA_WORKER__: string;
+declare const __KA_VERSION__: string;
 const select = (id: string) => byId<HTMLSelectElement>(id);
 const input = (id: string) => byId<HTMLInputElement>(id);
 const button = (id: string) => byId<HTMLButtonElement>(id);
 const values = (items: readonly string[]): [string, string][] => items.map(value => [value, value]);
 
-type Saved = { draft: Draft; fingerprint: string };
+type Saved = { draft: Draft; fingerprint: string; model?: string };
 type Phase = { phase: string; done: number; total: number };
 
 let ledger: KaLedger | undefined;
@@ -30,6 +39,11 @@ let releaseFolder: FolderWriter | undefined;
 let foundVersions: Awaited<ReturnType<typeof releases>> | undefined;
 let draft: Saved | undefined;
 let audit: Audit | undefined;
+let reference: Calculation | undefined;
+let design: Design = defaultDesign;
+let designFiles: string[] = [], modelFiles: string[] = [];
+let staffPlans: StaffPlan[] = [];
+let auditInputs = '';
 let auditFingerprint = '';
 let layout: Draft['layout'] = 'compact';
 let policies: Policy[] = [];
@@ -51,7 +65,13 @@ let batchRunning = false;
 let elapsed: number | null = null;
 let filePage = 0;
 const monthField = dateField('month', 'month');
+const staffMonth = dateField('staff-month', 'month');
+const planDate = dateField('plan-date', 'date');
+const reportDate = dateField('report-date', 'date');
+const designer = layoutDesigner((_section, items) => byId('designer-preview-area').replaceChildren(
+  renderGrid(items, reference?.report ?? { version: 1, series: {} })));
 initShell();
+renderCatalog(byId('kpi-catalog'));
 
 function navigate() {
   const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(location.hash) ? location.hash : '#cockpit'));
@@ -285,7 +305,8 @@ async function loadDraft(folder: FileWriter) {
   for (const name of names) {
     try {
       const value = await unseal(await folder.read(name));
-      if (isRecord(value) && typeof value.fingerprint === 'string') return { draft: checkedDraft(value.draft), fingerprint: value.fingerprint };
+      if (isRecord(value) && typeof value.fingerprint === 'string') return { draft: checkedDraft(value.draft), fingerprint: value.fingerprint,
+        model: typeof value.model === 'string' ? value.model : undefined };
     } catch { /* Older valid drafts remain available. */ }
   }
   return undefined;
@@ -298,6 +319,7 @@ async function connect(folder: FileWriter) {
   const next = await new KaLedger(folder).open();
   const log = await next.logs();
   const settings = await next.settings();
+  const boardSettings = await readBoardSettings(folder);
   const existingDraft = await loadDraft(folder);
   const measurements = new BatchJournal(folder);
   const recent = await measurements.list();
@@ -316,14 +338,25 @@ async function connect(folder: FileWriter) {
   refreshHistory(lastBatch?.info.id);
   resetProgress();
   layout = settings.layout;
+  design = boardSettings.design;
+  designFiles = boardSettings.designs;
+  modelFiles = boardSettings.models;
+  staffPlans = boardSettings.staffPlans;
+  designer.load(design.boards);
+  displayStaff();
   select('layout-choice').value = layout;
   policies = settings.policies;
   journal = log.events;
   unreadableLogs = log.unreadable;
   draft = existingDraft;
   audit = undefined;
+  reference = undefined;
+  byId('designer-preview-area').replaceChildren();
+  byId('reference-preview').replaceChildren();
+  byId('reference-groups').replaceChildren();
   auditFingerprint = '';
   for (const id of ['audit', 'gaps', 'quality', 'forecast', 'dimensions', 'comparison', 'policy-result']) byId(id).textContent = '';
+  reportDate.set('');
   monthField.set(next.active().at(-1)?.execution.slice(0, 7) ?? new Date().toISOString().slice(0, 7));
   readPolicy();
   return next;
@@ -360,6 +393,61 @@ action('release-folder', 'Ergebnisordner öffnen', async () => {
   };
   foundVersions = await releases(releaseFolder);
   return 'Ergebnisordner geöffnet.';
+}, 'click', false);
+
+const archiveLimit = 200 * 1024 * 1024;
+async function chooseSeparate(folders: (FolderWriter['directory'] | undefined)[], mode: 'read' | 'readwrite') {
+  const chosen = await directoryPicker(mode);
+  for (const folder of folders) {
+    if (folder && (await chosen.resolve(folder) !== null || await folder.resolve(chosen) !== null)) {
+      return fail('Wählen Sie getrennte Ordner. Sicherung, Arbeitsordner und Ergebnisordner dürfen sich nicht überschneiden.');
+    }
+  }
+  if (mode === 'readwrite') {
+    for await (const _entry of chosen.entries()) return fail('Wählen Sie einen vollständig leeren Zielordner.');
+  }
+  return chosen;
+}
+const archiveProgress = (done: number, total: number) => status(number(done) + ' von ' + number(total) + ' Sicherungsteilen verarbeitet.');
+action('system-backup', 'Vollständige Sicherung', async () => {
+  requireLedger().assertReadableHistory();
+  if (!releaseFolder) return fail('Öffnen Sie zuerst unter Cockpit den Ergebnisordner, damit seine Freigaben mitgesichert werden.');
+  const folder = await chooseSeparate([privateHandle, releaseFolder.directory], 'readwrite');
+  const files = await fullBackup(privateFolder!, releaseFolder, openWriter(folder, archiveLimit), __KA_VERSION__, archiveProgress);
+  return number(files) + ' Sicherungsteile geprüft. Bewahren Sie den gesamten Ordner geschützt auf.';
+}, 'click', false);
+let restoreSource: FolderWriter['directory'] | undefined;
+let restoreTarget: FolderWriter['directory'] | undefined;
+let restoreResults: FolderWriter['directory'] | undefined;
+let restoreNeedsResults = false;
+action('restore-source', 'Sicherungsordner öffnen', async () => {
+  const source = await chooseSeparate([privateHandle, releaseFolder?.directory], 'read');
+  const needsResults = await backupIncludesResults(asReader(source, archiveLimit));
+  restoreSource = source;
+  restoreTarget = undefined;
+  restoreResults = undefined;
+  restoreNeedsResults = needsResults;
+  return 'Sicherung gewählt. Wählen Sie jetzt den leeren Datenordner' + (needsResults ? ' und den leeren Ergebnisordner.' : '.');
+}, 'click', false);
+action('restore-data', 'Leeren Datenordner wählen', async () => {
+  if (!restoreSource) return fail('Wählen Sie zuerst den Sicherungsordner.');
+  restoreTarget = await chooseSeparate([privateHandle, releaseFolder?.directory, restoreSource, restoreResults], 'readwrite');
+  return 'Leerer Datenordner gewählt.';
+}, 'click', false);
+action('restore-results', 'Leeren Ergebnisordner wählen', async () => {
+  if (!restoreSource || !restoreNeedsResults) return fail('Ein Ergebnisordner ist erforderlich, sobald die gewählte Sicherung Freigaben enthält.');
+  restoreResults = await chooseSeparate([privateHandle, releaseFolder?.directory, restoreSource, restoreTarget], 'readwrite');
+  return 'Leerer Ergebnisordner gewählt.';
+}, 'click', false);
+action('system-restore', 'Vollständige Wiederherstellung', async () => {
+  if (!restoreSource || !restoreTarget || restoreNeedsResults && !restoreResults) {
+    return fail('Wählen Sie den Sicherungsordner und die benötigten leeren Zielordner.');
+  }
+  if (!confirm('Wiederherstellung in die ausgewählten leeren Ordner starten?')) return 'Die Wiederherstellung wurde abgebrochen.';
+  const result = await fullRestore(asReader(restoreSource, archiveLimit), openWriter(restoreTarget, archiveLimit),
+    restoreResults && openWriter(restoreResults, archiveLimit), archiveProgress);
+  restoreSource = restoreTarget = restoreResults = undefined;
+  return number(result.files) + ' Teile wiederhergestellt. Öffnen Sie jetzt die neuen Ordner unter Cockpit.';
 }, 'click', false);
 
 function refreshHistory(id?: string) {
@@ -518,7 +606,7 @@ action('compare', 'Historischen Stand vergleichen', async () => {
 action('backup', 'Sicherung erstellen', async () => {
   const store = requireLedger();
   if (!store.entries.length) return fail('Übernehmen Sie zuerst eine Testdatei.');
-  download('EWD-KA-Historie-0.3.1.json', await store.backup());
+  download('EWD-KA-Historie-0.3.2.json', await store.backup());
   return 'Geprüfte Sicherung steht zum Herunterladen bereit.';
 });
 action('restore', 'Sicherung wiederherstellen', async () => {
@@ -568,6 +656,34 @@ action('layout-save', 'Layout speichern', async () => {
   return 'Layout für die aktiven Boards gespeichert.';
 });
 
+function displayStaff() {
+  table(byId('staff-versions'), ['Monat', 'Fälle', 'Minuten je Fall', 'Produktive Stunden je Stelle',
+    'Verfügbare Stellen', 'Zugang je Woche', 'Gewünschter Abgang je Woche'], staffPlans.map(item =>
+    [date(item.month + '-01'), number(item.cases), number(item.minutes), number(item.hoursPerFte),
+      number(item.availableFte), number(item.arrivals), number(item.departures)]), 'Noch keine Szenario-Eingaben vorhanden.');
+}
+
+action('designer-save', 'Board-Entwurf speichern', async () => {
+  const next = { revision: design.revision + 1, boards: designer.boards() };
+  requireLedger().assertReadableHistory();
+  designFiles = await storeDesign(privateFolder!, next, designFiles);
+  design = next;
+  return 'Layout ' + design.revision + ' gespeichert. Erstellen Sie einen neuen Freigabeentwurf, um es zu veröffentlichen.';
+});
+action('staff-save', 'Szenario speichern', async () => {
+  requireLedger().assertReadableHistory();
+  const fields = ['cases', 'minutes', 'hoursPerFte', 'availableFte', 'arrivals', 'departures'];
+  const plan = checkedStaff({ month: staffMonth.value(), ...Object.fromEntries(fields.map(field => {
+    const control = input('staff-' + field);
+    return [field, control.value === '' ? null : control.valueAsNumber];
+  })) });
+  modelFiles = await storeStaff(privateFolder!, plan, modelFiles);
+  staffPlans = [...staffPlans.filter(item => item.month !== plan.month), plan].sort((a, b) => a.month.localeCompare(b.month));
+  displayStaff();
+  return 'Szenario gespeichert. Werten Sie die Historie mit den neuen Eingaben erneut aus.';
+});
+const optionsFingerprint = () => json([select('plan-choice').value, planDate.value(), reportDate.value(), modelFiles]);
+
 function viewAudit(current: Audit) {
   const missing = types.filter(kind => current.gaps[kind].length);
   byId('gaps').textContent = missing.length ? 'Fehlende Wochen ab Montag: ' +
@@ -595,8 +711,9 @@ function viewAudit(current: Audit) {
         number(result.infiniteRows) + ' / ' + exactCount(result.infinite), number(result.openRows) + ' / ' + exactCount(result.open)];
     }), 'Noch kein Forecast-Export vorhanden.');
 }
-action('calculate', 'Analyse', async track => {
+async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: Filter) {
   const store = requireLedger();
+  await store.assertUnchanged();
   const active = store.active();
   const period = monthField.value();
   if (!period) fail('Geben Sie einen gültigen Vorschaumonat im Format MM.JJJJ ein.');
@@ -605,7 +722,7 @@ action('calculate', 'Analyse', async track => {
   let readMs = 0, index = 0;
   const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
   let instance: Worker | undefined;
-  let result: Audit;
+  let result: { audit: Audit; kpi: Calculation };
   try {
     instance = new Worker(url);
     const send = <T>(task: unknown) => new Promise<T>((resolve, reject) => {
@@ -613,47 +730,81 @@ action('calculate', 'Analyse', async track => {
       instance!.onerror = () => reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.'));
       instance!.postMessage(task);
     });
-    await send({ month: period, filter: select('frist').value as Fristart | '' });
+    const choice = select('plan-choice').value as PlanChoice;
+    if (choice === 'fixed' && !planDate.value()) fail('Wählen Sie einen gültigen Planstichtag.');
+    const asOf = reportDate.value();
+    if (asOf === null || asOf && asOf < active[0].execution) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
+    const firstPlan = new Map(store.entries.filter(entry => entry.kind === 'KA_005' && entry.previous === null)
+      .map(entry => [entry.execution, entry]));
+    await send({ month: period, filter: select('frist').value as Fristart | '', referenceFilter,
+      model: { planChoice: choice, planDate: planDate.value(), asOf, staffPlans } });
     while (index < active.length) {
       const execution = active[index].execution;
-      const partitions: Partition[] = [];
+      const partitions: Partition[] = [], originalPlans: Partition[] = [];
       const readStarted = performance.now();
       while (active[index]?.execution === execution) {
         status('Gespeicherte Teststände werden gelesen · ' + (index + 1) + ' / ' + active.length);
-        partitions.push(await store.load(active[index++]));
+        const entry = active[index++];
+        partitions.push(await store.load(entry));
+        const first = firstPlan.get(execution);
+        if (choice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) originalPlans.push(await store.load(first));
       }
       readMs += performance.now() - readStarted;
-      await send({ partitions });
+      await send({ partitions, originalPlans });
     }
-    result = await send<Audit>({ finish: true });
+    result = await send<typeof result>({ finish: true });
   } finally {
     instance?.terminate();
     URL.revokeObjectURL(url);
   }
+  await store.assertUnchanged();
   const rows = active.reduce((sum, entry) => sum + entry.rows, 0);
   track({ phase: 'Partitionen lesen', ms: readMs, read: store.io.read - read, written: 0,
     rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
   track({ phase: 'Analyse und Übergabe', ms: performance.now() - started - readMs, read: 0, written: 0,
     rows, outcome: 'Info', message: 'Testmengen und Zuordnungen berechnet.' });
-  audit = result;
-  auditFingerprint = fingerprint();
-  viewAudit(result);
-  return result.series.length + ' Stichtage ausgewertet.';
+  if (!referenceFilter) {
+    audit = result.audit;
+    reference = result.kpi;
+    auditFingerprint = fingerprint();
+    auditInputs = optionsFingerprint();
+    viewAudit(result.audit);
+    for (const [field, values] of Object.entries(result.kpi.dimensions)) {
+      options(select('ref-' + field), [['', 'Alle'], ...values.filter((value): value is string => value !== null)
+        .map((value): [string, string] => [value, value])]);
+    }
+  }
+  byId('reference-preview').replaceChildren(renderGrid(alphaOverview, result.kpi.report));
+  const groups = result.kpi.groups;
+  const previous = result.kpi.report.series.backlog?.at(-1)?.values.interval != null;
+  table(byId('reference-groups'), ['Fehlergrund (privat)', 'Anfang', 'Zugang', 'Wechsel hinein', 'Abgang', 'Wechsel hinaus', 'Ende'],
+    groups.map(({ name, changes }) => [name ?? 'Ohne Fehlergrund', ...[changes.before, changes.incoming, changes.shiftIn,
+      changes.outgoing, changes.shiftOut].map(value => number(previous ? value : null)), number(changes.after)]), 'Keine KA_003-Stände erfasst.');
+  return number(result.audit.series.length) + ' Stichtage ausgewertet.' +
+    (referenceFilter ? ' Die Filterung gilt für die private KA_003-Vorschau.' : '');
+}
+action('calculate', 'Analyse', track => runAnalysis(track));
+action('reference-filter', 'KA_003-Vorschau', track => {
+  const keys = ['company', 'sector', 'version', 'invoiceType', 'locked', 'error'] as const;
+  const filter = Object.fromEntries(keys.map(key => [key, select('ref-' + key).value]).filter(([, value]) => value));
+  return runAnalysis(track, filter);
 });
 
-function requireDraft() {
-  requireImport();
-  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout) {
+
+async function requireDraft() {
+  await requireImport().assertUnchanged();
+  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || draft.model !== json(modelFiles)) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
   return draft.draft;
 }
 action('draft', 'Entwurf speichern', async () => {
-  if (!audit || auditFingerprint !== fingerprint() || audit.filter !== '' ||
+  await requireLedger().assertUnchanged();
+  if (!audit || auditFingerprint !== fingerprint() || auditInputs !== optionsFingerprint() || audit.filter !== '' ||
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
-  const saved = { fingerprint: auditFingerprint, draft: checkedDraft(makeDraft(audit, layout)) };
+  const saved = { fingerprint: auditFingerprint, model: json(modelFiles), draft: checkedDraft(makeDraft(audit, layout, reference?.report, design)) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
   await privateFolder!.create(name, text);
@@ -664,7 +815,7 @@ action('draft', 'Entwurf speichern', async () => {
 const resultFolder = () => releaseFolder ?? fail('Wählen Sie zuerst den Ergebnisordner oder laden Sie ein Ergebnispaket.');
 async function publishDraft(simulate: boolean) {
   const folder = resultFolder();
-  const released = await publish(folder, requireDraft(), simulate);
+  const released = await publish(folder, await requireDraft(), simulate);
   foundVersions = await releases(folder);
   return released ? 'Version ' + released.generation + ' veröffentlicht.' : 'Unterbrechung simuliert. Die vorige Freigabe bleibt gültig.';
 }
@@ -677,7 +828,7 @@ action('refresh', 'Freigaben prüfen', async () => {
 action('manual', 'Ergebnispaket erstellen', async () => {
   const previous = journal.reduce((max, entry) =>
     Math.max(max, Number(/^Ergebnispaket Version (\d+) /.exec(entry.message)?.[1] ?? 0)), foundVersions?.highest ?? 0);
-  const { marker, payload } = await prepare(requireDraft(), previous + 1);
+  const { marker, payload } = await prepare(await requireDraft(), previous + 1);
   download('EWD-KA-Ergebnisse-V' + marker.generation + '-' + marker.id.slice(0, 8) + '.json',
     json({ format: 'ewd-ka-view-package-1', marker, payload }));
   return 'Ergebnispaket Version ' + marker.generation + ' steht zum Herunterladen bereit.';
@@ -687,7 +838,8 @@ action('rollback', 'Rückfall', async () => {
   const state = await releases(folder);
   const earlier = state.versions.find(item => item.id === select('versions').value);
   if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
-  const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout }, false, earlier.id);
+  const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
+    ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}) }, false, earlier.id);
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });
@@ -702,8 +854,8 @@ function readableBatch(batch: BatchSnapshot) {
 }
 action('report', 'Bericht bereitstellen', () => {
   const summary = journal.slice(-60).map(entry => time(entry.time) + ' · ' + entry.outcome + ' · ' + localeMessage(entry.message));
-  download('EWD-KA-Pruefbericht-0.3.1.txt', '\ufeff' + [
-    'EWD Dashboard 0.3.1 · Lesbarer Prüfbericht · Testdaten',
+  download('EWD-KA-Pruefbericht-0.3.2.txt', '\ufeff' + [
+    'EWD Dashboard 0.3.2 · Lesbarer Prüfbericht · Testdaten',
     'Browser: ' + (navigator.userAgent.includes('Edg/') ? 'Microsoft Edge' : navigator.userAgent.includes('Chrome/') ? 'Chrome / Chromium' : 'Anderer Browser'),
     'Speicher: ' + (memory ? 'Fenster' : 'ausgewählter Ordner'),
     ...(previousBatch || activeBatch ? readableBatch((previousBatch ?? activeBatch)!) : []),
@@ -715,7 +867,7 @@ action('report', 'Bericht bereitstellen', () => {
   return 'Lesbarer Bericht steht zum Herunterladen bereit.';
 }, 'click', false);
 action('technical', 'Protokoll bereitstellen', () => {
-  download('EWD-KA-Technisches-Protokoll-0.3.1.json', json({ version: '0.3.1', protocol: location.protocol,
+  download('EWD-KA-Technisches-Protokoll-0.3.2.json', json({ version: '0.3.2', protocol: location.protocol,
     browser: navigator.userAgent, medium: memory ? 'Fenster' : 'Ausgewählter Ordner', unreadableLogs, events: journal }));
   return 'Technisches Protokoll steht zum Herunterladen bereit.';
 }, 'click', false);

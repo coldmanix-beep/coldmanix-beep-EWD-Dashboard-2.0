@@ -1,6 +1,6 @@
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
-import { identity, isoDate, types, type Kind, type Parsed } from './schema';
+import { csvLimit, identity, isoDate, types, type Kind, type Parsed } from './schema';
 
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
   'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen'] as const;
@@ -17,8 +17,6 @@ export type BatchEnd = { ms: number; state: 'Beendet' | 'Abgebrochen' | 'Angehal
 export type BatchSnapshot = { info: BatchInfo; results: FileResult[]; end: BatchEnd | null };
 type Phase = { phase: string; done: number; total: number };
 
-const MB = 1024 * 1024;
-const maximum = 64 * MB;
 export const supportedSourceLimit = 2000;
 const clock = () => performance.now();
 const isoTime = () => new Date().toISOString();
@@ -152,7 +150,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
   api.begun(info);
   const groups = new Map<string, number[]>();
   items.forEach((item, index) => {
-    if (!item.meta.kind || !item.file.size || item.file.size > maximum) return;
+    if (!item.meta.kind || !item.file.size || item.file.size > csvLimit(item.meta.kind)) return;
     const group = key(item.meta);
     const members = groups.get(group);
     if (members) members.push(index);

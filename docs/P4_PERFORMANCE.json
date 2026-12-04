@@ -1,0 +1,27 @@
+{
+  "node": "v24.22.3",
+  "os": "linux",
+  "architecture": "x64",
+  "weeks": 156,
+  "files": 1248,
+  "history": 624,
+  "rows": 56472,
+  "ledgerBytes": {
+    "csv": 8419436,
+    "partitionWrites": 718568,
+    "firstAnalysisRead": 718568,
+    "repeatAnalysisRead": 718568,
+    "release": 645299
+  },
+  "timeMs": {
+    "generateParseAndImport": 16687,
+    "coldOpenLedger": 382,
+    "firstAnalysis": 1186,
+    "repeatAnalysis": 1373,
+    "prepareRelease": 35,
+    "filter250Runs": 2,
+    "fullBackup": 2308,
+    "fullRestore": 1728
+  },
+  "scope": "Node/Linux, lokales Dateisystem. Synthetischer Lauf mit paralleler Chromium-Prüfung. Filterzeit ohne Browser-Rendering."
+}

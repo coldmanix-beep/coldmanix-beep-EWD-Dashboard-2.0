@@ -14,7 +14,9 @@
     "package:ka": "node scripts/package-ka.mjs",
     "benchmark:ka": "node scripts/benchmark-ka.cjs",
     "test:031": "node --test test/usability-core.test.cjs",
-    "test:031:browser": "node --test test/usability-browser.test.cjs"
+    "test:031:browser": "node --test test/usability-browser.test.cjs",
+    "test:p4": "node --test test/p4-reference.test.cjs test/p4-business.test.cjs",
+    "benchmark:p4": "node scripts/benchmark-p4.cjs"
   },
   "devDependencies": {
     "esbuild": "0.27.3",

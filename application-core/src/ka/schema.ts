@@ -5,7 +5,8 @@ export type Kind = typeof types[number];
 export type Cell = string | null;
 export type Row = Cell[];
 export type Partition = { kind: Kind; execution: string; rows: Row[] };
-export type Parsed = { partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number };
+export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
+export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number };
 const mib = 1024 * 1024;
 export const csvLimit = (kind: Kind | null) => (kind === 'KA_001' ? 96 : 64) * mib;
 export type Progress = (phase: string, done: number, total: number) => void;
@@ -28,7 +29,7 @@ const dateColumns = new Set(['RECHNUNGSDATUM', 'VON', 'BIS', 'VERTRAGSBEGINN', '
 const integers = new Set(['JAHR', 'KALENDERWOCHE', 'ANGELEGT_JAHR', 'ANGELEGT_KW',
   'LATENZ_RECHNUNG_TAGE', 'LATENZ_NACH_ANLAGE_TAGE', 'ANZAHL_VERTRAEGE']);
 const decimalColumns = new Set(['GESAMTSUMME', 'GESAMTSTEUERN', 'GESAMTRECHNUNG', 'RESTBETRAG',
-  'Überfällig IN Wochen', 'Überfälligkeit IN Tagen', 'Überfällig in Monaten']);
+  'Überfällig IN Wochen', 'Überfälligkeit IN Tagen']);
 
 export function isoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
@@ -36,10 +37,11 @@ export function isoDate(value: string): boolean {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 export function localDate(value: string): string | null {
-  const match = /^(\d{2})\.(\d{2})\.(\d{4})(?: ([01]\d|2[0-3]):([0-5]\d):([0-5]\d))?$/.exec(value);
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})(?: ([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?$/.exec(value);
   if (!match) return null;
   const date = match[3] + '-' + match[2] + '-' + match[1];
-  return isoDate(date) ? date + (match[4] ? 'T' + match.slice(4).join(':') : '') : null;
+  const clock = match[4] ? 'T' + match.slice(4).filter(part => part !== undefined).join(':') : '';
+  return isoDate(date) ? date + clock : null;
 }
 export function identity(name: string): { kind: Kind; execution: string } | null {
   for (const kind of types) {
@@ -116,15 +118,50 @@ function normalize(name: string, text: string, line: number): Cell {
   return fail('Zeile ' + line + ', Spalte ' + name + ': Verwenden Sie ' + format + '.');
 }
 
+export function planMonth(value: Cell) {
+  const match = /^(20\d{2})[.-](0[1-9]|1[0-2])$/.exec(value?.trim() ?? '');
+  return match ? match[1] + '-' + match[2] : null;
+}
+
+function resemblesUtf8(bytes: Uint8Array) {
+  const continuation = (value: number) => value >= 0x80 && value <= 0xbf;
+  for (let i = 0; i + 1 < bytes.length; i++) {
+    const a = bytes[i], b = bytes[i + 1];
+    if (!continuation(b)) continue;
+    if (a >= 0xc2 && a <= 0xdf) return true;
+    if (!continuation(bytes[i + 2])) continue;
+    if (a >= 0xe0 && a <= 0xef && (a !== 0xe0 || b >= 0xa0) && (a !== 0xed || b <= 0x9f)) return true;
+    if (a >= 0xf0 && a <= 0xf4 && (a !== 0xf0 || b >= 0x90) && (a !== 0xf4 || b <= 0x8f) &&
+        continuation(bytes[i + 3])) return true;
+  }
+  return false;
+}
+
+function decodeCsv(input: ArrayBuffer): { text: string; encoding: Encoding } {
+  const bytes = new Uint8Array(input);
+  const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  let encoding: Encoding = bom ? 'UTF-8 mit BOM' : 'UTF-8';
+  let text: string;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(input); }
+  catch {
+    if (bom || resemblesUtf8(bytes)) fail('Die Zeichencodierung ist beschädigt oder gemischt. Lassen Sie den Export erneut erstellen.');
+    encoding = 'Windows-1252';
+    text = new TextDecoder('windows-1252', { fatal: true }).decode(input);
+  }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\uFEFF\uFFFD]/.test(text)) {
+    fail('Die Datei enthält unzulässige Steuer- oder Ersatzzeichen. Lassen Sie den Export erneut erstellen.');
+  }
+  return { text, encoding };
+}
+
 export async function parseCSV(name: string, input: ArrayBuffer, progress: Progress = () => {}): Promise<Parsed> {
   const id = identity(name);
   if (!id) return fail('Dateiname nicht erkannt. Verwenden Sie den Exportnamen mit KA-Typ und Ausführungsdatum.');
   if (!input.byteLength || input.byteLength > csvLimit(id.kind)) return fail('Die CSV muss gefüllt und höchstens ' + csvLimit(id.kind) / mib + ' MiB groß sein.');
   progress('Original prüfen', 0, input.byteLength);
   const hash = await digest(input);
-  let text: string;
-  try { text = new TextDecoder('utf-8', { fatal: true }).decode(input); }
-  catch { return fail('Speichern Sie die Datei als UTF-8.'); }
+  const { text, encoding } = decodeCsv(input);
+  progress('Kodierung · ' + encoding, 0, input.byteLength);
   const definition = adapters[id.kind];
   const csv = records(text);
   const header = csv.next().value?.fields;
@@ -166,5 +203,5 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   }
   if (input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
-  return { partition: { ...id, rows }, hash, bytes: input.byteLength, readRows, duplicates };
+  return { encoding, partition: { ...id, rows }, hash, bytes: input.byteLength, readRows, duplicates };
 }

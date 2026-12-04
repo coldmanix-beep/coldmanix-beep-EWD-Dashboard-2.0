@@ -3,7 +3,7 @@ import { facetField, targets, type Dimension } from './mappings';
 import type { OutputPeriod } from './output';
 import { ageLabels, errorFields, safeStatus } from './snapshots';
 
-export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | 'terms' | 'forecastStats' | 'outlook' | OutputPeriod;
+export type Dataset = 'backlog' | 'booking' | 'output' | 'created' | 'invoiceStats' | 'forecast' | 'scenario' | 'joins' | 'orderLinks' | 'bookingLinks' | 'terms' | 'forecastStats' | 'outlook' | 'backlogWeekly' | 'bookingWeekly' | 'bookingLinksWeekly' | OutputPeriod;
 export type Kpi = {
   source: Dataset; version: number; unit: string; period: 'stock' | 'flow'; measure: string;
   reducer: 'latest' | 'sum' | 'series'; fields: readonly (readonly [string, string])[];
@@ -184,7 +184,11 @@ export const businessKpis: Record<string, Kpi> = {
   'KA-W047': booking(mapped('company', 'statusError'), 'latest', 'Fehlerstatus nach lokal freigegebener Gesellschaftsgruppe.'),
   'KA-W048': booking(mapped('sector', 'statusError'), 'latest', 'Fehlerstatus nach lokal freigegebener Sparte.'),
   'KA-W050': booking(flow, 'series', movementNote),
-  'KA-W051': booking(dimensions('statusMove', statusLabels.flatMap(a => statusLabels.map(b => a + ' → ' + b))), 'latest', bookingNote),
+  'KA-W051': booking(dimensions('statusMove', [
+    ...statusLabels.slice(0, 8).flatMap(a => statusLabels.slice(0, 8).map(b => a + ' → ' + b)),
+    ...statusLabels.slice(0, 8).map(a => a + ' → ' + statusLabels[8]),
+    ...statusLabels.map(b => statusLabels[8] + ' → ' + b),
+  ]), 'latest', bookingNote),
   'KA-W052': booking([['status4', 'Entwurf'], ['status5', 'Für Buchung'], ['status6', 'Buchungsdaten geprüft'],
     ['status7', 'Geprüft OK'], ['status0', 'Unbekannt/sonstige']], 'series', bookingNote),
   'KA-W060': forecast([['standard', 'Standard'], ['fixed', 'FIX'], ['special', 'SA']], 'Termine',

@@ -57,7 +57,7 @@ export function fileTable(rows: DisplayRow[], sorting: string, query: string, fi
       const details = element('details', '', 'file-detail');
       const completion = result.completedAt ? ' · ' + time(result.completedAt) : '';
       const validated = result.validRows === null ? '' : ' Gültige eindeutige Zeilen ' + number(result.validRows) + '.';
-      details.append(element('summary', 'Details'), element('p', result.detail + validated + completion));
+      details.append(element('summary', 'Details'), element('p', result.detail + validated + (result.encoding ? ' · Kodierung ' + result.encoding : '') + completion));
       outcome.append(details);
     }
   }

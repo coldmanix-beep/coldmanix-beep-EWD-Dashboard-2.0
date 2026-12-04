@@ -1,6 +1,6 @@
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
-import { csvLimit, identity, isoDate, types, type Kind, type Parsed } from './schema';
+import { csvLimit, identity, isoDate, types, type Encoding, type Kind, type Parsed } from './schema';
 
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
   'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen'] as const;
@@ -9,13 +9,15 @@ export type FileMeta = { kind: Kind | null; execution: string | null; size: numb
 export type FileResult = FileMeta & {
   state: State; detail: string; readRows: number | null; validRows: number | null; acceptedRows: number | null;
   duplicates: number | null; completedAt: string | null; importedAt: string | null; ms: number | null;
-  sourceRead: number; storedRead: number; written: number; canConfirm: boolean;
+  sourceRead: number; storedRead: number; written: number; canConfirm: boolean; encoding?: Encoding;
 };
 export type Item = { file: File; meta: FileMeta; result: FileResult; conflictHash?: string };
 export type BatchInfo = { id: string; at: string; files: FileMeta[]; source: 'Ordner' | 'Dateiauswahl' | 'Bestätigung' };
 export type BatchEnd = { ms: number; state: 'Beendet' | 'Abgebrochen' | 'Angehalten' };
 export type BatchSnapshot = { info: BatchInfo; results: FileResult[]; end: BatchEnd | null };
 type Phase = { phase: string; done: number; total: number };
+
+export class ImportSystemError extends Error {}
 
 export const supportedSourceLimit = 2000;
 const clock = () => performance.now();
@@ -75,6 +77,7 @@ function isResult(value: unknown): value is FileResult {
   return isRecord(value) && isMeta(value) && states.includes(value.state as State) && typeof value.detail === 'string' &&
     value.detail.length <= 512 && [value.readRows, value.validRows, value.acceptedRows, value.duplicates].every(n => n === null || count(n)) &&
     [value.sourceRead, value.storedRead, value.written].every(count) && (value.ms === null || timing(value.ms)) &&
+    (value.encoding === undefined || ['UTF-8', 'UTF-8 mit BOM', 'Windows-1252'].includes(String(value.encoding))) &&
     stamp(value.completedAt) && stamp(value.importedAt) && typeof value.canConfirm === 'boolean';
 }
 
@@ -198,6 +201,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
             if (phase.phase === 'CSV-Zeilen gezählt') measured.readRows = phase.done;
             api.progress(index, phase);
           });
+          measured.encoding = parsed.encoding;
           measured.readRows = parsed.readRows;
           measured.validRows = parsed.partition.rows.length;
           measured.duplicates = parsed.duplicates;
@@ -208,8 +212,6 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
           } else if (sameDate.some(entry => entry.hash === parsed.hash)) {
             measured.acceptedRows = 0;
             mark('Dublette', 'Identischer Inhalt bereits im Register. Der Stand bleibt erhalten.');
-          } else if (previous.some(entry => entry.hash === parsed.hash)) {
-            mark('Konflikt', 'Identischer Inhalt mit anderem Ausführungsdatum. Klären Sie den Exportnamen.');
           } else if (!explicit && (sameDate.length || ambiguous.has(key(item.meta)))) {
             item.conflictHash = parsed.hash;
             measured.canConfirm = true;
@@ -238,7 +240,10 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
           }
         }
       } catch (error) {
-        if (interrupted(error)) {
+        if (error instanceof ImportSystemError) {
+          fatal = true;
+          mark('Speicherung prüfen', 'Die Hintergrundverarbeitung ist ausgefallen. Starten Sie den Import nach Prüfung erneut.');
+        } else if (interrupted(error)) {
           measured.acceptedRows = 0;
           mark('Abgebrochen', 'Die Datei wurde nicht in die Historie übernommen.');
         } else {

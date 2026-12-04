@@ -22,12 +22,12 @@ import { byId, download, element, options, status, table, userError } from '../u
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { cell, identity, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
+import { addAmounts, cell, identity, planMonth, rowKey, types, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
-import { BatchJournal, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
+import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
 import { pickPlan, plusDays, schedule, shiftMonth } from './planning';
 import { dateField } from './date-field';
@@ -68,6 +68,7 @@ let design: Design = defaultDesign;
 let designFiles: string[] = [], modelFiles: string[] = [];
 let staffPlans: StaffPlan[] = [];
 let auditInputs = '';
+let auditRules = '';
 let auditFingerprint = '';
 let layout: Draft['layout'] = 'compact';
 let policies: Policy[] = [];
@@ -92,6 +93,7 @@ const monthField = dateField('month', 'month');
 const staffMonth = dateField('staff-month', 'month');
 const planDate = dateField('plan-date', 'date');
 const reportDate = dateField('report-date', 'date');
+const reviewDate = dateField('review-date', 'date');
 const designer = layoutDesigner((_section, items) => byId('designer-preview-area').replaceChildren(
   renderGrid(items, reference?.report ?? { version: 1, series: {} }, '', '', undefined, undefined, !pilotScope)));
 initShell();
@@ -125,19 +127,19 @@ function worker<T>(task: unknown, progress: (phase: Phase) => void, cancellable 
       cancel = undefined;
     };
     try { instance = new Worker(url); }
-    catch (error) { stop(); reject(error); return; }
+    catch { stop(); reject(new ImportSystemError('Der Verarbeitungsdienst konnte nicht gestartet werden.')); return; }
     if (cancellable) {
       cancel = () => { stop(); reject(new DOMException('Abbruch', 'AbortError')); };
     }
     instance.onmessage = ({ data }) => {
       if (data.progress) { progress(data.progress); return; }
       stop();
-      if (data.error) reject(new Error(data.error));
+      if (data.error) reject(data.system ? new ImportSystemError(data.error) : new Error(data.error));
       else resolve(data.result);
     };
-    instance.onerror = () => { stop(); reject(new Error('Die Hintergrundverarbeitung konnte nicht abgeschlossen werden.')); };
+    instance.onerror = () => { stop(); reject(new ImportSystemError('Die Hintergrundverarbeitung konnte nicht abgeschlossen werden.')); };
     try { instance.postMessage(task); }
-    catch (error) { stop(); reject(error); }
+    catch { stop(); reject(new ImportSystemError('Die Datei konnte nicht an die Hintergrundverarbeitung übergeben werden.')); }
   });
 }
 button('cancel').addEventListener('click', () => {
@@ -935,7 +937,7 @@ function viewAudit(current: Audit) {
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
     model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void) {
   await store.assertUnchanged();
-  const active = store.active();
+  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf);
   if (!active.length) return fail('Übernehmen Sie zuerst KA-Dateien.');
   const started = performance.now(), read = store.io.read;
   let readMs = 0, index = 0;
@@ -990,8 +992,9 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
   const asOf = reportDate.value();
   const earliest = store.active()[0]?.execution;
   if (asOf === null || asOf && earliest && asOf < earliest) fail('Wählen Sie einen gültigen Berichtsstichtag ab dem ersten Import.');
+  const policy = await savedPolicy(privateFolder!);
   const result = await computeAnalysis(store, period, select('frist').value as Fristart | '',
-    { planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
+    { openEnd: policy.policy.openEnd, planChoice: choice, planDate: planDate.value() ?? '', asOf, staffPlans, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length }, referenceFilter, undefined,
     (done, total) => status('Gespeicherte Stände werden gelesen · ' + number(done) + ' / ' + number(total)));
   track({ phase: 'Partitionen lesen', ms: result.readMs, read: result.bytes, written: 0,
     rows: result.rows, outcome: 'Info', message: 'Aktive Stände gelesen und geprüft.' });
@@ -1002,6 +1005,7 @@ async function runAnalysis(track: (event: EventLog) => void, referenceFilter?: F
     reference = result.kpi;
     auditFingerprint = fingerprint();
     auditInputs = optionsFingerprint();
+    auditRules = json(policy.names);
     viewAudit(result.audit);
     for (const [field, values] of Object.entries(result.kpi.dimensions)) {
       options(select('ref-' + field), [['', 'Alle'], ...values.filter((value): value is string => value !== null)
@@ -1038,7 +1042,13 @@ action('frist-audit', 'Fristen im Plan prüfen', async () => {
     planDate.value() ?? '')?.entry : undefined;
   if (!selected) return fail('Zu dieser Auswahl ist kein gespeicherter KA_005-Plan vorhanden.');
   const partition = await store.load(selected);
-  const report = schedule(partition.rows, period + '-01', plusDays(shiftMonth(period, 12) + '-01', -1));
+  const horizon = plusDays(shiftMonth(period, 12) + '-01', -1);
+  const report = schedule(partition.rows, period + '-01', horizon);
+  const alternative = schedule(partition.rows, period + '-01', horizon, { openEnd: true });
+  const volume = (result: typeof report) => result.terms.reduce((sum, term) => sum + term.weight, 0);
+  const rule = (await savedPolicy(privateFolder!)).policy.openEnd;
+  byId('frist-sentinel').textContent = 'Termingewicht im Prüfhorizont · Ohne offenes Vertragsende: ' + number(volume(report)) +
+    ' · Mit Vertragsgrenze 31.12.4999: ' + number(volume(alternative)) + ' · Freigegeben: ' + (rule ? 'mit Vertragsgrenze' : 'ohne offenes Vertragsende');
   await store.assertUnchanged();
   table(byId('frist-audit-table'), ['Originalfrist', 'Verarbeitungsstatus', 'Quellzeilen', 'Vertragsgewicht', 'Gewicht erzeugter Termine'],
     [...report.byRule].map(([key, stats]) => [JSON.parse(key)[0] || 'Leer', stats.status, number(stats.rows), number(stats.weight),
@@ -1053,10 +1063,13 @@ action('freeze-projection', 'Prognose einfrieren', async () => {
   if (!day || !reference || audit?.filter !== '' || auditInputs !== optionsFingerprint() || auditFingerprint !== fingerprint()) {
     return fail('Werten Sie zuerst den aktuellen Stand mit allen Fristarten aus.');
   }
+  const policy = await savedPolicy(privateFolder!);
+  if (json(policy.names) !== auditRules) return fail('Die fachlichen Regeln wurden geändert. Werten Sie den Stand erneut aus.');
   const calculation = freezeProjection(reference.report, day);
   const archive = {
     label: input('freeze-title').value.trim(), program: __KA_VERSION__, observedAsOf: day, requestedAsOf: reportDate.value(),
     input: store.active().filter(entry => entry.execution <= day).map(entry => ({ kind: entry.kind, execution: entry.execution, partition: entry.payloadHash })),
+    openEnd: policy.policy.openEnd ?? false,
     plan: { choice: select('plan-choice').value, fixed: planDate.value() },
     model: modelFiles, finance: finance.names, mapping: mappingFiles, staffPlans, population: 'unfiltered',
     training: reference.training, kpi: Object.fromEntries(Object.entries(kpis).map(([id, definition]) => [id, definition.version])),
@@ -1069,22 +1082,26 @@ action('freeze-projection', 'Prognose einfrieren', async () => {
 });
 async function requireDraft() {
   await requireImport().assertUnchanged();
+  const rules = await savedPolicy(privateFolder!);
+  if (rules.names.length && draft?.model !== json([analysisConfiguration(), json(rules.names)])) {
+    return fail('Prüfen Sie die aktuelle Fachregel und speichern Sie einen neuen Freigabeentwurf.');
+  }
   if (json((await financeSettings(privateFolder!)).names) !== json(finance.names)) {
     return fail('Die Betragsdefinition wurde geändert. Verbinden Sie den Ordner erneut und werten Sie den Stand aus.');
   }
-  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || draft.model !== analysisConfiguration()) {
+  if (!draft || draft.fingerprint !== fingerprint() || draft.draft.layout !== layout || draft.draft.design?.revision !== design.revision || ![analysisConfiguration(), json([analysisConfiguration(), json(rules.names)])].includes(draft.model ?? '')) {
     return fail('Speichern Sie einen Entwurf für den aktuellen Stand und das gewählte Layout.');
   }
   return draft.draft;
 }
 action('draft', 'Entwurf speichern', async () => {
   await requireLedger().assertUnchanged();
-  if (!audit || auditFingerprint !== fingerprint() || auditInputs !== optionsFingerprint() || audit.filter !== '' ||
+  if (json((await savedPolicy(privateFolder!)).names) !== auditRules || !audit || auditFingerprint !== fingerprint() || auditInputs !== optionsFingerprint() || audit.filter !== '' ||
       audit.month !== monthField.value() || select('frist').value !== '') {
     return fail('Werten Sie den aktuellen Stand mit allen Fristarten aus.');
   }
   const projections = await savedFrozen(privateFolder!);
-  const saved = { fingerprint: auditFingerprint, model: analysisConfiguration(), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design),
+  const saved = { fingerprint: auditFingerprint, model: json([analysisConfiguration(), auditRules]), draft: checkedDraft({ ...makeDraft(audit, layout, reference?.report, design),
     ...(projections.items.length ? { frozen: projections.items } : {}), ...(pilotScope ? { pilot: true } : {}) }) };
   const name = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
   const text = await seal(saved);
@@ -1274,6 +1291,56 @@ action('mapping-save', 'Freigegebene Zuordnung speichern', async () => {
   return 'Zuordnung versioniert gespeichert. Sie gilt bei der nächsten Auswertung.';
 });
 
+action('review-source', 'Quellstand lokal prüfen', async () => {
+  const store = requireImport();
+  await store.assertUnchanged();
+  const kind = select('review-kind').value as Kind, asOf = reviewDate.value();
+  if (asOf === null) return fail('Geben Sie einen gültigen Kontrollstichtag ein.');
+  const latest = store.active().findLast(entry => entry.kind === kind && (!asOf || entry.execution <= asOf));
+  if (!latest) return fail('Für diesen Exporttyp gibt es bis zur Auswahl keinen gespeicherten Stand.');
+  const { rows } = await store.load(latest);
+  await store.assertUnchanged();
+  const fields: Record<Kind, string[]> = {
+    KA_001: ['EXPORT_TYP', 'RECHNUNGSSTATUS', 'Gutschrift/Forderung', 'RECHNUNGSART'],
+    KA_003: ['Abrechnungsmonat', 'Überfällig in Monaten', 'Abrechnungssperre', 'Rechnungsart', 'Fehlergrund'],
+    KA_005: ['FRIST', 'ABLESEART'],
+    KA_006: ['EXPORT_TYP', 'RECHNUNGSSTATUS', 'FEHLERGRUND', 'Gutschrift/Forderung', 'RECHNUNGSART'],
+  };
+  const summary: string[][] = [
+    ['Ausführungsstichtag', date(latest.execution)],
+    [kind === 'KA_005' ? 'Eindeutige Vertragsgruppen' : 'Eindeutige Schlüssel', number(rows.length)],
+    ['Identische Zeilen im Export', number(latest.duplicates)],
+  ];
+  if (kind === 'KA_003') {
+    const months = rows.map(row => cell(kind, row, 'Abrechnungsmonat'));
+    summary.push(['Planmonat fehlt', number(months.filter(month => !month?.trim()).length)],
+      ['Planmonat ungültig', number(months.filter(month => month?.trim() && !planMonth(month)).length)]);
+  }
+  if (kind === 'KA_005') {
+    summary.push(['Gesamtgewicht', exactCount(rows.reduce((sum, row) => sum + BigInt(row[0]!), 0n).toString())]);
+  }
+  table(byId('review-summary'), ['Quellprüfung', 'Ergebnis'], summary, 'Kein Quellstand.');
+  const review = [];
+  for (const field of fields[kind]) {
+    const tally = new Map<string, { count: number; amounts: (string | null)[]; weight: bigint }>();
+    for (const row of rows) {
+      const original = cell(kind, row, field)?.trim() || 'Leer';
+      const item = tally.get(original) ?? { count: 0, amounts: [], weight: 0n };
+      item.count++;
+      if ((kind === 'KA_001' || kind === 'KA_006') && field === 'Gutschrift/Forderung') {
+        item.amounts.push(cell(kind, row, 'GESAMTRECHNUNG'));
+      }
+      if (kind === 'KA_005') item.weight += BigInt(row[0]!);
+      tally.set(original, item);
+    }
+    for (const [label, { count, amounts, weight }] of tally) {
+      review.push([field, label, number(count), kind === 'KA_005' ? exactCount(String(weight)) : '—', money(addAmounts(amounts))]);
+    }
+  }
+  table(byId('review-fields'), ['Originalfeld', 'Wert', 'Zeilen', 'Vertragsgewicht', 'Gelieferte Summe GESAMTRECHNUNG'], review, 'Keine Feldwerte erfasst.');
+  return 'Private Quellprüfung bereit.';
+}, 'click', false);
+
 const reviewMeasures = ['KA-W001', 'KA-W014', 'KA-W020', 'KA-W021', 'KA-W022', 'KA-W040', 'KA-W041', 'KA-W042'];
 options(select('review-metric'), [['rows', 'Normalisierte Zeilen des zuletzt gespeicherten Exports'],
   ['weight', 'KA_005 · Gesamtgewicht'], ['regular', 'KA_005 · terminierbares Gewicht in der Vorschau'],
@@ -1286,25 +1353,33 @@ action('review-run', 'Lokale Referenz vergleichen', async () => {
   const expected = input('review-expected').valueAsNumber;
   if (!Number.isSafeInteger(expected) || expected < 0) return fail('Geben Sie einen geprüften, nichtnegativen Kontrollwert ein.');
   const key = select('review-metric').value, kind = select('review-kind').value as Kind;
+  const asOf = reviewDate.value();
+  if (asOf === null) return fail('Geben Sie einen gültigen Kontrollstichtag ein.');
   let actual: number | null, day: string;
   if (key === 'rows') {
-    const entry = store.active().filter(item => item.kind === kind).at(-1);
+    const entry = store.active().findLast(item => item.kind === kind && (!asOf || item.execution <= asOf));
     if (!entry) return fail('Dieser Exporttyp wurde noch nicht übernommen.');
     await store.load(entry);
     actual = entry.rows;
     day = entry.execution;
   } else {
-    const release = (await releases(resultFolder())).versions[0];
-    if (!release?.kpi) return fail('Für den Vergleich wird eine geprüfte KA-Freigabe benötigt.');
+    const release = asOf ? undefined : (await releases(resultFolder())).versions[0];
+    const review = asOf ? await computeAnalysis(store, asOf.slice(0, 7), '', {
+      asOf, mappings: mappingRules, finance: finance.approved, financeRevision: finance.names.length, staffPlans,
+      openEnd: (await savedPolicy(privateFolder!)).policy.openEnd,
+    }) : undefined;
+    const report = review?.kpi.report ?? release?.kpi;
+    if (!report) return fail('Für den Vergleich wird eine geprüfte KA-Freigabe benötigt.');
     if (['weight', 'regular', 'infinite'].includes(key)) {
-      const row = release.rows.findLast(item => item.forecast);
+      const row = review ? review.audit.series.filter(item => item.forecast).map(item => ({ date: item.execution, forecast: item.forecast })).at(-1) :
+        release?.rows.findLast(item => item.forecast);
       if (!row?.forecast) return fail('Für KA_005 steht kein gewichteter Stand zur Verfügung.');
       const value = Number(row.forecast[key as 'weight' | 'regular' | 'infinite']);
       actual = Number.isSafeInteger(value) ? value : null;
       day = row.date;
     } else {
       const definition = kpis[key === 'intersection' ? 'KA-Q-JOIN' : key];
-      const point = pointsFor(release.kpi, definition).at(-1);
+      const point = pointsFor(report, definition).at(-1);
       if (!point) return fail('Die Kennzahl hat noch keine Daten.');
       actual = point.values[key === 'intersection' ? 'intersection' : definition.measure];
       day = point.date;
@@ -1328,6 +1403,7 @@ async function displayBackup() {
 
 function displayWeekPolicy(policy: WeekPolicy) {
   select('week-invoice-mode').value = policy.invoiceMode;
+  input('week-open-end').checked = policy.openEnd === true;
   for (const kind of types) {
     input('week-offset-' + kind).value = String(policy.deliveries[kind].offset);
     select('week-frequency-' + kind).value = policy.deliveries[kind].cadence;
@@ -1344,17 +1420,17 @@ function displayWeek() {
   byId('week-detail').textContent = result ? 'Geprüfte Kennzahlen: ' + number(result.checkedKpis) +
     ' · Vorherige Freigabe: ' + number(result.previous) + ' · Bestätigte Freigabe: ' + number(result.released) +
     ' · Dauer: ' + number(result.ms / 1000) + ' s' : '';
-  byId('week-notes').replaceChildren(...(result?.notes ?? []).map(note => element('li', note)));
+  byId('week-notes').replaceChildren(...(result?.notes ?? []).map(note => element('li', localeMessage(note))));
   const archive = result?.archive ?? [];
   byId('archive-counts').textContent = archive.length ? number(archive.filter(item => item.state === 'archived').length) +
     ' archiviert · ' + number(archive.filter(item => item.state !== 'archived').length) + ' Archivierung offen' : '';
   table(byId('week-archive'), ['Exporttyp', 'Stichtag', 'Archivstatus'], archive.map(item =>
     [item.kind, date(item.execution), item.detail]), 'Keine Archivvorgänge in diesem Lauf.');
-  table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], Object.entries(result?.sources ?? {}).map(([kind, day]) =>
-    [kind, date(day)]), 'Noch keine überprüfte Lieferung.');
-  table(byId('week-files'), ['Exporttyp', 'Ausgeführt am', 'Dateigröße', 'Gelesene Zeilen', 'Übernommene Zeilen', 'Dauer', 'Ergebnis'],
-    (result?.batch?.results ?? []).map(file => [file.kind ?? '—', date(file.execution), bytes(file.size),
-      number(file.readRows), number(file.acceptedRows), number(file.ms === null ? null : file.ms / 1000) + ' s', file.state]),
+  table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], types.map(kind =>
+    [kind, date(result?.sources[kind])]), 'Noch keine überprüfte Lieferung.');
+  table(byId('week-files'), ['Exporttyp', 'Ausgeführt am', 'ISO-Woche', 'Kodierung', 'Dateigröße', 'Gelesene Zeilen', 'Übernommene Zeilen', 'Dauer', 'Ergebnis', 'Hinweis'],
+    (result?.batch?.results ?? []).map(file => [file.kind ?? '—', date(file.execution), file.execution ? isoWeek(file.execution) : '—', file.encoding ?? '—', bytes(file.size),
+      number(file.readRows), number(file.acceptedRows), number(file.ms === null ? null : file.ms / 1000) + ' s', file.state, localeMessage(file.detail)]),
     'Keine Dateien in diesem Lauf verarbeitet.');
   table(byId('week-phases'), ['Phase', 'Dauer in Sekunden', 'Partitionen gelesen', 'Partitionen geschrieben'],
     (result?.steps ?? []).map(step => [step.phase, number(step.ms / 1000), bytes(step.read), bytes(step.written)]),
@@ -1364,6 +1440,7 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
   await requireImport().assertUnchanged();
   const bound = (id: string) => input(id).value ? input(id).valueAsNumber : null;
   const policy = checkedPolicy({ version: 1,
+    openEnd: input('week-open-end').checked,
     limits: Object.fromEntries(types.map(kind => [kind, { minimum: bound('week-min-' + kind), maximum: bound('week-max-' + kind) }])),
  invoiceMode: select('week-invoice-mode').value,
     deliveries: Object.fromEntries(types.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
@@ -1372,19 +1449,19 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
   return 'Lieferregel gespeichert. Sie gilt ab dem nächsten Wochenlauf.';
 });
 
-async function weekFiles(directory: Directory, recursive: boolean, signal: AbortSignal) {
+async function weekFiles(directory: Directory, signal?: AbortSignal) {
   const files: SourceFile[] = [];
   let checked = 0;
   async function visit(folder: Directory, depth: number, prefix: string) {
     if (depth > 20) fail('Der Importordner ist zu tief verschachtelt. Wählen Sie kleinere Archivabschnitte.');
     for await (const [name, handle] of folder.entries()) {
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       if (++checked > 20000 || files.length >= 10000) fail('Der Eingang enthält zu viele Einträge. Teilen Sie historische Lieferungen in kleinere Archivabschnitte.');
       if (handle.kind === 'directory') {
-        if (recursive) await visit(handle as Directory, depth + 1, prefix + name + '/');
+        await visit(handle as Directory, depth + 1, prefix + name + '/');
       } else {
         const reread = async () => (await folder.getFileHandle(name)).getFile();
-        files.push({ file: identity(name) ? await reread() : new File([], name), reread,
+        files.push({ file: /\.csv$/i.test(name) ? await reread() : new File([], name), reread,
           remove: () => folder.removeEntry(name), relativePath: prefix + name });
       }
     }
@@ -1397,7 +1474,7 @@ button('week-cancel').addEventListener('click', () => {
   button('week-cancel').disabled = true;
   byId('week-progress-label').textContent = 'Abbruch angefordert. Laufende Schreibprüfung wird beendet.';
 });
-async function launchWeek(mode: 'initial' | 'weekly') {
+async function launchWeek() {
   if (!privateHandle || !sourceHandle || !releaseFolder) {
     await reconnect().catch(() => {});
   }
@@ -1426,8 +1503,9 @@ async function launchWeek(mode: 'initial' | 'weekly') {
       }
       const target = archiveHandle && archiveTarget(archiveHandle);
       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
-      const files = await weekFiles(sourceHandle!, mode === 'initial', signal);
-      weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, mode, files,
+      const files = await weekFiles(sourceHandle!, signal);
+      displayIntake(files);
+      weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, files,
         scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
         archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
         progress(phase, step, done, total) {
@@ -1449,7 +1527,7 @@ async function launchWeek(mode: 'initial' | 'weekly') {
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
-          { planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
+          { openEnd: configuration.policy.openEnd, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.approved, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);
@@ -1463,8 +1541,20 @@ async function launchWeek(mode: 'initial' | 'weekly') {
   return navigator.locks.request(writerLock(), { ifAvailable: true },
     lock => lock ? execution() : fail('Ein anderes Fenster bearbeitet diesen Arbeitsstand. Versuchen Sie es nach Abschluss erneut.'));
 }
-action('week-run', 'Wochenimport', () => launchWeek('weekly'), 'click', false);
-action('week-initial', 'Erst- und Nachimport', () => launchWeek('initial'), 'click', false);
+action('week-run', 'KA-Import', launchWeek, 'click', false);
+action('week-preview', 'Posteingang prüfen', async () => {
+  if (!sourceHandle) return fail('Verbinden Sie zuerst den Dashboard-Stammordner.');
+  displayIntake(await weekFiles(sourceHandle));
+  return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
+}, 'click', false);
+function displayIntake(files: SourceFile[]) {
+  table(byId('week-intake'), ['Datei', 'Exporttyp', 'Ausgeführt am', 'ISO-Woche', 'Dateigröße', 'Prüfstatus'],
+    files.filter(({ file }) => /\.csv$/i.test(file.name)).map(({ file }) => {
+      const match = identity(file.name);
+      return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
+        bytes(file.size), match ? 'In der Warteschlange' : 'Dateiname nicht unterstützt'];
+    }), 'Keine CSV-Dateien im Eingang.');
+}
 action('week-report', 'Wochenlauf-Protokoll bereitstellen', () => {
   if (!weeklyRun) return fail('Es ist noch kein Wochenlaufbericht vorhanden.');
   if (pilotScope) return fail('Der Bericht zum Echtdatenpilot liegt geprüft im privaten Arbeitsordner.');

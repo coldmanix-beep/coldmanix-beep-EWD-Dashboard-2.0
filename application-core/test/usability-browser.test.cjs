@@ -67,8 +67,9 @@ async function environment() {
             window.picked++;
             window.pickMode = mode;
             if (window.pickFolder === 'blocked') throw new DOMException('Denied', 'NotAllowedError');
-            const root = await navigator.storage.getDirectory();
-            return root.getDirectoryHandle(window.pickFolder ?? 'data', { create: true });
+            let folder = await navigator.storage.getDirectory();
+            for (const part of (window.pickFolder ?? 'data').split('/')) folder = await folder.getDirectoryHandle(part, { create: true });
+            return folder;
           };
         });
       }
@@ -155,7 +156,7 @@ test('Sammelimport, Chronologie, Fehler, deutschsprachige Vorschau und geprüfte
     const page = context.pages()[0];
     await page.goto(env.url('START_HIER.html'));
     const introduction = await page.title();
-    const is041 = /0\.4\.[1-5]/.test(introduction);
+    const is041 = /0\.4\.[1-6]/.test(introduction);
     assert.equal(await page.locator('ol > li').count(), is041 ? 4 : introduction.includes('0.4.0') ? 10 : 8);
     await page.goto(env.url('01_ADMIN/Admin.html'));
     if (!loopback) return;
@@ -645,7 +646,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
       assert.ok(before.length >= 24);
 
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-5]/);
+      assert.match(await admin.locator('.version-label').textContent(), /0\.4\.[0-6]/);
       await choose(admin, 'data');
       await click(admin, 'data-folder', '12 gespeicherte Stände');
       await choose(admin, 'results');
@@ -670,7 +671,7 @@ test('P4-Programmupdate liest frühere Historie, Importmessungen und Freigabe by
     } finally { await env.close(); }
   });
 
-test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlichung',
+test('Historie, unvollständige Lieferung und Nachtrag mit je einem Start bis zur Veröffentlichung',
   { skip: !process.env.EWD_P41_BROWSER || !loopback, timeout: 180000 }, async t => {
     const env = await environment();
     const chooseAndClick = async (page, folder, id, result) => { await choose(page, folder); await click(page, id, result); };
@@ -686,13 +687,11 @@ test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlich
       await chooseAndClick(admin, 'results', 'release-folder', 'Ergebnisordner geöffnet');
       await chooseAndClick(admin, 'source', 'week-source', 'Eingangsordner verbunden');
       await panel(admin, 'wochenlauf');
-      await admin.getByText('Erstimport, Nachträge und Lieferregeln', { exact: true }).click();
       let started = performance.now();
-      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
       const initialMs = performance.now() - started;
       assert.match(await admin.locator('#week-outcome').textContent(), /Bestanden mit Hinweisen/);
       assert.match(await admin.locator('#week-notes').textContent(), /unendliche Fristen/);
-      await admin.getByText('Erstimport, Nachträge und Lieferregeln', { exact: true }).click();
       await position(admin);
       await image(admin, '01-Wochenimport');
 
@@ -711,19 +710,19 @@ test('0.4.1 Erstbestand und Folgewoche mit je einem Start bis zur Veröffentlich
       await image(viewer, '02-KA-Uebersicht');
 
       await seed(admin, 'source', follow.slice(0, 3));
-      await click(admin, 'week-run', 'Pflichtlieferungen fehlen');
-      assert.match(await admin.locator('#week-notes').textContent(), /KA_006/);
+      await click(admin, 'week-run', 'Version 2 automatisch veröffentlicht');
+      assert.match(await admin.locator('#week-notes').textContent(), /KA_006.*Älterer erfasster Quellstand/);
       await seed(admin, 'source', follow.slice(3));
       started = performance.now();
-      await click(admin, 'week-run', 'Version 2 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 3 automatisch veröffentlicht');
       const followingMs = performance.now() - started;
       await click(admin, 'week-run', 'Die aktuelle Freigabe ist bereits vorhanden');
       await details(viewer, '.version-tools summary');
       await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
       assert.match(await viewer.locator('#active').textContent(), /Version 1/);
-      await findOption(viewer, 'versions', /^Version 2/);
+      await findOption(viewer, 'versions', /^Version 3/);
       await click(viewer, 'switch', 'Gewählte Version angezeigt');
-      assert.equal(await viewer.locator('#versions option').count(), 2);
+      assert.equal(await viewer.locator('#versions option').count(), 3);
       await viewer.locator('.version-tools summary').click();
 
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
@@ -907,7 +906,7 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
         await click(admin, action, result);
       }
       await panel(admin, 'wochenlauf');
-      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
 
       const viewer = await context.newPage();
       await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
@@ -937,7 +936,7 @@ test('0.4.3 zeigt geprüfte Beträge erst nach Freigabe und erhält Kalenderfilt
       await click(admin, 'mapping-save', 'Zuordnung versioniert gespeichert');
 
       await panel(admin, 'wochenlauf');
-      await click(admin, 'week-initial', 'Version 2 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 2 automatisch veröffentlicht');
       await details(viewer, '.version-tools summary');
       await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
       await findOption(viewer, 'versions', /^Version 2/);
@@ -984,7 +983,7 @@ test('0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklasse
         await click(admin, action, result);
       }
       await panel(admin, 'wochenlauf');
-      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
 
       const viewer = await context.newPage();
       await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
@@ -1012,7 +1011,7 @@ test('0.4.4 zeigt beobachtete Stände und trennt Buchungsstatus und Fehlerklasse
       assert.equal(await viewer.locator('#stock-compare').inputValue(), choices[2]);
       const status = viewer.locator('[data-kpi="KA-Q-BOOKING-STATUS-MOVES"]');
       const rows = status.locator('tbody tr');
-      assert.equal(await rows.count(), 8);
+      assert.equal(await rows.count(), 9);
       assert.match(await status.textContent(), /geprüft hat Fehler/);
       assert.match(await status.textContent(), /für Buchung/);
       await status.evaluate(node => node.scrollIntoView({ block: 'center' }));
@@ -1039,7 +1038,7 @@ test('0.4.5 friert eine Prognose ein und vergleicht sie nach neuer Lieferung ohn
         await click(admin, action, result);
       }
       await panel(admin, 'wochenlauf');
-      await click(admin, 'week-initial', 'Version 1 automatisch veröffentlicht');
+      await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
       await panel(admin, 'analysis');
       for (const [field, value] of Object.entries({
         month: '04.2028', cases: '240', minutes: '15', hoursPerFte: '120', availableFte: '0.25', arrivals: '2', departures: '3',
@@ -1111,6 +1110,112 @@ test('0.4.5 friert eine Prognose ein und vergleicht sie nach neuer Lieferung ohn
           await viewer.evaluate(() => { document.documentElement.style.zoom = ''; });
         }
       }
+      assert.deepEqual(env.external, []);
+      assert.deepEqual(env.errors, []);
+    } finally { await env.close(); }
+  });
+
+test('0.4.6 veröffentlicht aus leerem Stammordner jeden Export eigenständig und behält bei gemischten Nachträgen gültige Quellen',
+  { skip: !process.env.EWD_P46_BROWSER || !loopback, timeout: 150000 }, async () => {
+    const { singles, mixed, malformed } = require('../scripts/fixtures-source-autonomy.cjs');
+    const env = await environment();
+    const names = { KA_001: ['output', 'Rechnungsoutput'], KA_003: ['backlog', 'Überfällige Abrechnungsaufträge'],
+      KA_005: ['forecast', 'Forecast'], KA_006: ['booking', 'Buchungsdaten fehlerhaft'] };
+    const prepare = (page, root, entries) => page.evaluate(async ({ root, entries }) => {
+      const storage = await navigator.storage.getDirectory();
+      const folder = await storage.getDirectoryHandle(root, { create: true });
+      const directories = new Map();
+      for (const name of ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION']) {
+        directories.set(name, await folder.getDirectoryHandle(name, { create: true }));
+      }
+      const write = async (target, name, data) => {
+        const writer = await (await directories.get(target).getFileHandle(name, { create: true })).createWritable();
+        await writer.write(data);
+        await writer.close();
+      };
+      for (const [dir, role] of [['03_DATA', 'workspace'], ['04_RELEASE', 'results']]) {
+        await write(dir, 'ewd-p2-ordner.json', JSON.stringify({ format: 'ewd-p2-folder-1', role }));
+      }
+      for (const [name, bytes] of entries) await write('02_IMPORT', name, new Uint8Array(bytes));
+    }, { root, entries: entries.map(([name, bytes]) => [name, Array.from(bytes)]) });
+
+    try {
+      const context = await env.launch('de-DE');
+      let last;
+      for (const [name, bytes] of singles) {
+        const kind = name.slice(0, 6);
+        const root = 'Stammordner-' + kind;
+        const admin = await context.newPage();
+        await admin.goto(env.url('01_ADMIN/Admin.html'));
+        await prepare(admin, root, [[name, bytes]]);
+        await choose(admin, root);
+        await click(admin, 'dashboard-root', 'Stammordner verbunden');
+        await panel(admin, 'wochenlauf');
+        await admin.locator('#archive-exclusive').check();
+        await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
+        assert.equal(await admin.evaluate(() => window.picked), 1);
+        assert.match(await admin.locator('#archive-counts').textContent(), /1 archiviert/);
+        const found = await admin.evaluate(async (root) => {
+          const storage = await navigator.storage.getDirectory();
+          const base = await storage.getDirectoryHandle(root);
+          const entering = await base.getDirectoryHandle('02_IMPORT');
+            for await (const _ of entering.values()) throw new Error('Eingang blieb gefüllt');
+          async function visit(dir) {
+            for await (const entry of dir.values()) {
+              if (entry.kind === 'file') return Array.from(new Uint8Array(await (await entry.getFile()).arrayBuffer()));
+              const result = await visit(entry);
+              if (result) return result;
+            }
+          }
+          return visit(await base.getDirectoryHandle('06_ARCHIV'));
+        }, root);
+        assert.deepEqual(found, Array.from(bytes));
+        const viewer = await context.newPage();
+        await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+        await choose(viewer, root + '/04_RELEASE');
+        await click(viewer, 'folder', 'Freigaben geprüft');
+        await viewer.locator('#boards a[href="#ka"]').click();
+        await viewer.locator('#ka-nav a[href="#' + names[kind][0] + '"]').click();
+        await viewer.getByRole('heading', { level: 1, name: names[kind][1], exact: true }).waitFor();
+        await viewer.locator('#board .kpi-card').first().waitFor();
+        assert.match(await viewer.locator('#board-context').textContent(), new RegExp(kind + '.*Historie'));
+        if (kind === 'KA_006') {
+          await image(viewer, '01-Einzelquelle-Buchung');
+          last = { admin, viewer, root };
+        } else {
+          await viewer.locator('#ka-nav a[href="#booking"]').click();
+          await viewer.getByText('Keine für diese Ansicht verfügbare Quelle im gewählten Stand.').waitFor();
+          await viewer.close();
+          await admin.close();
+        }
+      }
+      const { admin, viewer, root } = last;
+      await prepare(admin, root, [...singles.filter(([name]) => !name.startsWith('KA_006')), ...mixed, malformed]);
+      await click(admin, 'week-run', 'Version 2 automatisch veröffentlicht');
+      assert.match(await admin.locator('#week-notes').textContent(), /Prüfen Sie die Kopfzeile/);
+      const incoming = await admin.evaluate(async root => {
+        const storage = await navigator.storage.getDirectory();
+        const base = await storage.getDirectoryHandle(root);
+        const source = await base.getDirectoryHandle('02_IMPORT');
+        const values = [];
+        for await (const file of source.values()) values.push([file.name, Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()))]);
+        return values;
+      }, root);
+      assert.deepEqual(incoming, [[malformed[0], Array.from(malformed[1])]]);
+      await click(admin, 'week-run', 'Die aktuelle Freigabe ist bereits vorhanden');
+      await details(viewer, '.version-tools summary');
+      await click(viewer, 'refresh', 'Neue Freigabe verfügbar');
+      await findOption(viewer, 'versions', /^Version 2/);
+      await click(viewer, 'switch', 'Gewählte Version angezeigt');
+      await viewer.locator('#ka-nav a[href="#backlog"]').click();
+      await viewer.locator('#stock-grain').selectOption('week');
+      assert.match(await viewer.locator('#filter-note').textContent(), /letzten erfassten Stand je Woche/);
+      assert.match(await viewer.locator('#board-context').textContent(), /12\.01\.2028/);
+      await image(viewer, '02-Gemischte-Quellen');
+      await panel(admin, 'catalog');
+      await admin.locator('#review-kind').selectOption('KA_003');
+      await click(admin, 'review-source', 'Private Quellprüfung bereit');
+      assert.match(await admin.locator('#review-fields').textContent(), /< 3 Monate/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);
     } finally { await env.close(); }

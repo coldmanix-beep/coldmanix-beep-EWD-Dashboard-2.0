@@ -10,6 +10,7 @@ type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFi
 let kpis: ReturnType<typeof kpiSession> | undefined;
 let analysis: ReturnType<typeof analysisSession> | undefined;
 self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
+  let system = false;
   try {
     if ('file' in data) {
       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
@@ -18,10 +19,11 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
       const parsed = await parseCSV(data.file.name, await data.file.arrayBuffer(),
         (phase, done, total) => self.postMessage({ progress: { phase, done, total } }));
       self.postMessage({ progress: { phase: 'Partition komprimieren', done: 0, total: 0 } });
+      system = true;
       const payload = await encodePartition(parsed.partition);
       self.postMessage({ result: { parsed, payload } });
     } else if ('month' in data) {
-      analysis = analysisSession(data.month, data.filter);
+      analysis = analysisSession(data.month, data.filter, data.model?.openEnd);
       kpis = kpiSession(data.referenceFilter, data.model);
       self.postMessage({ result: null });
     } else if ('partitions' in data) {
@@ -32,6 +34,6 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
       self.postMessage({ result: { audit: analysis!.finish(), kpi: kpis!.finish() } });
     }
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : 'Die Hintergrundverarbeitung ist fehlgeschlagen.' });
+    self.postMessage({ system, error: error instanceof Error ? error.message : 'Die Hintergrundverarbeitung ist fehlgeschlagen.' });
   }
 });

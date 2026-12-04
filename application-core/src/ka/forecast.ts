@@ -20,7 +20,7 @@ export function deadline(original: string | null): Deadline {
   return { ...value, mode: 'open' };
 }
 
-export function forecast(rows: Row[], month: string, filter: Fristart | '' = '') {
+export function forecast(rows: Row[], month: string, filter: Fristart | '' = '', openEnd = false) {
   const start = month + '-01';
   if (!isoDate(start) || !/^\d{4}-\d{2}$/.test(month)) throw new Error('Wählen Sie einen gültigen Prognosemonat.');
   const end = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).toISOString().slice(0, 10);
@@ -38,7 +38,7 @@ export function forecast(rows: Row[], month: string, filter: Fristart | '' = '')
     }
     const from = cell('KA_005', row, 'VERTRAGSBEGINN')?.slice(0, 10);
     const until = cell('KA_005', row, 'VERTRAGSENDE')?.slice(0, 10);
-    const usable = from && until && until !== '4999-12-31' && from <= until;
+    const usable = from && until && (openEnd || until !== '4999-12-31') && from <= until;
     const target = rule.mode === 'date' ? rule.date : rule.mode === 'annual' ? month.slice(0, 4) + '-' + rule.date : null;
     if (target && !target.startsWith(month + '-')) continue;
     if (rule.mode === 'open' || !usable) { openRows++; open += count; continue; }

@@ -22,7 +22,7 @@ export function date(value: string | null | undefined) {
 }
 export function time(value: string | null | undefined) {
   if (!value) return missing;
-  const zoneless = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?$/.exec(value);
+  const zoneless = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/.exec(value);
   if (zoneless) return date(zoneless[1]) + ' ' + zoneless[2] + ' (ohne Zeitzone)';
   if (!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(Date.parse(value))) return missing;
   const parts = Object.fromEntries(berlin.formatToParts(new Date(value)).map(part => [part.type, part.value]));

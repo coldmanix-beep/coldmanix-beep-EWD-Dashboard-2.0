@@ -3,7 +3,7 @@ import { asReader, directoryPicker, roleText, roleFile, type Directory } from '.
 
 export type FolderWriter = FileWriter & { directory: Directory; fileBytes(name: string): Promise<number> };
 
-export async function chooseWritable(role: 'workspace' | 'results', other?: Directory): Promise<FolderWriter> {
+export async function chooseWritable(role: 'workspace' | 'results', other?: Directory, allowPilot = false): Promise<FolderWriter> {
   const directory = await directoryPicker('readwrite');
   if (other && (await directory.resolve(other) !== null || await other.resolve(directory) !== null)) {
     fail('Arbeitsordner und Ergebnisordner dürfen nicht ineinander liegen. Wählen Sie zwei getrennte Ordner.');
@@ -11,6 +11,7 @@ export async function chooseWritable(role: 'workspace' | 'results', other?: Dire
   const writer = openWriter(directory, role === 'workspace' ? 192 * 1024 * 1024 : 128 * 1024);
   const entries = [];
   for await (const [name] of directory.entries()) entries.push(name);
+  if (!allowPilot && entries.includes('ka-profile.json')) fail('Dieser Ordner gehört zum geschützten KA-Echtdatenpilot.');
   if (!entries.length) await writer.create(roleFile, roleText(role));
   else if (!entries.includes(roleFile) || await writer.read(roleFile) !== roleText(role)) {
     fail('Wählen Sie einen leeren Testordner oder einen Ordner derselben Art. Arbeits- und Ergebnisordner müssen getrennt sein.');

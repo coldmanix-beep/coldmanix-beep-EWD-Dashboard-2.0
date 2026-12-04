@@ -5,14 +5,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.4.0';
+export const version = '0.4.1';
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
 const target = ['chrome110', 'edge110'];
 async function bundle(name, define) {
   const result = await build({ absWorkingDir: root, entryPoints: ['src/ka/' + name + '.ts'], bundle: true,
-    write: false, format: 'iife', target, define: { __KA_VERSION__: JSON.stringify(version), ...define }, legalComments: 'none' });
+    write: false, minify: true, format: 'iife', target, define: { __KA_VERSION__: JSON.stringify(version), ...define }, legalComments: 'none' });
   return result.outputFiles[0].text;
 }
 const worker = await bundle('worker');
@@ -36,7 +36,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
 await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
-  absWorkingDir: root, entryPoints: Object.fromEntries([...['schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business']
+  absWorkingDir: root, entryPoints: Object.fromEntries([...['schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'profiles', 'mappings', 'relations']
     .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts']]),
-  bundle: true, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
+  bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

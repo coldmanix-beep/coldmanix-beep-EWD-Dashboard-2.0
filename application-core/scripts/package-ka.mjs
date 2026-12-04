@@ -110,6 +110,16 @@ const finalCaptures = join(root, '../docs/P4_SCREENSHOTS');
 for (const name of (await readdir(finalCaptures)).filter(name => name.endsWith('.png')).sort()) {
   inputs['08_DOKUMENTATION/P4_SCREENSHOTS/' + name] = join(finalCaptures, name);
 }
+for (const name of ['P41_ENTWICKLUNG.md', 'P41_CHANGELOG.md', 'P41_PRUEFBERICHT.md', 'P41_WIDGET_ABDECKUNG.md', 'P41_MESSUNGEN.json']) {
+  inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
+}
+const currentCaptures = join(root, '../docs/P41_SCREENSHOTS');
+for (const name of (await readdir(currentCaptures)).filter(name => name.endsWith('.png')).sort()) {
+  inputs['08_DOKUMENTATION/P41_SCREENSHOTS/' + name] = join(currentCaptures, name);
+}
+for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
+  inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);
+}
 for (const name of ['package.json', 'package-lock.json', 'tsconfig.json']) {
   inputs['QUELLCODE/application-core/' + name] = join(root, name);
 }

@@ -1,0 +1,31 @@
+# Version 0.4.1 · Wochenlauf und Kundenabrechnung
+
+Basis ist der geprüfte Kopf `b2530e12ad5af353bbee9a35445e5644bd4200ec` von PR #16. Die allgemeine Rückmeldung zu 0.4.0 beschreibt einen durchgeführten Praxistest und benennt die vielen manuellen Schritte. Sie enthält keine vollständige fachliche oder betriebliche Abnahme.
+
+## Wochenlauf und Freigabe
+
+Der Start verbindet die vorhandene CSV-Engine, das Importregister, den Analyse-Worker und die geprüfte Veröffentlichung. Im Standard müssen die vier Exporttypen derselben ISO-Lieferwoche vorliegen. Die Regel kann je Typ einen Tagesversatz und eine explizite Fortführung älterer Quellen vorsehen. Der Erst- und Nachimport nimmt historische Dateien auch aus Unterordnern an. Der Berichtsstichtag folgt dem jüngsten bestätigten Quelltag der Lieferung. Nachträge und korrigierte Stände werden chronologisch ausgewertet.
+
+Vor der Speicherung wird jede berücksichtigte Datei über den Dateinamen klassifiziert, geparst und vom Eingang erneut gelesen. Der Lauf vergleicht Größe, Änderungszeit und Bytehash. Gleichdatierte abweichende Inhalte bleiben ein manueller Korrekturfall. Mengenunter- und Obergrenzen können je Typ fachlich festgelegt werden. Ohne Eintrag gilt keine eigene fachliche Mengenschwelle. Unendliche Fristen, historische Lücken und gekennzeichnete Zuordnungswarnungen sind sichtbare Warnungen. Fehlende Pflichtlieferungen, bestätigungsbedürftige Korrekturen und Integritätsfehler halten den Lauf an.
+
+Die Pflichtprüfungen prüfen Bestandssummen, Bewegungs- und Gruppenbilanzen, Distinct-Mengen und Forecastgewichte. Erkennt die Anwendung seit Start veränderte Einstellungen, eine neue Freigabe oder fehlende Partitionen, bleibt die neue Version gesperrt. Der geprüfte Entwurf, anschließend Nutzlast, Kontrolllesen und Freigabemarker bilden die Veröffentlichung. Mit identischem fachlichem Stand und identischer Konfiguration bleibt dieselbe Version sichtbar. Der Fingerabdruck bindet normalisierte Daten, Regelstand, Layout und Einstellungen. Das Ergebnispaket enthält Quelltage, Programmbuild, Lieferregel-Prüfsumme und lokale Mappingrevisionsnummer. Writer-Locks gelten innerhalb des Browserkontexts. Verteilte Sperren und echte SMB-Atomarität benötigen betriebliche Nachweise.
+
+Laufberichte, Lieferregeln, Mappings und lokale Vergleichswerte sind private, unveränderliche und gehashte Belege. Die vollständige Sicherung übernimmt sie ebenso wie Register, Partitionen und Freigaben. Der Bestätigungszeitpunkt der letzten Vollsicherung wird angezeigt, sobald der dafür gespeicherte Beleg vorhanden ist. Die Anwendung entfernt keine Quellen.
+
+## Fachboard, Mappings und Visualisierung
+
+Die vier Primärquellen verbleiben unter einem einzigen Hauptboard Kundenabrechnung. Die vorhandenen Hash-Routen funktionieren mit derselben Quelle weiter. Die technische Übersicht und alte Freigaben bleiben lesbar. Die Standardlayouts zeigen die wichtigsten vorhandenen KPIs. „Weitere Kennzahlen“ lädt zusätzliche Bausteine bei Bedarf. Explizit gespeicherte Layouts behalten ihre Positionen.
+
+Apache ECharts 6.1.0 wurde gegen die bestehenden Canvas-/DOM-Renderer betrachtet. Der Build bündelt nur die verwendeten ECharts-Komponenten mit Canvas. Linien, Balken, Wasserfall, Heatmap, Tooltip und Diagrammausschnitt sind lokal verfügbar. Eine Tastaturauswahl liest die Diagrammwerte. Der globale Zeitraum und die Gruppenwahl gelten für Zahlen, Tabellen und Exporte. Der Diagrammzoom ist ein Ausschnitt derselben Daten. Übergangsmatrizen bleiben als lesbare Tabellen erhalten. Lizenzhinweise liegen im Paket.
+
+KA_003 und KA_006 liefern eine disjunkte Auftragsübersicht für übereinstimmende Quelltage. ID-Überschneidung, Vertragsabgleich, 1:n-Verhältnisse und unzugeordnete Rechnungen sind getrennt. Beobachtete KA_003- und KA_006-Abgänge bleiben Bestandsbewegungen. Ein Gebucht-Indiz nutzt passende Exportbeobachtungen im Vergleichsintervall. KA_006→KA_001 prüft zusätzlich dieselbe Rechnungs-ID. KA_001 hat eine getrennte Anlagezeitachse und eine Output-Gruppierung nach Quartal. KA_005 bleibt eine gewichtete Aggregation. Historische Rückrechnungen, Plan-Ist und Szenarien behalten die Fachdefinitionen aus 0.4.0.
+
+Die Administration speichert explizit bestätigte exakte Zuordnungen unter festen öffentlichen Sammelbezeichnungen. Rohwerte und Rohfehlertexte bleiben privat. Die Freigabe enthält numerische Einzelaggregate je Quelle und Merkmal. Eine Gruppenwahl verknüpft keine Dimensionen kartesisch. Kennzahlen ohne passende Datenbasis zeigen einen Hinweis. Kanonische Rechnungsarten bleiben als gelieferte Werte getrennt. Das Mapping ersetzt keine fachliche Freigabe für Vorzeichen, Rechnungsartumrechnung, Modellannahmen oder nicht erfasste Quellen.
+
+## Betriebsprofile und verbleibende Grenzen
+
+Der lokale Echtdatenpilot benötigt geschützte, getrennte Eingangs-, Daten- und Ergebnisordner. Private Daten und Ergebnisordner tragen dieselbe Pilotkennung. Warnungen und Berichte bleiben lokal. Der freigegebene Pilot-Viewer liest ausschließlich das geschützte Ergebnisverzeichnis. Die bestehenden Download- und Paketfunktionen stehen im synthetischen Profil zur Verfügung. Auf Wunsch hinterlegt der Browser nur Ordnerhandles, keine fachlichen Rohdaten. Ein automatisches Wiederöffnen verwendet ausschließlich vom Browser weiterhin gewährte Rechte.
+
+96 MiB sind der technische Grenzwert für KA_001 BASE, 64 MiB für andere Exporte, 192 MiB pro normalisierte Partition und 8 MiB für eine Ergebnisfreigabe. Der Erstimport kann bei sehr großen Archiven in Abschnitte geteilt werden. Die App begrenzt einen Sammellauf auf 2.000 erkannte Dateien. Freigabepakete können bei großen Ergebnisreihen die Größenprüfung erreichen. Die Route stoppt in diesem Fall vor einem neuen Marker. Die segmentierte Vollsicherung ist unabhängig von der Größe einer einzelnen Ergebnisfreigabe. Für endgültige Speicher- oder Zugriffsentscheidungen sind betriebliche Nachweise erforderlich.
+
+Historisch zeitgenaue Kenntnis bei verspätet erhaltenen Quellen, kalibrierte Prognoseintervalle, bedingte Restlaufzeit und noch nicht fachlich freigegebene Mappings bleiben offen. Der direkte Dateistart, tatsächliche Unternehmensberechtigungen und der Echtdatenvergleich sind lokal zu prüfen. P5 bleibt gesperrt.

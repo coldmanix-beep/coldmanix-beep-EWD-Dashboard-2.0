@@ -1,3 +1,4 @@
+import { facetField, lookupMappings, type Mapping } from './mappings';
 import { week } from './analysis';
 import { cell, rowKey, type Partition, type Row } from './schema';
 
@@ -39,7 +40,8 @@ export function dimensionChoices(rows: Row[]) {
     [field, [...new Set(rows.map(row => canonical(row, column)))].sort((a, b) => (a ?? '').localeCompare(b ?? '', 'de'))]));
 }
 
-export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
+export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mappings: Mapping[] = []) {
+  const compiled = lookupMappings(mappings);
   const series: SnapshotPoint[] = [];
   let previous: Snapshot | undefined;
   let pending: Snapshot | undefined;
@@ -71,6 +73,18 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
     for (const [id, row] of after) {
       const error = errorGroup(kind, row), category = errorLabel(error);
       const old = before.get(id);
+      for (const [dimension, code] of compiled(kind, row)) {
+        const metrics = ['stock'];
+        if (kind === 'KA_006') {
+          const status = statusCode(row);
+          if (status === 1 || status === 2) metrics.push('statusError');
+          if (status === 3 || status === 5) metrics.push('status' + status);
+        }
+        for (const metric of metrics) {
+          const field = facetField(dimension, code, metric);
+          values[field] = (values[field] ?? 0) + 1;
+        }
+      }
       byError(error).after++;
       publicGroups[category].after++;
       if (kind === 'KA_003') {
@@ -157,6 +171,8 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}) {
       values.statusError = statuses[1] + statuses[2];
       values.missingOrder = missingOrders;
     }
+    if (pair && [...groups.values()].some(group => group.before + group.incoming + group.shiftIn -
+        group.outgoing - group.shiftOut !== group.after)) throw new Error('Die private Fehlergruppenbilanz ist widersprüchlich.');
     rawGroups = [...groups].map(([name, changes]) => ({ name, changes }));
     series.push({ date: current.execution, week: week(current.execution), previous: previous?.execution, values });
     after.forEach((_row, id) => seen.add(id));

@@ -12,3 +12,7 @@ Sichtbare Zeit- und Zahlenwerte über den deutschen Formatierungsservice ausgebe
 ## P4 · KPI Engine und verwaltete Layouts
 
 KPI-Berechnung und Darstellungsparameter sind getrennt. Der kontrollierte Layoutdesigner erlaubt ausschließlich registrierte Widget-IDs im 12-Spalten-Raster. Bearbeitungen werden vor Freigabe gegen Kollisionen und das erlaubte Schema geprüft. Es gibt keine freie Codeausführung. Programmpakete und frühere Freigaben bleiben versioniert. Issue #14 erteilt die Entwicklungsfreigabe für P4A und P4B. P5 bleibt gesperrt. Betriebliche und fachliche Freigaben erfordern gesonderte Nachweise.
+
+## 0.4.1 · Automatischer Wochenlauf im kontrollierten Profil
+
+Issue #17 autorisiert die automatische Freigabe ausschließlich für einen ausdrücklich gestarteten Wochenlauf mit verbundenem Daten-, Eingangs- und Ergebnisordner. Die frühere manuelle Freigaberegel gilt weiter für den separaten Ausnahmeimport. Kritische Fehler und unbestätigte Korrekturen sperren den neuen Marker. Die Profilkennung des lokalen Echtdatenpiloten muss zwischen privaten Daten und Ergebnissen übereinstimmen. Pilotdaten dürfen ausschließlich im intern genehmigten geschützten Firmenbereich verarbeitet werden. Auswertungen gelangen nur als geprüfte Aggregate in den geschützten Pilot-Viewer. P5 bleibt gesperrt.

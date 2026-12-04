@@ -1,0 +1,12 @@
+{
+  "scope": "Ausschließlich synthetische Testdaten",
+  "browser": {
+    "mode": "Chromium, Linux, Loopback und OPFS",
+    "initialFiles": 48,
+    "initialClickUntilConfirmationMs": 3385.3,
+    "followingFiles": 4,
+    "followingClickUntilConfirmationMs": 3029.99,
+    "openFolderToOverviewMs": 466.54,
+    "changeToQuarterUntilCanvasMs": 131.58
+  }
+}

@@ -1,0 +1,194 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const out = dir => require('../dist/ka/test/' + dir + '.cjs');
+const { KaLedger, encodePartition } = out('ledger');
+const { parseCSV } = out('schema');
+const { runWeek, checkedBalances, defaultWeekPolicy, latestRun } = out('weekly');
+const { kpiSession } = out('kpi');
+const { calculate } = out('analysis');
+const { releases } = out('publication');
+const { fullBackup, fullRestore } = out('full-backup');
+const { initPilot } = out('profiles');
+const { groups } = require('../scripts/fixtures-weekly.cjs');
+
+const memory = (options = {}) => {
+  const files = new Map();
+  return { files, async names() { return [...files.keys()]; },
+    async read(name) { if (!files.has(name)) throw new Error('Datei fehlt'); return files.get(name); },
+    async create(name, text) {
+      if (files.has(name)) throw new Error('Datei vorhanden');
+      if (options.beforeWrite) await options.beforeWrite(name, text, files);
+      files.set(name, text);
+    } };
+};
+const source = entries => entries.map(([name, text]) => ({
+  file: new File([text], name, { lastModified: 1 }),
+  async reread() { return new File([text], name, { lastModified: 1 }); },
+}));
+async function setup(options = {}) {
+  const workspace = memory(), results = memory(options), ledger = await new KaLedger(workspace).open();
+  const controller = new AbortController();
+  const api = { workspace, results, ledger, scope: null, policy: defaultWeekPolicy, layout: 'wide', design: { revision: 0, boards: {} }, staffPlans: [],
+    signal: controller.signal, progress() {}, async assertConfiguration() {},
+    async parse(file, progress) {
+      const parsed = await parseCSV(file.name, await file.arrayBuffer(), progress);
+      return { parsed, payload: await encodePartition(parsed.partition) };
+    },
+    async analyze(cutoff) {
+      const parts = [];
+      for (const entry of ledger.active()) parts.push(await ledger.load(entry));
+      const session = kpiSession({}, { asOf: cutoff });
+      const byDay = new Map();
+      for (const part of parts) {
+        const row = byDay.get(part.execution) ?? [];
+        row.push(part);
+        byDay.set(part.execution, row);
+      }
+      for (const group of byDay.values()) session.add(group);
+      return { audit: calculate(parts, cutoff.slice(0, 7)), kpi: session.finish() };
+    },
+  };
+  return { ...api, controller, run: (entries, props = {}) => runWeek({ ...api, files: source(entries), mode: 'weekly', ...props }) };
+}
+
+test('Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände', async t => {
+  const state = await setup();
+  const history = groups.slice(0, -1).flat();
+  const start = await state.run(history, { mode: 'initial' });
+  assert.equal(start.status, 'WARN', start.notes.join(' '));
+  assert.equal(start.released, 1);
+  assert.equal(state.ledger.entries.length, 48);
+  const next = await state.run([...history, ...groups.at(-1)]);
+  assert.equal(next.released, 2, next.notes.join(' '));
+  assert.equal(next.outside, 48);
+  assert.equal(next.checkedKpis >= 40, true);
+  assert.equal(next.batch.results.length, 4);
+  const repeated = await state.run(groups.at(-1));
+  assert.equal(repeated.released, 2, repeated.notes.join(' '));
+  assert.equal((await releases(state.results)).versions.length, 2);
+  assert.equal((await latestRun(state.workspace)).released, 2);
+  assert.equal(state.ledger.entries.length, 52);
+  const archive = memory(), restored = memory(), results = memory();
+  await fullBackup(state.workspace, state.results, archive, '0.4.1');
+  await fullRestore(archive, restored, results);
+  assert.equal((await latestRun(restored)).released, 2);
+  assert.equal((await releases(results)).versions.length, 2);
+  t.diagnostic(JSON.stringify({ initialMs: start.ms, followingMs: next.ms, repeatMs: repeated.ms, files: state.ledger.entries.length,
+    originalBytes: state.ledger.entries.reduce((sum, entry) => sum + entry.bytes, 0), steps: next.steps }));
+});
+
+test('Pflichtlieferungen, beschädigte CSV und Korrekturbedarf halten die bestehende Freigabe', async () => {
+  const state = await setup();
+  assert.equal((await state.run(groups[0])).released, 1);
+  const missing = await state.run(groups[1].slice(0, 3));
+  assert.equal(missing.status, 'BLOCK');
+  assert.match(missing.notes.join(' '), /KA_006/);
+  assert.equal(state.ledger.entries.length, 4);
+  const corrupt = await state.run(groups[1].map(([file, text], i) => [file, i === 1 ? 'DEFECT' : text]));
+  assert.equal(corrupt.status, 'BLOCK');
+  assert.equal((await releases(state.results)).versions.length, 1);
+  const retry = await state.run(groups[1]);
+  assert.equal(retry.released, 2, retry.notes.join(' '));
+  const substitution = groups[1].map(([file, text], index) => [file, index === 1 ? text.replace('SYN-FS', 'SYN-ÄNDERUNG') : text]);
+  const conflict = await state.run(substitution);
+  assert.equal(conflict.status, 'BLOCK');
+  assert.match(conflict.notes.join(' '), /anderer Stand/);
+  assert.equal((await releases(state.results)).versions.length, 2);
+});
+
+test('Ändernde Quelle, Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe', async () => {
+  const state = await setup();
+  const files = source(groups[0]);
+  files[0].reread = () => Promise.resolve(new File(['SYN'], files[0].file.name, { lastModified: 1 }));
+  const changed = await state.run([], { files });
+  assert.equal(changed.status, 'BLOCK');
+  assert.match(changed.notes.join(' '), /verändert/);
+  for (const stopAt of [1, 2, 3, 4, 5]) {
+    const target = await setup();
+    const aborted = await target.run(groups[0], { progress(_phase, stage) { if (stage === stopAt) target.controller.abort(); } });
+    assert.equal(aborted.status, 'BLOCK');
+    assert.equal((await releases(target.results)).versions.length, 0);
+  }
+  const rejected = await setup();
+  const scope = await initPilot(rejected.workspace);
+  assert.equal((await rejected.run(groups[0], { scope })).status, 'BLOCK');
+  await initPilot(rejected.results, scope.id);
+  const pilot = await rejected.run(groups[0], { scope });
+  assert.equal(pilot.released, 1, pilot.notes.join(' '));
+  assert.equal((await releases(rejected.results)).versions[0].pilot, true);
+  const marker = [...rejected.results.files.keys()].find(name => name.endsWith('.ok.json'));
+  rejected.results.files.set(marker, 'unvollständig');
+  assert.equal((await rejected.run(groups[1], { scope })).status, 'BLOCK');
+});
+
+test('Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederanlauf', async () => {
+  let stop = false;
+  const state = await setup({ beforeWrite(name) { if (stop && name.endsWith('.ok.json')) throw new Error('Simulierte Unterbrechung'); } });
+  assert.equal((await state.run(groups[0])).released, 1);
+  stop = true;
+  const failed = await state.run(groups[1]);
+  assert.equal(failed.status, 'BLOCK');
+  assert.equal((await releases(state.results)).versions[0].generation, 1);
+  stop = false;
+  assert.equal((await state.run(groups[1])).released, 2);
+});
+
+test('Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe', async () => {
+  const state = await setup();
+  const failure = await state.run(groups.slice(0, 2).flat(), { mode: 'initial', async analyze(cutoff) {
+    const result = await state.analyze(cutoff);
+    result.kpi.report.series.backlog.at(-1).values.incoming = 100000;
+    return result;
+  } });
+  assert.match(failure.notes.join(' '), /bilanz/i);
+  assert.equal((await releases(state.results)).versions.length, 0);
+  const failedConfig = await state.run(groups[1], { async assertConfiguration() { throw new Error('Konfiguration geändert'); } });
+  assert.match(failedConfig.notes.join(' '), /Konfiguration/);
+  assert.equal((await releases(state.results)).versions.length, 0);
+});
+
+test('Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel', async () => {
+  const { values, csv, name } = require('../scripts/fixtures-ka.cjs');
+  const { orderRelation, removedBookings } = out('relations');
+  const { invoiceRegister, bookedTransitions } = out('output');
+  const { pointsFor, kpis } = out('kpi');
+  const make = async (kind, day, rows) => (await parseCSV(name(kind, day), new TextEncoder().encode(csv(kind, rows)).buffer)).partition;
+  const [a, b, d] = ['2028-01-03', '2028-01-10', '2028-01-17'];
+  const booking = (id, order, contract, extra = {}) => values.invoice(id, order, contract, '10.01.2028', {
+    RECHNUNGSSTATUS: 'Buchungsdaten fehlerhaft', FEHLERGRUND: 'SYN-PRIVAT', EXPORT_TYP: 'DELTA', ...extra });
+  const ka003 = await make('KA_003', a, [values.order('SYN-A1', 'SYN-V1'), values.order('SYN-A2', 'SYN-V2')]);
+  const ka006 = await make('KA_006', a, [
+    booking('SYN-R1', 'SYN-A1', 'SYN-V1'), booking('SYN-R2', 'SYN-A1', 'SYN-FALSCH'),
+    booking('SYN-R3', 'SYN-A9', ''), booking('SYN-R4', '', 'SYN-V4'),
+  ]);
+  assert.deepEqual(orderRelation(ka003, ka006), { orders: 2, bookingOrders: 2, intersection: 1, union: 3,
+    withoutOrder: 1, onlyOrders: 1, onlyBookings: 1, qualified: 1, conflicts: 1, missingContract: 0, multiple: 1 });
+  const out1 = await make('KA_001', b, [
+    booking('SYN-R1', 'SYN-A1', 'SYN-V1', { RECHNUNGSSTATUS: 'Gebucht', VERTRAGSART: 'SYN-VERTRAULICH' }),
+    booking('SYN-R2', 'SYN-A1', 'SYN-V1', { RECHNUNGSSTATUS: 'Gebucht' }),
+    booking('SYN-R3', 'SYN-A9', 'SYN-V9', { RECHNUNGSSTATUS: 'Gebucht' }),
+  ]);
+  const out2 = await make('KA_001', d, [booking('SYN-R4', 'SYN-A2', 'SYN-V4', { RECHNUNGSSTATUS: 'Gebucht' })]);
+  const now = await make('KA_006', b, [booking('SYN-N', 'SYN-A1', 'SYN-V1')]);
+  const register = invoiceRegister();
+  register.add(out1);
+  register.add(out2);
+  assert.deepEqual(bookedTransitions(register.rows(), removedBookings(ka006, now), a, b), {
+    removed: 4, confirmed: 1, other: 3, contradictions: 1, missingContext: 1, outsideWindow: 1,
+  });
+  const session = kpiSession({}, { mappings: [{ kind: 'KA_001', dimension: 'sector', raw: 'SYN-VERTRAULICH', code: 'strom' }] });
+  session.add([ka003, ka006]);
+  session.add([out1, now]);
+  const { report } = session.finish();
+  assert.equal(pointsFor(report, kpis['KA-W001'])[0].values.issued, 3);
+  assert.equal(pointsFor(report, kpis['KA-W001'], '', '', undefined, { dimension: 'sector', code: 'strom' })[0].values.issued, 1);
+  assert.deepEqual(pointsFor(report, kpis['KA-W065'], '', '', undefined, { dimension: 'sector', code: 'strom' }), []);
+  assert.doesNotMatch(JSON.stringify(report), /SYN-VERTRAULICH|SYN-PRIVAT/);
+  const local = await setup();
+  const limit = { ...defaultWeekPolicy, limits: Object.fromEntries(
+    Object.keys(defaultWeekPolicy.deliveries).map(kind => [kind, { minimum: kind === 'KA_001' ? 100 : null, maximum: null }])) };
+  const failed = await local.run(groups[0], { policy: limit });
+  assert.equal(failed.status, 'BLOCK');
+  assert.match(failed.notes.join(' '), /Zeilengrenzen/);
+});

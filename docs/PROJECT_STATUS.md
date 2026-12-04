@@ -53,3 +53,9 @@ P5 bleibt gesperrt. Betriebliche und fachliche Abnahmen kommen gesondert hinzu.
 Der Entwicklungsbranch enthält Rechnungsoutput, Rückstandsmanagement, Buchungsmonitor, gewichtete Terminmodelle, Plan-Ist, Latenz- und Kapazitätsszenarien sowie den kontrollierten Layoutdesigner. Berechnete Kennzahlen, Teilfunktionen und offene Quellen oder Mappings sind je Widget einzeln ausgewiesen. [Widget-Abdeckung](P4_WIDGET_ABDECKUNG.md) · [Prüfbericht](P4_PRUEFBERICHT.md)
 
 Firmenrechner, ACL/Netzlaufwerk und fachliche Abnahmen bleiben offen. Es gibt keine Produktivfreigabe. P5 bleibt gesperrt.
+
+## 0.4.1 · Wochenlauf und lokaler Echtdatenpilot
+
+Issue #17 folgt auf PR #16 bei `b2530e12ad5af353bbee9a35445e5644bd4200ec`. Die neue Lieferung umfasst den automatisierten Wochenlauf mit Pflichtprüfungen und vier Sideboards unter Kundenabrechnung. Das Paket bereitet den geschützten lokalen Pilot und den lokalen Referenzabgleich vor. Die automatisierten Nachweise nutzen synthetische Daten. [Entwicklung](P41_ENTWICKLUNG.md) · [Prüfbericht](P41_PRUEFBERICHT.md) · [Widget-Abdeckung](P41_WIDGET_ABDECKUNG.md)
+
+Betriebliche und fachliche Abnahmen bleiben offen. P5 bleibt gesperrt.

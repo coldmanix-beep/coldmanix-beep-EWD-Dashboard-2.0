@@ -9,7 +9,7 @@ import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
 import { checkedDraft, makeDraft, publish, releases, type Draft, type WeekRelease } from './publication';
-import { cell, csvLimit, identity, isoDate, types, type Kind, type Parsed, type Progress } from './schema';
+import { cell, csvLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
 import type { StaffPlan } from './planning';
@@ -27,19 +27,19 @@ export function checkedPolicy(value: unknown): WeekPolicy {
   if (!isRecord(value) || !hasKeys(value, ['version', 'deliveries', 'invoiceMode', ...(Object.hasOwn(value, 'limits') ? ['limits'] : []), ...(Object.hasOwn(value, 'openEnd') ? ['openEnd'] : [])]) || value.version !== 1 ||
       Object.hasOwn(value, 'openEnd') && typeof value.openEnd !== 'boolean' ||
       !['base-or-delta', 'delta', 'documented-legacy'].includes(String(value.invoiceMode)) ||
-      !isRecord(value.deliveries) || !hasKeys(value.deliveries, types) ||
+      !isRecord(value.deliveries) || !hasKeys(value.deliveries, Object.keys(value.deliveries)) || types.slice(0,4).some(kind=>!Object.hasOwn(value.deliveries as object,kind)) || Object.keys(value.deliveries).some(kind=>!types.includes(kind as Kind)) ||
       Object.values(value.deliveries).some(setting => !isRecord(setting) || !hasKeys(setting, ['offset', 'cadence']) ||
         !Number.isSafeInteger(setting.offset) || Math.abs(Number(setting.offset)) > 6 ||
         !['weekly', 'carry'].includes(String(setting.cadence)))) {
     return fail('Die Lieferregel ist ungültig. Erlaubt sind 0 bis 6 Tage vor oder nach dem Quelltag.');
   }
-  if (Object.hasOwn(value, 'limits') && (!isRecord(value.limits) || !hasKeys(value.limits, types) ||
+  if (Object.hasOwn(value, 'limits') && (!isRecord(value.limits) || types.slice(0,4).some(kind=>!Object.hasOwn(value.limits as object,kind)) || Object.keys(value.limits).some(kind=>!types.includes(kind as Kind)) ||
       Object.values(value.limits).some(bound => !isRecord(bound) || !hasKeys(bound, ['minimum', 'maximum']) ||
         [bound.minimum, bound.maximum].some(n => n !== null && (!Number.isSafeInteger(n) || Number(n) < 0 || Number(n) > 1000000)) ||
         bound.minimum !== null && bound.maximum !== null && Number(bound.minimum) > Number(bound.maximum)))) {
     fail('Mindestens eine fachliche Mengengrenze ist ungültig. Leere Felder lassen die Grenze offen.');
   }
-  return value as WeekPolicy;
+  return { ...value, deliveries: { ...defaultWeekPolicy.deliveries, ...value.deliveries }, ...(value.limits ? {limits: {...Object.fromEntries(types.map(kind=>[kind,{minimum:null,maximum:null}])), ...value.limits as object}} : {}) } as WeekPolicy;
 }
 
 const policyPattern = /^ka-week-policy-[0-9]{13}-[a-f0-9]{32}\.json$/;
@@ -334,7 +334,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         (analysis.kpi.report.series.invoiceStats?.at(-1)?.values.financeRevision ?? null) &&
       json(previous.frozen ?? []) === json(api.frozen ?? []) &&
       types.every(kind => previous.weekly?.sources[kind] === run.sources[kind] &&
-        previous.rows.filter(row => row.totals[kind] !== null).length === coverage[kind]?.count);
+        previous.rows.filter(row => (row.totals as Partial<Record<Kind,number|null>>)[kind] !== null).length === coverage[kind]?.count);
     if (!legacyUnchanged && previous?.weekly?.fingerprint !== checksum) {
       const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
       const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });

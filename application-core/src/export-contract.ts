@@ -1,3 +1,4 @@
+import { legacyHeaders } from './lw/headers';
 import { fail, hasKeys, isRecord } from './contracts';
 
 const invoiceTail = 'GESAMTSUMME;GESAMTSTEUERN;GESAMTRECHNUNG;RESTBETRAG;VERTRAGSID;VERTRAG;VERTRAGSVERSION;VERTRAGSART;VERTRAGSBEGINN;VERTRAGSENDE;LIEFERANT;Gutschrift/Forderung;RECHNUNGSART;EXPORT_GRUND;LATENZ_RECHNUNG_TAGE;LATENZ_NACH_ANLAGE_TAGE;EXPORT_TYP';
@@ -11,6 +12,11 @@ const definitions = {
     columns: 'ANZAHL_VERTRAEGE;VERTRAGSBEGINN;VERTRAGSENDE;VERTRAGSART;VERTRAGSVERSION;FRIST;ABLESEART'.split(';') },
   KA_006: { prefix: 'RECHNUNGSOUTPUT_NICHT_GEBUCHT', mode: 'SNAPSHOT', key: 'RECHNUNGSID',
     columns: ('ANGELEGTAM;ANGELEGT_JAHR;ANGELEGT_KW;' + invoice + ';FEHLERGRUND;' + invoiceTail).split(';') },
+  LW_002: { prefix: 'VERSORGERWECHSEL_KLAERFAELLE', mode: 'SNAPSHOT', key: 'GPKUWECHSELID', columns: legacyHeaders.LW_002 },
+  LW_003: { prefix: 'VERSORGERWECHSEL', mode: 'DELTA_UPSERT', key: 'GPKUWECHSELID', columns: legacyHeaders.LW_003 },
+  LW_005: { prefix: 'NEUKUNDENGEWINNUNG', mode: 'DELTA_UPSERT', key: 'CRMAUFTRAGSID', columns: legacyHeaders.LW_005 },
+  LW_006: { prefix: 'KUENDIGUNGEN_CRM', mode: 'DELTA_UPSERT', key: 'CRMAUFTRAGSID', columns: legacyHeaders.LW_006 },
+  LW_007: { prefix: 'EINGEHENDE_KUENDIGUNGEN', mode: 'DELTA_UPSERT', key: 'GPKUWECHSELID', columns: legacyHeaders.LW_007 },
 } as const;
 
 
@@ -29,16 +35,17 @@ const roles = {
   KA_003: { order: 'Abrechnungsdatum', due: 'Überfällig Am', planMonth: 'Abrechnungsmonat' },
   KA_005: { contractStart: 'VERTRAGSBEGINN', contractEnd: 'VERTRAGSENDE' },
   KA_006: { invoice: 'RECHNUNGSDATUM', created: 'ANGELEGTAM', serviceStart: 'VON', serviceEnd: 'BIS' },
+  LW_002: { caseCreated: 'TAG' }, LW_003: { event: 'TAG' }, LW_005: { order: 'DATUM' }, LW_006: { order: 'DATUM', created: 'ANGELEGTAM' }, LW_007: { received: 'DATUM', created: 'ANGELEGTAM' },
 };
 // Future boards add only reviewed contracts here. No future business strategies
 // or schemas are inferred from a board name. The existing CSV engine is reused.
 export const exportContracts = Object.fromEntries(Object.entries(definitions).map(([id, definition]) => [id, {
-  ...definition, id, board: 'KA', revision: 1, exportName: id + '_' + definition.prefix,
+  ...definition, id, board: id.startsWith('LW_') ? 'LW' : 'KA', revision: 1, exportName: id + '_' + definition.prefix,
   keyColumns: definition.key ? [definition.key] : definition.columns.slice(1),
-  dateRoles: roles[id as keyof typeof roles], exportTypeColumn: definition.columns.includes('EXPORT_TYP') ? 'EXPORT_TYP' : null,
+  dateRoles: roles[id as keyof typeof roles], exportTypeColumn: (definition.columns as readonly string[]).includes('EXPORT_TYP') ? 'EXPORT_TYP' : null,
   exportTypes: id === 'KA_001' ? ['BASE', 'DELTA'] : id === 'KA_006' ? ['SNAPSHOT'] : [],
   maxBytes: (id === 'KA_001' ? 96 : 64) * 1024 * 1024, maxRows: 1_000_000,
-  observationField: null, eventTimeField: null, base: id === 'KA_001' ? 'REGISTER_NO_DELETE' : 'ONE_OBSERVATION',
+  observationField: null, eventTimeField: null, base: definition.mode === 'DELTA_UPSERT' ? 'REGISTER_NO_DELETE' : 'ONE_OBSERVATION',
 }])) as unknown as { [K in keyof typeof definitions]: typeof definitions[K] & ExportContract };
 
 export function validateExportContract(contract: ExportContract) {
@@ -82,7 +89,7 @@ export function describeDelivery(contract: ExportContract, sourceAsOf: string, r
   const values = contract.exportTypeColumn ? new Set(rows.map(row => at(row, contract.exportTypeColumn!).toUpperCase())) : new Set<string>();
   if (contract.mode === 'DELTA_UPSERT' && values.has('BASE') && values.has('DELTA')) fail('BASE und DELTA sind in derselben Datei gemischt. Lassen Sie den Export getrennt erstellen.');
   if (identity?.filenameRole === 'BASE' && contract.exportTypeColumn && [...values].some(value => !contract.exportTypes.includes(value) || contract.mode === 'DELTA_UPSERT' && value !== 'BASE')) fail('BASE-Dateiname und EXPORT_TYP widersprechen sich. Prüfen Sie die Anlieferung; Originaldatei nicht umbenennen.');
-  const content = !rows.length ? 'EMPTY' : !contract.exportTypeColumn && ['SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(contract.mode) ? 'SNAPSHOT' : values.size === 1 && values.has('BASE') ? 'BASE' : values.size === 1 && values.has('DELTA') ? 'DELTA' : values.size === 1 && values.has('SNAPSHOT') ? 'SNAPSHOT' : 'LEGACY_UNKNOWN';
+  const content = !rows.length ? 'EMPTY' : !contract.exportTypeColumn && contract.mode === 'DELTA_UPSERT' ? identity?.filenameRole === 'BASE' ? 'BASE' : 'DELTA' : !contract.exportTypeColumn && ['SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(contract.mode) ? 'SNAPSHOT' : values.size === 1 && values.has('BASE') ? 'BASE' : values.size === 1 && values.has('DELTA') ? 'DELTA' : values.size === 1 && values.has('SNAPSHOT') ? 'SNAPSHOT' : 'LEGACY_UNKNOWN';
   const role = identity?.filenameRole === 'BASE' ? 'BASE' : contract.mode === 'DELTA_UPSERT' && content === 'BASE' ? 'LEGACY_BASE' : contract.exportTypeColumn && content === 'LEGACY_UNKNOWN' ? 'LEGACY_UNCLASSIFIED' : 'REGULAR';
   const dates: Delivery['dates'] = {};
   for (const [role, field] of Object.entries(contract.dateRoles)) {

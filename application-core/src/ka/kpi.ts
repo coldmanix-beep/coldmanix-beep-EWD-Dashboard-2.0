@@ -1,3 +1,4 @@
+import { lwSession, checkedLwCube, type LwCube } from '../lw/model';
 import { cubeSession, checkedCube, profile, queryCube, histogram, type Cube } from './cube';
 import { facetField, targets, mappingFields, type Dimension } from './mappings';
 import { fail, hasKeys, isRecord } from '../contracts';
@@ -11,7 +12,7 @@ import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
 export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks', 'terms', 'forecastStats', 'outlook', 'backlogWeekly', 'bookingWeekly', 'bookingLinksWeekly', ...outputPeriodKinds];
-export type Report = { version: 1 | 2; series: Partial<Record<Dataset, Point[]>>; profile?: typeof profile; cube?: Cube };
+export type Report = { version: 1 | 2; series: Partial<Record<Dataset, Point[]>>; profile?: typeof profile; cube?: Cube; lw?:LwCube };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
 export type Facet = { dimension: Dimension; code: string };
@@ -48,9 +49,10 @@ export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
 }
 
 export function checkedReport(value: unknown): Report {
-  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube'] : ['version', 'series']) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
+  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube', ...(Object.hasOwn(value,'lw')?['lw']:[])] : ['version', 'series', ...(Object.hasOwn(value,'lw')?['lw']:[])]) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
     return fail('Das veröffentlichte KPI-Format ist ungültig.');
   }
+  if(Object.hasOwn(value,'lw'))checkedLwCube(value.lw);
   if (value.version === 2) { if (value.profile !== profile) fail('Unbekanntes Fachprofil.'); checkedCube(value.cube); }
   for (const [dataset, points] of Object.entries(value.series)) {
     if (!Object.hasOwn(dataKeys, dataset) || !Array.isArray(points) || points.length > 10000) {
@@ -147,6 +149,7 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
 export function kpiSession(filter: Filter = {}, model: ModelOptions = {}, phase?: (name:string,stage:'start'|'end',ms?:number)=>void) {
   const timed=<T>(name:string,fn:()=>T):T=>{phase?.(name,'start');const start=performance.now();try{return fn();}finally{phase?.(name,'end',performance.now()-start);}};
   const cube = cubeSession(model.mappings);
+  const lw=lwSession(model.lwMappings,model.lwMappingRevision);
   const backlog = snapshotSeries('KA_003', filter, model.mappings);
   const booking = snapshotSeries('KA_006', {}, model.mappings);
   const backlogWeekly = snapshotSeries('KA_003', filter, model.mappings, true);
@@ -159,6 +162,9 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}, phase?
     add(partitions: Partition[], originalPlans: Partition[] = []) {
       if (model.asOf) partitions = partitions.filter(part => part.execution <= model.asOf!);
       if (!partitions.length) return;
+      lw.add(partitions);
+      partitions=partitions.filter(part=>part.kind.startsWith('KA_'));
+      if(!partitions.length)return;
       business.add(partitions, originalPlans);
       cube.add(partitions);
       let changed = false;
@@ -188,7 +194,8 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}, phase?
         booking: monitored.series, backlogWeekly: weekOrders, bookingWeekly: weekBookings,
         joins, output, created, invoiceStats, forecast, scenario, orderLinks,
         bookingLinks: transitions, bookingLinksWeekly: weeklyTransitions.filter(point => weekBookings.some(snapshot => snapshot.date === point.date)) };
-      const report = checkedReport({ ...(model.finance && (model.finance.version === 1 || model.finance.status !== 'approved') ? { version: 1 } : { version: 2, profile, cube: timed('Öffentlichen Cube erstellen',()=>cube.finish()) }), series: Object.fromEntries(datasets.map(dataset =>
+      const lwCube=timed('LW: Historie und Aggregate',()=>lw.finish());
+      const report = checkedReport({ ...(Object.keys(lwCube.sources).length?{lw:lwCube}:{}), ...(model.finance && (model.finance.version === 1 || model.finance.status !== 'approved') ? { version: 1 } : { version: 2, profile, cube: timed('Öffentlichen Cube erstellen',()=>cube.finish()) }), series: Object.fromEntries(datasets.map(dataset =>
         [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, training, groups: current.rawGroups, dimensions: current.dimensions };
     },

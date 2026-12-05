@@ -2,7 +2,7 @@ import { readBuffer } from '../io-metrics';
 import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
-import { csvLimit, identity, isoDate, types, type Encoding, type Kind, type Parsed } from './schema';
+import { csvLimit, identity, isoDate, sourceTypes as types, type Encoding, type Kind, type Parsed } from './schema';
 
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
   'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen', 'Nicht verarbeitet'] as const;

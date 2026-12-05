@@ -1,0 +1,1397 @@
+{
+  "version": "0.5.0",
+  "views": [
+    {
+      "board": "overview",
+      "widgets": [
+        {
+          "id": "KA-VIEW-overview-rechnungsoutput",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Rechnungsoutput"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Rechnungsleistung im Periodenvergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-rechnungsleistung-gelieferte-bekannte-rechnungen",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Rechnungsleistung · gelieferte bekannte Rechnungen"
+        },
+        {
+          "id": "KA-VIEW-overview-gebuchte-rechnungen-im-kalendervergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Gebuchte Rechnungen im Kalendervergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-rechnungsvolumen-im-kalendervergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Rechnungsvolumen im Kalendervergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-buchungsdaten-fehlerhaft",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Buchungsdaten fehlerhaft"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-uberfallige-abrechnungsauftrage",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Überfällige Abrechnungsaufträge"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-abrechnungsforecast",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Abrechnungsforecast"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-overview-planstandsvergleich-gewichtete-aggregate",
+          "binding": "KA-CUBE/overview",
+          "source": "KA",
+          "label": "Planstandsvergleich · gewichtete Aggregate"
+        }
+      ]
+    },
+    {
+      "board": "output",
+      "widgets": [
+        {
+          "id": "KA-VIEW-output-auswahl",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Auswahl"
+        },
+        {
+          "id": "KA-VIEW-output-operativer-vergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsleistung im Periodenvergleich"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsleistung-gelieferte-bekannte-rechnungen",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsleistung · gelieferte bekannte Rechnungen"
+        },
+        {
+          "id": "KA-VIEW-output-gebuchte-rechnungen-im-kalendervergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Gebuchte Rechnungen im Kalendervergleich"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsvolumen-im-kalendervergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsvolumen im Kalendervergleich"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsoutput-je-kalenderwoche",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsoutput je Kalenderwoche"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsoutput-je-monat",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsoutput je Monat"
+        },
+        {
+          "id": "KA-VIEW-output-latenztrend-je-kw",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Latenztrend je KW"
+        },
+        {
+          "id": "KA-VIEW-output-verteilung-der-abrechnungslatenz",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Verteilung der Abrechnungslatenz"
+        },
+        {
+          "id": "KA-VIEW-output-forderungs-und-guthabenvolumen-je-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Forderungs- und Guthabenvolumen je Gesellschaft (€)"
+        },
+        {
+          "id": "KA-VIEW-output-anzahl-forderungs-und-guthabenrechnungen-je-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Anzahl Forderungs- und Guthabenrechnungen je Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsanzahl-nach-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Rechnungsanzahl nach Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-output-latenzklassen-disjunkte-wochen-monatsubersicht",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Latenzklassen · disjunkte Wochen-/Monatsübersicht"
+        },
+        {
+          "id": "KA-VIEW-output-kumulative-ausrei-er-uberlappende-detailwerte",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Kumulative Ausreißer · überlappende Detailwerte"
+        },
+        {
+          "id": "KA-VIEW-output-gesellschaften",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Gesellschaften"
+        },
+        {
+          "id": "KA-VIEW-output-vertragsversionen",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Vertragsversionen"
+        },
+        {
+          "id": "KA-VIEW-output-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Gruppierung: Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-output-betragsabdeckung-und-qualitat",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001",
+          "label": "Betragsabdeckung und Qualität"
+        }
+      ]
+    },
+    {
+      "board": "booking",
+      "widgets": [
+        {
+          "id": "KA-VIEW-booking-auswahl",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Auswahl"
+        },
+        {
+          "id": "KA-VIEW-booking-operativer-vergleich",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-booking-beobachtete-bestandshistorie-lucken-sind-keine-nullstande",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Beobachtete Bestandshistorie · Lücken sind keine Nullstände"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-buchungsstatus",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Buchungsstatus"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-altersklasse",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Altersklasse"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-sparte",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Sparte"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-vertragsversion",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Vertragsversion"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-rechnungsart",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Vorbestand und aktueller Bestand nach Rechnungsart"
+        },
+        {
+          "id": "KA-VIEW-booking-nicht-gebuchte-rechnungen-nach-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Nicht gebuchte Rechnungen nach Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-booking-fehlergruppen-bestand-und-bewegung",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Fehlergruppen · Bestand und Bewegung"
+        },
+        {
+          "id": "KA-VIEW-booking-aktueller-bestand-nach-fehlergruppe",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Aktueller Bestand nach Fehlergruppe"
+        },
+        {
+          "id": "KA-VIEW-booking-veranderung-der-fehlergruppen-zum-vergleichsstichtag",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Veränderung der Fehlergruppen zum Vergleichsstichtag"
+        },
+        {
+          "id": "KA-VIEW-booking-abrechnungsfortschritt-und-bearbeitungsbedarf",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Abrechnungsfortschritt und Bearbeitungsbedarf"
+        },
+        {
+          "id": "KA-VIEW-booking-quellenubergreifende-indikatoren-nicht-addieren",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Quellenübergreifende Indikatoren · nicht addieren"
+        },
+        {
+          "id": "KA-VIEW-booking-bestandsbilanz-vorbestand-zugange-abgange-bestand",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand"
+        },
+        {
+          "id": "KA-VIEW-booking-bestandsbewegungen",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Bestandsbewegungen"
+        },
+        {
+          "id": "KA-VIEW-booking-buchungsstatus-anderungen-derselben-rechnung",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Buchungsstatus · Änderungen derselben Rechnung"
+        },
+        {
+          "id": "KA-VIEW-booking-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006",
+          "label": "Gruppierung: Gesellschaft"
+        }
+      ]
+    },
+    {
+      "board": "backlog",
+      "widgets": [
+        {
+          "id": "KA-VIEW-backlog-auswahl",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Auswahl"
+        },
+        {
+          "id": "KA-VIEW-backlog-operativer-vergleich",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-backlog-beobachtete-bestandshistorie-lucken-sind-keine-nullstande",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Beobachtete Bestandshistorie · Lücken sind keine Nullstände"
+        },
+        {
+          "id": "KA-VIEW-backlog-alter-seit-abrechnungsdatum-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Alter seit Abrechnungsdatum nach Rechnungsart"
+        },
+        {
+          "id": "KA-VIEW-backlog-tage-seit-fristuberschreitung-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Tage seit Fristüberschreitung nach Rechnungsart"
+        },
+        {
+          "id": "KA-VIEW-backlog-planmonat-nach-rechnungsart-neuester-zuerst",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Planmonat nach Rechnungsart · neuester zuerst"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsentwicklung-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Bestandsentwicklung nach Rechnungsart"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vorbestand und aktueller Bestand nach Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-sparte",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vorbestand und aktueller Bestand nach Sparte"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-vertragsversion",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vorbestand und aktueller Bestand nach Vertragsversion"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vorbestand und aktueller Bestand nach Rechnungsart"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-abrechnungssperre",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vorbestand und aktueller Bestand nach Abrechnungssperre"
+        },
+        {
+          "id": "KA-VIEW-backlog-zu-und-abgange-nach-rechnungsart-vorzeichen-zeigt-richtung",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Zu- und Abgänge nach Rechnungsart · Vorzeichen zeigt Richtung"
+        },
+        {
+          "id": "KA-VIEW-backlog-uberfallige-abrechnungsauftrage-nach-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Überfällige Abrechnungsaufträge nach Gesellschaft"
+        },
+        {
+          "id": "KA-VIEW-backlog-fehlergruppen-bestand-und-bewegung",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Fehlergruppen · Bestand und Bewegung"
+        },
+        {
+          "id": "KA-VIEW-backlog-aktueller-bestand-nach-fehlergruppe",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Aktueller Bestand nach Fehlergruppe"
+        },
+        {
+          "id": "KA-VIEW-backlog-veranderung-der-fehlergruppen-zum-vergleichsstichtag",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Veränderung der Fehlergruppen zum Vergleichsstichtag"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsbilanz-vorbestand-zugange-abgange-bestand",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsbewegungen",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Bestandsbewegungen"
+        },
+        {
+          "id": "KA-VIEW-backlog-abrechnungsfortschritt-und-bearbeitungsbedarf",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Abrechnungsfortschritt und Bearbeitungsbedarf"
+        },
+        {
+          "id": "KA-VIEW-backlog-aktuelle-quellenubergreifende-indikatoren-uberlappend",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Aktuelle quellenübergreifende Indikatoren · überlappend"
+        },
+        {
+          "id": "KA-VIEW-backlog-vertragliche-planung-und-ausgewahlter-bestand",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Vertragliche Planung und ausgewählter Bestand"
+        },
+        {
+          "id": "KA-VIEW-backlog-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003",
+          "label": "Gruppierung: Gesellschaft"
+        }
+      ]
+    },
+    {
+      "board": "forecast",
+      "widgets": [
+        {
+          "id": "KA-VIEW-forecast-auswahl",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Auswahl"
+        },
+        {
+          "id": "KA-VIEW-forecast-operativer-vergleich",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Operativer Vergleich"
+        },
+        {
+          "id": "KA-VIEW-forecast-planstandsvergleich-gewichtete-aggregate",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Planstandsvergleich · gewichtete Aggregate"
+        },
+        {
+          "id": "KA-VIEW-forecast-termine-nach-monat-jahrliche-und-monatliche-fristen",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Termine nach Monat · jährliche und monatliche Fristen"
+        },
+        {
+          "id": "KA-VIEW-forecast-schlussrechnungspotenzial-nach-monat-separat",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Schlussrechnungspotenzial nach Monat · separat"
+        },
+        {
+          "id": "KA-VIEW-forecast-schlussrechnungspotenzial-nach-iso-woche",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Schlussrechnungspotenzial nach ISO-Woche"
+        },
+        {
+          "id": "KA-VIEW-forecast-regulare-abrechnungstermine-nach-sparte",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Reguläre Abrechnungstermine nach Sparte"
+        },
+        {
+          "id": "KA-VIEW-forecast-geplante-vertragsenden-schlussrechnungspotenzial",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Geplante Vertragsenden / Schlussrechnungspotenzial"
+        },
+        {
+          "id": "KA-VIEW-forecast-monatsplanung",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Monatsplanung"
+        },
+        {
+          "id": "KA-VIEW-forecast-wochenplanung-iso-wochenjahr",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Wochenplanung · ISO-Wochenjahr"
+        },
+        {
+          "id": "KA-VIEW-forecast-gruppierung-sparte",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Gruppierung: Sparte"
+        },
+        {
+          "id": "KA-VIEW-forecast-fristqualitat",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005",
+          "label": "Fristqualität"
+        }
+      ]
+    },
+    {
+      "board": "projection",
+      "widgets": [
+        {
+          "id": "KA-VIEW-projection-bestand-weiterdenken",
+          "binding": "KA-CUBE/projection",
+          "source": "KA",
+          "label": "Bestand weiterdenken"
+        },
+        {
+          "id": "KA-VIEW-projection-gespeicherte-prognosen-vergleichen",
+          "binding": "KA-CUBE/projection",
+          "source": "KA",
+          "label": "Gespeicherte Prognosen vergleichen"
+        }
+      ]
+    },
+    {
+      "board": "wechsel",
+      "widgets": [
+        {
+          "id": "LW-VIEW-wechsel-versorgerwechsel-klarfalle",
+          "binding": "LW-COMMON/Versorgerwechsel – Klärfälle",
+          "source": "LW",
+          "label": "Versorgerwechsel – Klärfälle"
+        },
+        {
+          "id": "LW2-W01",
+          "binding": "LW2-K01",
+          "source": "LW_002",
+          "label": "Gesamtbestand"
+        },
+        {
+          "id": "LW2-W02",
+          "binding": "LW2-K02",
+          "source": "LW_002",
+          "label": "Operativer Bestand"
+        },
+        {
+          "id": "LW2-W03",
+          "binding": "LW2-K03",
+          "source": "LW_002",
+          "label": "Technischer Bestand"
+        },
+        {
+          "id": "LW-VIEW-wechsel-versorgerwechsel-prozessaufkommen",
+          "binding": "LW-COMMON/Versorgerwechsel – Prozessaufkommen",
+          "source": "LW",
+          "label": "Versorgerwechsel – Prozessaufkommen"
+        },
+        {
+          "id": "LW3-W01",
+          "binding": "LW3-K01",
+          "source": "LW_003",
+          "label": "Vorgänge im aktuellen Register"
+        },
+        {
+          "id": "LW3-W14",
+          "binding": "LW3-K14",
+          "source": "LW_003",
+          "label": "Rechnerischer Bearbeitungsbedarf"
+        },
+        {
+          "id": "LW-VIEW-wechsel-neukundengewinnung",
+          "binding": "LW-COMMON/Neukundengewinnung",
+          "source": "LW",
+          "label": "Neukundengewinnung"
+        },
+        {
+          "id": "LW5-W01",
+          "binding": "LW5-K01",
+          "source": "LW_005",
+          "label": "Eindeutige Aufträge"
+        },
+        {
+          "id": "LW5-W04",
+          "binding": "LW5-K04",
+          "source": "LW_005",
+          "label": "Bestätigte Anmeldungen"
+        },
+        {
+          "id": "LW5-W10",
+          "binding": "LW5-K10",
+          "source": "LW_005",
+          "label": "Gemeldeter Lieferbeginn erreicht"
+        },
+        {
+          "id": "LW5-W11",
+          "binding": "LW5-K11",
+          "source": "LW_005",
+          "label": "Gemeldeter Lieferbeginn zukünftig"
+        },
+        {
+          "id": "LW5-W12",
+          "binding": "LW5-K12",
+          "source": "LW_005",
+          "label": "Lieferbeginnplanung Woche / Monat"
+        },
+        {
+          "id": "LW-VIEW-wechsel-kundigungen-crm",
+          "binding": "LW-COMMON/Kündigungen CRM",
+          "source": "LW",
+          "label": "Kündigungen CRM"
+        },
+        {
+          "id": "LW6-W01",
+          "binding": "LW6-K01",
+          "source": "LW_006",
+          "label": "CRM-Kündigungsaufträge E02"
+        },
+        {
+          "id": "LW6-W03",
+          "binding": "LW6-K03",
+          "source": "LW_006",
+          "label": "Bestätigte Ergebnisse"
+        },
+        {
+          "id": "LW6-W09",
+          "binding": "LW6-K09",
+          "source": "LW_006",
+          "label": "Netzbetreiber nach Rollenregel"
+        },
+        {
+          "id": "LW6-W13",
+          "binding": "LW5-K18",
+          "source": "LW_005",
+          "label": "Regionale Verteilung"
+        },
+        {
+          "id": "LW6-W14",
+          "binding": "LW6-K14",
+          "source": "LW_006",
+          "label": "Gemeldetes Lieferende"
+        },
+        {
+          "id": "LW-VIEW-wechsel-eingehende-kundigungen",
+          "binding": "LW-COMMON/Eingehende Kündigungen",
+          "source": "LW",
+          "label": "Eingehende Kündigungen"
+        },
+        {
+          "id": "LW7-W01",
+          "binding": "LW7-K01",
+          "source": "LW_007",
+          "label": "Eindeutige Eingänge"
+        },
+        {
+          "id": "LW7-W02",
+          "binding": "LW7-K02",
+          "source": "LW_007",
+          "label": "Echte Kündigungen"
+        },
+        {
+          "id": "LW7-W03",
+          "binding": "LW7-K03",
+          "source": "LW_007",
+          "label": "Abmeldungsanfragen"
+        },
+        {
+          "id": "LW7-W04",
+          "binding": "LW7-K04",
+          "source": "LW_007",
+          "label": "Informationen"
+        },
+        {
+          "id": "LW7-W05",
+          "binding": "LW7-K05",
+          "source": "LW_007",
+          "label": "Stornos / weitere Eingänge"
+        }
+      ]
+    },
+    {
+      "board": "lw-002",
+      "widgets": [
+        {
+          "id": "LW-VIEW-lw-002-gemeinsame-auswahl",
+          "binding": "LW-COMMON/Gemeinsame Auswahl",
+          "source": "LW_002",
+          "label": "Gemeinsame Auswahl"
+        },
+        {
+          "id": "LW-VIEW-lw-002-zeitkompatibler-quellnachweis-lw-002-lw-003",
+          "binding": "LW-COMMON/Zeitkompatibler Quellnachweis LW_002 ↔ LW_003",
+          "source": "LW_002",
+          "label": "Zeitkompatibler Quellnachweis LW_002 ↔ LW_003"
+        },
+        {
+          "id": "LW-VIEW-lw-002-datenqualitat-und-abdeckung",
+          "binding": "LW-COMMON/Datenqualität und Abdeckung",
+          "source": "LW_002",
+          "label": "Datenqualität und Abdeckung"
+        },
+        {
+          "id": "LW-VIEW-lw-002-bestandsbilanz-und-beobachtete-veranderungen",
+          "binding": "LW-COMMON/Bestandsbilanz und beobachtete Veränderungen",
+          "source": "LW_002",
+          "label": "Bestandsbilanz und beobachtete Veränderungen"
+        },
+        {
+          "id": "LW-VIEW-lw-002-tatsachlich-beobachtete-bestande",
+          "binding": "LW-COMMON/Tatsächlich beobachtete Bestände",
+          "source": "LW_002",
+          "label": "Tatsächlich beobachtete Bestände"
+        },
+        {
+          "id": "LW2-W01",
+          "binding": "LW2-K01",
+          "source": "LW_002",
+          "label": "Gesamtbestand"
+        },
+        {
+          "id": "LW2-W02",
+          "binding": "LW2-K02",
+          "source": "LW_002",
+          "label": "Operativer Bestand"
+        },
+        {
+          "id": "LW2-W03",
+          "binding": "LW2-K03",
+          "source": "LW_002",
+          "label": "Technischer Bestand"
+        },
+        {
+          "id": "LW2-W04",
+          "binding": "LW2-K04",
+          "source": "LW_002",
+          "label": "Zugänge"
+        },
+        {
+          "id": "LW2-W05",
+          "binding": "LW2-K05",
+          "source": "LW_002",
+          "label": "Abgänge – kein Erledigungsbeweis"
+        },
+        {
+          "id": "LW2-W06",
+          "binding": "LW2-K06",
+          "source": "LW_002",
+          "label": "Nettobewegung"
+        },
+        {
+          "id": "LW2-W07",
+          "binding": "LW2-K07",
+          "source": "LW_002",
+          "label": "Verblieben"
+        },
+        {
+          "id": "LW2-W08",
+          "binding": "LW2-K08",
+          "source": "LW_002",
+          "label": "Wiederkehrer"
+        },
+        {
+          "id": "LW2-W09",
+          "binding": "LW2-K09",
+          "source": "LW_002",
+          "label": "Durchschnittliches Vorgangsalter"
+        },
+        {
+          "id": "LW2-W10",
+          "binding": "LW2-K10",
+          "source": "LW_002",
+          "label": "Median / Maximum des Vorgangsalters"
+        },
+        {
+          "id": "LW2-W11",
+          "binding": "LW2-K11",
+          "source": "LW_002",
+          "label": "Altbestand über 90 Tage"
+        },
+        {
+          "id": "LW2-W12",
+          "binding": "LW2-K12",
+          "source": "LW_002",
+          "label": "Beobachtete Statuswechsel"
+        },
+        {
+          "id": "LW2-W13",
+          "binding": "LW2-K13",
+          "source": "LW_002",
+          "label": "Prozess- und Gruppenwechsel"
+        },
+        {
+          "id": "LW2-W14",
+          "binding": "LW2-K14",
+          "source": "LW_002",
+          "label": "Datenclearing aktiv / passiv"
+        },
+        {
+          "id": "LW-VIEW-lw-002-vorgangsalter-detailliert",
+          "binding": "LW-COMMON/Vorgangsalter – detailliert",
+          "source": "LW_002",
+          "label": "Vorgangsalter – detailliert"
+        },
+        {
+          "id": "LW-VIEW-lw-002-vorgangsalter-kompakt",
+          "binding": "LW-COMMON/Vorgangsalter – kompakt",
+          "source": "LW_002",
+          "label": "Vorgangsalter – kompakt"
+        },
+        {
+          "id": "LW-VIEW-lw-002-detailanalyse-ohne-private-einzelobjekte",
+          "binding": "LW-COMMON/Detailanalyse ohne private Einzelobjekte",
+          "source": "LW_002",
+          "label": "Detailanalyse ohne private Einzelobjekte"
+        }
+      ]
+    },
+    {
+      "board": "lw-003",
+      "widgets": [
+        {
+          "id": "LW-VIEW-lw-003-gemeinsame-auswahl",
+          "binding": "LW-COMMON/Gemeinsame Auswahl",
+          "source": "LW_003",
+          "label": "Gemeinsame Auswahl"
+        },
+        {
+          "id": "LW-VIEW-lw-003-zeitkompatibler-quellnachweis-lw-002-lw-003",
+          "binding": "LW-COMMON/Zeitkompatibler Quellnachweis LW_002 ↔ LW_003",
+          "source": "LW_003",
+          "label": "Zeitkompatibler Quellnachweis LW_002 ↔ LW_003"
+        },
+        {
+          "id": "LW-VIEW-lw-003-datenqualitat-und-abdeckung",
+          "binding": "LW-COMMON/Datenqualität und Abdeckung",
+          "source": "LW_003",
+          "label": "Datenqualität und Abdeckung"
+        },
+        {
+          "id": "LW-VIEW-lw-003-bestandsbilanz-und-beobachtete-veranderungen",
+          "binding": "LW-COMMON/Bestandsbilanz und beobachtete Veränderungen",
+          "source": "LW_003",
+          "label": "Bestandsbilanz und beobachtete Veränderungen"
+        },
+        {
+          "id": "LW-VIEW-lw-003-aufkommen-nach-ereignisdatum",
+          "binding": "LW-COMMON/Aufkommen nach Ereignisdatum",
+          "source": "LW_003",
+          "label": "Aufkommen nach Ereignisdatum"
+        },
+        {
+          "id": "LW-VIEW-lw-003-vergleich-abgeschlossener-ereignisperioden",
+          "binding": "LW-COMMON/Vergleich abgeschlossener Ereignisperioden",
+          "source": "LW_003",
+          "label": "Vergleich abgeschlossener Ereignisperioden"
+        },
+        {
+          "id": "LW3-W01",
+          "binding": "LW3-K01",
+          "source": "LW_003",
+          "label": "Vorgänge im aktuellen Register"
+        },
+        {
+          "id": "LW3-W02",
+          "binding": "LW3-K02",
+          "source": "LW_003",
+          "label": "Aufkommen Tag / Woche / Monat"
+        },
+        {
+          "id": "LW3-W03",
+          "binding": "LW3-K03",
+          "source": "LW_003",
+          "label": "Vergleich abgeschlossener Perioden"
+        },
+        {
+          "id": "LW3-W04",
+          "binding": "LW3-K04",
+          "source": "LW_003",
+          "label": "Sparten"
+        },
+        {
+          "id": "LW3-W05",
+          "binding": "LW3-K05",
+          "source": "LW_003",
+          "label": "Prozessstatus"
+        },
+        {
+          "id": "LW3-W06",
+          "binding": "LW3-K06",
+          "source": "LW_003",
+          "label": "Prozessgruppen"
+        },
+        {
+          "id": "LW3-W07",
+          "binding": "LW3-K07",
+          "source": "LW_003",
+          "label": "Fachliche Ergebnisse"
+        },
+        {
+          "id": "LW3-W08",
+          "binding": "LW3-K08",
+          "source": "LW_003",
+          "label": "Prüfident / Format / UTILMD"
+        },
+        {
+          "id": "LW3-W09",
+          "binding": "LW3-K09",
+          "source": "LW_003",
+          "label": "Kategorie / Transaktionsgrund"
+        },
+        {
+          "id": "LW3-W10",
+          "binding": "LW3-K10",
+          "source": "LW_003",
+          "label": "Antwortstatus"
+        },
+        {
+          "id": "LW3-W11",
+          "binding": "LW3-K11",
+          "source": "LW_003",
+          "label": "Marktpartner / Rollen / Richtung"
+        },
+        {
+          "id": "LW3-W12",
+          "binding": "LW3-K12",
+          "source": "LW_003",
+          "label": "Beobachtete Statusänderungen"
+        },
+        {
+          "id": "LW3-W13",
+          "binding": "LW3-K13",
+          "source": "LW_003",
+          "label": "Spitzen / Wochentage"
+        },
+        {
+          "id": "LW3-W14",
+          "binding": "LW3-K14",
+          "source": "LW_003",
+          "label": "Rechnerischer Bearbeitungsbedarf"
+        },
+        {
+          "id": "LW-VIEW-lw-003-detailanalyse-ohne-private-einzelobjekte",
+          "binding": "LW-COMMON/Detailanalyse ohne private Einzelobjekte",
+          "source": "LW_003",
+          "label": "Detailanalyse ohne private Einzelobjekte"
+        }
+      ]
+    },
+    {
+      "board": "lw-005",
+      "widgets": [
+        {
+          "id": "LW-VIEW-lw-005-gemeinsame-auswahl",
+          "binding": "LW-COMMON/Gemeinsame Auswahl",
+          "source": "LW_005",
+          "label": "Gemeinsame Auswahl"
+        },
+        {
+          "id": "LW-VIEW-lw-005-datenqualitat-und-abdeckung",
+          "binding": "LW-COMMON/Datenqualität und Abdeckung",
+          "source": "LW_005",
+          "label": "Datenqualität und Abdeckung"
+        },
+        {
+          "id": "LW-VIEW-lw-005-bestandsbilanz-und-beobachtete-veranderungen",
+          "binding": "LW-COMMON/Bestandsbilanz und beobachtete Veränderungen",
+          "source": "LW_005",
+          "label": "Bestandsbilanz und beobachtete Veränderungen"
+        },
+        {
+          "id": "LW-VIEW-lw-005-aufkommen-nach-ereignisdatum",
+          "binding": "LW-COMMON/Aufkommen nach Ereignisdatum",
+          "source": "LW_005",
+          "label": "Aufkommen nach Ereignisdatum"
+        },
+        {
+          "id": "LW-VIEW-lw-005-vergleich-abgeschlossener-ereignisperioden",
+          "binding": "LW-COMMON/Vergleich abgeschlossener Ereignisperioden",
+          "source": "LW_005",
+          "label": "Vergleich abgeschlossener Ereignisperioden"
+        },
+        {
+          "id": "LW5-W01",
+          "binding": "LW5-K01",
+          "source": "LW_005",
+          "label": "Eindeutige Aufträge"
+        },
+        {
+          "id": "LW5-W02",
+          "binding": "LW5-K02",
+          "source": "LW_005",
+          "label": "Mit Anmeldeprozess"
+        },
+        {
+          "id": "LW5-W03",
+          "binding": "LW5-K03",
+          "source": "LW_005",
+          "label": "Ohne Anmeldeprozessnachweis"
+        },
+        {
+          "id": "LW5-W04",
+          "binding": "LW5-K04",
+          "source": "LW_005",
+          "label": "Bestätigte Anmeldungen"
+        },
+        {
+          "id": "LW5-W05",
+          "binding": "LW5-K05",
+          "source": "LW_005",
+          "label": "Abgelehnte Anmeldungen"
+        },
+        {
+          "id": "LW5-W06",
+          "binding": "LW5-K06",
+          "source": "LW_005",
+          "label": "Offene Anmeldungen"
+        },
+        {
+          "id": "LW5-W07",
+          "binding": "LW5-K07",
+          "source": "LW_005",
+          "label": "Technische Ergebnisse"
+        },
+        {
+          "id": "LW5-W08",
+          "binding": "LW5-K08",
+          "source": "LW_005",
+          "label": "Ungeklärte Ergebnisse"
+        },
+        {
+          "id": "LW5-W09",
+          "binding": "LW5-K09",
+          "source": "LW_005",
+          "label": "Bestätigungsquote mit explizitem Nenner"
+        },
+        {
+          "id": "LW5-W10",
+          "binding": "LW5-K10",
+          "source": "LW_005",
+          "label": "Gemeldeter Lieferbeginn erreicht"
+        },
+        {
+          "id": "LW5-W11",
+          "binding": "LW5-K11",
+          "source": "LW_005",
+          "label": "Gemeldeter Lieferbeginn zukünftig"
+        },
+        {
+          "id": "LW5-W12",
+          "binding": "LW5-K12",
+          "source": "LW_005",
+          "label": "Lieferbeginnplanung Woche / Monat"
+        },
+        {
+          "id": "LW5-W13",
+          "binding": "LW5-K13",
+          "source": "LW_005",
+          "label": "Tarif / Produkt / Produktfamilie"
+        },
+        {
+          "id": "LW5-W14",
+          "binding": "LW5-K14",
+          "source": "LW_005",
+          "label": "Bisheriger Lieferant / Netzbetreiber"
+        },
+        {
+          "id": "LW5-W15",
+          "binding": "LW5-K15",
+          "source": "LW_005",
+          "label": "Auftragskohorten / Auftragseingang"
+        },
+        {
+          "id": "LW5-W16",
+          "binding": "LW5-K16",
+          "source": "LW_005",
+          "label": "Umzugsart / Transaktionsgrund"
+        },
+        {
+          "id": "LW5-W17",
+          "binding": "LW5-K17",
+          "source": "LW_005",
+          "label": "Kündigungs- und Anmeldeantworten"
+        },
+        {
+          "id": "LW5-W18",
+          "binding": "LW5-K18",
+          "source": "LW_005",
+          "label": "Regionale Verteilung"
+        },
+        {
+          "id": "LW-VIEW-lw-005-detailanalyse-ohne-private-einzelobjekte",
+          "binding": "LW-COMMON/Detailanalyse ohne private Einzelobjekte",
+          "source": "LW_005",
+          "label": "Detailanalyse ohne private Einzelobjekte"
+        }
+      ]
+    },
+    {
+      "board": "lw-006",
+      "widgets": [
+        {
+          "id": "LW-VIEW-lw-006-gemeinsame-auswahl",
+          "binding": "LW-COMMON/Gemeinsame Auswahl",
+          "source": "LW_006",
+          "label": "Gemeinsame Auswahl"
+        },
+        {
+          "id": "LW-VIEW-lw-006-datenqualitat-und-abdeckung",
+          "binding": "LW-COMMON/Datenqualität und Abdeckung",
+          "source": "LW_006",
+          "label": "Datenqualität und Abdeckung"
+        },
+        {
+          "id": "LW-VIEW-lw-006-bestandsbilanz-und-beobachtete-veranderungen",
+          "binding": "LW-COMMON/Bestandsbilanz und beobachtete Veränderungen",
+          "source": "LW_006",
+          "label": "Bestandsbilanz und beobachtete Veränderungen"
+        },
+        {
+          "id": "LW-VIEW-lw-006-aufkommen-nach-ereignisdatum",
+          "binding": "LW-COMMON/Aufkommen nach Ereignisdatum",
+          "source": "LW_006",
+          "label": "Aufkommen nach Ereignisdatum"
+        },
+        {
+          "id": "LW-VIEW-lw-006-vergleich-abgeschlossener-ereignisperioden",
+          "binding": "LW-COMMON/Vergleich abgeschlossener Ereignisperioden",
+          "source": "LW_006",
+          "label": "Vergleich abgeschlossener Ereignisperioden"
+        },
+        {
+          "id": "LW6-W01",
+          "binding": "LW6-K01",
+          "source": "LW_006",
+          "label": "CRM-Kündigungsaufträge E02"
+        },
+        {
+          "id": "LW6-W02",
+          "binding": "LW6-K02",
+          "source": "LW_006",
+          "label": "Kündigungsprozesse"
+        },
+        {
+          "id": "LW6-W03",
+          "binding": "LW6-K03",
+          "source": "LW_006",
+          "label": "Bestätigte Ergebnisse"
+        },
+        {
+          "id": "LW6-W04",
+          "binding": "LW6-K04",
+          "source": "LW_006",
+          "label": "Abgelehnte Ergebnisse"
+        },
+        {
+          "id": "LW6-W05",
+          "binding": "LW6-K05",
+          "source": "LW_006",
+          "label": "Offene Ergebnisse"
+        },
+        {
+          "id": "LW6-W06",
+          "binding": "LW6-K06",
+          "source": "LW_006",
+          "label": "Technische / ungeklärte Ergebnisse"
+        },
+        {
+          "id": "LW6-W07",
+          "binding": "LW6-K07",
+          "source": "LW_006",
+          "label": "Ergebnisquoten mit Nenner"
+        },
+        {
+          "id": "LW6-W08",
+          "binding": "LW6-K08",
+          "source": "LW_006",
+          "label": "Gesellschaft / Sparte"
+        },
+        {
+          "id": "LW6-W09",
+          "binding": "LW6-K09",
+          "source": "LW_006",
+          "label": "Netzbetreiber nach Rollenregel"
+        },
+        {
+          "id": "LW6-W10",
+          "binding": "LW6-K10",
+          "source": "LW_006",
+          "label": "Transaktions- / Antwortgründe"
+        },
+        {
+          "id": "LW6-W11",
+          "binding": "LW6-K11",
+          "source": "LW_006",
+          "label": "Aufkommen Woche / Monat"
+        },
+        {
+          "id": "LW6-W12",
+          "binding": "LW3-K12",
+          "source": "LW_003",
+          "label": "Beobachtete Statusänderungen"
+        },
+        {
+          "id": "LW6-W13",
+          "binding": "LW5-K18",
+          "source": "LW_005",
+          "label": "Regionale Verteilung"
+        },
+        {
+          "id": "LW6-W14",
+          "binding": "LW6-K14",
+          "source": "LW_006",
+          "label": "Gemeldetes Lieferende"
+        },
+        {
+          "id": "LW-VIEW-lw-006-detailanalyse-ohne-private-einzelobjekte",
+          "binding": "LW-COMMON/Detailanalyse ohne private Einzelobjekte",
+          "source": "LW_006",
+          "label": "Detailanalyse ohne private Einzelobjekte"
+        }
+      ]
+    },
+    {
+      "board": "lw-007",
+      "widgets": [
+        {
+          "id": "LW-VIEW-lw-007-gemeinsame-auswahl",
+          "binding": "LW-COMMON/Gemeinsame Auswahl",
+          "source": "LW_007",
+          "label": "Gemeinsame Auswahl"
+        },
+        {
+          "id": "LW-VIEW-lw-007-datenqualitat-und-abdeckung",
+          "binding": "LW-COMMON/Datenqualität und Abdeckung",
+          "source": "LW_007",
+          "label": "Datenqualität und Abdeckung"
+        },
+        {
+          "id": "LW-VIEW-lw-007-bestandsbilanz-und-beobachtete-veranderungen",
+          "binding": "LW-COMMON/Bestandsbilanz und beobachtete Veränderungen",
+          "source": "LW_007",
+          "label": "Bestandsbilanz und beobachtete Veränderungen"
+        },
+        {
+          "id": "LW-VIEW-lw-007-aufkommen-nach-ereignisdatum",
+          "binding": "LW-COMMON/Aufkommen nach Ereignisdatum",
+          "source": "LW_007",
+          "label": "Aufkommen nach Ereignisdatum"
+        },
+        {
+          "id": "LW-VIEW-lw-007-vergleich-abgeschlossener-ereignisperioden",
+          "binding": "LW-COMMON/Vergleich abgeschlossener Ereignisperioden",
+          "source": "LW_007",
+          "label": "Vergleich abgeschlossener Ereignisperioden"
+        },
+        {
+          "id": "LW7-W01",
+          "binding": "LW7-K01",
+          "source": "LW_007",
+          "label": "Eindeutige Eingänge"
+        },
+        {
+          "id": "LW7-W02",
+          "binding": "LW7-K02",
+          "source": "LW_007",
+          "label": "Echte Kündigungen"
+        },
+        {
+          "id": "LW7-W03",
+          "binding": "LW7-K03",
+          "source": "LW_007",
+          "label": "Abmeldungsanfragen"
+        },
+        {
+          "id": "LW7-W04",
+          "binding": "LW7-K04",
+          "source": "LW_007",
+          "label": "Informationen"
+        },
+        {
+          "id": "LW7-W05",
+          "binding": "LW7-K05",
+          "source": "LW_007",
+          "label": "Stornos / weitere Eingänge"
+        },
+        {
+          "id": "LW7-W06",
+          "binding": "LW6-K03",
+          "source": "LW_006",
+          "label": "Bestätigte Ergebnisse"
+        },
+        {
+          "id": "LW7-W07",
+          "binding": "LW6-K04",
+          "source": "LW_006",
+          "label": "Abgelehnte Ergebnisse"
+        },
+        {
+          "id": "LW7-W08",
+          "binding": "LW7-K08",
+          "source": "LW_007",
+          "label": "Antwortpflichtig ohne Nachweis"
+        },
+        {
+          "id": "LW7-W09",
+          "binding": "LW7-K09",
+          "source": "LW_007",
+          "label": "Anfrageergebnisse"
+        },
+        {
+          "id": "LW7-W10",
+          "binding": "LW7-K10",
+          "source": "LW_007",
+          "label": "Ungeklärte / technische Ergebnisse"
+        },
+        {
+          "id": "LW7-W11",
+          "binding": "LW7-K11",
+          "source": "LW_007",
+          "label": "Kündigungen nach neuem Lieferanten"
+        },
+        {
+          "id": "LW7-W12",
+          "binding": "LW7-K12",
+          "source": "LW_007",
+          "label": "Anfragen nach Netzbetreiber"
+        },
+        {
+          "id": "LW7-W13",
+          "binding": "LW7-K13",
+          "source": "LW_007",
+          "label": "Gesellschaft / Sparte / Kategorie / Grund"
+        },
+        {
+          "id": "LW7-W14",
+          "binding": "LW7-K14",
+          "source": "LW_007",
+          "label": "Prüfident / Antwortcodes"
+        },
+        {
+          "id": "LW7-W15",
+          "binding": "LW6-K11",
+          "source": "LW_006",
+          "label": "Aufkommen Woche / Monat"
+        },
+        {
+          "id": "LW7-W16",
+          "binding": "LW7-K16",
+          "source": "LW_007",
+          "label": "Beobachtete Statusentwicklung"
+        },
+        {
+          "id": "LW7-W17",
+          "binding": "LW5-K18",
+          "source": "LW_005",
+          "label": "Regionale Verteilung"
+        },
+        {
+          "id": "LW7-W18",
+          "binding": "LW7-K18",
+          "source": "LW_007",
+          "label": "Bestätigtes Lieferende"
+        },
+        {
+          "id": "LW-VIEW-lw-007-detailanalyse-ohne-private-einzelobjekte",
+          "binding": "LW-COMMON/Detailanalyse ohne private Einzelobjekte",
+          "source": "LW_007",
+          "label": "Detailanalyse ohne private Einzelobjekte"
+        }
+      ]
+    }
+  ]
+}

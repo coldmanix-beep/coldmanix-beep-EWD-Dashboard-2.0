@@ -1,3 +1,4 @@
+import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
 import { helpContext } from './help';
 import './metric-fit';
@@ -114,6 +115,7 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
+  if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if(renderLw(current?.kpi?.lw,code,container))return; }
   const stockView = section === 'backlog' || section === 'booking';
   byId('stock-grain-field').hidden = !stockView || !current;
   byId('stock-compare-field').hidden = true;
@@ -154,9 +156,9 @@ function render() {
     const sources = current.weekly?.sources;
     const sourceKinds = (section === 'overview' ? types : [primarySource[section]]) as readonly Kind[];
     const relevant = sourceKinds.map(kind => {
-      const known = sources?.[kind] ?? current!.rows.findLast(row => row.totals[kind] !== null)?.date;
+      const known = sources?.[kind] ?? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null)?.date;
       const snapshot = kind === 'KA_003' || kind === 'KA_006';
-      const day = snapshot && end ? current!.rows.findLast(row => row.totals[kind] !== null && row.date <= end)?.date : known;
+      const day = snapshot && end ? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null && row.date <= end)?.date : known;
       const coverage = current!.weekly?.rule === 2 ? current!.weekly.coverage[kind] : undefined;
       const label = kind + ' · ' + (day ? date(day) : known ? 'Kein Stand bis zur Auswahl' : 'Keine Quelle verfügbar');
       return { label: label + (day && coverage ? ' · Historie ab ' + date(coverage.first) + ' (' + number(coverage.count) + (coverage.count === 1 ? ' Stand)' : ' Stände)') : '') +
@@ -280,7 +282,7 @@ function render() {
 }
 
 function show(release: Release) {
-  if (current?.id !== release.id) resetCubeState();
+  if (current?.id !== release.id) resetCubeState();resetLwState();
   if (!location.hash || location.hash === '#main') location.hash = '#ka';
   current = release;
   calendarChoices(release);
@@ -358,7 +360,7 @@ async function connectResults(directory: Directory) {
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
 }
 function clearReader() {
- current = undefined; reader = undefined; folderHandle = undefined; resetCubeState(); select.replaceChildren();
+ current = undefined; reader = undefined; folderHandle = undefined; resetCubeState();resetLwState(); select.replaceChildren();
  byId('active').textContent = 'Noch keine Freigabe geöffnet.'; byId('view-sources').textContent = ''; byId('new-release').textContent = ''; render();
 }
 bind('dashboard-root-read', async () => {

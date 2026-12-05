@@ -1,8 +1,11 @@
 import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
-export const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
-export type Kind = typeof types[number];
+export const kaTypes = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
+export type KaKind = typeof kaTypes[number];
+export const types = kaTypes;
+export const sourceTypes = [...kaTypes, 'LW_002', 'LW_003', 'LW_005', 'LW_006', 'LW_007'] as const;
+export type Kind = typeof sourceTypes[number];
 export type Cell = string | null;
 export type Row = Cell[];
 export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery };
@@ -36,7 +39,7 @@ export function identity(name: string): { kind: Kind; execution: string; base?: 
 export const cell = (kind: Kind, row: Row, name: string) => row[adapters[kind].columns.indexOf(name)] ?? null;
 export function rowKey(kind: Kind, row: Row): string {
   const key = adapters[kind].key;
-  return key ? cell(kind, row, key)! : JSON.stringify(row.slice(1));
+  return key ? (kind.startsWith('LW_') ? JSON.stringify([cell(kind,row,key), ...adapters[kind].columns.filter(c => c.endsWith('_ID') && /^(KUENDIGUNG|ANMELDUNG|ANTWORT)/.test(c)).map(c=>cell(kind,row,c))]) : cell(kind, row, key)!) : JSON.stringify(row.slice(1));
 }
 
 function decimal(text: string) {
@@ -57,7 +60,7 @@ export function addAmounts(values: Cell[]): string | null {
   return (sum < 0n ? '-' : '') + number.slice(0, -scale) + ',' + number.slice(-scale);
 }
 
-function* records(text: string) {
+function* records(text: string, columns: number) {
   // Slice whole spans instead of retaining a chain of character concatenations
   // for every CSV field. Quoted escapes add only actual string segments.
   let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
@@ -88,7 +91,7 @@ function* records(text: string) {
     } else if (char === '"' || mode === 'closed') {
       fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
     } else length++;
-    if (length > 65536 || fields.length > 30) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+    if (length > 65536 || fields.length >= columns) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
   }
   if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
   if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
@@ -152,7 +155,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   progress('Kodierung · ' + encoding, 0, input.byteLength);
   const definition = adapters[id.kind];
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
-  const csv = records(text);
+  const csv = records(text, definition.columns.length);
   const header = csv.next().value?.fields;
   if (!header || header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i])) {
     const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
@@ -167,12 +170,12 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
       if (fields.length === 1 && fields[0] === '') continue;
       if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
       if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
-      const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
-      if (input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
+      const row = fields.map((value, i) => id.kind.startsWith('LW_') ? normalizeLw(definition.columns[i], value, line) : normalize(definition.columns[i], value, line));
+      if (id.kind === 'KA_001' && input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
         fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
       }
       const key = rowKey(id.kind, row);
-      if (definition.key && !key?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');
+      if (definition.key && !cell(id.kind,row,definition.key)?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');
       if (id.kind === 'KA_005' && (row[0] === null || BigInt(row[0]) < 0n || BigInt(row[0]) > BigInt(Number.MAX_SAFE_INTEGER))) {
         fail('Zeile ' + line + ', Spalte ANZAHL_VERTRAEGE: Verwenden Sie eine nichtnegative ganze Anzahl im unterstützten Bereich.');
       }
@@ -190,8 +193,16 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
     progress('CSV-Zeilen gezählt', readRows, 0);
     throw error;
   }
-  if (input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
+  if (id.kind === 'KA_001' && input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
   const source = describeDelivery(definition, id.execution, rows, name);
   return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
+}
+
+function normalizeLw(name:string, value:string, line:number):Cell {
+  const text=value.trim(); if(!text)return null;
+  if(['DATUM','ANGELEGTAM'].includes(name) || name==='TAG' && !/^\d{1,2}$/.test(text)) {
+    const date=localDate(text); if(!date)fail('Zeile '+line+', Spalte '+name+': Ungültiges deutsches Datum.'); return date;
+  }
+  return text;
 }

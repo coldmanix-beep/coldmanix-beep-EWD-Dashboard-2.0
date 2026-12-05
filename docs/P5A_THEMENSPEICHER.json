@@ -1,0 +1,279 @@
+{
+  "schema": "ewd-topic-store-1",
+  "revision": 1,
+  "topics": [
+    {
+      "id": "TS-001",
+      "label": "Forecast & Kapazität",
+      "objective": "Forecast & Kapazität fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "team",
+        "workType",
+        "processId",
+        "timeRole",
+        "manualVolume",
+        "automatedVolume",
+        "timeAssumptions",
+        "capacityAssumptions",
+        "priority",
+        "scenario",
+        "workTimeModelA",
+        "workTimeModelB"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [
+        "DATA-08"
+      ],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-002",
+      "label": "Alert Center",
+      "objective": "Alert Center fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "kpiId",
+        "freshness",
+        "comparison",
+        "direction",
+        "threshold",
+        "validity",
+        "ruleVersion",
+        "quality"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-003",
+      "label": "Report Center",
+      "objective": "Report Center fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "kpiId",
+        "asOf",
+        "filters",
+        "comparison",
+        "releaseVersion",
+        "mappingVersion",
+        "templateId",
+        "source",
+        "coverage"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-004",
+      "label": "Ereigniskalender",
+      "objective": "Ereigniskalender fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "eventId",
+        "eventType",
+        "from",
+        "to",
+        "team",
+        "process",
+        "source",
+        "description",
+        "version"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-005",
+      "label": "Automatisierung / Wirtschaftlichkeit",
+      "objective": "Automatisierung / Wirtschaftlichkeit fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "volume",
+        "manualVolume",
+        "workType",
+        "time",
+        "cost",
+        "baseline",
+        "scenario",
+        "assumptionVersion"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [
+        "DATA-08"
+      ],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-006",
+      "label": "Maßnahmen / Wirkung",
+      "objective": "Maßnahmen / Wirkung fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "measureId",
+        "population",
+        "kpiId",
+        "baseline",
+        "target",
+        "period",
+        "comparison",
+        "version"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-007",
+      "label": "Fachteamübergreifende Abhängigkeiten",
+      "objective": "Fachteamübergreifende Abhängigkeiten fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "teamId",
+        "processId",
+        "typedRelations",
+        "sources",
+        "timeCompatibility",
+        "evidence"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    },
+    {
+      "id": "TS-008",
+      "label": "Zielwerte / Qualitätsmanagement",
+      "objective": "Zielwerte / Qualitätsmanagement fachlich vorbereiten",
+      "benefit": "Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.",
+      "owner": "Produktverantwortlicher – lokal zu konkretisieren",
+      "priority": "normal",
+      "status": "Vertragsgrundlage",
+      "sources": [
+        "KA",
+        "LW"
+      ],
+      "fields": [
+        "kpiId",
+        "target",
+        "unit",
+        "denominator",
+        "direction",
+        "validity",
+        "team",
+        "ruleVersion",
+        "quality"
+      ],
+      "kpis": [],
+      "definitions": "Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.",
+      "requirements": "Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.",
+      "dependencies": [],
+      "decisions": [],
+      "approval": "nicht zur Vollfunktion freigegeben",
+      "phase": "P5A-Grundlage",
+      "version": 1,
+      "history": []
+    }
+  ],
+  "backlog": [
+    "KA tatsächliche Turnusklassifikation",
+    "KA integrierte Schlussrechnungseretzungsregel",
+    "KA mehrmonatiges Bestandsmodell",
+    "Designer #28",
+    "fehlende RC3.6.2-Referenzregeln"
+  ],
+  "fullFunctionsApproved": false
+}

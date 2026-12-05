@@ -1,0 +1,7 @@
+TAG;GPKUWECHSELID;NAKATEGORIE;NATRANSAKTIONSGRUND;NAANTWORTSTATUS;PRUEFIDENT;PID_VERSION;UTILMD_TYP;SENDER;SENDER_ROLLE;EMPFAENGER;EMPFAENGER_ROLLE;FXPROZESSSTATUSID;PROZESS_STATUS;FXPROZESSID;PROZESS;FXPROZESSGRUPPENID;PROZESSGRUPPE;SPARTE
+01.12.2026;SYN-LW_002-2;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;11000457;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Strom
+01.12.2026;SYN-LW_002-3;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;11000475;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Gas
+01.12.2026;SYN-LW_002-4;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;SYN-UNBEKANNT;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Strom
+01.12.2026;SYN-LW_002-5;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;11000473;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Gas
+01.12.2026;SYN-LW_002-6;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;11000473;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Strom
+01.12.2026;SYN-LW_002-7;;;;;;;;;;;SYN-STATUS-A;Synthetischer Status A;11000473;Synthetischer Prozess;SYN-GRUPPE;Synthetische Gruppe;Gas

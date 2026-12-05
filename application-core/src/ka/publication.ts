@@ -2,7 +2,7 @@ import { checkedFrozen, type FrozenForecast } from './freeze';
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
 import { checkedDesign, type Design } from './board-settings';
 import { week } from './analysis';
-import { isoDate, types } from './schema';
+import { isoDate, sourceTypes as types, kaTypes, type Kind as SourceKind } from './schema';
 import { checkedReport, type Report } from './kpi';
 import type { Audit } from './analysis';
 
@@ -26,12 +26,12 @@ const amount = (value: unknown) => typeof value === 'string' && /^\d{1,32}$/.tes
 const date = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
-type SourceDates = Partial<Record<Kind, string>>;
+type SourceDates = Partial<Record<SourceKind, string>>;
 type Coverage = { first: string; count: number };
 type ReleaseRun = { week: string; cutoff: string; fingerprint: string; program: string; policyHash: string; mappingRevision: number };
 export type WeekRelease = ReleaseRun & (
-  { rule: 1; sources: Record<Kind, string> } |
-  { rule: 2; sources: SourceDates; coverage: Partial<Record<Kind, Coverage>> }
+  { rule: 1; sources: Partial<Record<SourceKind, string>> } |
+  { rule: 2; sources: SourceDates; coverage: Partial<Record<SourceKind, Coverage>> }
 );
 export function checkedWeekRelease(value: unknown): WeekRelease {
   const keys = ['rule', 'week', 'cutoff', 'sources', 'fingerprint', 'program', 'policyHash', 'mappingRevision'];
@@ -43,8 +43,8 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
     return fail('Die Herkunftsangaben für den Importlauf sind ungültig.');
   }
   const sources = Object.entries(value.sources);
-  if (!sources.length || value.rule === 1 && !hasKeys(value.sources, types) ||
-      sources.some(([kind, day]) => !types.includes(kind as Kind) || typeof day !== 'string' || !isoDate(day) || day > String(value.cutoff))) {
+  if (!sources.length || value.rule === 1 && !hasKeys(value.sources, kaTypes) ||
+      sources.some(([kind, day]) => !types.includes(kind as SourceKind) || typeof day !== 'string' || !isoDate(day) || day > String(value.cutoff))) {
     return fail('Die Quellstichtage der Freigabe sind ungültig.');
   }
   if (value.rule === 2) {
@@ -96,13 +96,17 @@ export function checkedDraft(value: unknown): Draft {
   if (isRecord(value.weekly) && value.weekly.rule === 2) {
     const run = value.weekly as WeekRelease & { rule: 2 };
     const rows = value.rows as PublicRow[];
-    for (const kind of types) {
+    for (const kind of kaTypes) {
       const observed = rows.filter(row => row.totals[kind] !== null);
       const coverage = run.coverage[kind];
       if (run.sources[kind] !== observed.at(-1)?.date ||
           coverage?.first !== observed[0]?.date || (coverage?.count ?? 0) !== observed.length) {
         fail('Die Quellenabdeckung stimmt nicht mit den geprüften Ergebnissen überein.');
       }
+    }
+    for(const kind of types.filter(k=>k.startsWith('LW_'))){
+      const source=(value.kpi as Report|undefined)?.lw?.sources[kind as import('../lw/headers').LwKind],days=source?.observed??[],coverage=run.coverage[kind];
+      if(run.sources[kind]!==days.at(-1)||coverage?.first!==days[0]||(coverage?.count??0)!==days.length)fail('LW-Quellenabdeckung widerspricht der geprüften Historie.');
     }
     if (run.cutoff !== rows.at(-1)?.date) fail('Der Berichtsstichtag stimmt nicht mit dem letzten Quellstand überein.');
   }

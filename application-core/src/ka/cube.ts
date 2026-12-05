@@ -4,7 +4,7 @@ import { describeDelivery, summarizeDeliveries, checkedPublicCoverage, exportCon
 // Public query contract 2. Only approved dimensions, grouped measures and counted
 // membership patterns cross the admin/viewer boundary. Source IDs remain local.
 import { fail, hasKeys, isRecord } from '../contracts';
-import { cell, isoDate, planMonth, rowKey, types, type Kind, type Partition, type Row } from './schema';
+import { cell, isoDate, planMonth, rowKey, kaTypes as types, type KaKind as Kind, type Partition, type Row } from './schema';
 import { dateOnly, days, safeStatus } from './snapshots';
 import { financeV2 } from './finance';
 import { deadline } from './forecast';
@@ -117,8 +117,9 @@ export function cubeSession(mappings: Mapping[] = []) {
   return {
     add(parts: Partition[]) {
       for (const part of parts) {
-        const history = deliveries.get(part.kind) ?? []; history.push(part.source ?? describeDelivery(exportContracts[part.kind], part.execution, part.rows)); deliveries.set(part.kind, history);
-        const dates = observations.get(part.kind) ?? new Set<string>(); dates.add(part.execution); observations.set(part.kind, dates);
+        if (!types.includes(part.kind as Kind)) continue;
+        const history = deliveries.get(part.kind as Kind) ?? []; history.push(part.source ?? describeDelivery(exportContracts[part.kind], part.execution, part.rows)); deliveries.set(part.kind as Kind, history);
+        const dates = observations.get(part.kind as Kind) ?? new Set<string>(); dates.add(part.execution); observations.set(part.kind as Kind, dates);
         if (part.kind === 'KA_001') for (const row of part.rows) { const id = rowKey(part.kind, row); invoices.set(id, { row, known: part.execution }); const history = invoiceHistory.get(id) ?? []; history.push({ row, known: part.execution }); invoiceHistory.set(id, history); }
         else if (part.kind === 'KA_005') plans.push(part);
         else snapshots.push(part);

@@ -1,3 +1,4 @@
+import { registerRenderedWidget } from '../platform-registry';
 import { errorCatalogVersion } from './error-catalog';
 import { invoicePeriods, completedPeriod, periodEnd, latencyClasses, dimensionComparison, deltaColor, forecastFilter } from './operational';
 import { helpContext } from './help';
@@ -17,7 +18,7 @@ import { kpis } from './kpi';
 import { renderWidget } from './kpi-view';
 import { week } from './analysis';
 import { plusDays, shiftMonth } from './planning';
-import type { Kind } from './schema';
+import type { KaKind as Kind } from './schema';
 
 type Board = 'overview' | 'output' | 'backlog' | 'booking' | 'forecast' | 'projection';
 const kinds = { output: 'KA_001', booking: 'KA_006', backlog: 'KA_003', forecast: 'KA_005' } as const;
@@ -35,7 +36,8 @@ const fieldTitles: Record<string, string> = { termination: 'Schlussrechnungspote
   volumeCount: 'Gültige Gesamtbeträge', receivableCount: 'Forderungsrechnungen', creditCount: 'Guthabenrechnungen', receivableValid: 'Gültige Forderungsbeträge', creditValid: 'Gültige Guthabenbeträge', missingTotal: 'Gesamtbetrag fehlt / ungültig', missingRest: 'Restbetrag fehlt / ungültig', unexpectedSign: 'Unerwartetes Vorzeichen', invalidLag: 'BIS fehlt', negativeLag: 'Negative Latenz', unclassified: 'Ohne Betragsklasse', invalidRule: 'Ungültige Frist im Planstand · Gewicht', openRule: 'Offene Fristregel · Gewicht' };
 const cash = new Set(['volume', 'average', 'receivable', 'credit']);
 const format = (field: string, value: number | null) => cash.has(field) ? euroCents(value) : number(value);
-function panel(title: string, text = '') { const node = element('section', '', 'card ka-analysis'); node.append(element('h2', title)); if (text) node.append(element('p', text, 'small')); return node; }
+let registeredBoard='overview';
+function panel(title: string, text = '') { const node = element('section', '', 'card ka-analysis'); registerRenderedWidget(node,registeredBoard,'KA',title,registeredBoard in kinds?kinds[registeredBoard as keyof typeof kinds]:'KA','KA-CUBE/'+registeredBoard);node.append(element('h2', title)); if (text) node.append(element('p', text, 'small')); return node; }
 function link(board: Board, label: string) { const a = element('a', label, 'button-link'); a.href = '#' + board; return a; }
 function sortable(container: HTMLElement, headers: string[], rows: (string | number | null)[][], moneyColumns: number[] = [], groupCompare?: (a:(string|number|null)[], b:(string|number|null)[])=>number) {
   const draw = (data: typeof rows) => {
@@ -181,6 +183,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   if (versions) { versions.append(byId('active'), byId('view-sources')); const summary = versions.querySelector('summary'); if (summary) summary.textContent = 'Datenversion ' + release.generation + ' · Versionen und Paketdatei'; }
   const board: Board = requested === 'ka' ? 'overview' : requested as Board;
   if (!Object.hasOwn(titles, board)) return false;
+  registeredBoard=board;
   helpContext('Freigabe ' + release.generation + ' · ' + (board in kinds ? kinds[board as keyof typeof kinds] : 'KA') + ' · ' + titles[board], release.kpi?.version === 1, cube.version < 4 || Object.values(cube.sources).some(s=>s.catalog&&s.catalog!==errorCatalogVersion));
   byId('title').textContent = titles[board]; byId('filters').hidden = true;
   const redraw = () => { const focus = (document.activeElement as HTMLElement | null)?.id; const open = [...document.querySelectorAll<HTMLDetailsElement>('.multi-filter[open]')].map(node => node.dataset.dimension); filtersOpen = (document.getElementById('ka-filter-panel') as HTMLDetailsElement | null)?.open ?? false; renderCube(release, requested, container); for (const node of container.querySelectorAll<HTMLDetailsElement>('.multi-filter')) node.open = open.includes(node.dataset.dimension); if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); };

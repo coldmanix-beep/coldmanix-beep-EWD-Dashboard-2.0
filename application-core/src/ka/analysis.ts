@@ -1,4 +1,4 @@
-import { adapters, addAmounts, cell, rowKey, types, type Kind, type Partition, type Row } from './schema';
+import { adapters, addAmounts, cell, rowKey, kaTypes as types, type Kind, type Partition, type Row } from './schema';
 import { forecast, type Fristart } from './forecast';
 
 export const week = (date: string) => {
@@ -127,7 +127,7 @@ export function analysisSession(month: string, filter: Fristart | '' = '', openE
   const observed = new Map<Kind, string[]>(types.map(kind => [kind, []]));
   let hasInvoiceHistory = false;
   function oneDay(execution: string, snapshot: Map<Kind, Partition>) {
-    for (const kind of snapshot.keys()) observed.get(kind)!.push(execution);
+    for (const kind of snapshot.keys()) observed.get(kind)?.push(execution);
     const invoices = snapshot.get('KA_001');
     let newInvoices = 0, changedInvoices = 0;
     for (const row of invoices?.rows ?? []) {

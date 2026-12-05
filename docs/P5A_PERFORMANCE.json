@@ -1,0 +1,45 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "storage": "In-memory FileWriter; keine SMB-Messung"
+  },
+  "runs": [
+    {
+      "targetMiB": 30,
+      "originalBytes": 29998022,
+      "sha256": "b465ef3c07fef5fd387a53d734eb09e5b6ad31a516e6b6533215e180f7879800",
+      "rows": 20000,
+      "parseMs": 478.614703,
+      "persistMs": 312.73341800000003,
+      "computeMs": 1001.7361510000001,
+      "totalImportMs": 1793.084272,
+      "queryMedianMs": 0.11837000000014086,
+      "queryP95Ms": 0.36305700000002616,
+      "backupMs": 231.61908300000005,
+      "restoreMs": 200.058262,
+      "privateBytes": 368641,
+      "publicBytes": 23651,
+      "maxRSSBytes": 695164928,
+      "originalRequiredForRecalc": false
+    },
+    {
+      "targetMiB": 60,
+      "originalBytes": 61458022,
+      "sha256": "f28ef92e24e53fb9c560616a9500013c5dd7c62ed5e65a2f50bad8125ac55f90",
+      "rows": 20000,
+      "parseMs": 1177.2945529999997,
+      "persistMs": 1021.7838300000003,
+      "computeMs": 1158.4278169999998,
+      "totalImportMs": 3357.5062,
+      "queryMedianMs": 0.10555099999965023,
+      "queryP95Ms": 0.3693219999995563,
+      "backupMs": 443.89622099999997,
+      "restoreMs": 379.96117499999946,
+      "privateBytes": 424653,
+      "publicBytes": 23651,
+      "maxRSSBytes": 1053454336,
+      "originalRequiredForRecalc": false
+    }
+  ]
+}

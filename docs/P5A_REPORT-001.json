@@ -1,0 +1,78 @@
+{
+  "id": "REPORT-001",
+  "revision": 1,
+  "label": "EWD – Fachübergreifender Statusvergleich",
+  "calculation": "existing-kpi-only",
+  "sections": [
+    "Management Summary",
+    "KPI-Veränderungen",
+    "Fachbereichsentwicklung",
+    "Rückstands- und Arbeitsmengen",
+    "Auffälligkeiten",
+    "Qualität und fehlende Quellen",
+    "Handlungsbedarf",
+    "Quellstände und Definitionen"
+  ],
+  "bindings": [
+    {
+      "kpi": "KA-W001",
+      "source": "KA_001",
+      "future": false
+    },
+    {
+      "kpi": "KA-W040",
+      "source": "KA_006",
+      "future": false
+    },
+    {
+      "kpi": "KA-W020",
+      "source": "KA_003",
+      "future": false
+    },
+    {
+      "kpi": "LW2-K01",
+      "source": "LW_002",
+      "future": false
+    },
+    {
+      "kpi": "LW3-K01",
+      "source": "LW_003",
+      "future": false
+    },
+    {
+      "kpi": "LW5-K01",
+      "source": "LW_005",
+      "future": false
+    },
+    {
+      "kpi": "LW5-K04",
+      "source": "LW_005",
+      "future": false
+    },
+    {
+      "kpi": "LW6-K01",
+      "source": "LW_006",
+      "future": false
+    },
+    {
+      "kpi": "LW7-K02",
+      "source": "LW_007",
+      "future": false
+    },
+    {
+      "kpi": "EWD-CONTACT",
+      "source": "EWD_001",
+      "future": true
+    }
+  ],
+  "requiredContext": [
+    "asOf",
+    "filters",
+    "comparison",
+    "releaseId",
+    "calculationVersion",
+    "mappingVersion",
+    "coverage"
+  ],
+  "heterogeneousTotals": false
+}

@@ -8,8 +8,8 @@
   "packages": [
     {
       "file": "EWD-Dashboard-0.5.0.zip",
-      "sha256": "3bdf8664d19e546ff25e3955ce76eda65436cb23650ccac3e2ffa9aa65ba195d",
-      "bytes": 73894285,
+      "sha256": "62c62d3361bda69abdf229db261cdfc7092e63dfca9df2096ebf05791e7f50f2",
+      "bytes": 73894279,
       "members": 1001,
       "checksummed": 992,
       "testedProgramsUnchanged": true,

@@ -27,9 +27,9 @@ async function folder(root){await fs.mkdir(root,{recursive:true});return{names:(
  const times=[],cube=report.cube.sources.KA_001;
  for(let i=0;i<30;i++){const t=performance.now(),q={from:'2023-01-01',to:'2025-12-31',filters:{company:['Beispielgesellschaft '+i%6]}};queryCube(cube,q);groupCube(cube,q,['company','version']);times.push(performance.now()-t);}times.sort((a,b)=>a-b);
  const bytes=async dir=>(await fs.readdir(dir)).reduce(async(sum,name)=>(await sum)+(await fs.stat(path.join(dir,name))).size,Promise.resolve(0));
- const result={program:'0.4.8',synthetic:true,environment:{node:process.version,platform:process.platform},rows:rowsCount,inputBytes:input.byteLength,
+ const result={program:process.env.EWD_TEST_PROGRAM??'0.4.8',synthetic:true,environment:{node:process.version,platform:process.platform},rows:rowsCount,inputBytes:input.byteLength,
   parseMs:parsedAt-start,persistMs:storedAt-parsedAt,calculateMs:calculatedAt-storedAt,publishMs:publishedAt-calculatedAt,backupMs:savedAt-publishedAt,restoreMs:restoredAt-savedAt,
   partitionBytes:stored.entry.storedBytes,historyBytes:await bytes(path.join(root,'data')),resultsBytes:await bytes(path.join(root,'results')),releaseBytes:Buffer.byteLength(JSON.stringify(released)),backupBytes:await bytes(path.join(root,'backup')),
   maxRssBytes:process.resourceUsage().maxRSS*1024,filter:{samples:times.length,medianMs:times[15],p95Ms:times[28]},verified:{restoredRows:rowsCount,idempotent:true,originalCsvNotRequired:true},coverage:parsed.partition.source.dates};
- await fs.writeFile(path.join(__dirname,'../../docs/P48_BASE_PERFORMANCE.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));await fs.rm(root,{recursive:true,force:true});
+ await fs.writeFile(path.join(__dirname,'../../docs/'+(process.env.EWD_REPORT_PREFIX??'P48')+'_BASE_PERFORMANCE.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));await fs.rm(root,{recursive:true,force:true});
 })().catch(error=>{console.error(error);process.exitCode=1;});

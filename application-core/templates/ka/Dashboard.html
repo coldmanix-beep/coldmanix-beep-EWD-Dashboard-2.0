@@ -9,7 +9,7 @@
 <nav class="viewer-nav" id="boards" aria-label="Fachboards"></nav>
 <div class="ka-shell"><nav id="ka-navigation" class="ka-subnav" aria-label="Kundenabrechnung – Unteransichten" hidden><div id="ka-nav" class="ka-subnav"></div></nav></div>
 <main id="content" tabindex="-1">
-<div class="viewer-top"><div><p id="board-context" class="eyebrow">Freigegebene Ergebnisse</p><h1 id="title">Mainboard</h1><p id="active" class="viewer-meta">Noch keine Freigabe geöffnet.</p></div><button id="folder" class="primary">Ergebnisordner öffnen</button></div>
+<div class="viewer-top"><div><p id="board-context" class="eyebrow">Freigegebene Ergebnisse</p><h1 id="title">Mainboard</h1><p id="active" class="viewer-meta">Noch keine Freigabe geöffnet.</p></div><button id="dashboard-root-read" class="primary">Dashboard-Stammordner auswählen</button></div>
 <p class="bi-profile" id="view-sources"></p><p id="new-release" role="status"></p><p class="status" id="status" role="status">Wählen Sie den freigegebenen Ordner 04_RELEASE oder eine Paketdatei.</p>
 <div class="card viewer-banner">
 <div class="viewer-tools"><div id="filters" hidden><div class="filters">
@@ -25,7 +25,7 @@
 <label id="stock-grain-field" hidden>Bestandsansicht <select id="stock-grain"><option value="day">Alle erfassten Tage</option><option value="week">Letzter Stand je Woche</option></select></label>
 <label id="stock-compare-field" hidden>Vergleichsstand <select id="stock-compare"><option value="">Kein Vergleich</option></select></label>
 <button id="reset-filters">Zeitraum zurücksetzen</button></div><p id="filter-note" class="small" role="status"></p></div>
-<details class="version-tools"><summary>Versionen und Paketdatei</summary><div class="actions"><button id="refresh" disabled>Versionen suchen</button>
+<details class="version-tools"><summary>Versionen und Paketdatei</summary><p>Bei eingeschränkten Leserrechten können Sie direkt den freigegebenen Ergebnisordner wählen.</p><button id="folder">Ergebnisordner direkt öffnen</button><div class="actions"><button id="refresh" disabled>Versionen suchen</button>
 <label>Version <select id="versions" class="versions" disabled></select></label><button id="switch" disabled>Gewählte Version anzeigen</button>
 <label>Ergebnispaket öffnen <input id="package" type="file" accept=".json,application/json"></label></div>
 <label class="inline"><input id="remember-view-consent" type="checkbox"> Das Unternehmen erlaubt gespeicherte Ordnerzugriffe.</label>

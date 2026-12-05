@@ -27,6 +27,7 @@ async function environment() {
     ['04_RELEASE/P2-Dashboard.html', join(dist, '04_RELEASE/P2-Dashboard.html')],
     ['08_DOKUMENTATION/UPDATE.html', join(dist, '08_DOKUMENTATION/UPDATE.html')],
     ['08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html')],
+    ['08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html')],
     ['08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html')],
   ]);
   if (old) programs.set('old/01_ADMIN/Admin.html', join(old, '01_ADMIN/Admin.html'));
@@ -103,9 +104,14 @@ async function seed(page, directory, files) {
   }, { directory, files });
 }
 const panel = async (page, id) => {
-  await page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]').first().click();
-  await page.locator('#' + id + ' h1').waitFor();
+  const target = page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]');
+  if(await target.count()) await target.first().click();
+  else if(id==='wochenlauf') await page.locator('.nav-links a[href="#import"]').click();
+  else if(id==='release'){await page.locator('.nav-links a[href="#data"]').click();await page.locator('#release').evaluate(node=>node.parentElement.open=true);}
+  else throw Error('Navigation fehlt: '+id);
+  await page.locator('#' + id + (id === 'release' ? ' :is(h1,h2)' : ' h1')).first().waitFor();
 };
+
 const status = async (page, value) => {
   try {
     await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value, { timeout: 50000 });
@@ -189,7 +195,7 @@ test('0.4.8 BASE und laufende Quellen: ein Ordner, Late BASE, Versionen, Konflik
   await go('backlog');await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);assert.equal(await viewer.locator('#ka-day option').count(),4);await viewer.locator('#ka-reset').click();
   await panel(admin,'data');assert.match(await admin.locator('#history').textContent(),/ewd-export|BASE-Ausgangsstand/);
   const files=await saved(admin,root);const latest=files.results.filter(([n])=>/^ka-view-[a-f0-9]{32}.json$/.test(n)).map(([,s])=>JSON.parse(s)).sort((a,b)=>b.generation-a.generation)[0];
-  assert.equal(latest.kpi.cube.version,3);assert.equal(latest.kpi.cube.sources.KA_001.coverage.completeness,'NOT_PROVEN');assert.doesNotMatch(JSON.stringify(latest),/\.csv|SYN-R1|SYN-V1|originalName/);
+  assert.equal(latest.kpi.cube.version,process.env.EWD_TEST_PROGRAM==='0.4.8'?3:4);assert.equal(latest.kpi.cube.sources.KA_001.coverage.completeness,'NOT_PROVEN');assert.doesNotMatch(JSON.stringify(latest),/\.csv|SYN-R1|SYN-V1|originalName/);
   if(snapshots){await fs.mkdir(snapshots,{recursive:true});await admin.screenshot({path:join(snapshots,'BASE-Data-Manager.png')});await viewer.screenshot({path:join(snapshots,'BASE-Abdeckung.png')});}
   const archived=await admin.evaluate(async root=>{const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root);const incoming=[];for await(const[n]of(await base.getDirectoryHandle('02_IMPORT')).entries())incoming.push(n);const archive=await base.getDirectoryHandle('06_ARCHIV');const names=[];const walk=async d=>{for await(const[n,h]of d.entries())if(h.kind==='directory')await walk(h);else names.push(n);};await walk(archive);return{incoming,names};},root);
   assert.equal(archived.incoming.length,2);assert.ok(archived.names.some(n=>n.includes('_BASE_')));

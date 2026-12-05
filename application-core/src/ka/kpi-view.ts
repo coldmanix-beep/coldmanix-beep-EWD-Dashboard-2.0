@@ -1,5 +1,7 @@
-import { groupCube, type Query } from './cube';
-import { cubeWidgetGroups } from './widget-config';
+import { invoiceColor } from './categories';
+import { help } from './help';
+import { groupCube, queryCube, type Query } from './cube';
+import { cubeWidgetGroups, cubeScalarWidgets } from './widget-config';
 import { facetField, targets } from './mappings';
 import { groupChart, categoricalChart, trendChart, waterfallChart } from './charts';
 import { date, euroCents, isoWeek, month, number } from '../locale';
@@ -7,7 +9,7 @@ import { download, element, table } from '../ui';
 import { week, weekGaps } from './analysis';
 import { facetAvailable, kpis, pointsFor, type Point, type Report, type Facet } from './kpi';
 import type { Kpi } from './kpi-catalog';
-import { availability, registry, title, type Placement } from './widget-config';
+import { availability, registry, sections, title, type Placement } from './widget-config';
 
 function displayValue(field: string, value: number | null | undefined) {
   if (field.endsWith('Cents')) return euroCents(value);
@@ -185,7 +187,21 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   const card = element('section', '', 'card kpi-card');
   card.dataset.kpi = id;
   const heading = element('h2', title(id));
+  heading.dataset.helpReady = 'yes';
+  const explanation = kpis[id];
+  heading.append(help(title(id), explanation ? { source: explanation.source, ...(report.version === 1 && /Betrag|Volumen|Forderung|Guthaben/i.test(title(id)) ? { calculation: 'Unveränderte historische Finance-v1-Definition dieses gespeicherten Releases. Nicht mit der aktuellen Finance-v2-Regel umdeuten; Definitionen dieser alten Freigabe und deren damalige Werte sind maßgeblich.' } : { calculation: explanation.note }), object: explanation.unit } : undefined));
   card.append(heading);
+  const scalar = cubeScalarWidgets[id];
+  if (scalar && report.cube && report.cube.version >= scalar.minimumCube) {
+    heading.replaceChildren(element('span',scalar.label),help(scalar.label,{source:scalar.source,calculation:scalar.note,object:scalar.unit}));
+    const source=report.cube.sources[scalar.source],origin=source?.observed.at(-1);
+    if(!source||!origin){card.append(element('p','Keine Planquelle verfügbar.'));return card;}
+    if(facet&&!source.cells.some(cell=>Object.hasOwn(cell.dims,facet.dimension))){card.append(element('p','Dieser Gruppenfilter ist für die Quelle dieser Kennzahl nicht verfügbar.'));return card;}
+    const query:Query={origin,from:start||origin,to:end||origin.slice(0,4)+'-12-31',...(facet?{filters:{[facet.dimension]:[targets[facet.dimension]?.[facet.code]??'Nicht zugeordnet']}}:{})};
+    const values=queryCube(source,query),metric=(data:typeof values)=>(data as unknown as Record<string,number|null>)[scalar.measure]??null;
+    card.append(element('p',scalar.label+' · gewichtet und separat · Planstichtag '+date(origin)),element('strong',number(metric(values)),'kpi-value'),element('p',scalar.note));
+    const detail=element('div','','table-scroll');table(detail,['Gruppe',scalar.label+' · '+scalar.unit],groupCube(source,query,[scalar.group]).map(row=>[row.label,number(metric(row.values))]),'Keine passenden Gruppen im Zielzeitraum.');card.append(detail);return card;
+  }
   const groupDefinition = report.version === 2 ? cubeWidgetGroups[id] : undefined;
   if (groupDefinition && report.cube) {
     const source = report.cube.sources[groupDefinition.source];
@@ -203,7 +219,8 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     const fields = groupDefinition.fields.map(field => [field, names[field] ?? field] as const);
     const value = (row: typeof rows[number], field: string) => (row.values as unknown as Record<string, number | null>)[field] ?? null;
     card.append(element('p', groupDefinition.source + ' · Fachprofil 0.4.7 · ' + (snapshot ? date(day) : 'gewählter Berichtszeitraum'), 'small'));
-    card.append(groupChart(rows.map(row => ({ label: row.label, values: fields.map(([field]) => value(row, field)) })), fields, groupDefinition.fields.every(field => ['volume', 'receivable', 'credit'].includes(field)) ? 'EUR' : ''));
+    card.append(groupChart(rows.map(row => ({ label: row.label, values: fields.map(([field]) => value(row, field)) })), fields, groupDefinition.fields.every(field => ['volume', 'receivable', 'credit'].includes(field)) ? 'EUR' : '', undefined, groupDefinition.dimension==='invoice'?{dataColors:rows.map(row=>invoiceColor(row.dims.invoice))}:{}));
+    if(groupDefinition.dimension==='invoice')card.append(element('p','Rechnungsarten: Turnusrechnung grün, Schlussrechnung orange, andere Werte neutral. Die Maßbezeichnung steht an jeder Serie.','small'));
     const detail = element('div', '', 'table-scroll');
     table(detail, ['Gruppe', ...fields.map(([, label]) => label)], rows.map(row => [row.label, ...fields.map(([field]) => ['volume', 'receivable', 'credit'].includes(field) ? euroCents(value(row, field)) : number(value(row, field)))]), 'Keine passenden Gruppen.');
     card.append(detail);
@@ -332,10 +349,11 @@ export function renderGrid(layout: Placement[], report: Report, start = '', end 
 }
 
 export function renderCatalog(target: HTMLElement) {
-  const items = Object.entries(registry).map(([id, widget]) => [id, widget.sources] as const);
+  const order=Object.keys(sections), rank=(section:string)=>{const index=order.indexOf(section);return index<0?order.length:index;};
+  const items = Object.entries(registry).sort(([a,x],[b,y])=>rank(x.section)-rank(y.section)||a.localeCompare(b,'de',{numeric:true})).map(([id, widget]) => [id, widget.sources] as const);
   const rows = items.map(([id, sources]) => {
     const definition = kpis[id], missing = availability(id);
-    return [id, title(id), sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
+    return [id, cubeScalarWidgets[id]?.label ?? title(id), sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
       missing?.type ?? 'Berechnet', [definition?.note, missing?.reason].filter(Boolean).join(' ')];
   });
   table(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');

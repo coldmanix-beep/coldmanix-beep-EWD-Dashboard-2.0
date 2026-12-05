@@ -147,7 +147,7 @@ type Dependencies = {
 };
 type Explicit = { hash: string; correction: boolean };
 
-export async function execute(items: Item[], source: BatchInfo['source'], api: Dependencies, explicit?: Explicit) {
+export async function execute(items: Item[], source: BatchInfo['source'], api: Dependencies, confirmation?: Explicit | Map<File, Explicit>) {
   if (!items.length) fail('Im ausgewählten Ordner wurden keine CSV-Dateien gefunden.');
   if (api.ledger.rejected) fail('Die Historie enthält beschädigte Stände. Prüfen Sie den Datenordner.');
   const start = clock();
@@ -186,6 +186,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
 
     for (const [index, item] of items.entries()) {
       if (api.aborted() || fatal) break;
+      const explicit = confirmation instanceof Map ? confirmation.get(item.file) : confirmation;
       const started = clock();
       const early = preflight.get(index);
       const measured = pending(item.meta);

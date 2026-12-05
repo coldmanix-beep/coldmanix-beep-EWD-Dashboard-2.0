@@ -51,7 +51,7 @@ export async function savedPolicy(folder: FileWriter) {
 export async function saveWeeklyValue(folder: FileWriter, kind: 'policy' | 'run' | 'backup' | 'review', value: unknown) {
   const name = 'ka-week-' + kind + '-' + Date.now() + '-' + newId() + '.json', text = await seal(value);
   await folder.create(name, text);
-  if (await folder.read(name) !== text) fail('Ein Wochenlauf-Beleg ließ sich nicht verifizieren.');
+  if (await folder.read(name) !== text) fail('Ein Importlauf-Beleg ließ sich nicht verifizieren.');
 }
 export async function latestRun(folder: FileWriter) {
   const name = (await folder.names()).filter(name => runPattern.test(name)).sort().at(-1);
@@ -71,6 +71,7 @@ export type WeekRun = {
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
   policy: WeekPolicy; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
+  correction?: { name: string; kind: Kind; execution: string; hash: string; previous: string | null }; rollbackResolution?: string;
   signal: AbortSignal; frozen?: FrozenForecast[];
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
@@ -78,7 +79,7 @@ type Setup = {
   archive?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   progress(phase: string, step: number, done?: number, total?: number): void;
 };
-const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Dublette']);
+const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Korrektur übernommen', 'Dublette']);
 
 function invoiceCalendar(parsed: Parsed, run: WeekRun) {
   const { kind, rows } = parsed.partition;
@@ -190,6 +191,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       return [{ ...source, ...id }];
     });
     const selected = known;
+    if (old.versions[0]?.rollbackOf && !api.rollbackResolution?.trim()) fail('Nach einem Rückfall bleibt die automatische Veröffentlichung gesperrt. Prüfen oder korrigieren Sie den Datenstand und bestätigen Sie die Auflösung mit einem Grund im Ausnahmebereich.');
     if (run.unknown) run.notes.push(numberText(run.unknown) + ' nicht unterstützte Dateien wurden ignoriert.');
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
@@ -197,6 +199,14 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const verifiedSources = new Map<File, string>();
     if (sources.size) {
       const items = queue(selected.map(item => item.file));
+      const confirmations = new Map<File, { hash: string; correction: boolean }>();
+      if (api.correction) {
+        const c = api.correction, chosen = items.find(item => item.file.name === c.name && item.meta.kind === c.kind && item.meta.execution === c.execution);
+        const prior = ledger.active().find(entry => entry.kind === c.kind && entry.execution === c.execution);
+        if (!chosen || (prior?.id ?? null) !== c.previous || await digest(await chosen.file.arrayBuffer()) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
+        confirmations.set(chosen.file, { hash: c.hash, correction: Boolean(prior) });
+        await saveWeeklyValue(api.workspace, 'review', { correction: c, at: new Date().toISOString() });
+      }
       run.batch = await execute(items, 'Ordner', {
         ledger, journal: new BatchJournal(api.workspace),
         parse: async (file, progress) => {
@@ -222,7 +232,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         progress: (index, item) => api.progress(item.phase, 2, index, selected.length),
         result: index => api.progress(run.phase, 2, index + 1, selected.length), begun: () => {},
         aborted: () => signal.aborted,
-      });
+      }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
         run.archive = [];
         await ledger.assertUnchanged();
@@ -307,6 +317,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       signal.throwIfAborted();
     };
     await beforeCommit();
+    if (api.rollbackResolution?.trim() && old.versions[0]?.rollbackOf) await saveWeeklyValue(api.workspace, 'review', { rollback: old.versions[0].id, reason: api.rollbackResolution.trim(), at: new Date().toISOString(), fingerprint: checksum });
     const previous = old.versions[0];
     const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
@@ -338,7 +349,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
   } catch (error) {
     run.notes.push(signal.aborted ? 'Abbruch bestätigt. Bereits gespeicherte private Stände bleiben erhalten.' :
       error instanceof DOMException ? 'Der Dateizugriff wurde unterbrochen oder verweigert. Prüfen Sie die ausgewählten Ordner.' :
-      error instanceof Error ? error.message : 'Der Wochenlauf wurde angehalten.');
+      error instanceof Error ? error.message : 'Der Importlauf wurde angehalten.');
     measure(run.phase);
   }
   run.ms = performance.now() - started;

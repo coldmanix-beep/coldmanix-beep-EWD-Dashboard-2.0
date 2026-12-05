@@ -1,0 +1,42 @@
+'use strict';
+// Engineering-only verification; users open START_HIER.html without these tools.
+const {execFileSync}=require('node:child_process'),path=require('node:path');
+const root=path.resolve(__dirname,'../..'),version=require('../package.json').version;
+const code=String.raw`
+import hashlib,json,sys,zipfile
+from pathlib import Path
+root=Path(sys.argv[1]);version=sys.argv[2];tested=Path(sys.argv[3])if sys.argv[3] else None
+programs=['START_HIER.html','01_ADMIN/Admin.html','01_ADMIN/P2-Admin.html','04_RELEASE/Dashboard.html','04_RELEASE/P2-Dashboard.html','08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/UPDATE.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html','08_DOKUMENTATION/P4_PRUEFUNG.html']
+results=[]
+for suffix in ['', '-Update']:
+ p=root/'application-core/dist/ka'/('EWD-Dashboard-'+version+suffix+'.zip');sha=hashlib.sha256(p.read_bytes()).hexdigest()
+ assert p.with_suffix('.zip.sha256').read_text().split()[0]==sha,'External checksum'
+ with zipfile.ZipFile(p)as z:
+  assert z.testzip()is None
+  assert len(z.namelist())==len(set(z.namelist()))
+  for n in z.namelist():
+   assert not n.startswith('/')and '..'not in n.split('/')and '\\'not in n and ':'not in n,n
+   assert (z.getinfo(n).external_attr>>16)&0o170000!=0o120000,'Symlink '+n
+  members=[]
+  for line in z.read('SHA256SUMS.txt').decode().splitlines():
+   h,n=line.split('  ',1);assert hashlib.sha256(z.read(n)).hexdigest()==h,n;members.append(n)
+  assert set(members)==set(n for n in z.namelist()if not n.endswith('/')and n!='SHA256SUMS.txt')
+  if tested:
+   for n in programs:assert z.read(n)==(tested/n).read_bytes(),'Programme abweichend: '+n
+  if suffix:
+   assert not any(n.split('/')[0]in ['02_IMPORT','03_DATA','06_ARCHIV','07_BACKUP']for n in z.namelist())
+   assert z.read('UPDATE.html')==z.read('08_DOKUMENTATION/UPDATE.html')
+  else:
+   for n in ['01_ADMIN','02_IMPORT','03_DATA','04_RELEASE','05_UPDATE','06_ARCHIV','07_BACKUP','08_DOKUMENTATION']:assert n+'/'in z.namelist()
+   required=['P410_PRUEFBERICHT.md','P410_ANFORDERUNGSMATRIX.md','P410_ENTWICKLUNG.md','P410_TESTPROTOKOLL.txt','P410_FEHLERKATALOG.json','P410_WIDGET_DEFINITIONEN.json','P410_GERENDERTE_DEFINITIONEN.json','P410_VERGLEICHSDEFINITIONEN.md','P410_IMPORT_PERFORMANCE.synthetic.json','P410_PERFORMANCE_DIAGNOSE.html','P410_WIEDERANLAUF.html','EXPORTVERTRAG.md','KA_FACHKONZEPT.md']
+   for n in required:assert '08_DOKUMENTATION/'+n in z.namelist(),n
+   images=list((root/'docs/P410_SCREENSHOTS').glob('*.png'));assert len(images)>=51
+   for pimage in images:assert z.read('08_DOKUMENTATION/P410_SCREENSHOTS/'+pimage.name)==pimage.read_bytes()
+   for directory in ['src','scripts','templates','test','fixtures']:
+    for source in (root/'application-core'/directory).rglob('*'):
+     if source.is_file()and source.suffix in ['.ts','.mjs','.cjs','.js','.css','.html','.json','.csv']:
+      name='QUELLCODE/'+source.relative_to(root).as_posix();assert z.read(name)==source.read_bytes(),name
+  results.append({'file':p.name,'sha256':sha,'bytes':p.stat().st_size,'members':len(z.namelist()),'checksummed':len(members),'testedProgramsUnchanged':True if tested else None,'sourceMatches':True if not suffix else None})
+print(json.dumps(results,indent=2))
+`;
+process.stdout.write(execFileSync('python3',['-c',code,root,version,process.env.EWD_PACKAGE_TESTED_DIR??''],{encoding:'utf8'}));

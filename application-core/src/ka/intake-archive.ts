@@ -1,3 +1,4 @@
+import { ioMeasure, readBuffer, tagFile } from '../io-metrics';
 import { digest, fail, newId, type FileWriter } from '../contracts';
 import type { Directory } from '../files';
 import { seal, type Entry } from './ledger';
@@ -15,28 +16,28 @@ export function archiveSlot(day: string) {
 type Destination = { inspect(name: string): Promise<File | null>; write(name: string, file: File): Promise<void> };
 export function archiveTarget(root: Directory) {
   return async (segments: string[]): Promise<Destination> => {
-    let directory = root;
-    for (const segment of segments) directory = await directory.getDirectoryHandle(segment, { create: true }) as Directory;
+    const location=root.name+'/'+segments.join('/');let directory = root;
+    for (const segment of segments) directory = await ioMeasure('Archivordner öffnen',segment,()=>directory.getDirectoryHandle(segment, { create: true })) as Directory;
     return {
       async inspect(name) {
-        try { return await (await directory.getFileHandle(name)).getFile(); }
+        try { const handle=await ioMeasure('Archivdatei öffnen',location+'/'+name,()=>directory.getFileHandle(name));return tagFile(await ioMeasure('Archivmetadaten',location+'/'+name,()=>handle.getFile()),location+'/'+name); }
         catch (error) {
           if (error instanceof DOMException && error.name === 'NotFoundError') return null;
           throw error;
         }
       },
       async write(name, file) {
-        const handle = await directory.getFileHandle(name, { create: true });
-        const writable = await handle.createWritable();
-        try { await writable.write(file); await writable.close(); }
-        catch (error) { await writable.abort().catch(() => {}); throw error; }
+        const handle = await ioMeasure('Archivdatei anlegen',location+'/'+name,()=>directory.getFileHandle(name, { create: true }));
+        const writable = await ioMeasure('Archivstrom öffnen',location+'/'+name,()=>handle.createWritable());
+        try { await ioMeasure('Archivinhalt schreiben',location+'/'+name,()=>writable.write(file),()=>({written:file.size})); await ioMeasure('Archiv abschließen',location+'/'+name,()=>writable.close()); }
+        catch (error) { await ioMeasure('Archiv-Schreibstrom abbrechen',location+'/'+name,()=>writable.abort()).catch(() => {}); throw error; }
       },
     };
   };
 }
 
 async function verified(file: File | null, size: number, hash: string) {
-  return file !== null && file.size === size && await digest(await file.arrayBuffer()) === hash;
+  return file !== null && file.size === size && await digest(await readBuffer(file)) === hash;
 }
 
 export async function archiveIntake(source: Intake, entry: Entry, workspace: FileWriter,

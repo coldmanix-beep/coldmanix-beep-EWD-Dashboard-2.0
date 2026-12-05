@@ -1,0 +1,452 @@
+{
+  "revision": "ka-errors-2026-12-05.2",
+  "internalEwdCodesNotFirstSale": true,
+  "priorityMeaning": "Technical rule order, no business severity or owner assignment",
+  "originalTexts": "private",
+  "recognition": {
+    "prefixes": [
+      "TK",
+      "Fehler",
+      "Fehlermeldung"
+    ],
+    "normalization": "NFKC, case, whitespace and approved slash variants; technical digits retained",
+    "messageBoundaries": "line, semicolon, heading separator and sentence boundary; article details are not automatically messages",
+    "historicalRC362": "not available; local reference validation required"
+  },
+  "multiLabel": "KA_006",
+  "KA_003": "approved category and explicit variants; message-level partial coverage audited locally",
+  "rules": [
+    {
+      "code": "EWD-KA_003-01",
+      "kind": "KA_003",
+      "label": "Messwerte fehlen",
+      "cluster": "Messung",
+      "aliases": [
+        "fehlende Messwerte",
+        "Messwerte fehlen",
+        "Messwerte sind nicht vorhanden",
+        "Es fehlen Messwerte"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 1
+    },
+    {
+      "code": "EWD-KA_003-02",
+      "kind": "KA_003",
+      "label": "Vorherige Rechnung nicht gestellt",
+      "cluster": "Rechnung",
+      "aliases": [
+        "vorherige Rechnung nicht gestellt",
+        "Vorgängerrechnung fehlt",
+        "Vorgängerrechnung wurde nicht gestellt",
+        "Die vorherige Rechnung wurde nicht gestellt",
+        "Vorherige Rechnung nicht gestellt"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 2
+    },
+    {
+      "code": "EWD-KA_003-03",
+      "kind": "KA_003",
+      "label": "Buchungsdaten fehlerhaft",
+      "cluster": "Buchung",
+      "aliases": [
+        "Buchungsdaten fehlerhaft"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 3
+    },
+    {
+      "code": "EWD-KA_003-04",
+      "kind": "KA_003",
+      "label": "Zähler fehlen / Zählerüberläufe",
+      "cluster": "Messung",
+      "aliases": [
+        "fehlende Zähler",
+        "Zählerüberläufe",
+        "fehlende Zähler/Zählerüberläufe",
+        "Zähler fehlt",
+        "Zählerüberlauf",
+        "Zähler fehlen",
+        "Zähler fehlen/Zählerüberläufe",
+        "Zähler fehlen / Zählerüberläufe"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 4
+    },
+    {
+      "code": "EWD-KA_003-05",
+      "kind": "KA_003",
+      "label": "Eigener Tarif ≠ Zähler",
+      "cluster": "Tarif",
+      "aliases": [
+        "eigener Tarif <> Zähler",
+        "eigener Tarif ungleich Zähler",
+        "eigener Tarif ≠ Zähler",
+        "Tarif und Zähler passen nicht zusammen",
+        "Eigener Tarif ≠ Zähler"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 5
+    },
+    {
+      "code": "EWD-KA_003-06",
+      "kind": "KA_003",
+      "label": "Lastprofilzeitreihen fehlen",
+      "cluster": "Messung",
+      "aliases": [
+        "fehlende Lastprofilzeitreihen",
+        "Lastprofilzeitreihen fehlen",
+        "Lastprofilzeitreihen sind nicht vorhanden",
+        "Lastprofile fehlen"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 6
+    },
+    {
+      "code": "EWD-KA_003-07",
+      "kind": "KA_003",
+      "label": "Speicherplatz",
+      "cluster": "Technik",
+      "aliases": [
+        "Speicherplatz"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 7
+    },
+    {
+      "code": "EWD-KA_003-08",
+      "kind": "KA_003",
+      "label": "Zählpunktzuordnung",
+      "cluster": "Messung",
+      "aliases": [
+        "Zählpunktzuordnung",
+        "Zählpunktzuordnung fehlt"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 8
+    },
+    {
+      "code": "EWD-KA_003-09",
+      "kind": "KA_003",
+      "label": "Gemeinsame Messung",
+      "cluster": "Messung",
+      "aliases": [
+        "gemeinsame Messung",
+        "Gemeinsame Messung"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 9
+    },
+    {
+      "code": "EWD-KA_003-10",
+      "kind": "KA_003",
+      "label": "Brennwert / Zustandszahl",
+      "cluster": "Messung",
+      "aliases": [
+        "Brennwert/Zustandszahl",
+        "Brennwert",
+        "Zustandszahl",
+        "Brennwert fehlt",
+        "Zustandszahl fehlt",
+        "Brennwert / Zustandszahl"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 10
+    },
+    {
+      "code": "EWD-KA_003-11",
+      "kind": "KA_003",
+      "label": "Wandlerfaktor",
+      "cluster": "Messung",
+      "aliases": [
+        "Wandlerfaktor",
+        "Wandlerfaktor fehlt",
+        "Wandlerfaktor falsch"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 11
+    },
+    {
+      "code": "EWD-KA_003-12",
+      "kind": "KA_003",
+      "label": "Tarifzeitzuordnung",
+      "cluster": "Tarif",
+      "aliases": [
+        "Tarifzeitzuordnung",
+        "Tarifzeitzuordnung fehlt"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 12
+    },
+    {
+      "code": "EWD-KA_003-13",
+      "kind": "KA_003",
+      "label": "Prognoseberechnung",
+      "cluster": "Planung",
+      "aliases": [
+        "Prognoseberechnung",
+        "Prognose kann nicht berechnet werden"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 13
+    },
+    {
+      "code": "EWD-KA_003-14",
+      "kind": "KA_003",
+      "label": "Preisblätter / Abschläge fehlen",
+      "cluster": "Tarif",
+      "aliases": [
+        "fehlende Preisblätter/Abschläge",
+        "fehlende Preisblätter",
+        "fehlende Abschläge",
+        "Preisblätter / Abschläge fehlen"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 14
+    },
+    {
+      "code": "EWD-KA_003-15",
+      "kind": "KA_003",
+      "label": "Makrofehler",
+      "cluster": "Technik",
+      "aliases": [
+        "Makrofehler"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 15
+    },
+    {
+      "code": "EWD-KA_003-16",
+      "kind": "KA_003",
+      "label": "Sonstige",
+      "cluster": "Sonstige",
+      "aliases": [
+        "Sonstige"
+      ],
+      "mode": "exact",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 16
+    },
+    {
+      "code": "EWD-KA_006-01",
+      "kind": "KA_006",
+      "label": "MSB-Artikel und Rechnungsteile",
+      "cluster": "Artikel",
+      "aliases": [
+        "MSB-Artikel",
+        "MSB Artikel",
+        "MSB-Artikel passen nicht zu Rechnungsteilen",
+        "MSB-Artikel passen nicht zu den Rechnungsteilen",
+        "Rechnungsteile passen nicht zu MSB-Artikeln",
+        "MSB-Artikel und Rechnungsteile"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 1
+    },
+    {
+      "code": "EWD-KA_006-02",
+      "kind": "KA_006",
+      "label": "Mengenabweichung NSH / NN",
+      "cluster": "Mengen",
+      "aliases": [
+        "Mengenabweichung NSH",
+        "Mengenabweichung NN",
+        "Mengenabweichung NSH/NN",
+        "Mengenabweichung zwischen NSH und NN",
+        "Mengenabweichung NSH / NN"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 2
+    },
+    {
+      "code": "EWD-KA_006-03",
+      "kind": "KA_006",
+      "label": "Netzentgelte fehlen",
+      "cluster": "Netzentgelte",
+      "aliases": [
+        "fehlende Netzentgelte",
+        "Netzentgelte fehlen",
+        "Es fehlen Netzentgelte",
+        "Netzentgelte sind nicht vorhanden"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 3
+    },
+    {
+      "code": "EWD-KA_006-04",
+      "kind": "KA_006",
+      "label": "Vertriebsprognose unplausibel / negativ",
+      "cluster": "Prognose",
+      "aliases": [
+        "unplausible Vertriebsprognose",
+        "negative Vertriebsprognose",
+        "Vertriebsprognose ist unplausibel",
+        "Vertriebsprognose ist negativ",
+        "Vertriebsprognose unplausibel / negativ"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 4
+    },
+    {
+      "code": "EWD-KA_006-05",
+      "kind": "KA_006",
+      "label": "Abschlagsauflösung negativ / Abschlag unplausibel",
+      "cluster": "Abschläge",
+      "aliases": [
+        "negative Abschlagsauflösung",
+        "unplausibler Abschlag",
+        "Abschlagsauflösung ist negativ",
+        "Abschlag ist unplausibel",
+        "Abschlagsauflösung negativ / Abschlag unplausibel"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 5
+    },
+    {
+      "code": "EWD-KA_006-06",
+      "kind": "KA_006",
+      "label": "Doppelte Netzentgelte",
+      "cluster": "Netzentgelte",
+      "aliases": [
+        "doppelte Netzentgelte",
+        "Netzentgelte sind doppelt",
+        "Netzentgelte doppelt vorhanden",
+        "Doppelte Netzentgelte"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 6
+    },
+    {
+      "code": "EWD-KA_006-07",
+      "kind": "KA_006",
+      "label": "Mengenabweichung Zählerstand / Zeitreihe",
+      "cluster": "Mengen",
+      "aliases": [
+        "Mengenabweichung Zählerstandsdifferenz",
+        "Mengenabweichung Zeitreihe",
+        "Mengenabweichung zwischen Zählerstand und Zeitreihe",
+        "Mengenabweichung Zählerstand / Zeitreihe"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 7
+    },
+    {
+      "code": "EWD-KA_006-08",
+      "kind": "KA_006",
+      "label": "Artikel Netznutzung AP / GP",
+      "cluster": "Artikel",
+      "aliases": [
+        "Artikel Netznutzung AP",
+        "Artikel Netznutzung GP",
+        "Artikel Netznutzung AP / GP"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 8
+    },
+    {
+      "code": "EWD-KA_006-09",
+      "kind": "KA_006",
+      "label": "Messstellenbetrieb",
+      "cluster": "Artikel",
+      "aliases": [
+        "Messstellenbetrieb"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 9
+    },
+    {
+      "code": "EWD-KA_006-10",
+      "kind": "KA_006",
+      "label": "Konzessionsabgabe",
+      "cluster": "Artikel",
+      "aliases": [
+        "Konzessionsabgabe"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 10
+    },
+    {
+      "code": "EWD-KA_006-11",
+      "kind": "KA_006",
+      "label": "KWKG / Offshore / StromNEV",
+      "cluster": "Artikel",
+      "aliases": [
+        "KWKG",
+        "Offshore",
+        "StromNEV",
+        "KWKG / Offshore / StromNEV"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 11
+    },
+    {
+      "code": "EWD-KA_006-12",
+      "kind": "KA_006",
+      "label": "Vorgängerrechnung fehlt",
+      "cluster": "Rechnung",
+      "aliases": [
+        "keine Vorgängerrechnung",
+        "Vorgängerrechnung fehlt",
+        "Vorgängerrechnung ist nicht vorhanden"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 12
+    },
+    {
+      "code": "EWD-KA_006-13",
+      "kind": "KA_006",
+      "label": "Stromsteuer fehlt",
+      "cluster": "Steuern",
+      "aliases": [
+        "Stromsteuer fehlt",
+        "fehlende Stromsteuer",
+        "Stromsteuer ist nicht vorhanden"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 13
+    },
+    {
+      "code": "EWD-KA_006-14",
+      "kind": "KA_006",
+      "label": "Wirkarbeit fehlt",
+      "cluster": "Mengen",
+      "aliases": [
+        "keine Wirkarbeit",
+        "Wirkarbeit fehlt",
+        "Wirkarbeit ist nicht vorhanden"
+      ],
+      "mode": "heading",
+      "revision": "ka-errors-2026-12-05.2",
+      "priority": 14
+    }
+  ]
+}

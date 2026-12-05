@@ -144,13 +144,14 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
   return [...buckets.values()];
 }
 
-export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
+export function kpiSession(filter: Filter = {}, model: ModelOptions = {}, phase?: (name:string,stage:'start'|'end',ms?:number)=>void) {
+  const timed=<T>(name:string,fn:()=>T):T=>{phase?.(name,'start');const start=performance.now();try{return fn();}finally{phase?.(name,'end',performance.now()-start);}};
   const cube = cubeSession(model.mappings);
   const backlog = snapshotSeries('KA_003', filter, model.mappings);
   const booking = snapshotSeries('KA_006', {}, model.mappings);
   const backlogWeekly = snapshotSeries('KA_003', filter, model.mappings, true);
   const bookingWeekly = snapshotSeries('KA_006', {}, model.mappings, true);
-  const business = businessSession(model);
+  const business = businessSession(model,phase);
   const joins: Point[] = [], orderLinks: Point[] = [];
   let orders: Snapshot | undefined;
   let bookings: Snapshot | undefined;
@@ -171,8 +172,8 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
       }
     },
     finish() {
-      const current = backlog.finish();
-      const monitored = booking.finish();
+      const current = timed('KPI: Auftragsbestand',()=>backlog.finish());
+      const monitored = timed('KPI: Buchungsmonitor',()=>booking.finish());
       const weekOrders = backlogWeekly.finish().series, weekBookings = bookingWeekly.finish().series;
       const { output, created, invoiceStats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions,
         outputWeek, outputMonth, outputYear, training, terms, forecastStats, outlook } = business.finish(weekOrders);
@@ -187,7 +188,7 @@ export function kpiSession(filter: Filter = {}, model: ModelOptions = {}) {
         booking: monitored.series, backlogWeekly: weekOrders, bookingWeekly: weekBookings,
         joins, output, created, invoiceStats, forecast, scenario, orderLinks,
         bookingLinks: transitions, bookingLinksWeekly: weeklyTransitions.filter(point => weekBookings.some(snapshot => snapshot.date === point.date)) };
-      const report = checkedReport({ ...(model.finance && (model.finance.version === 1 || model.finance.status !== 'approved') ? { version: 1 } : { version: 2, profile, cube: cube.finish() }), series: Object.fromEntries(datasets.map(dataset =>
+      const report = checkedReport({ ...(model.finance && (model.finance.version === 1 || model.finance.status !== 'approved') ? { version: 1 } : { version: 2, profile, cube: timed('Öffentlichen Cube erstellen',()=>cube.finish()) }), series: Object.fromEntries(datasets.map(dataset =>
         [dataset, publicSeries(dataset, full[dataset])])) });
       return { report, training, groups: current.rawGroups, dimensions: current.dimensions };
     },

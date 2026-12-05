@@ -27,3 +27,11 @@ Reine Kategorien-/Vergleichs-/Definitionsmodule speisen moderne und Registry-Ans
 Performance: Datumssuche und rückwärts indizierte gezählte Mitgliedschaftsmuster vermeiden wiederholte Vollscans. Bestandsvergleiche sind pro unveränderlicher öffentlicher Quelle gecacht; Caches sind temporäre WeakMaps, keine zusätzliche Datenspeicherung. Additive beobachtete Rechnungsartkurven werden in einem Durchlauf berechnet; Distinct/Median/P90 bleiben exakte gemeinsame Berechnungen. ECharts initialisiert Diagramme erst im/nahe dem sichtbaren Bereich und entsorgt sie bei Entfernung. Vollständige Tabellen/Diagrammauswahl bleiben sofort verfügbar; Screenshots werden nach tatsächlichem Zeichnen erstellt.
 
 Kein neuer Designer: #28 und neue Turnusklassifikation/integrierte Schlussrechnungs-Ersetzungsregel sind ausdrücklich Folgeanforderungen. P5 bleibt gesperrt.
+
+## Ergänzung 0.4.10
+
+Die vorhandene Engine bleibt führend. Lauftelemetrie aus `io-metrics.ts` und privaten `ka-performance-<id>-(start|end).json` ergänzt die bestehenden WeekRun-/Batchbelege; performanceId verhindert doppelte Historieneinträge. Sicherungs-/Restore-Allowlist erhält die neuen Belege. Keine Telemetrie in öffentlichen Viewer-Freigaben. I/O-Wartezeit, bestätigte Anwendungsbytes und Worker-Verarbeitung sind getrennte Messgrößen, unbekannte Altwerte bleiben unbekannt.
+
+Analyse/Kontrollprüfung übergeben komprimierte Partitionen mit geprüften Ledger-Einträgen an den bestehenden Blob-Worker; dort derselbe strenge Decoder. Keine entfernte SHA-/Rücklese-/Schema-/Archiv-/Releaseprüfung und keine neue persistente Echtdatenkopie. Reiterwechsel unabhängig vom Job; globale Anzeige und gezielte Schreibsperren, sicherer expliziter Abbruch, persistierte dateibezogene Endzustände.
+
+Cube 4 bleibt kompatibel, Katalogrevisionen `.1` und `.2` ausdrücklich lesbar. Keine Altpartition oder alte Freigabe umschreiben. Aktueller Register-Periodenvergleich führt das Rechnungsboard, historische As-of-Basis bleibt. Neue Kernmodule `operational.ts`, `axis-format.ts`, `error-coverage.ts` und Portal-Hilfe ergänzen bestehende Filter-/KPI-/Chartfunktionen. Keine parallel entwickelte Importanwendung und kein Ausbau von #28. Details/Entscheidungen in P410_ENTWICKLUNG.md; externe Betriebs- und RC3.6.2-Referenzgates offen. P5 STOP.

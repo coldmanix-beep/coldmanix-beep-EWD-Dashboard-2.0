@@ -363,7 +363,7 @@ export function checkedCube(value: unknown): Cube {
     for (const [day, range] of Object.entries(source.horizons)) if (!source.observed.includes(day) || !Array.isArray(range) || range.length !== 2 || range.some(d => typeof d !== 'string' || !isoDate(d)) || range[0] > range[1]) return invalid();
     if (value.version === 4 && kind === 'KA_005' && source.planning !== 1 || Object.hasOwn(source,'planning') && (value.version !== 4 || kind !== 'KA_005' || source.planning !== 1)) return invalid();
     if (value.version === 4 && ['KA_003','KA_006'].includes(kind) && !Object.hasOwn(source,'catalog')) return invalid();
-    if (Object.hasOwn(source, 'catalog') && (value.version !== 4 || source.catalog !== errorCatalogVersion || !['KA_003', 'KA_006'].includes(kind))) return invalid();
+    if (Object.hasOwn(source, 'catalog') && (value.version !== 4 || !['ka-errors-2026-12-05.1',errorCatalogVersion].includes(String(source.catalog)) || !['KA_003', 'KA_006'].includes(kind))) return invalid();
     if (Object.hasOwn(source, 'history')) {
       if (value.version !== 4 || kind !== 'KA_001' || Object.hasOwn(source, 'mode') || !isRecord(source.history) || Object.hasOwn(source.history, 'history') || source.history.mode !== 'register-history') return invalid();
       checkedCube({ version: 4, profile, sources: { KA_001: source.history } });

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.4.9';
+export const version = '0.4.10';
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
@@ -22,10 +22,12 @@ const programs = [
   ['START_HIER.html', 'START_HIER.html', ''],
   ['08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html', '047_ANWENDERPRUEFUNG.html', ''],
   ['08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html', '048_ANWENDERPRUEFUNG.html', ''],
+  ['08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','0410_BETRIEBSPRUEFUNG.html',''],
   ['08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html', '049_ANWENDERPRUEFUNG.html', ''],
   ['08_DOKUMENTATION/UPDATE.html', 'UPDATE.html', ''],
   ['08_DOKUMENTATION/P4_PRUEFUNG.html', 'P4_PRUEFUNG.html', ''],
 ];
+for (const name of ['P410_PERFORMANCE_DIAGNOSE.html','P410_WIEDERANLAUF.html']) {await mkdir(join(root,dist,'08_DOKUMENTATION'),{recursive:true});await writeFile(join(root,dist,'08_DOKUMENTATION',name),await readFile(join(root,'../docs',name)));}
 for (const [file, template, script] of programs) {
   if (/<\/script/i.test(script)) throw new Error('JavaScript kann nicht eingebettet werden.');
   await mkdir(join(root, dist, dirname(file)), { recursive: true });
@@ -39,7 +41,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
 await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
-  absWorkingDir: root, entryPoints: Object.fromEntries([...['error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
-    .map(file => [file, 'src/ka/' + file + '.ts']), ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
+  absWorkingDir: root, entryPoints: Object.fromEntries([...['performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
+    .map(file => [file, 'src/ka/' + file + '.ts']), ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

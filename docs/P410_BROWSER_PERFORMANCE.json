@@ -1,0 +1,12 @@
+{
+  "program": "0.4.10",
+  "browser": "156.0.8078.79",
+  "mode": "Linux Chromium, Loopback-Testhost, OPFS-Ordnerdialog-Ersatz, synthetische Daten",
+  "coldOpenMs": 398.77585499999986,
+  "filter": {
+    "samples": 30,
+    "medianMs": 35,
+    "p95Ms": 56.600000001490116
+  },
+  "releaseBytes": 166541
+}

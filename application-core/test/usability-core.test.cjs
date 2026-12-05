@@ -92,7 +92,7 @@ test('Auch ohne Altstand werden konkurrierende Dateien zurückgestellt', async (
   assert.equal(ledger.entries.length, 0);
 });
 
-test('Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und lässt den Rest offen', async () => {
+test('Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und markiert den Rest nachvollziehbar abgebrochen', async () => {
   const folder = memory();
   let stopped = false;
   const create = folder.create;
@@ -104,7 +104,7 @@ test('Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand un
   const files = (await load('Basis')).slice(0, 3);
   const result = await execute(queue(files), 'Ordner', hooks(ledger, journal, { aborted: () => stopped }));
   assert.equal(result.end.state, 'Abgebrochen');
-  assert.deepEqual(result.results.map(item => item.state), ['Übernommen', 'Offen', 'Offen']);
+  assert.deepEqual(result.results.map(item => item.state), ['Übernommen', 'Abgebrochen', 'Abgebrochen']);
   assert.deepEqual((await journal.open(result.info)).results, result.results);
   const reopened = await new KaLedger(folder).open();
   const replay = await execute(queue(files), 'Ordner', hooks(reopened, journal));
@@ -120,7 +120,7 @@ test('Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fe
     parse: async () => { stop = true; throw new DOMException('Abbruch', 'AbortError'); },
     aborted: () => stop,
   }));
-  assert.deepEqual(abort.results.map(item => item.state), ['Abgebrochen', 'Offen', 'Offen']);
+  assert.deepEqual(abort.results.map(item => item.state), ['Abgebrochen', 'Abgebrochen', 'Abgebrochen']);
   const create = folder.create;
   folder.create = async (name, value) => {
     if (name.startsWith('ka-index-')) throw new Error('simulated storage fault');
@@ -128,7 +128,7 @@ test('Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fe
   };
   const failed = await execute(queue(files), 'Ordner', hooks(ledger, journal));
   assert.equal(failed.end.state, 'Angehalten');
-  assert.deepEqual(failed.results.map(item => item.state), ['Speicherung prüfen', 'Offen', 'Offen']);
+  assert.deepEqual(failed.results.map(item => item.state), ['Speicherung prüfen', 'Nicht verarbeitet', 'Nicht verarbeitet']);
   assert.equal((await new KaLedger(folder).open()).entries.length, 0);
 });
 

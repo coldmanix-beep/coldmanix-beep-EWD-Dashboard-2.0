@@ -1,3 +1,5 @@
+import { errorCatalogVersion } from './error-catalog';
+import { invoicePeriods, completedPeriod, periodEnd, latencyClasses, dimensionComparison, deltaColor, forecastFilter } from './operational';
 import { helpContext } from './help';
 import { comparisonDay, outputComparison, planComparison, snapshotComparison, percentChange, type ComparisonMode } from './comparisons';
 import { multiSelect } from './multi-select';
@@ -20,9 +22,9 @@ import type { Kind } from './schema';
 type Board = 'overview' | 'output' | 'backlog' | 'booking' | 'forecast' | 'projection';
 const kinds = { output: 'KA_001', booking: 'KA_006', backlog: 'KA_003', forecast: 'KA_005' } as const;
 const titles = { overview: 'KA-Übersicht', output: 'Rechnungsoutput', backlog: 'Überfällige Abrechnungsaufträge', booking: 'Buchungsdaten fehlerhaft', forecast: 'Abrechnungsforecast', projection: 'Bestandsprognose' };
-type State = Query & { year: string; month: string; week: string; day: string; compare: string; search: string; group: string[]; grain: string; compareMode: ComparisonMode; metric: string };
+type State = Query & { year: string; month: string; week: string; day: string; compare: string; search: string; group: string[]; grain: string; compareMode: ComparisonMode; metric: string; outputPeriod?:string; outputBefore?:string; partial?:boolean; dimensionMode?:'pair'|'delta' };
 let filtersOpen = false;
-let allowExport = false;
+let allowExport = false;let activeRelease:Release|undefined,activeBoard:string|undefined,activeContainer:HTMLElement|undefined;
 const states: Partial<Record<Board, State>> = {};
 const stateFor = (board: Board) => states[board] ??= { year: '', month: '', week: '', day: '', compare: '', search: '', filters: {}, group: [], grain: 'day', compareMode: 'previous', metric: 'count' };
 type Values = ReturnType<typeof queryCube>;
@@ -54,7 +56,7 @@ function valuesTable(title: string, rows: { label: string; values: Values; dims?
   if (allowExport) { const save = element('button', 'Angezeigte Werte speichern'); save.addEventListener('click', () => {
     const quote = (v: string) => '"' + (/^[=+@\-\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
     const data = [['Gruppe', ...fields.map(f => fieldTitles[f] ?? f)], ...rows.map(row => [row.label, ...fields.map(field => format(field, val(row.values, field)))])];
-    download('EWD-KA-Auswahl-0.4.9.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    download('EWD-KA-Auswahl-0.4.10.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   }); box.append(save); }
   return box;
 }
@@ -116,8 +118,8 @@ function controls(source: SourceCube, board: Board, state: State, redraw: () => 
     select('Vergleichsstichtag', [['', 'Vorheriger verfügbarer Stand'], ...previous.map(day => [day, date(day)] as [string, string])], state.compare, v => { state.compare = v; state.compareMode = v ? 'custom' : 'previous'; }, 'ka-compare');
   }
   if (board === 'output' && state.compareMode === 'previous') state.compareMode = 'week';
-  select('Vergleichsart', (board === 'output' ? [] : [['previous','Vorheriger tatsächlicher Stand'] as [string,string]]).concat([['week','Vorwoche'],['month','Vormonat'],['custom','Früheren Stichtag wählen']]), state.compareMode, v => { state.compareMode = v as ComparisonMode; }, 'ka-compare-mode');
-  if (board === 'output' && state.compareMode === 'custom') select('Früherer Vergleichsstichtag', source.observed.slice(0,-1).map(day=>[day,date(day)]), state.compare, v=>{state.compare=v;},'ka-output-compare');
+  select('Vergleichsart', (board === 'output' ? [['week','Abgeschlossene Kalenderwochen'],['month','Abgeschlossene Monate']] as [string,string][] : [['previous','Vorheriger tatsächlicher Stand'],['week','Vorwoche'],['month','Vormonat'],['custom','Früheren Stichtag wählen']] as [string,string][]), state.compareMode, v => { state.compareMode = v as ComparisonMode;state.outputPeriod=state.outputBefore=''; }, 'ka-compare-mode');
+
   if (board === 'forecast') select('Vergleichs-Planstand', [['', 'Vorheriger tatsächlicher Plan'], ...source.observed.filter(day => day < (state.origin ?? '')).map(day => [day, date(day)] as [string,string])], state.compare, v => { state.compare = v; state.compareMode = v ? 'custom' : 'previous'; }, 'ka-plan-compare');
   const dims = Object.keys(source.cells[0]?.dims ?? {});
   const filters = element('div', '', 'ka-multi-filters');
@@ -144,7 +146,7 @@ function controls(source: SourceCube, board: Board, state: State, redraw: () => 
   disclosure.append(element('summary', 'Filter und Gruppierung · ' + (active.length ? active.length + ' Merkmale / ' + active.reduce((sum,[,values])=>sum+values.length,0) + ' Werte ausgewählt' : 'alle verfügbaren Gruppen')), box);
   const wrapper = element('div', '', 'ka-filter-shell'), chips = element('div', '', 'selection-chips');
   for(const [dimension,values] of active) for(const value of values){const chip=element('span','','selection-chip'), remove=element('button','Entfernen');remove.type='button';remove.setAttribute('aria-label',labels[dimension]+': '+categoryLabel(dimension,value)+' entfernen');remove.addEventListener('click',()=>{state.filters![dimension]=values.filter(v=>v!==value);redraw();});chip.append(element('span',labels[dimension]+': '+categoryLabel(dimension,value)),remove);chips.append(chip);}
-  wrapper.append(disclosure,chips);return wrapper;
+  const toolbar=element('div','','comparison-toolbar');for(const id of ['ka-compare-mode','ka-compare','ka-output-compare','ka-plan-compare']){const field=box.querySelector('#'+id);if(field?.parentElement)toolbar.append(field.parentElement);}wrapper.append(toolbar,disclosure,chips);return wrapper;
 }
 function timeGroups(source: SourceCube, query: Query, grain: string) {
   const dates = [...new Set(source.cells.filter(c => !query.origin || c.origin === query.origin).filter(c => ((c.sums.count ?? 0) > 0 || (c.sums.termination ?? 0) > 0)).map(c => c.date))].sort();
@@ -155,21 +157,23 @@ function timeGroups(source: SourceCube, query: Query, grain: string) {
 }
 function tiles(values: Values, fields: string[]) {
   const grid = element('div', '', 'ka-metrics');
-  for (const field of fields) { const card = element('article', '', 'ka-metric'); card.dataset.measure = field; if (field === 'incoming') card.classList.add('adverse'); if (field === 'outgoing') card.classList.add('favorable'); card.append(element('span', fieldTitles[field] ?? field), element('strong', format(field, val(values, field)))); grid.append(card); }
+  for (const field of fields) { const card = element('article', '', 'ka-metric'); card.dataset.measure = field;if(['net','percent'].includes(field))card.classList.add('neutral'); if (field === 'incoming') card.classList.add('adverse'); if (field === 'outgoing') card.classList.add('favorable'); card.append(element('span', fieldTitles[field] ?? field), element('strong', format(field, val(values, field)))); grid.append(card); }
   return grid;
 }
-function groupedAnalyses(source: SourceCube, query: Query, fields: string[], dimensions: string[], target: HTMLElement) {
+function groupedAnalyses(source: SourceCube, query: Query, fields: string[], dimensions: string[], target: HTMLElement, before?:string,current?:string,mode:'pair'|'delta'='pair') {
   const details = element('details', '', 'card'); details.append(element('summary', 'Vertiefende Fachanalysen'));
   let mounted = false;
   details.addEventListener('toggle', () => { if (!details.open || mounted) return; mounted = true;
   for (const dimension of dimensions) if (source.cells.some(c => c.dims[dimension])) {
     const rows = groupCube(source, query, [dimension]);
+    if(current){details.append(snapshotDimension(source,query,dimension,before,current,mode),valuesTable(labels[dimension]+' · aktueller Bestand',rows,fields));continue;}
     details.append(chart(fields.slice(0,2).map(field=>fieldTitles[field]??field).join(' und ') + ' nach ' + labels[dimension], rows, fields.slice(0, 2)), valuesTable(labels[dimension] + ' · vollständige Tabelle', rows, fields));
   }
   });
   target.append(details);
 }
 export function renderCube(release: Release, requested: string, container: HTMLElement) {
+  activeRelease=release;activeBoard=requested;activeContainer=container;
   const cube = release.kpi?.cube; if (!cube) return false;
   allowExport = !release.pilot;
   document.body.classList.add('ka-population-view');
@@ -177,7 +181,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   if (versions) { versions.append(byId('active'), byId('view-sources')); const summary = versions.querySelector('summary'); if (summary) summary.textContent = 'Datenversion ' + release.generation + ' · Versionen und Paketdatei'; }
   const board: Board = requested === 'ka' ? 'overview' : requested as Board;
   if (!Object.hasOwn(titles, board)) return false;
-  helpContext('Freigabe ' + release.generation + ' · ' + (board in kinds ? kinds[board as keyof typeof kinds] : 'KA') + ' · ' + titles[board], release.kpi?.version === 1, cube.version < 4);
+  helpContext('Freigabe ' + release.generation + ' · ' + (board in kinds ? kinds[board as keyof typeof kinds] : 'KA') + ' · ' + titles[board], release.kpi?.version === 1, cube.version < 4 || Object.values(cube.sources).some(s=>s.catalog&&s.catalog!==errorCatalogVersion));
   byId('title').textContent = titles[board]; byId('filters').hidden = true;
   const redraw = () => { const focus = (document.activeElement as HTMLElement | null)?.id; const open = [...document.querySelectorAll<HTMLDetailsElement>('.multi-filter[open]')].map(node => node.dataset.dimension); filtersOpen = (document.getElementById('ka-filter-panel') as HTMLDetailsElement | null)?.open ?? false; renderCube(release, requested, container); for (const node of container.querySelectorAll<HTMLDetailsElement>('.multi-filter')) node.open = open.includes(node.dataset.dimension); if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); };
   container.replaceChildren();
@@ -234,7 +238,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   byId('board-context').textContent = kind + ' · ' + scope;
   const fields = board === 'output' ? ['count', 'contracts', 'volume', 'receivable', 'credit', 'average', 'mean', 'median'] : board === 'backlog' ? ['count', 'contracts', 'overdue', 'locked'] : board === 'booking' ? ['count', 'errorStatus', 'contracts'] : ['count', 'weight', 'activeWeight', 'termination', 'invalidRule'];
   if (source.coverage) container.append(element('p', (source.coverage.baseDates.length || source.coverage.legacyBaseDates.length ? 'BASE-Stichtag: ' + [...source.coverage.baseDates, ...source.coverage.legacyBaseDates].sort().map(date).join(', ') : 'Kein bestätigter BASE-Stand') + ' · Umfang und Datumsbereiche unter Datenqualität. Keine unbelegte Vollständigkeitszusage.', 'small'));
-  container.append(tiles(values, fields));
+  const mainTiles=tiles(values,fields);const countTitle=mainTiles.querySelector('[data-measure=count] span');if(countTitle)countTitle.textContent=board==='output'?'Gebuchte Rechnungen':board==='backlog'?'Überfällige Abrechnungsaufträge':board==='booking'?'Nicht gebuchte Rechnungen':'Reguläre Abrechnungstermine';container.append(mainTiles);
   container.append(operationalComparison(source, board, state, query, current));
   const charts = element('div', '', 'ka-chart-grid'); container.append(charts);
   const groups = groupCube(source, population, state.group);
@@ -242,12 +246,11 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   if (board === 'output') {
     const weeks = timeGroups(source, query, 'week'), months = timeGroups(source, query, 'month');
     charts.append(chart('Rechnungsoutput je Kalenderwoche', weeks, ['count'], i => { state.week = weeks[i].from; state.year = state.month = state.day = ''; redraw(); }), chart('Rechnungsoutput je Monat', months, ['count'], i => { state.month = months[i].from.slice(0, 7); state.year = state.week = state.day = ''; redraw(); }), chart('Latenztrend je KW', weeks, ['mean', 'median', 'p90']));
-    const hist = histogram(source, query, 'lag'), bins = [[0, 7], [8, 30], [31, 60], [61, 90], [91, Infinity]];
-    const rows = bins.map(([lo, hi]) => ({ label: hi === Infinity ? 'Über 90 Tage' : lo + '–' + hi + ' Tage', values: { ...values, count: hist.reduce((n, [d, weight]) => n + (d >= lo && d <= hi ? weight : 0), 0) } }));
+    const rows = latencyClasses(source,query).map(row=>({label:row.label,values:{...values,count:row.count}}));
     charts.append(chart('Verteilung der Abrechnungslatenz', rows, ['count']));
     const companies = groupCube(source, population, ['company']);
     charts.append(chart('Forderungs- und Guthabenvolumen je Gesellschaft (€)', companies, ['receivable', 'credit']), chart('Anzahl Forderungs- und Guthabenrechnungen je Gesellschaft', companies, ['receivableCount', 'creditCount']));
-    container.append(valuesTable('Wochen-Latenzen und Ausreißer', weeks, ['count', 'validLag', 'mean', 'median', 'p90', 'over30', 'over60', 'over90', 'invalidLag', 'negativeLag']), valuesTable('Gesellschaften', companies, groupFields), valuesTable('Vertragsversionen', groupCube(source, population, ['version']), groupFields));
+    container.append(latencyAnalysis(source,query,state.grain==='month'?'month':'week',()=>{state.grain=state.grain==='month'?'week':'month';redraw();}),valuesTable('Kumulative Ausreißer · überlappende Detailwerte', weeks, ['count', 'validLag', 'mean', 'median', 'p90', 'over30', 'over60', 'over90', 'invalidLag', 'negativeLag']), valuesTable('Gesellschaften', companies, groupFields), valuesTable('Vertragsversionen', groupCube(source, population, ['version']), groupFields));
     container.append(element('p', number(source.future) + ' vordatierte Rechnungen außerhalb der Output-Population.', 'small'));
     groupedAnalyses(source, population, groupFields, ['invoice', 'classification', 'sector'], container);
   } else if (snapshot) {
@@ -255,47 +258,50 @@ export function renderCube(release: Release, requested: string, container: HTMLE
     const series = selectedDates.map(day => ({ from: day, label: date(day), values: { ...values, count: historyCounts.get(day) ?? 0 } }));
     charts.append(chart('Beobachtete Bestandshistorie · Lücken sind keine Nullstände', series, ['count']));
     if (board === 'backlog') {
-      for (const dim of ['age','overdue','plan']) charts.append(invoiceBreakdown(source, population, dim));
+      for (const dim of ['age','overdue','plan']) charts.append(invoiceBreakdown(source,population,dim,before,current,state.dimensionMode??'pair'));
       const kinds = query.filters?.invoice?.length ? query.filters.invoice : availableCube(source, { ...query, from: '', to: current }, 'invoice');
       const historyTypes = countsByDateDimension(source, query, 'invoice');
       const typed = selectedDates.map(day => ({ label: date(day), values: { ...values, ...Object.fromEntries(kinds.map(kind => [kind, historyTypes.get(kind)?.get(day) ?? 0])) }, from: day }));
       charts.append(chart('Bestandsentwicklung nach Rechnungsart', typed, kinds, undefined, true));
     }
-    charts.append(chart(board === 'backlog' ? 'Auftragsalter' : 'Alter seit Anlage', groupCube(source, population, ['age']), ['count']));
-    if (board === 'backlog') charts.append(chart('Tatsächliche Fristüberschreitung', groupCube(source, population, ['overdue']), ['count']));
-    else charts.append(chart('Statuszusammensetzung · Prognose und Bearbeitung getrennt', groupCube(source, population, ['status']), ['count']));
+    if(board==='booking') charts.append(snapshotDimension(source,query,'status',before,current!,state.dimensionMode??'pair'),snapshotDimension(source,query,'age',before,current!,state.dimensionMode??'pair'));
+    const mode=element('button',(state.dimensionMode==='delta'?'Vorbestand und aktuellen Bestand':'Nettoveränderung')+' in Dimensionsdiagrammen anzeigen');mode.id='ka-dimension-mode';mode.addEventListener('click',()=>{state.dimensionMode=state.dimensionMode==='delta'?'pair':'delta';redraw();});container.append(mode);
+    for(const dim of ['company','sector','version','invoice',...(board==='backlog'?['lock']:[])])charts.append(snapshotDimension(source,query,dim,before,current!,state.dimensionMode??'pair'));
     container.append(errorRanking(source, population, before, current, board));
     container.append(element('p', 'Vergleichsquelle ' + pairedKind + ': ' + (evidenceSources[pairedKind]?.observed.includes(current ?? '') ? date(current) : 'kein gemeinsamer Snapshot') + ' · KA_001-Buchungsindizien: ' + (invoiceAsOf ? 'bekannt bis ' + date(invoiceAsOf) : 'keine bis zu diesem Snapshot bekannte Quelle') + '. Fehlende Vergleichsquellen sind keine Nullstände.', 'small'));
-    container.append(valuesTable('Quellenübergreifende Nachweise · ausgewählte Population', [{ label: 'Auswahl', values }], ['bookingOverlap', 'invoiceEvidence', 'sourceComparable']));
+    if(board==='booking'){const evidence=panel('Abrechnungsfortschritt und Bearbeitungsbedarf','Die Indikatoren können sich überschneiden. Fehlender Nachweis bedeutet nicht, dass keine Rechnung existiert.');evidence.append(valuesTable('Quellenübergreifende Indikatoren · nicht addieren',[{label:'Ausgewählte Population',values}],['bookingOverlap','invoiceEvidence','sourceComparable']),link('backlog','Zu Aufträgen und historischer Entwicklung'));container.append(evidence);}
     if (current && before) {
       const moves = movementCube(source, query, before, current)!;
       const p = percentChange(moves.before, moves.after);
       const highlights = tiles({ ...values, ...moves, percent: p } as Values, ['before','after','incoming','outgoing','net','percent','errorChanges','statusChanges']);
       highlights.classList.add('movement-highlights'); highlights.querySelector('[data-measure=net]')?.classList.add(moves.net > 0 ? 'adverse' : moves.net < 0 ? 'favorable' : 'neutral');
-      container.append(highlights);
+      const forecastQuery=forecastFilter(source,query);const mixedForecast=Boolean(forecastQuery&&(queryCube(source,{...forecastQuery,from:before,to:before}).count||queryCube(source,{...forecastQuery,from:current,to:current}).count));
+      // One prominent balance; technical changes are available deliberately below.
+      const compact=tiles({...values,...moves,percent:p} as Values,['before','incoming','outgoing','after','net','percent']);compact.querySelector('[data-measure=net]')?.classList.remove('neutral');compact.querySelector('[data-measure=net]')?.classList.add(moves.net>0?'adverse':moves.net<0?'favorable':'neutral');if(mixedForecast){compact.querySelectorAll('.adverse,.favorable').forEach(n=>{n.classList.remove('adverse','favorable');n.classList.add('neutral');});compact.append(element('p','Gesamtbestand einschließlich Prognoserechnungen: neutral. Operativen Rückstand nach Buchungsstatus bewerten.','small'));}container.append(compact);
       if (board === 'backlog') {
         const invoiceKinds = query.filters?.invoice?.length ? query.filters.invoice : availableCube(source, { ...query, from: '', to: current }, 'invoice');
         const changes = invoiceKinds.map(kind => ({ kind, movement: movementCube(source, { ...query, filters: { ...query.filters, invoice: [kind] } }, before, current)! }));
         charts.append(chart('Zu- und Abgänge nach Rechnungsart · Vorzeichen zeigt Richtung', ['Zugänge zur Auswahl','Abgänge aus Auswahl'].map((label,i)=>({label,values:{...values,...Object.fromEntries(changes.map(item=>[item.kind,i ? -item.movement.outgoing : item.movement.incoming]))}})),invoiceKinds,undefined,true));
         container.append(element('p','In Rechnungsartdiagrammen bedeutet Grün Turnusrechnung und Orange Schlussrechnung. In der getrennten Bestandsbewertung bedeutet Rot Zunahme und Grün Rückgang; Abgänge sind kein Erledigungsbeweis.','small'));
       }
-      const bridge = panel('Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand'); bridge.append(waterfallChart({ date: current, values: { retained: moves.retained, outgoing: moves.outgoing, incoming: moves.incoming, stock: moves.after } }, { source: board === 'backlog' ? 'backlog' : 'booking', version: 1, unit: 'Objekte', period: 'stock', measure: 'stock', reducer: 'latest', fields: [['stock','Bestand']], note: 'Keine Erledigungsbehauptung' }, kind)!); container.append(bridge);
+      const bridge = panel('Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand'); bridge.append(waterfallChart({ date: current, values: { retained: moves.retained, outgoing: moves.outgoing, incoming: moves.incoming, stock: moves.after } }, { source: board === 'backlog' ? 'backlog' : 'booking', version: 1, unit: 'Objekte', period: 'stock', measure: 'stock', reducer: 'latest', fields: [['stock','Bestand']], note: 'Keine Erledigungsbehauptung' }, kind,mixedForecast)!); container.append(bridge);
       const card = panel('Bestandsbewegungen', 'Entfallen bedeutet nicht erledigt. Ein Wechsel in eine Filtergruppe ist kein neuer Quellschlüssel.');
-      const rows = Object.entries(moves).map(([key, n]) => [({ before: 'Vorbestand', after: 'Aktueller Bestand', incoming: 'Zugänge zur Auswahl', outgoing: 'Abgänge aus Auswahl', retained: 'Verblieben', newIds: 'Neue Quellschlüssel im Vergleich', reentry: 'Wiederkehrer', newOnly: 'Erstmals beobachtet', removedIds: 'Entfallene Quellschlüssel', filterIn: 'Wechsel in Filtergruppe', filterOut: 'Wechsel aus Filtergruppe', net: 'Nettoentwicklung', rawTextChanges: 'Rohtextänderungen · kein Codewechselbeweis', errorChanges: 'Fehlerwechsel', statusChanges: 'Statuswechsel' } as Record<string, string>)[key], n]);
-      const scroll = element('div', '', 'table-scroll'); sortable(scroll, ['Bewegung', 'Anzahl'], rows); card.append(scroll); container.append(card);
+      const rows = ['incoming','outgoing','retained'].map(key=>[({'incoming':'Neu im Bestand · einschließlich Wechsel in Auswahl','outgoing':'Aus Bestand entfallen · einschließlich Wechsel aus Auswahl','retained':'Weiterhin im Bestand'} as Record<string,string>)[key],moves[key as keyof typeof moves]]);
+      const technicalRows = Object.entries(moves).map(([key, n]) => [({ before: 'Vorbestand', after: 'Aktueller Bestand', incoming: 'Zugänge zur Auswahl', outgoing: 'Abgänge aus Auswahl', retained: 'Verblieben', newIds: 'Neue Quellschlüssel im Vergleich', reentry: 'Wiederkehrer', newOnly: 'Erstmals beobachtet', removedIds: 'Entfallene Quellschlüssel', filterIn: 'Wechsel in Filtergruppe', filterOut: 'Wechsel aus Filtergruppe', net: 'Nettoentwicklung', rawTextChanges: 'Rohtextänderungen · kein Codewechselbeweis', errorChanges: 'Fehlerwechsel', statusChanges: 'Statuswechsel' } as Record<string, string>)[key], n]);
+      const scroll = element('div', '', 'table-scroll'); sortable(scroll, ['Bewegung', 'Anzahl'], rows); card.append(scroll);const details=element('details');details.append(element('summary','Erstbeobachtung, Wiederkehr, Quell- und Gruppenwechsel'));const detailTable=element('div','','table-scroll');sortable(detailTable,['Detailanalyse · nicht addieren','Anzahl'],technicalRows);details.append(detailTable);card.append(details);container.append(card);
     } else container.append(panel('Bestandsbewegungen', 'Für einen Vergleich werden zwei tatsächlich beobachtete Stichtage benötigt.'));
     if (board === 'booking' && current && before) {
       const status = panel('Buchungsstatus · Änderungen derselben Rechnung'); const scroll = element('div', '', 'table-scroll');
       const statuses = [...new Set([...groupCube(source, { ...query, from: before, to: before }, ['status']), ...groupCube(source, population, ['status'])].map(row => row.dims.status))];
-      sortable(scroll, ['Status', 'Vorbestand', 'Bestand', 'Neu', 'Entfallen', 'Wechsel hinein', 'Wechsel hinaus'], statuses.map(label => { const m = movementCube(source, { ...query, filters: { ...query.filters, status: [label] } }, before, current)!; return [label, m.before, m.after, m.newIds, m.removedIds, m.filterIn, m.filterOut]; }));
+      sortable(scroll, ['Status','Vorbestand','Aktueller Bestand','Saldo','Veränderung %','Neu hinzugekommen','Entfallen','Wechsel hinein','Wechsel hinaus'],statuses.map(label=>{const m=movementCube(source,{...query,filters:{...query.filters,status:[label]}},before,current)!;return[label,m.before,m.after,m.net,percentChange(m.before,m.after),m.newIds,m.removedIds,m.filterIn,m.filterOut];}));colorDeltaTable(scroll,3);
       status.append(scroll); container.append(status);
     }
     if (board === 'backlog' && current) {
-      const life = panel('Lifecycle KA_003 → KA_001', 'Historisch beobachtete Aufträge, zeitlich passende Rechnung und ungeklärter Wegfall. Ein Buchungsindiz ist keine pauschale Erledigungsaussage. Gruppen sind nicht additiv.');
+      const life = panel('Abrechnungsfortschritt und Bearbeitungsbedarf', 'Historisch beobachtete Aufträge, zeitlich passende Rechnung und ungeklärter Wegfall. Ein Buchungsindiz ist keine pauschale Erledigungsaussage. Gruppen sind nicht additiv.');
       const tableBox = element('div', '', 'table-scroll');
       const months = groupCube(source, { ...query, from: '', to: current }, ['plan']);
       const rows = months.map(row => { const result = lifecycleCube(source, { ...query, filters: { ...query.filters, plan: [row.dims.plan] } }, current)!; return [row.label, result.ever, result.open, invoiceAsOf ? result.withEvidence : null, result.disappearedUnknown, invoiceAsOf ? result.openWithEvidence : null]; });
-      sortable(tableBox, ['Planmonat', 'Historisch beobachtet', 'Noch offen', 'Buchungsindiz', 'Ungeklärt entfallen', 'Offen und Rechnung'], rows); life.append(tableBox); container.append(life);
+      sortable(tableBox, ['Planmonat', 'Historisch beobachtet', 'Noch offen', 'Buchungsindiz', 'Ungeklärt entfallen', 'Offen und Rechnung'], rows); life.append(tableBox,valuesTable('Aktuelle quellenübergreifende Indikatoren · überlappend',[{label:'Offene Aufträge',values}],['bookingOverlap','invoiceEvidence','sourceComparable'])); container.append(life);
       const plan = release.kpi!.cube!.sources.KA_005;
       const origin = plan?.observed.findLast(day => day <= current);
       const compare = panel('Vertragliche Planung und ausgewählter Bestand', 'KA_005 enthält gewichtete Vertragsgruppen, KA_003 einzelne Aufträge. Der Vergleich ist ein Planhinweis, keine Erledigungsquote und keine ID-Verknüpfung.');
@@ -313,7 +319,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
       }
       container.append(compare);
     }
-    groupedAnalyses(source, population, groupFields, board === 'backlog' ? ['overdue', 'age', 'error', 'company', 'sector', 'version', 'invoice', 'planYear', 'plan', 'lock'] : ['status', 'error', 'age', 'company', 'sector', 'version', 'invoice'], container);
+    groupedAnalyses(source, population, groupFields, board === 'backlog' ? ['overdue', 'age', 'error', 'company', 'sector', 'version', 'invoice', 'planYear', 'plan', 'lock'] : ['status', 'error', 'age', 'company', 'sector', 'version', 'invoice'], container,before,current,state.dimensionMode??'pair');
   } else {
     const months = timeGroups(source, query, 'month'), weeks = timeGroups(source, query, 'week');
     const next = source.cells.filter(c => c.origin === state.origin && c.date > state.origin! && c.sums.count && Object.entries(query.filters ?? {}).every(([d, v]) => !v.length || v.includes(c.dims[d]))).map(c => c.date).sort().find(d => (!query.from || d >= query.from) && (!query.to || d <= query.to));
@@ -325,7 +331,16 @@ export function renderCube(release: Release, requested: string, container: HTMLE
     groupedAnalyses(source, query, groupFields, ['sector', 'version', 'meter', 'flavor', 'frequency', 'rule'], container);
   }
   const measureTitle = state.metric === 'count' ? ({ output:'Rechnungsanzahl', backlog:'Überfällige Abrechnungsaufträge', booking:'Nicht gebuchte Rechnungen', forecast:'Reguläre Abrechnungstermine' } as Record<string,string>)[board] : fieldTitles[state.metric] ?? state.metric;
-  charts.append(chart(measureTitle + ' nach ' + state.group.map(dim => labels[dim]).join(' und '), groups, [state.metric], i => { state.filters = { ...state.filters, ...Object.fromEntries(Object.entries(groups[i].dims).map(([d, v]) => [d, [v]])) }; redraw(); }));
+  if(snapshot&&current&&state.metric==='count') {
+    const earlier=before?groupCube(source,{...query,from:before,to:before},state.group):[];
+    const merged=[...new Map([...groups,...earlier].map(g=>[JSON.stringify(g.dims),g])).values()].sort((a,b)=>{for(const d of state.group){const n=categoryCompare(d,a.dims[d],b.dims[d]);if(n)return n;}return 0;});
+    const mode=state.dimensionMode??'pair',fq=forecastFilter(source,query),forecast=Object.hasOwn(source.cells[0]?.dims??{},'status');
+    const projectedBefore=fq&&before?groupCube(source,{...fq,from:before,to:before},state.group):[],projectedNow=fq?groupCube(source,{...fq,from:current,to:current},state.group):[];
+    const box=panel(measureTitle+' nach '+state.group.map(d=>labels[d]).join(' und '),date(before)+' → '+date(current));
+    const rows=merged.map(g=>{const key=JSON.stringify(g.dims),a=before?earlier.find(x=>JSON.stringify(x.dims)===key)?.values.count??0:null,b=groups.find(x=>JSON.stringify(x.dims)===key)?.values.count??0,p=(projectedNow.find(x=>JSON.stringify(x.dims)===key)?.values.count??0)-(projectedBefore.find(x=>JSON.stringify(x.dims)===key)?.values.count??0),op=a===null?null:b-a-p;return{label:g.label,values:mode==='delta'?[op===null?null:Math.max(0,op),op===null?null:Math.min(0,op),...(forecast?[before?p:null]:[])]:[a,b]};});
+    const fields:[string,string][]=mode==='delta'?[['increase','Operativer Zuwachs'],['decrease','Operativer Rückgang'],...(forecast?[['forecast','Prognoserechnungen · neutral'] as [string,string]]:[])]:[['before','Vorbestand'],['current','Aktueller Bestand']];
+    if(mode==='delta'&&!before)box.append(element('p','Kein beobachteter Vergleichsstand. Keine Nullveränderung unterstellt.'));else box.append(groupChart(rows,fields,'Anzahl',i=>{state.filters={...state.filters,...Object.fromEntries(Object.entries(merged[i].dims).map(([d,v])=>[d,[v]]))};redraw();},mode==='delta'?{stacked:true,colors:['#bb3526','#44751b',...(forecast?['#80756f']:[])]}:{colors:['#b9c1bc','#68776f']}));charts.append(box);
+  } else charts.append(chart(measureTitle + ' nach ' + state.group.map(dim => labels[dim]).join(' und '), groups, [state.metric], i => { state.filters = { ...state.filters, ...Object.fromEntries(Object.entries(groups[i].dims).map(([d, v]) => [d, [v]])) }; redraw(); }));
   container.append(valuesTable('Gruppierung: ' + state.group.map(d => labels[d]).join(' und '), groups, groupFields));
   const quality = element('details', '', 'card ka-quality'); quality.append(element('summary', 'Datenqualität und Berechnungsdefinitionen'));
   if (source.coverage) quality.append(element('p', publicCoverageText(source.coverage)));
@@ -351,13 +366,13 @@ function operationalComparison(source: SourceCube, board: Board, state: State, q
     box.append(element('p', 'Bestandsabgang ist kein Erledigungsbeweis. Fehlende oder beschränkte BASE-Abdeckung bleibt im Quellnachweis sichtbar.', 'small')); return box;
   }
   if (board === 'output') {
-    const last = source.observed.at(-1)!; const anchor = query.to && query.to < last ? query.to : last;
-    const result = outputComparison(source, query, state.compareMode === 'month' ? 'month' : 'week', anchor, state.compareMode === 'custom' ? state.compare : undefined);
-    box.append(element('p', date(result.from) + '–' + date(result.to) + ' gegenüber ' + date(result.beforeFrom) + '–' + date(result.beforeTo) + '. ' + (result.partial ? 'Teilperiode mit vergleichbarer Zahl Kalendertage.' : 'Kalenderperiode.') + ' Wissensstände: ' + date(result.beforeKnowledge) + ' / ' + date(result.currentKnowledge)));
-    if (!result.current || !result.previous) box.append(element('p', 'Für diesen Vergleich fehlt eine historisierte damalige Berechnungsgrundlage. Keine spätere Registerkorrektur wird rückwirkend als damals bekannt ausgegeben.'));
-    else box.append(valuesTable('Outputvergleich nach damaligem Wissensstand', [{ label: 'Vorperiode', values: result.previous }, { label: 'Aktuelle Periode', values: result.current }], ['count','contracts','volume','average','mean','median','p90']), tiles({ ...result.current, net: result.current.count - result.previous.count, percent: result.percent } as Values, ['net','percent']));
-    if (result.changes) box.append(valuesTable('DELTA-/BASE-Lieferbewegungen · Kenntnisdatum', [{ label: date(result.from) + '–' + date(result.to), values: result.changes }], ['newIds','updatedIds','unchangedIds']));
-    box.append(element('p', 'Nicht im DELTA gelieferte IDs bleiben im Register. Es werden keine falschen Abgänge abgeleitet. Unbestätigte historische Vollständigkeit und rückblickend bekannte Werte sind keine damalige Kenntnis. Mehr Output ist hier neutral.', 'small')); return box;
+    const grain=state.compareMode==='month'?'month':'week',cutoff=source.observed.at(-1)!;box.querySelector('h2')!.textContent='Rechnungsleistung im Periodenvergleich';
+    const toolbar=element('div','','comparison-toolbar');const selectPeriod=(name:string,selected:string,set:(v:string)=>void,id:string,previous=false)=>{const label=element('label',name),control=element('select');control.id=id;const starts=[...new Set(source.cells.map(c=>grain==='week'?week(c.date):c.date.slice(0,7)+'-01'))].filter(from=>periodEnd(from,grain)<=cutoff||state.partial).sort().reverse();const standard=completedPeriod(cutoff,grain);if(!starts.includes(standard))starts.unshift(standard);options(control,[['',previous?'Direkt vorherige Kalenderperiode':'Letzte abgeschlossene Kalenderperiode'],...starts.map(d=>[d,(grain==='week'?isoWeek(d):month(d.slice(0,7),true))+' · '+date(d)+'–'+date(periodEnd(d,grain))] as [string,string])],selected);control.addEventListener('change',()=>{set(control.value);renderCube(activeRelease!,activeBoard!,activeContainer!);});label.append(control);toolbar.append(label);};
+    selectPeriod('Berichtsperiode',state.outputPeriod??'',v=>state.outputPeriod=v,'output-period');selectPeriod('Vergleichsperiode',state.outputBefore??'',v=>state.outputBefore=v,'output-before',true);const partialLabel=element('label','Teilperioden ausdrücklich zulassen'),partial=element('input');partial.type='checkbox';partial.id='output-partial';partial.checked=Boolean(state.partial);partial.addEventListener('change',()=>{state.partial=partial.checked;renderCube(activeRelease!,activeBoard!,activeContainer!);});partialLabel.append(partial);toolbar.append(partialLabel);box.append(toolbar,element('p','Die Kalenderperioden hier ersetzen für diesen Vergleich die Zeitfilter oben. Alle fachlichen Merkmale gelten unverändert für beide Perioden.','small'));
+    const result=invoicePeriods(source,query,grain,state.outputPeriod,state.outputBefore,state.partial);
+    if(!result){box.append(element('p','Keine gültige abgeschlossene Vergleichsperiode. Teilperioden nur ausdrücklich zulassen; der Vergleich muss vor der Berichtsperiode liegen.'));return box;}
+    box.append(element('p',date(result.from)+'–'+date(result.to)+' gegenüber '+date(result.beforeFrom)+'–'+date(result.beforeTo)+' · aktuell bekannt bis '+date(result.cutoff)+' · '+(result.partial?'ausdrücklich gewählte Teilperiode':'abgeschlossene Kalenderperioden')),element('p',result.coverage,'small'),valuesTable('Rechnungsleistung · gelieferte bekannte Rechnungen',[{label:'Vorperiode',values:result.previous},{label:'Berichtsperiode',values:result.current}],['count','contracts','volume','average','mean','median','p90']));
+    const changes=element('div','','table-scroll');sortable(changes,['Kennzahl','Absolute Veränderung','Veränderung %'],result.changes.map(r=>[fieldTitles[r.field]??r.field,r.net===null?null:cash.has(r.field)?euroCents(r.net):r.net,r.percent]));box.append(changes,chart('Gebuchte Rechnungen im Kalendervergleich',[{label:'Vorperiode',values:result.previous},{label:'Berichtsperiode',values:result.current}],['count']),chart('Rechnungsvolumen im Kalendervergleich',[{label:'Vorperiode',values:result.previous},{label:'Berichtsperiode',values:result.current}],['volume']));return box;
   }
   if (board === 'forecast') {
     const origin = query.origin ?? source.observed.at(-1)!; const result = planComparison(source, query, origin, state.compareMode, state.compare);
@@ -369,27 +384,38 @@ function operationalComparison(source: SourceCube, board: Board, state: State, q
   }
   return box;
 }
-function invoiceBreakdown(source: SourceCube, query: Query, dimension: string) {
-  const categories = query.filters?.invoice?.length ? query.filters.invoice : availableCube(source, query, 'invoice');
-  const rows = groupCube(source, query, [dimension]).map(row => ({ label: row.label, values: { ...row.values, ...Object.fromEntries(categories.map(kind => [kind, queryCube(source, { ...query, filters: { ...query.filters, [dimension]: [row.dims[dimension]], invoice: [kind] } }).count])) } }));
-  return chart((labels[dimension] ?? dimension) + ' nach Rechnungsart', rows, categories, undefined, true);
+function colorDeltaTable(container:HTMLElement,column:number){for(const row of container.querySelectorAll('tbody tr')){const cell=row.children[column] as HTMLElement|undefined;if(cell){const value=Number((cell.textContent??'').replace(/\./g,'').replace(',','.'));cell.style.color=deltaColor(Number.isFinite(value)?value:null,row.children[0]?.textContent??'');}}}
+function snapshotDimension(source:SourceCube,query:Query,dimension:string,before:string|undefined,current:string,mode:'pair'|'delta') {
+ const rows=dimensionComparison(source,query,dimension,before,current).sort((a,b)=>categoryCompare(dimension,a.label,b.label));const box=panel((mode==='delta'?'Veränderung':'Vorbestand und aktueller Bestand')+' nach '+labels[dimension],date(before)+' → '+date(current));
+ if(mode==='delta'&&!before){box.append(element('p','Kein beobachteter Vergleichsstand.'));return box;}
+ const forecast=Object.hasOwn(source.cells[0]?.dims??{},'status');
+ const deltaFields:[string,string][]=[['increase','Operativer Zuwachs'],['decrease','Operativer Rückgang'],...(forecast?[['forecast','Prognoserechnungen · neutral'] as [string,string]]:[])];
+ const colors=['#bb3526','#44751b',...(forecast?['#80756f']:[])];
+ box.append(groupChart(rows.map(r=>({label:categoryLabel(dimension,r.label),values:mode==='delta'?[Math.max(0,r.operationalNet??0),Math.min(0,r.operationalNet??0),...(forecast?[r.forecastNet]:[])]:[r.before,r.current]})),mode==='delta'?deltaFields:[['before','Vorbestand'],['current','Aktueller Bestand']],'Anzahl',undefined,mode==='delta'?{stacked:true,colors}:{colors:['#b9c1bc','#68776f']}));
+ const tableBox=element('div','','table-scroll');sortable(tableBox,[labels[dimension],'Vorbestand','Aktueller Bestand','Saldo',...(forecast?['Operativer Saldo','Prognosesaldo · neutral']:[])],rows.map(r=>[categoryLabel(dimension,r.label),r.before,r.current,r.net,...(forecast?[r.operationalNet,r.forecastNet]:[])]));colorDeltaTable(tableBox,3);tableBox.querySelectorAll('tbody tr').forEach((row,i)=>{if(rows[i].forecastNet)(row.children[3] as HTMLElement).style.color=deltaColor(0);});box.append(tableBox);return box;
 }
-function errorRanking(source: SourceCube, query: Query, before: string | undefined, current: string | undefined, board: Board) {
-  const box = panel('Fehlergruppen · Bestand und Bewegung', 'Mehrfachfehler zählen je Gruppe einmal. Gruppensummen können den eindeutigen Gesamtbestand überschreiten. Filter verwenden die Vereinigungsmenge; Fehlerstatus bleibt separat.');
-  if (!current) return box;
-  const now = groupCube(source, query, ['error']);
-  const earlier = before ? groupCube(source, { ...query, from: before, to: before }, ['error']) : [];
-  const labels = [...new Set([...now,...earlier].map(row=>row.dims.error))].sort((a,b)=>(now.find(row=>row.dims.error===b)?.values.count??0)-(now.find(row=>row.dims.error===a)?.values.count??0));
-  const total = queryCube(source, query).count;
-  const data = labels.map(label=>{
-    const q={...query,filters:{...query.filters,error:[label]}};const v=queryCube(source,q),m=before?movementCube(source,q,before,current):null;
-    const list=(dim:string)=>groupCube(source,q,[dim]).map(row=>row.label).join(', ');
-    return [label,m?.before??null,v.count,m?.net??null,m?.newIds??null,m?.removedIds??null,m?.filterIn??null,m?.filterOut??null,v.contracts,total?100*v.count/total:null,board==='backlog'?v.overdue:v.age,list('sector'),list('company'),list('version')];
-  });
-  const scroll=element('div','','table-scroll');sortable(scroll,['Fehlergruppe','Vorbestand','Bestand','Netto','Neue IDs','Entfallene IDs','Wechsel hinein','Wechsel hinaus','Verträge','Anteil am eindeutigen Bestand %',board==='backlog'?'Ø Fristüberschreitung · Tage':'Ø Alter seit Anlage · Tage','Sparte','Gesellschaft','Vertragsversion'],data);box.append(scroll);
-  box.append(groupChart(labels.map(label=>({label,values:[now.find(row=>row.dims.error===label)?.values.count??0]})),[['count','Aktueller Bestand']],'Anzahl',undefined,{dataColors:labels.map(()=> '#80756f')}));
-  if(before)box.append(groupChart(data.map(row=>({label:String(row[0]),values:[row[3] as number]})),[['net','Nettoentwicklung']],'Anzahl',undefined,{dataColors:data.map(row=>Number(row[3])>0?'#ea543c':Number(row[3])<0?'#548826':'#80756f')}));
-  return box;
+function invoiceBreakdown(source:SourceCube,query:Query,dimension:string,before?:string,current?:string,mode:'pair'|'delta'='pair') {
+ const categories=query.filters?.invoice?.length?query.filters.invoice:availableCube(source,{...query,from:'',to:current},'invoice');
+ const previous=before?groupCube(source,{...query,from:before,to:before},[dimension]):[],now=groupCube(source,query,[dimension]);
+ const keys=[...new Set([...now,...previous].map(r=>r.dims[dimension]))].sort((a,b)=>dimension==='plan'?(a==='Unbekannt'?1:b==='Unbekannt'?-1:-categoryCompare(dimension,a,b)):categoryCompare(dimension,a,b));
+ const fields=before&&mode==='pair'?categories.flatMap(kind=>[kind+' · vorher',kind+' · aktuell']):categories;
+ const rows=keys.map(value=>{const count=(kind:string,day?:string)=>day?queryCube(source,{...query,from:day,to:day,filters:{...query.filters,[dimension]:[value],invoice:[kind]}}).count:null;const values=fields.map((_,i)=>before&&mode==='pair'?count(categories[Math.floor(i/2)],i%2?current:before):mode==='delta'?(count(categories[i],current)??0)-(count(categories[i],before)??0):count(categories[i],current));return {label:categoryLabel(dimension,value),values};});
+ const title=dimension==='age'?'Alter seit Abrechnungsdatum nach Rechnungsart':dimension==='overdue'?'Tage seit Fristüberschreitung nach Rechnungsart':'Planmonat nach Rechnungsart · neuester zuerst';
+ const box=panel(title,dimension==='age'?'Snapshot-Stichtag minus Abrechnungsdatum.':dimension==='overdue'?'Snapshot-Stichtag minus Überfällig Am; keine feste Differenz zum Auftragsalter.':'Unbekannte Werte separat am Ende.');box.append(groupChart(rows,fields.map(f=>[f,mode==='delta'?f+' · Saldo':f]),'Anzahl',undefined,{stacked:!before||mode!=='pair',colors:fields.map((f,i)=>invoiceColor(f.split(' · ')[0])+(before&&mode==='pair'&&i%2===0?'88':'')),...(mode==='delta'?{valueColors:rows.map(r=>r.values.map((v,i)=>deltaColor(v,categories[i])))}:{})}));const scroll=element('div','','table-scroll');sortable(scroll,[labels[dimension],...fields],rows.map(r=>[r.label,...r.values]));box.append(scroll);return box;
+}
+function latencyAnalysis(source:SourceCube,query:Query,grain:'week'|'month',toggle:()=>void){
+ const box=panel('Latenzklassen · disjunkte Wochen-/Monatsübersicht','Jede gültige Latenz gehört genau einer Klasse an. Anteile beziehen sich auf alle gültigen Latenzen. Fehlend und negativ separat.'),button=element('button',grain==='week'?'Monate anzeigen':'Kalenderwochen anzeigen');button.addEventListener('click',toggle);box.append(button);
+ const periods=timeGroups(source,query,grain),rows=periods.map(p=>({p,classes:latencyClasses(source,{...query,from:p.from,to:p.to})}));box.append(groupChart(rows.map(r=>({label:r.p.label,values:r.classes.map(c=>c.count)})),['0–30 Tage','31–60 Tage','61–90 Tage','Über 90 Tage'].map(f=>[f,f]),'Anzahl',undefined,{timeline:true,stacked:true}));
+ const scroll=element('div','','table-scroll');sortable(scroll,['Zeitraum','Klasse','Anzahl','Anteil % an gültigen','Gesamt','Gültig','BIS fehlt','Negative Latenz','Ø Tage','Median Tage','P90 Tage'],rows.flatMap(r=>r.classes.map(c=>[r.p.label,c.label,c.count,c.share,r.p.values.count,r.p.values.validLag,val(r.p.values,'invalidLag'),val(r.p.values,'negativeLag'),r.p.values.mean,r.p.values.median,r.p.values.p90])));box.append(scroll);return box;
+}
+function errorRanking(source:SourceCube,query:Query,before:string|undefined,current:string|undefined,board:Board) {
+ const box=panel('Fehlergruppen · Bestand und Bewegung','Fehlergruppen überlappen. Gesamtbestand und betroffene Verträge sind Vereinigungsmengen, keine Gruppensummen.');if(!current)return box;
+ const rows=dimensionComparison(source,query,'error',before,current).sort((a,b)=>b.current-a.current),scroll=element('div','','table-scroll');
+ const details=element('div');const open=(label:string)=>{details.replaceChildren();const head=element('h3','Detailanalyse: '+label),close=element('button','Detailanalyse schließen');close.addEventListener('click',()=>details.replaceChildren());details.append(head,close);for(const dim of ['company','sector','version'])details.append(snapshotDimension(source,{...query,filters:{...query.filters,error:[label]}},dim,before,current,'pair'));};
+ table(scroll,['Fehlergruppe','Vorbestand','Aktueller Bestand','Saldo','Zugänge','Abgänge','Betroffene Verträge',board==='backlog'?'Ø Fristüberschreitung · Tage':'Ø Alter seit Anlage · Tage'],rows.map(row=>{const q={...query,filters:{...query.filters,error:[row.label]}},v=queryCube(source,q),m=before?movementCube(source,q,before,current):null;return[row.label,number(row.before),number(row.current),number(row.net),number(m?.incoming??null),number(m?.outgoing??null),number(v.contracts),number(board==='backlog'?v.overdue:v.age)];}),'Keine Fehlergruppen.');
+ scroll.querySelectorAll('tbody tr').forEach((row,i)=>{const cell=row.children[0];if(cell){const button=element('button',rows[i].label,'table-sort');button.addEventListener('click',()=>open(rows[i].label));cell.replaceChildren(button);}});colorDeltaTable(scroll,3);scroll.querySelectorAll('tbody tr').forEach((row,i)=>{if(rows[i].forecastNet)(row.children[3] as HTMLElement).style.color=deltaColor(0);});box.append(scroll,details);
+ const stock=panel('Aktueller Bestand nach Fehlergruppe');stock.append(groupChart(rows.map(r=>({label:r.label,values:[r.current]})),[['count','Aktueller Bestand']],'Anzahl',i=>open(rows[i].label),{colors:['#4084c5']}));box.append(stock);
+ if(before){const change=panel('Veränderung der Fehlergruppen zum Vergleichsstichtag','Operativer Saldo und Prognoserechnungen getrennt. Gemischter Gesamtsaldo in der Tabelle neutral; Gruppen nicht addieren.');const forecasting=board==='booking';change.append(groupChart(rows.map(r=>({label:r.label,values:[Math.max(0,r.operationalNet??0),Math.min(0,r.operationalNet??0),...(forecasting?[r.forecastNet]:[])]})),[['increase','Operativer Zuwachs'],['decrease','Operativer Rückgang'],...(forecasting?[['forecast','Prognoserechnungen · neutral'] as [string,string]]:[])],'Anzahl',i=>open(rows[i].label),{stacked:true,colors:['#bb3526','#44751b',...(forecasting?['#80756f']:[])]}));box.append(change);}return box;
 }
 
 function frozenComparison(release: Release) {

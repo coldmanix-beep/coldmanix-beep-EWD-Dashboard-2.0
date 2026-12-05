@@ -1,0 +1,16 @@
+{
+  "synthetic": true,
+  "realFileOrNetworkIO": false,
+  "node": "v24.22.3",
+  "calls": 20000,
+  "disabled": {
+    "ms": 4.878517000000002,
+    "operations": null
+  },
+  "enabled": {
+    "ms": 10.691882000000007,
+    "operations": 20000
+  },
+  "extraMsPerCall": 0.00029066825000000025,
+  "note": "Mikromessung des Instrumentierungscodes an Promise-Aufrufen, kein Dateisystem-/Netzlaufwerktest und keine Laufzeitzusage. Tatsächlicher Importbeleg benötigt zusätzlich Start-/Abschlussdatei mit Rückleseprüfung."
+}

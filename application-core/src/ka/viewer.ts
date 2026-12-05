@@ -1,3 +1,4 @@
+import { errorCatalogVersion } from './error-catalog';
 import { helpContext } from './help';
 import './metric-fit';
 import { renderCube, resetCubeState } from './cube-view';
@@ -94,7 +95,7 @@ function observedComparison(report: NonNullable<Release['kpi']>, section: Sectio
 }
 let openProjection = false;
 function render() {
-  helpContext('Freigabe ' + (current?.generation ?? '') + ' · Fachprofil ' + (current?.kpi?.profile ?? 'historisch'), current?.kpi?.version === 1, (current?.kpi?.cube?.version ?? 2) < 4);
+  helpContext('Freigabe ' + (current?.generation ?? '') + ' · Fachprofil ' + (current?.kpi?.profile ?? 'historisch'), current?.kpi?.version === 1, (current?.kpi?.cube?.version ?? 2) < 4 || Object.values(current?.kpi?.cube?.sources??{}).some(s=>s.catalog&&s.catalog!==errorCatalogVersion));
   document.body.classList.remove('ka-population-view');
   const requested = location.hash.slice(1);
   const code = requested.replace(/^registry-/, '');

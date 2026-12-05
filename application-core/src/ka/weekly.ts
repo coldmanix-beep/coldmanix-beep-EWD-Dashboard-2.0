@@ -1,3 +1,4 @@
+import { activeTrace, readBuffer } from '../io-metrics';
 import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
@@ -60,23 +61,26 @@ export async function latestRun(folder: FileWriter) {
 
 export type SourceFile = Intake;
 type Analysis = { audit: Audit; kpi: Calculation };
+export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
-  version: 1; at: string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
+  version: 1; at: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
   sources: Partial<Record<Kind, string>>; status: 'PASS' | 'WARN' | 'BLOCK';
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
   previous: number | null; released: number | null; checkedKpis: number; batch: BatchSnapshot | null;
-  archive?: ArchiveResult[];
+  archive?: ArchiveResult[]; records?:IntakeRecord[];
 };
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
   policy: WeekPolicy; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
-  correction?: { name: string; kind: Kind; execution: string; hash: string; previous: string | null }; rollbackResolution?: string;
+  correction?: { name: string; path?:string; kind: Kind; execution: string; hash: string; previous: string | null }; rollbackResolution?: string;
   signal: AbortSignal; frozen?: FrozenForecast[];
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
   assertConfiguration(): Promise<void>;
   archive?(source: Intake, entry: Entry): Promise<ArchiveResult>;
+  verifyPartition?(store: KaLedger, entry: Entry): Promise<void>;
+  fileStatus?(file: File, state: string): void;
   progress(phase: string, step: number, done?: number, total?: number): void;
 };
 const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Korrektur übernommen', 'Dublette']);
@@ -161,9 +165,11 @@ export function checkedBalances(analysis: Analysis) {
 
 export async function runWeek(api: Setup): Promise<WeekRun> {
   const started = performance.now(), { ledger, files, policy, signal } = api;
-  const run: WeekRun = { version: 1, at: new Date().toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
+  const run: WeekRun = { version: 1, ...(activeTrace?{performanceId:activeTrace.value.id}:{}), at: new Date().toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
     status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
     unknown: 0, outside: 0, batch: null };
+  const records=new Map(files.filter(s=>/\.csv$/i.test(s.file.name)).map(source=>[source.file,{name:source.file.name,path:source.relativePath??source.file.name,size:source.file.size,state:identity(source.file.name)?'In der Warteschlange':'Nicht unterstützt',archive:'Kein bestätigtes Archiv',publication:'Noch nicht bestätigt'}]));run.records=[...records.values()];
+  const fileStatus=(file:File,state:string)=>{const record=records.get(file);if(record)record.state=state;api.fileStatus?.(file,state);};
   let mark = started, io = { ...ledger.io };
   const measure = (phase: string) => {
     const now = performance.now();
@@ -173,7 +179,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
   };
   const phase = (name: string, step: number) => {
     signal.throwIfAborted();
-    run.phase = name;
+    run.phase = name;if(step>=3&&activeTrace)activeTrace.value.currentFile='';
     api.progress(name, step);
   };
   try {
@@ -201,9 +207,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       const items = queue(selected.map(item => item.file));
       const confirmations = new Map<File, { hash: string; correction: boolean }>();
       if (api.correction) {
-        const c = api.correction, chosen = items.find(item => item.file.name === c.name && item.meta.kind === c.kind && item.meta.execution === c.execution);
+        const c = api.correction, chosen = items.find(item => item.file.name === c.name && item.meta.kind === c.kind && item.meta.execution === c.execution && (!c.path || sources.get(item.file)?.relativePath===c.path));
         const prior = ledger.active().find(entry => entry.kind === c.kind && entry.execution === c.execution);
-        if (!chosen || (prior?.id ?? null) !== c.previous || await digest(await chosen.file.arrayBuffer()) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
+        if (!chosen || (prior?.id ?? null) !== c.previous || await digest(await readBuffer(chosen.file)) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
         confirmations.set(chosen.file, { hash: c.hash, correction: Boolean(prior) });
         await saveWeeklyValue(api.workspace, 'review', { correction: c, at: new Date().toISOString() });
       }
@@ -215,8 +221,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           signal.throwIfAborted();
           progress({ phase: 'Original rücklesen', done: 0, total: file.size });
           const again = await sources.get(file)!.reread();
-          if (again.size !== file.size || again.lastModified !== file.lastModified ||
-              await digest(await again.arrayBuffer()) !== result.parsed.hash) {
+          if(again.size!==file.size||again.lastModified!==file.lastModified)fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
+          const originalBuffer=await readBuffer(again);progress({phase:'Original rückgelesen',done:originalBuffer.byteLength,total:again.size});
+          if (await digest(originalBuffer) !== result.parsed.hash) {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }
           invoiceCalendar(result.parsed, run);
@@ -229,8 +236,8 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
-        progress: (index, item) => api.progress(item.phase, 2, index, selected.length),
-        result: index => api.progress(run.phase, 2, index + 1, selected.length), begun: () => {},
+        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');api.progress(item.phase, 2, index, selected.length);},
+        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);api.progress(run.phase, 2, index + 1, selected.length);}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
@@ -245,10 +252,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           const entry = reopened.entries.find(candidate => candidate.hash === verifiedSources.get(item.file) &&
             candidate.kind === source.kind && candidate.execution === source.execution);
           if (!entry) continue;
-          api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
+          if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
           try {
-            await reopened.load(entry);
-            run.archive.push(await api.archive(source, entry));
+            if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.load(entry);
+            const archived=await api.archive(source,entry);run.archive.push(archived);const record=records.get(item.file);if(record)record.archive=archived.detail;
           } catch {
             run.archive.push({ kind: entry.kind, execution: entry.execution, state: 'open', detail: 'Historischer Inhalt konnte nicht geprüft werden.' });
           }
@@ -299,7 +306,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     for (const entry of ledger.entries) {
       signal.throwIfAborted();
       if (checked.has(entry.payloadHash)) continue;
-      await ledger.load(entry);
+      if(api.verifyPartition)await api.verifyPartition(ledger,entry);else await ledger.load(entry);
       checked.add(entry.payloadHash);
     }
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
@@ -350,8 +357,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     run.notes.push(signal.aborted ? 'Abbruch bestätigt. Bereits gespeicherte private Stände bleiben erhalten.' :
       error instanceof DOMException ? 'Der Dateizugriff wurde unterbrochen oder verweigert. Prüfen Sie die ausgewählten Ordner.' :
       error instanceof Error ? error.message : 'Der Importlauf wurde angehalten.');
-    measure(run.phase);
+    measure(run.phase);run.phase=signal.aborted?'Abbruch bestätigt · Teilresultate erhalten':'Import angehalten · letzte Freigabe erhalten';
   }
+  for(const record of records.values()){if(['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state))record.state=signal.aborted?'Abgebrochen':'Nicht verarbeitet';record.publication=accepted.has(record.state)&&run.released!==null?(record.state==='Dublette'?'Bereits gespeichert; aktuelle Freigabe '+run.released+' · aktive Revision prüfen':'Version '+run.released+' bestätigt'):'Für diese Datei nicht bestätigt';}
   run.ms = performance.now() - started;
   await saveWeeklyValue(api.workspace, 'run', run);
   return run;

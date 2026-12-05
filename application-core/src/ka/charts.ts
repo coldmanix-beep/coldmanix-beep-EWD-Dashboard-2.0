@@ -1,3 +1,4 @@
+import { axisScale } from './axis-format';
 import { wrapLabel, invoiceColor } from './categories';
 import { init, use, type EChartsCoreOption, type EChartsType } from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
@@ -25,7 +26,7 @@ function activate(target: HTMLElement, config: EChartsCoreOption, action?: (inde
     const chart = init(target, undefined, { renderer: 'canvas' });
     chart.setOption({ ...base, ...config });
     if (action) chart.on('click', event => { if (typeof event.dataIndex === 'number') action(event.dataIndex); });
-    const resize = new ResizeObserver(() => chart.resize());
+    const resize = new ResizeObserver(() => {chart.resize();const width=target.clientWidth;const quantityTicks=Math.max(2,Math.min(7,Math.floor(width/130)));const horizontal=Boolean((config.yAxis as {type?:string})?.type==='category');chart.setOption({[horizontal?'xAxis':'yAxis']:{splitNumber:quantityTicks},grid:{...config.grid as object,...(horizontal?{left:Math.min(230,Math.max(120,width*.28))}:{})}});});
     resize.observe(target);
     visibleCharts.set(target, { chart, resize });
     if (!observer) {
@@ -99,11 +100,12 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
     data: observed.map(item => numeric(item.point?.values[field])),
     lineStyle: mode === 'scenarioLine' ? { type: 'dashed', width: 3 } : { width: 2 },
   }));
+  const scale=axisScale(points.flatMap(p=>definition.fields.map(([f])=>p.values[f]??null)),definition.unit);
   activate(box, {
     grid: { left: 62, right: 22, top: 28, bottom: zoom ? 72 : 54 },
     legend: { show: series.length > 1, type: 'scroll', bottom: zoom ? 28 : 0 },
-    tooltip, xAxis: { type: 'category', data: observed.map(item => item.label), name: 'Zeit', axisLabel: { interval: observed.length < 13 ? 0 : 'auto', rotate: observed.length > 6 ? 25 : 0 } },
-    yAxis: { type: 'value', name: definition.unit, axisLabel: { formatter: number } },
+    tooltip, xAxis: { type: 'category', data: observed.map(item => item.label), name: 'Zeit', axisLabel: { interval: observed.length < 13 ? 0 : 'auto', hideOverlap:true, rotate:0 } },
+    yAxis: { type: 'value', name: scale.name,nameLocation:'middle',nameGap:45, splitNumber:4,axisLabel: { formatter: scale.formatter } },
     ...(zoom ? { dataZoom: [{ type: 'slider', bottom: 1, height: 18, filterMode: 'none' }] } : {}),
     series,
   }, index => {
@@ -116,7 +118,7 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   return [box, details];
 }
 
-export type GroupOptions = { timeline?: boolean; lines?: boolean; stacked?: boolean; keys?: string[]; colors?: string[]; signed?: boolean; dataColors?: string[]; annotations?: string[] };
+export type GroupOptions = { timeline?: boolean; lines?: boolean; stacked?: boolean; keys?: string[]; colors?: string[]; signed?: boolean; dataColors?: string[]; annotations?: string[]; valueColors?: string[][] };
 export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string, choose?: (index: number) => void, config: GroupOptions = {}) {
   const box = element('div', '', 'bi-plot'); box.setAttribute('role', 'img');
   box.setAttribute('aria-label', (config.lines ? 'Liniendiagramm' : 'Gruppenvergleich') + ' · ' + (unit || 'Anzahl') + '. Vollständige Werte und Kategorien in Tabelle und Diagrammauswahl.');
@@ -128,10 +130,11 @@ export function groupChart(rows: { label: string; values: (number | null)[] }[],
   const series = fields.map(([field, name], i) => ({ type: config.lines ? 'line' : 'bar', name, connectNulls: false, showSymbol: true,
     stack: config.stacked ? 'Rechnungsarten' : undefined,
     itemStyle: { color: config.colors?.[i] ?? (/^credit/.test(field) ? '#548826' : /^receivable/.test(field) ? '#ea543c' : colors[i % colors.length]) },
-    data: rows.map((row, index) => config.dataColors ? { value: row.values[i], itemStyle: { color: config.dataColors[index] } } : row.values[i]),
+    data: rows.map((row, index) => config.valueColors||config.dataColors ? { value: row.values[i], itemStyle: { color: config.valueColors?.[index]?.[i]??config.dataColors?.[index] } } : row.values[i]),
   }));
-  const category = { type: 'category', data: wrapped, inverse: horizontal, axisLabel: { interval: rows.length < 17 ? 0 : 'auto', fontSize: 11, lineHeight: 16, ...(horizontal ? { width: 190, overflow: 'break' } : { rotate: rows.length > 5 ? 30 : 0 }) } };
-  const quantity = { type: 'value', name: unit || 'Anzahl', axisLabel: { formatter }, splitLine: { lineStyle: { color: '#e5eadf' } } };
+  const category = { type: 'category', data: wrapped, inverse: horizontal, axisLabel: { interval: rows.length < 17 ? 0 : 'auto', fontSize: 11, lineHeight: 16, ...(horizontal ? { width: 190, overflow: 'break' } : { hideOverlap:true, rotate:0 }) } };
+  const scale=axisScale(rows.flatMap(r=>r.values),unit);
+  const quantity = { type: 'value', name: scale.name,nameLocation:'middle',nameGap:horizontal?32:50, splitNumber:4,axisLabel: { formatter:scale.formatter }, splitLine: { lineStyle: { color: '#e5eadf' } } };
   activate(box, { grid: { left: horizontal ? 205 : 78, right: zoom && horizontal ? 48 : 25, top: 28, bottom: config.timeline ? 110 : 70, containLabel: !horizontal },
     legend: { type: 'scroll', bottom: config.timeline && zoom ? 28 : 0 },
     tooltip: { renderMode: 'richText', confine: true, trigger: 'axis', formatter: (items: { dataIndex: number; seriesName: string; value: unknown }[]) => [rows[items[0]?.dataIndex]?.label ?? '', ...items.map(item => item.seriesName + ': ' + formatter(item.value)), unit || 'Anzahl', config.annotations?.[items[0]?.dataIndex] ?? ''].filter(Boolean).join('\n') },
@@ -173,7 +176,7 @@ export function categoricalChart(point: Point, definition: Kpi, mode: string, so
   return box;
 }
 
-export function waterfallChart(point: Point, definition: Kpi, source: string) {
+export function waterfallChart(point: Point, definition: Kpi, source: string, neutral=false) {
   const start = point.values.retained == null || point.values.outgoing == null ? null :
     point.values.retained + point.values.outgoing;
   if (start === null || point.values.incoming == null || point.values.outgoing == null || point.values.stock == null) return null;
@@ -189,8 +192,8 @@ export function waterfallChart(point: Point, definition: Kpi, source: string) {
       { type: 'bar', stack: 'Bestand', silent: true, itemStyle: { color: 'transparent' }, data: [0, start, stock, 0],
         tooltip: { show: false } },
       { type: 'bar', stack: 'Bestand', name: sourceTitle(source, definition.unit), data: [
-        { value: start, itemStyle: { color: colors[1] } }, { value: incoming, itemStyle: { color: '#ea543c' } },
-        { value: outgoing, itemStyle: { color: '#548826' } }, { value: stock, itemStyle: { color: colors[1] } },
+        { value: start, itemStyle: { color: colors[1] } }, { value: incoming, label:{formatter:()=> '+'+number(incoming)}, itemStyle: { color: neutral?'#80756f':'#ea543c' } },
+        { value: outgoing, label:{formatter:()=> '−'+number(outgoing)}, itemStyle: { color: neutral?'#80756f':'#548826' } }, { value: stock, itemStyle: { color: colors[1] } },
       ], label: { show: true } },
     ],
   });

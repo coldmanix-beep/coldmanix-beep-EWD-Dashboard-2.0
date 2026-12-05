@@ -72,7 +72,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -100,7 +100,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -130,7 +130,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -144,7 +144,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -158,7 +158,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -174,7 +174,7 @@
       "details": [
         "max"
       ],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -204,7 +204,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -220,7 +220,7 @@
       "details": [
         "group"
       ],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis."
     },
     {
@@ -234,7 +234,7 @@
       "dependency": null,
       "revision": 1,
       "details": [],
-      "direction": "backlog",
+      "direction": "neutral",
       "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden."
     },
     {

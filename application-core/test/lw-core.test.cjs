@@ -26,7 +26,7 @@ test('Ältere späte BASE überschreibt keine neuere Kenntnis; leere Registerlie
 });
 test('Snapshotbilanz, Wiederkehr, Filterwechsel und unbekannte Prozesse; fehlende Woche ist keine Null',async()=>{
  const k='LW_002',a=(await parse(k,'2026-12-07',[row(k,'SYN-A'),row(k,'SYN-B')])).partition,b=(await parse(k,'2026-12-14',[row(k,'SYN-B',{SPARTE:'Gas'}),row(k,'SYN-C',{FXPROZESSID:'11000457'})])).partition,c=(await parse(k,'2026-12-28',[row(k,'SYN-A'),row(k,'SYN-B',{SPARTE:'Gas'}),row(k,'SYN-C',{FXPROZESSID:'SYN-OTHER'})])).partition;
- const s=cube([a,b,c]).sources[k],m=movements(s,k,{});assert.deepEqual([m.before,m.incoming,m.outgoing,m.current,m.reentry],[2,1,0,3,1]);assert.equal(m.before+m.incoming-m.outgoing,m.current);
+ const s=cube([a,b,c]).sources[k],m=movements(s,k,{});assert.deepEqual([m.before,m.incoming,m.outgoing,m.current,m.reentry],[2,1,0,3,1]);assert.equal(m.before+m.incoming-m.outgoing,m.current);assert.equal(m.process,1);assert.equal(m.group,1);
  const f=movements(s,k,{asOf:'2026-12-14',before:'2026-12-07',filters:{sector:['Strom']}});assert.equal(f.outgoing,2);assert.equal(f.filterOut,1);assert.equal(f.sourceOutgoing,1);assert.equal(query(s,k).unassigned,1);assert.equal(query(s,k).technical,0);
  assert.equal(movements(s,k,{asOf:'2026-12-07'}),null);
 });
@@ -58,7 +58,7 @@ test('Geo-Referenzen: führende Null, Ort, Mehrdeutigkeit und Freigabe, keine Ge
 });
 test('Versionierte Mappings, Themen, Reportbindungen und registrierte Layouts bleiben prüfbar',async()=>{
  const {readSettings,saveSettings}=out('lw-settings'),{reportValues}=out('lw-report'),{registeredLwLayouts,checkedLayout}=out('platform-registry'),{lwKpis,lwWidgets}=out('lw-registry');
- const store=memory(),initial=await readSettings(store);assert.equal(initial.value.topics.length,8);const saved=await saveSettings(store,initial.value,initial.names);assert.equal(saved.revision,1);const next=await readSettings(store);assert.equal(next.value.revision,1);await assert.rejects(saveSettings(store,saved,[]),/geändert/);
+ const store=memory(),initial=await readSettings(store);assert.equal(initial.value.topics.length,8);const saved=await saveSettings(store,initial.value,initial.names);assert.equal(saved.revision,1);assert.equal(saved.mappingRevision,0);const next=await readSettings(store);assert.equal(next.value.revision,1);await assert.rejects(saveSettings(store,saved,[]),/geändert/);
  for(const layout of registeredLwLayouts)checkedLayout(layout);assert.equal(new Set(lwWidgets.map(w=>w.id)).size,lwWidgets.length);assert.equal(lwKpis.length,lwWidgets.length);
  const k=out('kpi').kpiSession();k.add([(await parse('LW_003','2026-12-07',[row('LW_003','SYN-A')])).partition]);const report=k.finish().report,rv=reportValues(report,{},'synthetic-release');assert.equal(rv.values.find(v=>v.kpi==='LW3-K01').value,1);assert.equal(rv.values.find(v=>v.future).value,null);assert.ok(!JSON.stringify(rv).includes('SYN-A'));
 });
@@ -110,6 +110,36 @@ test('Quoten verwenden zwei explizite Nenner, Null ist nicht verfügbare Quote, 
  const empty={observed:['2026-12-07'],states:[],cohorts:[],rows:0,excluded:0,mappingRevision:0,completeness:'NOT_PROVEN'};assert.equal(query(empty,'LW_005').confirmationAll,null);assert.equal(query(empty,'LW_005').confirmationDecided,null);
 });
 test('Internierte Zustandspools deduplizieren verlustfrei; manipulierte Referenzen und Reihenfolgen sind gesperrt',async()=>{
- const p=(await parse('LW_002','2026-12-07',[row('LW_002','SYN-ONE'),row('LW_002','SYN-TWO')])).partition,c=cube([p]),s=c.sources.LW_002;assert.equal(s.states.length,1);assert.equal(s.cohorts.length,1);assert.equal(s.cohorts[0].count,2);assert.equal(query(s,'LW_002').count,2);
+ const p=(await parse('LW_002','2026-12-07',[row('LW_002','SYN-ONE'),row('LW_002','SYN-TWO')])).partition,c=cube([p]),s=c.sources.LW_002;assert.equal(checkedLwCube({...c,calculation:'lw-050.1'}).calculation,'lw-050.1');assert.equal(s.states.length,1);assert.equal(s.cohorts.length,1);assert.equal(s.cohorts[0].count,2);assert.equal(query(s,'LW_002').count,2);
  const bad=structuredClone(c);bad.sources.LW_002.cohorts[0].states=[100];assert.throws(()=>checkedLwCube(bad),/Zustandsreferenz/);const order=structuredClone(c);order.sources.LW_002.cohorts[0].states=[0,0];assert.throws(()=>checkedLwCube(order),/Zustandsfolge/);
+});
+test('Einpassiger Snapshottrend entspricht unabhängigen Bestandsabfragen einschließlich echter Null und Filtern',async()=>{
+ const {observedTrend}=out('lw-query'),k='LW_002',parts=[];for(const [day,rows]of [['2026-12-07',[row(k,'SYN-A'),row(k,'SYN-B',{SPARTE:'Gas',FXPROZESSID:'11000457'})]],['2026-12-14',[]],['2026-12-21',[row(k,'SYN-B',{SPARTE:'Gas'})]]])parts.push((await parse(k,day,rows)).partition);const s=cube(parts).sources[k];for(const q of [{},{filters:{sector:['Gas']}}]){const trend=observedTrend(s,q);for(const p of trend){const reference=query(s,k,{...q,asOf:p.date});assert.equal(p.count,reference.count);assert.equal(p.operational,reference.operational);assert.equal(p.technical,reference.technical);}assert.equal(trend[1].count,0);}
+});
+test('Nur explizit freigegebene Rangrichtung im selben Prozess entscheidet; Gleichstand/fehlende Richtung bleiben ungeklärt',()=>{
+ const {resolvedOutcome}=out('lw-model'),base={approved:true,outcome:'bestätigt',rank:1,rankOrder:'DESC'},other={approved:true,outcome:'abgelehnt',rank:2,rankOrder:'DESC'};
+ assert.equal(resolvedOutcome(new Map([['SYN-P',[base,other]]])),'abgelehnt');assert.equal(resolvedOutcome(new Map([['SYN-P',[{...base,rankOrder:'ASC'},{...other,rankOrder:'ASC'}]]])),'bestätigt');assert.equal(resolvedOutcome(new Map([['SYN-P',[{...base,rankOrder:undefined},other]]])),'ungeklärt');assert.equal(resolvedOutcome(new Map([['SYN-P',[base,{...other,rank:1}]]])),'ungeklärt');assert.equal(resolvedOutcome(new Map([['',[base]]])),'ungeklärt');assert.equal(resolvedOutcome(new Map([['SYN-P',[{...base,approved:false}]]])),'ungeklärt');
+});
+test('Gemeinsamer KPI-Ergebnisvertrag enthält Quelle, Zeit, Zählobjekt, Qualität, Vergleich und Versionsbindung',async()=>{
+ const {lwKpis,evaluateKpi}=out('lw-registry'),k='LW_002',c=cube([(await parse(k,'2026-12-07',[row(k,'SYN-A')])).partition,(await parse(k,'2026-12-14',[row(k,'SYN-A'),row(k,'SYN-B')])).partition]),v=evaluateKpi(c,lwKpis.find(k=>k.id==='LW2-K01'),{before:'2026-12-07'},'synthetic-release');assert.equal(v.value,2);assert.equal(v.before,1);assert.equal(v.delta,1);assert.equal(v.relativeDelta,100);assert.equal(v.coverage,'NOT_PROVEN');assert.equal(v.releaseId,'synthetic-release');assert.equal(v.object,'Vorgang');assert.equal(v.scenario,'ACTUAL');assert.ok(v.calculationVersion);assert.ok(v.quality);
+});
+test('Teilkorrektur derselben Antwort aktualisiert die Kindidentität trotz anderer Antwortkombinationen; keine alten Schattenstatus',async()=>{
+ const k='LW_005',a=row(k,'SYN-P',{ANMELDUNG_ANTWORT_ID:'SYN-R',KUENDIGUNG_ANTWORT_ID:'SYN-K1','Status Anmeldung Antwort':'SYN-ALT'}),b={...a,KUENDIGUNG_ANTWORT_ID:'SYN-K2'},corrected={...a,'Status Anmeldung Antwort':'SYN-NEU'};
+ const mapping=(raw,outcome,id)=>({id,revision:1,domain:'status',source:k,field:'Status Anmeldung Antwort',raw,context:'',label:outcome,outcome,validFrom:'2026-01-01',validTo:null,approved:true,rank:null});
+ const s=lwSession([mapping('SYN-ALT','abgelehnt','MAP-OLD'),mapping('SYN-NEU','bestätigt','MAP-NEW')],1);s.add([(await parse(k,'2026-12-07',[a,b])).partition,(await parse(k,'2026-12-14',[corrected])).partition]);const source=s.finish().sources[k];assert.equal(query(source,k).confirmed,1);assert.equal(query(source,k).unclear,0);assert.equal(query(source,k).answers,3);assert.equal(query(source,k,{asOf:'2026-12-07'}).rejected,1);
+});
+test('Widersprüchliche Attribute derselben typisierten Antwort innerhalb einer Datei sperren diese Datei vor Persistenz',async()=>{
+ const k='LW_005',a=row(k,'SYN-P',{ANMELDUNG_ANTWORT_ID:'SYN-R',KUENDIGUNG_ANTWORT_ID:'SYN-K1','Status Anmeldung Antwort':'SYN-A'}),b={...a,KUENDIGUNG_ANTWORT_ID:'SYN-K2','Status Anmeldung Antwort':'SYN-B'};await assert.rejects(parse(k,'2026-12-07',[a,b]),/Widersprüchliche Attribute derselben Anmeldeantwort/);
+ const good={...b,'Status Anmeldung Antwort':'SYN-A',EBD_ANMELDUNG_ANTWORTGRUND:'Synthetische private QS-Variante'};const p=await parse(k,'2026-12-07',[a,good]);assert.equal(p.readRows,2);assert.equal(query(cube([p.partition]).sources[k],k).count,1);
+});
+test('Antwortfilter und zweidimensionale Gruppierung bleiben auf derselben Antwort korreliert, ohne Cartesian-Phantomkombinationen',async()=>{
+ const k='LW_005',a=row(k,'SYN-P',{ANMELDUNG_ANTWORT_ID:'SYN-R1','Status Anmeldung Antwort':'SYN-SA',ANMELDUNG_ANTWORT_STATUS:'SYN-CX'}),b={...a,ANMELDUNG_ANTWORT_ID:'SYN-R2','Status Anmeldung Antwort':'SYN-SB',ANMELDUNG_ANTWORT_STATUS:'SYN-CY'};
+ const m=(id,field,raw,label,domain)=>({id,revision:1,domain,source:k,field,raw,context:'',label,outcome:'ungeklärt',validFrom:'2026-01-01',validTo:null,approved:true,rank:null});
+ const session=lwSession([m('MAP-SA','Status Anmeldung Antwort','SYN-SA','Status A','status'),m('MAP-SB','Status Anmeldung Antwort','SYN-SB','Status B','status'),m('MAP-CX','ANMELDUNG_ANTWORT_STATUS','SYN-CX','Code X','reply'),m('MAP-CY','ANMELDUNG_ANTWORT_STATUS','SYN-CY','Code Y','reply')],1);session.add([(await parse(k,'2026-12-07',[a,b])).partition]);const c=session.finish(),s=c.sources[k];
+ assert.equal(query(s,k,{filters:{status:['Status A'],reply:['Code Y']}}).count,0);assert.equal(query(s,k,{filters:{status:['Status A','Status B'],reply:['Code Y']}}).count,1);assert.equal(query(s,k,{filters:{status:['Status A']}}).answers,1);
+ assert.deepEqual(group(s,k,{filters:{status:['Status A']}},'reply').map(r=>r.labels[0]),['Code X']);assert.deepEqual(group(s,k,{},'status','reply').map(r=>r.labels),[['Status A','Code X'],['Status B','Code Y']]);assert.ok(!JSON.stringify(c).includes('SYN-R1'));
+ const old=structuredClone(c);old.calculation='lw-050.2';for(const state of old.sources[k].states)delete state.facets;checkedLwCube(old);assert.equal(query(old.sources[k],k,{filters:{status:['Status A']}}).answers,null);assert.throws(()=>query(old.sources[k],k,{filters:{status:['Status A'],reply:['Code Y']}}),/historische Freigabe/);
+});
+test('Manipulierte korrelierte Kindfilter oder dazu widersprüchliche Nachweismengen werden vor Veröffentlichung abgelehnt',async()=>{
+ const c=cube([(await parse('LW_005','2026-12-07',[row('LW_005','SYN-P',{ANMELDUNG_ANTWORT_ID:'SYN-A'})])).partition]),bad=structuredClone(c);bad.sources.LW_005.states[0].facets[0].dims.privateId=['SYN-PRIVATE'];assert.throws(()=>checkedLwCube(bad),/Kindfilter/);const count=structuredClone(c);count.sources.LW_005.states[0].answers++;assert.throws(()=>checkedLwCube(count),/Nachweismengen/);
 });

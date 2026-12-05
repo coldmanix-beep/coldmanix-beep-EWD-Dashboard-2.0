@@ -20,7 +20,7 @@ export type WeekPolicy = { version: 1; deliveries: Record<Kind, Delivery>; invoi
   limits?: Record<Kind, { minimum: number | null; maximum: number | null }> };
 
 export const defaultWeekPolicy: WeekPolicy = {
-  version: 1, deliveries: Object.fromEntries(types.map(kind => [kind, { offset: 0, cadence: 'weekly' }])) as WeekPolicy['deliveries'],
+  version: 1, deliveries: Object.fromEntries(types.map(kind => [kind, { offset: 0, cadence: kind.startsWith('KA_')?'weekly':'carry' }])) as WeekPolicy['deliveries'],
   invoiceMode: 'base-or-delta',
 };
 export function checkedPolicy(value: unknown): WeekPolicy {

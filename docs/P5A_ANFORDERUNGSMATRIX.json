@@ -1219,6 +1219,12 @@
     {
       "source": "LW_005",
       "fields": {
+        "cancelProcess": "Prozess Kuendigung Ausgang",
+        "cancelStatus": "Status Kuendigung Antwort",
+        "cancelReply": "KUENDIGUNG_ANTWORT_STATUS",
+        "cancelFormat": "KUENDIGUNG_ANTWORT_PRUEFIDENT",
+        "cancelDirection": "UTILMD_RICHTUNG_KUENDIGUNG_ANTWORT",
+        "process": "Prozess Anmeldung Ausgang",
         "sector": "SPARTE",
         "company": "LIEFERANT",
         "tariff": "TARIF",
@@ -1256,6 +1262,7 @@
     {
       "source": "LW_007",
       "fields": {
+        "inStatus": "STATUS_EINGANG",
         "sector": "SPARTE",
         "category": "NAKATEGORIE",
         "reason": "NATRANSAKTIONSGRUND",

@@ -6,9 +6,9 @@
   },
   "weeks": 156,
   "rows": 156000,
-  "buildMs": 8815.730972,
-  "queryMedianMs": 5.808606000000509,
-  "queryP95Ms": 9.656088000001546,
-  "publicBytes": 1680961,
-  "maxRSSBytes": 1124954112
+  "buildMs": 6597.639969,
+  "queryMedianMs": 0.003733999999894877,
+  "queryP95Ms": 0.09104799999931856,
+  "publicBytes": 1606321,
+  "maxRSSBytes": 994091008
 }

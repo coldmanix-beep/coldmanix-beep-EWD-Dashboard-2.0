@@ -9,6 +9,8 @@
     "version",
     "process",
     "processGroup",
+    "processFamily",
+    "workGroup",
     "status",
     "category",
     "reason",
@@ -24,6 +26,7 @@
   "approval": "Explicit local domain approval; no inferred outcome or rank",
   "originalValues": "PRIVATE",
   "contexts": "source + process + field + raw value + validity",
+  "rankResolution": "Only explicitly approved ASC/DESC order within the same identified process; missing direction/rank or ties remain unclear",
   "products": {
     "identity": "stable MAP ID",
     "combination": [

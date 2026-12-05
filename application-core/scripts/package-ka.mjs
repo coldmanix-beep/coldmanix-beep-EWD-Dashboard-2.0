@@ -174,6 +174,7 @@ if (version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].in
   inputs['08_DOKUMENTATION/PROJEKTSTATUS.md'] = join(root, '../docs/PROJECT_STATUS.md');
   inputs['QUELLCODE/README.md'] = join(root, '../README.md');
   inputs['QUELLCODE/AGENTS.md'] = join(root, '../AGENTS.md');
+  inputs['QUELLCODE/.gitattributes'] = join(root, '../.gitattributes');
   for (const name of (await readdir(join(root, '../docs'))).filter(name => /^P47_|^FACHKONZEPT_KA_0\.4\.7/.test(name) && /\.(md|json|txt)$/.test(name))) inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   for (const name of (await readdir(join(root, '../docs/P47_SCREENSHOTS'))).filter(name => name.endsWith('.png'))) inputs['08_DOKUMENTATION/P47_SCREENSHOTS/' + name] = join(root, '../docs/P47_SCREENSHOTS', name);
 }

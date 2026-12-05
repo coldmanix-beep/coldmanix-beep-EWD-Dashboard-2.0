@@ -34,7 +34,7 @@ import { byId, download, element, options, status, table, userError } from '../u
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
-import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, kaTypes, type Kind, type Parsed, type Partition } from './schema';
+import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, sourceTypes, kaTypes, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
@@ -133,7 +133,8 @@ function navigate() {
   });
 }
 window.addEventListener('hashchange', navigate);
-options(select('policy-kind'), values(types));
+for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
+options(select('policy-kind'), values(sourceTypes));
 byId('registry').append(...boards.map(board => element('li', board.label + ' · ' +
   (board.id==='wechsel'?lwBoards.map(b=>b.label).join(', '):board.widgets.length ? board.widgets.map(widget => widgets[widget]).join(', ') : 'vorbereitet'))));
 
@@ -227,8 +228,8 @@ function render() {
     return card;
   }));
   renderImport();
-  table(byId('inventory'), ['Typ', 'Erfasste Wochen', 'Fehlende Wochen', 'Letzter Import', 'Partitionsgröße (Byte)', 'Zeilendubletten'],
-    types.map(kind => {
+  table(byId('inventory'), ['Typ', 'Wochen mit beobachteter Lieferung', 'Wochen ohne beobachtete Lieferung', 'Letzter Import', 'Partitionsgröße (Byte)', 'Zeilendubletten'],
+    sourceTypes.map(kind => {
       const current = active.filter(entry => entry.kind === kind);
       const historical = all.filter(entry => entry.kind === kind);
       const storage = [...new Map(historical.map(entry => [entry.payloadHash, entry.storedBytes])).values()].reduce((a, b) => a + b, 0);
@@ -858,9 +859,9 @@ function viewAudit(current: Audit) {
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
     model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void) {
   await store.assertUnchanged();
-  const platform=await readPlatform(privateFolder!);model={...model,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.revision};
+  const platform=await readPlatform(privateFolder!);model={...model,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
   const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf);
-  if (!active.length) return fail('Übernehmen Sie zuerst KA-Dateien.');
+  if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
   const started = performance.now(), read = store.io.read;
   let readMs = 0, index = 0;
   const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
@@ -1211,8 +1212,9 @@ action('review-source', 'Quellstand lokal prüfen', async () => {
     KA_006: ['EXPORT_TYP', 'RECHNUNGSSTATUS', 'FEHLERGRUND', 'Gutschrift/Forderung', 'RECHNUNGSART'],
   };
   const summary: string[][] = [
-    ['Ausführungsstichtag', date(latest.execution)],
-    [kind === 'KA_005' ? 'Eindeutige Vertragsgruppen' : 'Eindeutige Schlüssel', number(rows.length)],
+    ['Deklarierter Quellstichtag', date(latest.execution)],
+    [kind === 'KA_005' ? 'Eindeutige Vertragsgruppen' : 'Eindeutige Hauptschlüssel dieser Lieferung', number(kind.startsWith('LW_')?new Set(rows.map(row=>cell(kind,row,adapters[kind].key!))).size:rows.length)],
+    ['Normalisierte Zeilen einschließlich Kindbeziehungen',number(rows.length)],
     ['Identische Zeilen im Export', number(latest.duplicates)],
   ];
   if (kind === 'KA_003') {
@@ -1250,7 +1252,7 @@ options(select('review-metric'), [['rows', 'Normalisierte Zeilen des zuletzt ges
   ['weight', 'KA_005 · Gesamtgewicht'], ['regular', 'KA_005 · terminierbares Gewicht in der Vorschau'],
   ['infinite', 'KA_005 · Gewicht unendlicher Fristen'], ['intersection', 'Gemeinsame KA_003-/006-Aufträge'],
   ...reviewMeasures.map((key): [string, string] => [key, title(key)])]);
-options(select('review-kind'), values(types));
+options(select('review-kind'), values(sourceTypes));
 action('review-run', 'Lokale Referenz vergleichen', async () => {
   const store = requireImport();
   await store.assertUnchanged();
@@ -1309,7 +1311,7 @@ function displayWeekPolicy(policy: WeekPolicy) {
   select('week-invoice-mode').value = policy.invoiceMode;
   input('week-open-end').checked = true;
   input('week-open-end').disabled = true;
-  for (const kind of kaTypes) {
+  for (const kind of sourceTypes) {
     input('week-offset-' + kind).value = String(policy.deliveries[kind].offset);
     select('week-frequency-' + kind).value = policy.deliveries[kind].cadence;
     input('week-min-' + kind).value = String(policy.limits?.[kind].minimum ?? '');
@@ -1331,7 +1333,7 @@ function displayWeek() {
     ' archiviert · ' + number(archive.filter(item => item.state !== 'archived').length) + ' Archivierung offen' : '';
   table(byId('week-archive'), ['Exporttyp', 'Stichtag', 'Archivstatus'], archive.map(item =>
     [item.kind, date(item.execution), item.detail]), 'Keine Archivvorgänge in diesem Lauf.');
-  table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], types.map(kind =>
+  table(byId('week-sources'), ['Exporttyp', 'Geprüfter Quelltag'], sourceTypes.map(kind =>
     [kind, date(result?.sources[kind])]), 'Noch keine überprüfte Lieferung.');
   table(byId('week-files'), ['Exporttyp', 'Ausgeführt am', 'ISO-Woche', 'Kodierung', 'Dateigröße', 'Gelesene Zeilen', 'Übernommene Zeilen', 'Dauer', 'Ergebnis', 'Hinweis'],
     (result?.batch?.results ?? []).map(file => [file.kind ?? '—', date(file.execution), file.execution ? isoWeek(file.execution) : '—', file.encoding ?? '—', bytes(file.size),
@@ -1347,9 +1349,9 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
   const bound = (id: string) => input(id).value ? input(id).valueAsNumber : null;
   const policy = checkedPolicy({ version: 1,
     openEnd: true,
-    limits: Object.fromEntries(kaTypes.map(kind => [kind, { minimum: bound('week-min-' + kind), maximum: bound('week-max-' + kind) }])),
+    limits: Object.fromEntries(sourceTypes.map(kind => [kind, { minimum: bound('week-min-' + kind), maximum: bound('week-max-' + kind) }])),
  invoiceMode: select('week-invoice-mode').value,
-    deliveries: Object.fromEntries(kaTypes.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
+    deliveries: Object.fromEntries(sourceTypes.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
       cadence: select('week-frequency-' + kind).value }])) });
   await saveWeeklyValue(privateFolder!, 'policy', policy);
   return 'Lieferregel gespeichert. Sie gilt ab dem nächsten Importlauf.';
@@ -1464,7 +1466,7 @@ async function launchWeek() {
   return navigator.locks.request(writerLock(), { ifAvailable: true },
     lock => lock ? execution() : fail('Ein anderes Fenster bearbeitet diesen Arbeitsstand. Versuchen Sie es nach Abschluss erneut.'));
 }
-action('week-run', 'KA-Import', launchWeek, 'click', false);
+action('week-run', 'EWD-Import', launchWeek, 'click', false);
 action('week-preview', 'Posteingang prüfen', async () => {
   if (!sourceHandle) return fail('Verbinden Sie zuerst den Dashboard-Stammordner.');
   displayIntake(await weekFiles(sourceHandle));

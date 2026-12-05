@@ -3,10 +3,10 @@ import { date, number } from '../locale';
 import type { FileWriter } from '../contracts';
 import { fail, newId } from '../contracts';
 import type { KaLedger } from '../ka/ledger';
-import { cell } from '../ka/schema';
+import { cell, localDate } from '../ka/schema';
 import { readSettings, saveSettings, productCatalog, type Topic } from './settings';
 import { lwTypes, type LwKind } from './headers';
-import { dimensionFields, mappingDomains, mappingDomain, type Mapping } from './model';
+import { dimensionFields, mappingDomains, mappingDomain, mappingContext, type Mapping } from './model';
 import { lwBoards, lwKpis, lwWidgets, report001 } from './registry';
 import { geoSources, checkedGeo, pointMap } from './geo';
 type Context={workspace:FileWriter;ledger:KaLedger};
@@ -21,22 +21,25 @@ export function mountPlatform(host:HTMLElement,context:()=>Context,register:Regi
  const scan=element('button','Mappingkandidaten aus Historie ermitteln');scan.id='lw-mapping-scan';maps.append(scan);
  const candidate=element('select');candidate.id='lw-candidate';const cl=element('label','Prüfkandidat');cl.append(candidate);maps.append(cl);
  const label=element('input');label.id='lw-map-label';const ll=element('label','Freigegebener öffentlicher Kategoriename');ll.append(label);maps.append(ll);
- const domain=element('select');options(domain,mappingDomains.map(d=>[d,d]));const dl=element('label','Katalog');dl.append(domain);maps.append(dl);
+ const domain=element('select');const domainLabels:Record<string,string>={company:'Gesellschaft',sector:'Sparte',tariff:'Tarif',product:'Produkt',productFamily:'Produktfamilie',version:'Vertragsversion',process:'Prozess',processGroup:'Prozessgruppe',processFamily:'Prozessfamilie',workGroup:'Arbeitsgruppe – nur bestätigte Zuordnung',status:'Status',category:'Kategorie',reason:'Transaktionsgrund',reply:'Antwortcode',format:'Prüfident / Format',marketPartner:'Marktpartner',direction:'Richtung',role:'Rolle',team:'Fachteam',incomingType:'Eingangsart – Bestätigung erforderlich',replyDuty:'Antwortpflicht – Bestätigung erforderlich'};options(domain,mappingDomains.map(d=>[d,domainLabels[d]??d]));const dl=element('label','Katalog');dl.append(domain);maps.append(dl);
  const outcome=element('select');options(outcome,['ungeklärt','offen','bestätigt','abgelehnt','technisch'].map(v=>[v,v]));const ol=element('label','Fachliches Ergebnis (nur bestätigte Statusregel)');ol.append(outcome);maps.append(ol);
+ const rank=element('input');rank.type='number';rank.min='0';rank.step='1';const rankLabel=element('label','Fachlich bestätigter Rang (sonst leer lassen)');rankLabel.append(rank);maps.append(rankLabel);const rankOrder=element('select');options(rankOrder,[['','Keine bestätigte Rangfolge'],['ASC','Kleinere Rangzahl entscheidet'],['DESC','Größere Rangzahl entscheidet']]);const orderLabel=element('label','Nur bestätigte Prioritätsrichtung innerhalb desselben Prozesses');orderLabel.append(rankOrder);maps.append(orderLabel);
+ const validFrom=element('input'),validTo=element('input');for(const [label,control]of [['Gültig ab – leer für alle vorhandenen Beobachtungen',validFrom],['Gültig bis – leer für unbefristet',validTo]] as const){control.placeholder='TT.MM.JJJJ';const holder=element('label',label);holder.append(control);maps.append(holder);}
  const confirmation=element('input');confirmation.type='checkbox';const confirmLabel=element('label','Fachlich lokal geprüft und für diesen Prozesskontext freigegeben');confirmLabel.append(confirmation);maps.append(confirmLabel);
  const save=element('button','Zuordnung versioniert speichern');save.id='lw-mapping-save';maps.append(save);const mappingList=element('div');maps.append(mappingList);
  const candidates:{source:LwKind;field:string;raw:string;context:string;domain:string}[]=[];
  register(scan.id,'LW-Mappingkandidaten prüfen',async()=>{const {workspace,ledger}=context();await ledger.assertUnchanged();const set=new Set<string>();candidates.length=0;
   for(const entry of ledger.active().filter(e=>lwTypes.includes(e.kind as LwKind))){const part=await ledger.load(entry),kind=part.kind as LwKind;for(const row of part.rows){
    const context=cell(kind,row,'FXPROZESSID')??cell(kind,row,'PROZESSID_AUSGEHEND')??cell(kind,row,'Prozess Anmeldung Ausgang')??cell(kind,row,'PROZESS')??'';
-   for(const [d,field]of Object.entries(dimensionFields[kind])){const raw=cell(kind,row,field);if(!raw)continue;const item={source:kind,field,raw,context,domain:mappingDomain(d)};const key=JSON.stringify(item);if(!set.has(key)){set.add(key);candidates.push(item);}}
+   for(const [d,field]of Object.entries(dimensionFields[kind])){const raw=cell(kind,row,field);if(!raw)continue;const item={source:kind,field,raw,context:mappingContext(kind,row,field),domain:mappingDomain(d)};const key=JSON.stringify(item);if(!set.has(key)){set.add(key);candidates.push(item);}}
    if(kind==='LW_005'){const item={source:kind,field:'$product',raw:JSON.stringify(['TARIF','VERTRAGSVERSION','LIEFERANT','SPARTE'].map(f=>cell(kind,row,f))),context:'',domain:'product'};if(!set.has(JSON.stringify(item))){set.add(JSON.stringify(item));candidates.push(item);}}
-  }}await ledger.assertUnchanged();options(candidate,candidates.map((c,i)=>[String(i),c.source+' · '+c.field+' · '+c.raw+' · Kontext '+(c.context||'nicht geliefert')]));candidate.onchange=()=>{domain.value=candidates[Number(candidate.value)]?.domain??'status';label.value='';confirmation.checked=false;};candidate.onchange(new Event('change'));
+  }}await ledger.assertUnchanged();options(candidate,candidates.map((c,i)=>[String(i),c.source+' · '+c.field+' · '+c.raw+' · Kontext '+(c.context||'nicht geliefert')]));candidate.onchange=()=>{domain.value=candidates[Number(candidate.value)]?.domain??'status';label.value='';confirmation.checked=false;rank.value='';rankOrder.value='';validFrom.value='';validTo.value='';};candidate.onchange(new Event('change'));
   const saved=await readSettings(workspace);mappingList.replaceChildren();tab(mappingList,['ID','Quelle','Katalog','Feld','Kategorie','Freigabe','Revision'],saved.value.mappings.map(m=>[m.id,m.source,m.domain,m.field,m.label,m.approved?'Bestätigt':'Entwurf',m.revision]));tab(mappingList,['Produkt-ID','Anzeigename','Produktfamilie','Originaltarif','Vertragsversion','Gesellschaft','Sparte','Freigabe'],productCatalog(saved.value).map(p=>[p.id,p.label,p.family??'Nicht zugeordnet',String(p.tariff??''),String(p.contractVersion??''),String(p.company??''),String(p.sector??''),p.approved?'Bestätigt':'Entwurf']));return number(candidates.length)+' eindeutige lokale Prüfkandidaten. Originalwerte bleiben privat.';
  });
  register(save.id,'LW-Zuordnung speichern',async()=>{if(!confirmation.checked)fail('Bestätigen Sie zuerst den lokalen fachlichen Abgleich.');const c=candidates[Number(candidate.value)];if(!c)fail('Bitte zuerst Prüfkandidaten ermitteln.');const {workspace}=context(),saved=await readSettings(workspace);
-  const old=saved.value.mappings.find(m=>m.source===c.source&&m.field===c.field&&m.raw===c.raw&&m.context===c.context&&m.domain===domain.value);
-  const m:Mapping={...c,id:old?.id??'MAP-'+newId(),revision:(old?.revision??0)+1,domain:domain.value,label:label.value.trim(),outcome:outcome.value as Mapping['outcome'],validFrom:'0001-01-01',validTo:null,approved:true,rank:null};
+  const from=validFrom.value.trim()?localDate(validFrom.value.trim()):'0001-01-01',to=validTo.value.trim()?localDate(validTo.value.trim()):null;if(!from||validTo.value.trim()&&!to)fail('Gültigkeit bitte im Format TT.MM.JJJJ angeben.');
+  const old=saved.value.mappings.find(m=>m.source===c.source&&m.field===c.field&&m.raw===c.raw&&m.context===c.context&&m.domain===domain.value&&m.validFrom===from);
+  const m:Mapping={...c,id:old?.id??'MAP-'+newId(),revision:(old?.revision??0)+1,domain:domain.value,label:label.value.trim(),outcome:outcome.value as Mapping['outcome'],validFrom:from,validTo:to,approved:true,rank:rank.value===''?null:rank.valueAsNumber,...(rankOrder.value?{rankOrder:rankOrder.value as 'ASC'|'DESC'}:{})};
   await saveSettings(workspace,{...saved.value,mappings:[...saved.value.mappings.filter(m=>m.id!==old?.id),m]},saved.names);confirmation.checked=false;return 'Zuordnung gespeichert. Der nächste unveränderte Ordnerlauf berechnet aus der Historie neu. Frühere Freigaben bleiben unverändert.';
  });
  const geo=section('Geodaten & Kartenverwaltung');tab(geo,['Referenzquelle','Datentyp','Lizenzprüfung','Stand'],geoSources.map(s=>[s.name,s.type,s.license,'DATA-07: kein freigegebener Bestand mitgeliefert']));geo.append(element('p','LW_005 und LW_006 benötigen zusätzlich bestätigte PLZ-/Ort-Spalten. Metadaten sind keine Grenzgeometrie. Es gibt keine Online-Geocodierung und keine externen Kartenkacheln.'));

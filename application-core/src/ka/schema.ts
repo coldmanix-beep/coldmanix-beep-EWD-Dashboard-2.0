@@ -1,3 +1,5 @@
+import { normalizeRelations } from '../lw/relations';
+import type { LwKind } from '../lw/headers';
 import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
@@ -195,6 +197,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   }
   if (id.kind === 'KA_001' && input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
+  if(id.kind.startsWith('LW_')){progress('CSV-Zeilen gezählt',readRows,0);progress('Typisierte Beziehungen prüfen',0,rows.length);normalizeRelations({kind:id.kind as LwKind,execution:id.execution,rows},(done,total)=>progress('Typisierte Beziehungen prüfen',done,total));}
   const source = describeDelivery(definition, id.execution, rows, name);
   return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
 }

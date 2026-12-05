@@ -2,16 +2,16 @@
   "program": "0.5.0",
   "browser": "156.0.8078.79",
   "mode": "Chromium Linux mit Sandbox, synthetisches Freigabepaket, kein SMB",
-  "coldOpenMs": 904.4354059999998,
+  "coldOpenMs": 313.51046199999837,
   "warmBoard": {
     "samples": 6,
-    "medianMs": 673.7807190000003,
-    "p95Ms": 703.6747610000002
+    "medianMs": 81.92978100000619,
+    "p95Ms": 116.86422999999922
   },
   "filter": {
     "samples": 24,
-    "medianMs": 345.59999999403954,
-    "p95Ms": 409.69999999552965
+    "medianMs": 44.400000005960464,
+    "p95Ms": 89.29999999701977
   },
-  "packageBytes": 1831227
+  "packageBytes": 1749123
 }

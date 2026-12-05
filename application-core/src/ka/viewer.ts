@@ -102,7 +102,7 @@ function render() {
   const code = requested.replace(/^registry-/, '');
   const section = Object.hasOwn(sections, code) ? code as Section : code === 'ka' && current?.kpi ? 'overview' : undefined;
   const underKa = code === 'projection' || code === 'ka' || code === 'ka-basis' || section !== undefined;
-  const board = boards.find(item => item.id === (underKa ? 'ka' : code)) ?? boards[0];
+  const board = boards.find(item => item.id === (underKa ? 'ka' : code.startsWith('lw-') ? 'wechsel' : code)) ?? boards[0];
   for (const link of byId('boards').querySelectorAll('a')) {
     if (link.hash === '#' + board.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

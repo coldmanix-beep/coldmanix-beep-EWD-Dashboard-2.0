@@ -2,9 +2,17 @@
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.
 
-Entwicklungsstand: Kundenabrechnung 0.4.9 zur gemeinsamen lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
+Entwicklungsstand: Kundenabrechnung 0.4.10 zur gemeinsamen lokalen Echtdatenabnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
 
 Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisierte Tests. Produktivbetrieb ohne Installation, eigene EXE, Server oder Internet. Keine produktiven Daten, internen SQL-Abfragen, Zugangsdaten oder personenbezogenen Daten in GitHub/Cloud. Unternehmensfreigabe vorausgesetzt.
+
+## Kundenabrechnung 0.4.10 · Stabilisierung und operative Steuerung
+
+[Vollpaket](application-core/delivery/EWD-Dashboard-0.4.10.zip) vollständig entpacken und **START_HIER.html** öffnen. Bei bestehendem Arbeitsstand zuerst Sicherungs- und [Updateanleitung](application-core/templates/ka/UPDATE.html) lesen; nur Programmdateien ersetzen. Die weitere Anwenderabnahme erfolgt mit genehmigten Echtdaten ausschließlich im geschützten lokalen Pilot, keine erneute fiktive Pflichtabnahme. Entwicklernachweise verwenden ausschließlich synthetische Daten.
+
+Ein gemeinsames Import Center mit dauerhaftem Performance Center, sicherem Wiederanlauf und Navigation während des Imports. Alle sechs KA-Bereiche bleiben erhalten: Kalenderleistung aus aktuellem Register, operative Vor-/Aktuell-/Saldovergleiche, kompakte Fehlerdetails, getrennte Altersgrundlagen, schwebende Hilfen und breitenabhängige Achsen. Lange Werte/Schriften bleiben innerhalb der Kacheln.
+
+[Updatepaket](application-core/delivery/EWD-Dashboard-0.4.10-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.4.10.zip.sha256) · [Prüfbericht](docs/P410_PRUEFBERICHT.md) · [Anforderungsmatrix](docs/P410_ANFORDERUNGSMATRIX.md) · [Laufzeitdiagnose](docs/P410_PERFORMANCE_DIAGNOSE.html) · [Sicherer Wiederanlauf](docs/P410_WIEDERANLAUF.html). Tatsächliche SMB-/Windows-/ACL-/Mehrleser- und lokale Fachabdeckung bleiben externe Gates. Der RC3.6.2-Regelstand ist im verfügbaren Bestand nicht gesichert; keine vollständige historische Wiederherstellung behauptet. Keine Produktivfreigabe. P5 STOP.
 
 ## Kundenabrechnung 0.4.9 · Ein Import Center und operative Analysen
 

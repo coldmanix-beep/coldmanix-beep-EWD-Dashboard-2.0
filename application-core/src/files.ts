@@ -1,3 +1,4 @@
+import { ioMeasure, readBuffer, tagFile } from './io-metrics';
 import { fail, type FileReader } from './contracts';
 
 export interface Directory extends FileSystemDirectoryHandle {
@@ -16,12 +17,11 @@ export function directoryPicker(mode: 'read' | 'readwrite') {
 export function asReader(directory: Directory, maxBytes: number): FileReader {
   return {
     async names() {
-      const names = [];
-      for await (const [name, handle] of directory.entries()) if (handle.kind === 'file') names.push(name);
-      return names;
+      const names:string[]=[];const iterator=directory.entries();for(;;){const next=await ioMeasure('Ordner-Eintrag lesen',directory.name,()=>iterator.next());if(next.done)break;const [name,handle]=next.value;if(handle.kind==='file')names.push(name);}return names;
     },
     async read(name) {
-      const file = await (await directory.getFileHandle(name)).getFile();
+      const handle = await ioMeasure('Dateihandle öffnen', name, () => directory.getFileHandle(name));
+      const file = tagFile(await ioMeasure('Dateimetadaten lesen', directory.name+'/'+name, () => handle.getFile()),directory.name+'/'+name);
       return readText(file, maxBytes);
     },
   };
@@ -29,7 +29,7 @@ export function asReader(directory: Directory, maxBytes: number): FileReader {
 
 export async function readText(file: File, maxBytes: number) {
   if (file.size > maxBytes) fail('Die gewählte Datei ist zu groß.');
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(await readBuffer(file)); }
   catch { return fail('Die Datei kann nicht als UTF-8 gelesen werden.'); }
 }
 

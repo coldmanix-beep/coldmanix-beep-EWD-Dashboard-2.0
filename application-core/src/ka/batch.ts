@@ -1,12 +1,13 @@
+import { readBuffer } from '../io-metrics';
 import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
 import { csvLimit, identity, isoDate, types, type Encoding, type Kind, type Parsed } from './schema';
 
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
-  'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen'] as const;
+  'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen', 'Nicht verarbeitet'] as const;
 export type State = typeof states[number];
-export type FileMeta = { kind: Kind | null; execution: string | null; size: number; filenameRole?: 'BASE' | 'REGULAR' };
+export type FileMeta = { kind: Kind | null; execution: string | null; size: number; name?: string; filenameRole?: 'BASE' | 'REGULAR' };
 export type FileResult = FileMeta & {
   state: State; detail: string; readRows: number | null; validRows: number | null; acceptedRows: number | null;
   duplicates: number | null; completedAt: string | null; importedAt: string | null; ms: number | null;
@@ -37,7 +38,7 @@ export function queue(items: File[]): Item[] {
   if (csv.length > supportedSourceLimit) fail('Wählen Sie einen Ordner mit höchstens 2.000 CSV-Dateien.');
   const result = csv.map(file => {
     const guess = identity(file.name);
-    const meta = { kind: guess?.kind ?? null, execution: guess?.execution ?? null, size: file.size, ...(guess ? { filenameRole: guess.base ? 'BASE' as const : 'REGULAR' as const } : {}) };
+    const meta = { name: file.name, kind: guess?.kind ?? null, execution: guess?.execution ?? null, size: file.size, ...(guess ? { filenameRole: guess.base ? 'BASE' as const : 'REGULAR' as const } : {}) };
     return { file, meta, result: pending(meta) };
   });
   const names = new Intl.Collator('de-DE', { numeric: true, sensitivity: 'variant' });
@@ -173,7 +174,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
         const started = clock();
         api.progress(index, { phase: 'Gleichdatierte Dateien vergleichen', done: 0, total: 0 });
         try {
-          const buffer = await items[index].file.arrayBuffer();
+          const buffer = await readBuffer(items[index].file);
           const hash = await digest(buffer);
           preflight.set(index, { hash, ms: clock() - started, read: buffer.byteLength });
           candidates.add(hash);
@@ -200,7 +201,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
         else {
           const { parsed, payload } = await api.parse(item.file, phase => {
             if (phase.phase === 'Original prüfen') measured.sourceRead = (early?.read ?? 0) + item.file.size;
-            if (phase.phase === 'Original rücklesen') measured.sourceRead += item.file.size;
+            if (phase.phase === 'Original rückgelesen') measured.sourceRead += item.file.size;
             if (phase.phase === 'CSV-Zeilen gezählt') measured.readRows = phase.done;
             api.progress(index, phase);
           });
@@ -266,7 +267,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
       catch { fatal = true; }
     }
   } catch { fatal = true; }
-  for (const item of items) if (item.result.state === 'Läuft') item.result = pending(item.meta);
+  for (const [index,item] of items.entries()) if (['Läuft','Offen'].includes(item.result.state)) {item.result={...pending(item.meta),state:api.aborted()?'Abgebrochen':'Nicht verarbeitet',detail:'In diesem Lauf nicht vollständig verarbeitet.'};api.result(index,item.result);try{await api.journal.result(info,index,item.result);}catch{fatal=true;}}
   const end: BatchEnd = { ms: clock() - start, state: fatal ? 'Angehalten' : api.aborted() ? 'Abgebrochen' : 'Beendet' };
   try { await api.journal.end(info, end); }
   catch { end.state = 'Angehalten'; }
@@ -275,7 +276,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
 
 export function copyInfo(info: BatchInfo, results: FileResult[], end: BatchEnd | null) {
   const files = results.map(result => {
-    const { source, ...measurements } = result;
+    const { source, name: _privateName, ...measurements } = result;
     if (!source) return measurements;
     const { originalName, filenameRole, ...delivery } = source;
     return { ...measurements, delivery };

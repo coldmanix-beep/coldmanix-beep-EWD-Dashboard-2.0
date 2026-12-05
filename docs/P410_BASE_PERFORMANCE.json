@@ -1,0 +1,70 @@
+{
+  "program": "0.4.10",
+  "synthetic": true,
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux"
+  },
+  "rows": 25000,
+  "inputBytes": 98553793,
+  "parseMs": 2026.872824,
+  "persistMs": 1698.7060339999998,
+  "calculateMs": 2454.779101000001,
+  "publishMs": 1014.6833439999991,
+  "backupMs": 1638.8328839999995,
+  "restoreMs": 1604.3549780000012,
+  "partitionBytes": 984540,
+  "historyBytes": 986024,
+  "resultsBytes": 10175777,
+  "releaseBytes": 10175645,
+  "backupBytes": 11162670,
+  "maxRssBytes": 1302618112,
+  "filter": {
+    "samples": 30,
+    "medianMs": 5.477570999999443,
+    "p95Ms": 11.708755999999994
+  },
+  "verified": {
+    "restoredRows": 25000,
+    "idempotent": true,
+    "originalCsvNotRequired": true
+  },
+  "coverage": {
+    "invoice": {
+      "first": "2018-01-01",
+      "last": "2025-12-31",
+      "values": 25000,
+      "missing": 0,
+      "invalid": 0,
+      "future": 0,
+      "unit": "day"
+    },
+    "created": {
+      "first": "2018-01-01",
+      "last": "2025-12-31",
+      "values": 25000,
+      "missing": 0,
+      "invalid": 0,
+      "future": 0,
+      "unit": "day"
+    },
+    "serviceStart": {
+      "first": "2026-10-01",
+      "last": "2026-10-01",
+      "values": 25000,
+      "missing": 0,
+      "invalid": 0,
+      "future": 0,
+      "unit": "day"
+    },
+    "serviceEnd": {
+      "first": "2018-01-01",
+      "last": "2025-12-31",
+      "values": 25000,
+      "missing": 0,
+      "invalid": 0,
+      "future": 0,
+      "unit": "day"
+    }
+  }
+}

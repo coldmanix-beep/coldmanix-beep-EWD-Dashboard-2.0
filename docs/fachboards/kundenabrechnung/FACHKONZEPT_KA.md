@@ -1,8 +1,8 @@
 > Technischer Standard ab 0.4.8: [zentraler Exportvertrag](../../EXPORTVERTRAG.md) und [Auftragsrahmen aller Fachboards](../../FACHBOARD_AUFTRAG_STANDARD.md) sind verbindlich. Bestehende fachliche Regeln bleiben erhalten; keine zusätzliche Import Engine.
 
-# DASHBOARD 2.0 | Fachboard Kundenabrechnung | 1.1 · Ergänzung 0.4.9
+# DASHBOARD 2.0 | Fachboard Kundenabrechnung | 1.2 · Ergänzung 0.4.10
 
-Stand: 05.12.2026; Ursprung 03.12.2026. Aktueller Programmbezug 0.4.9 / Issue #27. Fachlich abgestimmter Entwicklungsentwurf, nicht produktiv abgenommen. Zielrepository `coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0`; Basis P3.1/PR #12 (0.3.1). Diese bereinigte Repository-Fassung enthält keine operativen Ergebniswerte. Produktive Kontrollwerte bleiben ausschließlich im genehmigten lokalen Fachtest.
+Stand: 05.12.2026; Ursprung 03.12.2026. Aktueller Programmbezug 0.4.10 / Issue #30. Frühere Abschnitte bleiben für die jeweiligen historischen Freigaben nachvollziehbar; die führende aktuelle Auswertung folgt Ergänzung 1.2. Fachlich abgestimmter Entwicklungsentwurf, nicht produktiv abgenommen. Zielrepository `coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0`; Basis P3.1/PR #12 (0.3.1). Diese bereinigte Repository-Fassung enthält keine operativen Ergebniswerte. Produktive Kontrollwerte bleiben ausschließlich im genehmigten lokalen Fachtest.
 
 ## 1. Ziele und verbindliche Entscheidungen
 
@@ -110,3 +110,18 @@ Operative Vergleiche nutzen tatsächliche Stände: Vorwoche/Vormonat nur mit Beo
 Versionierter Fehlerkatalog: KA_003 eine bestätigte Kategorie je Auftrag; KA_006 Mengen mehrerer statischer Fehlerfamilien je Rechnung. Ein Code pro Rechnung höchstens einmal. Mehrere ausgewählte Fehlergruppen bilden eine Vereinigungsmenge; Vertrags-/Gesamtmengen nicht über Gruppen addieren. Originaltexte privat, unbekannte/gesperrte/mehrdeutige Meldungen zur lokalen QS. Interne EWD-Codes sind keine FirstSale-Nummern. Keine unbestätigte Zuständigkeitszuordnung. Details im P49-Fehlerkatalog und der Anforderungsmatrix.
 
 Einstieg KA-Übersicht, dann Rechnungsoutput, Buchungsdaten fehlerhaft, überfällige Abrechnungsaufträge, Abrechnungsforecast, Bestandsprognose. Stabile IDs bleiben erhalten. Neuer Designer #28 ist zurückgestellt; kein neuer Implementierungsauftrag. Keine Produktivfreigabe; P5 STOP.
+
+
+## Ergänzung 1.2 · Verbindliche operative Führung ab 0.4.10
+
+Auftrag #30 / sechs Fachentscheidungen 05.12.2026 ersetzen die führende damalige-Wissensstand-Auswertung im Rechnungsoutput durch **Rechnungsleistung im Periodenvergleich**: aktuelles dedupliziertes Rechnungsregister, RECHNUNGSDATUM, gebucht/nicht vordatiert. Letzte abgeschlossene ISO-Woche/Monat nach tatsächlichem Quellstichtag; Sonntag/Monatsende inklusiv, andere abgeschlossene Perioden explizit, Teilperioden nur bewusst und gekennzeichnet. Gleiche Fachfilter und exakte gemeinsame Statistik. Gelieferte bekannte Rechnungen sind keine bestätigte vollständige Historie. Historische As-of-Grundlagen bleiben für Audit/Prognosen erhalten. DELTA-/BASE-Lieferbewegungen nur im privaten Data Manager anzeigen.
+
+Beide Rückstandsboards teilen denselben tatsächlichen Vergleichsstand über geeignete Dimensionen, erhalten Vorbestand-only Kategorien und zeigen Vor/Aktuell/Saldo. Vorbestand + Zugänge − Abgänge = aktuell. Quell- und Filtergruppenwechsel unterscheiden, Statuswechsel gleicher Rechnung nicht als neue/entfallene Quell-ID zählen. Rot wachsender operativer Rückstand, Grün Rückgang, Neutral Null/Prognose. Kein Erledigungsbeweis aus Abgang. Kompakte Fehlergruppentabelle mit exakten anklickbaren Gesellschafts-/Sparten-/Vertragsversionsdetails statt Textlisten; überlappende Gruppen nicht addieren.
+
+Genau zwei KA_003-Alterswidgets: Snapshot minus Abrechnungsdatum und Snapshot minus Überfällig Am, je bestehender Rechnungsart. Kein fester Abstand. Planmonat nach Rechnungsart nur hier neuester zuerst, unbekannt am Ende; sonst Zeit aufsteigend. Latenzklassen 0–30, 31–60, 61–90, über 90 Tage sind disjunkt; Anteile an gültigen Latenzen, fehlend/negativ getrennt. Kumulative Ausreißer weiterhin separat und überlappend.
+
+Quellenübergreifende Nachweise und Lifecycle zusammen als **Abrechnungsfortschritt und Bearbeitungsbedarf**: tatsächliche Schlüssel-/Vertrags-/Zeitregeln erhalten, Indikatoren ausdrücklich überlappend. Keine disjunkten Prozessstufen oder Erledigungsquoten aus Randaggregaten. Fehlender Nachweis beweist keine Nichtexistenz einer Rechnung.
+
+Versionierter interner Fehlerkatalog `.2` erweitert belegte Gruppen/Varianten ohne erfundene FirstSale-Nummern. Vollständig/teilweise/unbekannt/nicht freigegeben/leer je Meldung und eindeutigem Objekt lokal prüfen. Der RC3.6.2-Regelstand fehlt im verfügbaren Bestand; vollständige historische Wiederherstellung benötigt den geschützten lokalen Referenzabgleich. Alte Freigaben unverändert historisch lesbar, neue Regeln nur nach Neuberechnung aus normalisierter Historie.
+
+Schwebende kurze Hilfe ohne Größenänderung, vollständige exakte Werte, kompakte skalierte numerische Achsen und fluide Breiten in allen sechs Ansichten. Neuer Designer #28 bleibt zurückgestellt. JVA/SR und CSV unverändert, keine Jahres-/Monatsneuklassifikation tatsächlicher Rechnungen. 4999 aktiv innerhalb Laufzeit, nie Schlussrechnungspotenzial; endliche künftige Enden separat gewichtet, keine Ersetzungsregel. Bestehende Modelle/Freeze erhalten; kein neues Mehrmonatsmodell. P5 und Produktivfreigabe gesperrt.

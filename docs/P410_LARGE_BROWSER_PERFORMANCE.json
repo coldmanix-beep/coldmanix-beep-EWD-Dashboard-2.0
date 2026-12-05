@@ -1,0 +1,17 @@
+{
+  "program": "0.4.10",
+  "browser": "156.0.8078.79",
+  "mode": "Chromium Linux, Loopback-Testhost, manuelles geprüftes Paket",
+  "coldOpenMs": 1513.5314070000022,
+  "warmBoard": {
+    "samples": 6,
+    "medianMs": 242.84557199999836,
+    "p95Ms": 248.81828200000018
+  },
+  "filter": {
+    "samples": 24,
+    "medianMs": 110.90000000223517,
+    "p95Ms": 170.39999999850988
+  },
+  "packageBytes": 30706389
+}

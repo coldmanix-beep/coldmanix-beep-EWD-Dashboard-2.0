@@ -1,3 +1,4 @@
+import { ioMeasure } from './io-metrics';
 import { fail, type FileWriter } from './contracts';
 import { asReader, directoryPicker, roleText, roleFile, type Directory } from './files';
 
@@ -29,18 +30,18 @@ export function openWriter(directory: Directory, maxBytes: number): FolderWriter
     async fileBytes(name) { return (await (await directory.getFileHandle(name)).getFile()).size; },
     async create(name, text) {
       try {
-        await directory.getFileHandle(name);
+        await ioMeasure('Vorhandensein prüfen',directory.name+'/'+name,()=>directory.getFileHandle(name));
         fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
       } catch (error) {
         if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error;
       }
-      const handle = await directory.getFileHandle(name, { create: true });
-      const writable = await handle.createWritable();
+      const handle = await ioMeasure('Datei anlegen',directory.name+'/'+name,()=>directory.getFileHandle(name, { create: true }));
+      const writable = await ioMeasure('Schreibstrom öffnen',directory.name+'/'+name,()=>handle.createWritable());
       try {
-        await writable.write(text);
-        await writable.close();
+        await ioMeasure('Inhalt schreiben',directory.name+'/'+name,()=>writable.write(text),()=>({written:new TextEncoder().encode(text).byteLength}));
+        await ioMeasure('Schreiben abschließen',directory.name+'/'+name,()=>writable.close());
       } catch (error) {
-        await writable.abort().catch(() => {});
+        await ioMeasure('Schreibstrom abbrechen',directory.name+'/'+name,()=>writable.abort()).catch(() => {});
         throw error;
       }
     },

@@ -1,0 +1,2796 @@
+{
+  "program": "0.4.10",
+  "synthetic": true,
+  "areas": [
+    {
+      "area": "overview",
+      "items": [
+        {
+          "title": "Rechnungsoutput",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderung · RESTBETRAG",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthaben · RESTBETRAG",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsleistung im Periodenvergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsleistung · gelieferte bekannte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Rechnungsbetrag",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Kennzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Absolute Veränderung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gebuchte Rechnungen im Kalendervergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen im Kalendervergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsdaten fehlerhaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Tatsächliche Fehlerstatus",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Überfällige Abrechnungsaufträge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Fristüberschreitung · Tage",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungssperren",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungsforecast",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planstandsvergleich · gewichtete Aggregate",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewichtetes Maß",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zuwachs in Terminzellen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rückgang in Terminzellen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Netto",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "output",
+      "items": [
+        {
+          "title": "Auswahl",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gebuchte Rechnungen",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderung · RESTBETRAG",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthaben · RESTBETRAG",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Rechnungsbetrag",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsleistung im Periodenvergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsleistung · gelieferte bekannte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Rechnungsbetrag",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Kennzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Absolute Veränderung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gebuchte Rechnungen im Kalendervergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen im Kalendervergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsoutput je Kalenderwoche",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsoutput je Monat",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Latenztrend je KW",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Verteilung der Abrechnungslatenz",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderungs- und Guthabenvolumen je Gesellschaft (€)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl Forderungs- und Guthabenrechnungen je Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Rechnungsbetrag nach Gesellschaft und Vertragsversion",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Latenzklassen · disjunkte Wochen-/Monatsübersicht",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zeitraum",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Klasse",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anteil % an gültigen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesamt",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültig",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "BIS fehlt",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Negative Latenz",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Kumulative Ausreißer · überlappende Detailwerte",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Latenzen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Über 30 Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Über 60 Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Über 90 Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "BIS fehlt",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Negative Latenz",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesellschaften",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderung · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthaben · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsversionen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderung · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthaben · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppierung: Gesellschaft und Vertragsversion",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderung · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthaben · RESTBETRAG",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Latenz · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "P90 · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betragsabdeckung und Qualität",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Gesamtbeträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderungsrechnungen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthabenrechnungen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Forderungsbeträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Guthabenbeträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesamtbetrag fehlt / ungültig",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Restbetrag fehlt / ungültig",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Unerwartetes Vorzeichen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ohne Betragsklasse",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "BIS fehlt",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Negative Latenz",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "booking",
+      "items": [
+        {
+          "title": "Auswahl",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nicht gebuchte Rechnungen",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Tatsächliche Fehlerstatus",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Beobachtete Bestandshistorie · Lücken sind keine Nullstände",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Buchungsstatus",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsstatus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Altersklasse",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Altersklasse",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesellschaft",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Sparte",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Sparte",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Vertragsversion",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsversion",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Rechnungsart",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsart",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognosesaldo · neutral",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nicht gebuchte Rechnungen nach Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlergruppen · Bestand und Bewegung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlergruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zugänge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgänge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betroffene Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Alter seit Anlage · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand nach Fehlergruppe",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung der Fehlergruppen zum Vergleichsstichtag",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungsfortschritt und Bearbeitungsbedarf",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Quellenübergreifende Indikatoren · nicht addieren",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Überschneidung KA_003 / KA_006",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Passendes Buchungsindiz aus KA_001",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zeitlich passende Vergleichsquelle",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zugänge zur Auswahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgänge aus Auswahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsbewegungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bewegung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Detailanalyse · nicht addieren",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsstatus · Änderungen derselben Rechnung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Status",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Neu hinzugekommen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Entfallen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinein",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinaus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppierung: Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Tatsächliche Fehlerstatus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Alter seit Anlage · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "backlog",
+      "items": [
+        {
+          "title": "Auswahl",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Überfällige Abrechnungsaufträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Fristüberschreitung · Tage",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungssperren",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Beobachtete Bestandshistorie · Lücken sind keine Nullstände",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Alter seit Abrechnungsdatum nach Rechnungsart",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Altersklasse",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Tage seit Fristüberschreitung nach Rechnungsart",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fristüberschreitung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planmonat nach Rechnungsart · neuester zuerst",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planmonat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Turnusrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · vorher",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnung · aktuell",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsentwicklung nach Rechnungsart",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesellschaft",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Sparte",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Sparte",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Vertragsversion",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsversion",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Rechnungsart",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsart",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand und aktueller Bestand nach Abrechnungssperre",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungssperre",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zu- und Abgänge nach Rechnungsart · Vorzeichen zeigt Richtung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Überfällige Abrechnungsaufträge nach Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlergruppen · Bestand und Bewegung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlergruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Saldo",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zugänge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgänge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betroffene Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Fristüberschreitung · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand nach Fehlergruppe",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung der Fehlergruppen zum Vergleichsstichtag",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vorbestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zugänge zur Auswahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgänge aus Auswahl",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktueller Bestand",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsbilanz · Vorbestand + Zugänge − Abgänge = Bestand",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsbewegungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bewegung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Detailanalyse · nicht addieren",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungsfortschritt und Bearbeitungsbedarf",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planmonat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Historisch beobachtet",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Noch offen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsindiz",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ungeklärt entfallen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Offen und Rechnung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktuelle quellenübergreifende Indikatoren · überlappend",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Überschneidung KA_003 / KA_006",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Passendes Buchungsindiz aus KA_001",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zeitlich passende Vergleichsquelle",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragliche Planung und ausgewählter Bestand",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planmonat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planstichtag",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Termin-Gewicht",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Offene Aufträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppierung: Gesellschaft",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Eindeutige Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Fristüberschreitung · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Alter seit Anlage · Tage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungssperren",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "forecast",
+      "items": [
+        {
+          "title": "Auswahl",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Reguläre Abrechnungstermine",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aktive Verträge am Planstichtag · Gewicht",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ungültige Frist im Planstand · Gewicht",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Operativer Vergleich",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planstandsvergleich · gewichtete Aggregate",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nettoentwicklung",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Veränderung %",
+          "type": "Kachel",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewichtetes Maß",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Zuwachs in Terminzellen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rückgang in Terminzellen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Netto",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Termine nach Monat · jährliche und monatliche Fristen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial nach Monat · separat",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial nach ISO-Woche",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Reguläre Abrechnungstermine nach Sparte",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Geplante Vertragsenden / Schlussrechnungspotenzial",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatsplanung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wochenplanung · ISO-Wochenjahr",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppierung: Sparte",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatliche Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Schlussrechnungspotenzial · Vertragsenden",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fristqualität",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ungültige Frist im Planstand · Gewicht",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Offene Fristregel · Gewicht",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vertragsgewicht mit Fälligkeit",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "projection",
+      "items": [
+        {
+          "title": "Bestand weiterdenken",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Erwarteter Rechnungsausgang (Latenzverteilung)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bedingte Restlaufzeit nach Alter/Fehler",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Manuelle Fälle und Bearbeitungszeit",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Erwarteter manueller Aufwand (Szenario)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Personalbedarf je Monat",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Kapazitätslücke",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gespeicherte Prognosen vergleichen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsprognose",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "registry-overview",
+      "items": [
+        {
+          "title": "Rechnungsoutput gesamt",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rückstand gesamt",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlerhafte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungsforecast 12 Monate (Stichtage)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsentwicklung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Historischer und zukünftiger Plan-Ist",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gemeinsame Auftrags-IDs",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "registry-output",
+      "items": [
+        {
+          "title": "Rechnungsoutput gesamt",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betroffene Verträge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Durchschnittliche Abrechnungslatenz",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Median der Abrechnungslatenz",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Forderungsvolumen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Guthabenvolumen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rechnungsvolumen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Durchschnittlicher Rechnungsbetrag",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Vordatierte gebuchte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Latenz je Rechnungswoche",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Verteilung der Abrechnungslatenz",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "registry-booking",
+      "items": [
+        {
+          "title": "Nicht gebuchte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlerhafte Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Status Prognose",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsbereite Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Statusentwicklung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlergruppen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Statusübergänge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Von / nach",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Unbekannt/sonstige",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsdaten fehlerhaft",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "geprüft hat Fehler",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Prognose",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Entwurf",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "für Buchung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsdaten geprüft",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "geprüft_OK",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Buchungsdaten vorbereitet",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betroffene Verträge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bilanz der Statuswechsel",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anfang",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Neu",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinein",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Entfallen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinaus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ende",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlerklassen der Buchungsdaten",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anfang",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Neu",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinein",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Entfallen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinaus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ende",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anteil in %",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Liegetage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Alter",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aufträge und offene Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgänge und Gebucht-Beobachtungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "registry-backlog",
+      "items": [
+        {
+          "title": "Rückstand gesamt",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Neu überfällig",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aus Bestand entfallen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abrechnungssperren",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsentwicklung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsbewegung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlerursachen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anzahl",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Alter und Fehlerursache",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Bestandsprognose",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Betroffene Verträge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Durchschnittliche Überfälligkeit",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesperrte Aufträge",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültigkeit von Vertrags-ID und Frist",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Datum",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abstand in Tagen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Mit gültiger Fristüberschreitung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Negative Fristüberschreitung",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlendes Fristdatum",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ohne Vertrags-ID",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abweichung vom Export",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Fehlerklassen im Rückstand",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gruppe",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anfang",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Neu",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinein",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Entfallen",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Wechsel hinaus",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ende",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Verträge",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Anteil in %",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Ø Liegetage",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gültige Alter",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Aufträge und offene Rechnungen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Abgleich Fristtage",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    },
+    {
+      "area": "registry-forecast",
+      "items": [
+        {
+          "title": "Abrechnungsforecast 12 Monate (Stichtage)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Historischer und zukünftiger Plan-Ist",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Erwarteter Rechnungsausgang (Latenzverteilung)",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Rückstandssimulation",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Nicht terminierbare/mehrdeutige Planmengen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Terminplanung im Überblick",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Datum",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewicht aller geplanten Termine",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewicht der Gruppen mit Termin",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Stärkster Monat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewicht im stärksten Monat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Stärkste Kalenderwoche",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gewicht in der stärksten Woche",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Geplante Termine je Monat",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Planmonate und Kalenderwochen",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monat",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "ISO-Woche",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Gesamtgewicht",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Jährliche Frist",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Monatsende",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Einzeltermin",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Standard",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "FIX",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "SA",
+          "type": "Tabellenspalte",
+          "revision": "ka-definitions-0.4.10.1"
+        },
+        {
+          "title": "Latenz und Modellprüfung",
+          "type": "Widget",
+          "revision": "ka-definitions-0.4.10.1"
+        }
+      ]
+    }
+  ]
+}

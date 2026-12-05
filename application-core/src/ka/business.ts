@@ -15,7 +15,7 @@ type Plan = { date: string; part: Partition };
 const oneMonth = (period: string) => [period + '-01', plusDays(shiftMonth(period, 1) + '-01', -1)] as const;
 const finite = (n: number) => Number.isSafeInteger(n) ? n : null;
 
-export function businessSession(options: ModelOptions = {}) {
+export function businessSession(options: ModelOptions = {}, phase?: (name:string,stage:'start'|'end',ms?:number)=>void) {
   const finance = options.finance ?? kaFinanceV2;
   const invoices = invoiceRegister(options.mappings, finance);
   const plans: Plan[] = [];
@@ -87,6 +87,7 @@ export function businessSession(options: ModelOptions = {}) {
     },
     finish(backlog: SnapshotPoint[]) {
       if (!asOf) return { outlook: [], terms: [], forecastStats: [], outputWeek: [], outputMonth: [], outputYear: [], output: [], created: [], invoiceStats: [], forecast: [], scenario: [], quality: [], weeklyQuality: [], transitions: [], weeklyTransitions: [], training: null };
+      const invoiceStarted=performance.now();phase?.('Rechnungsregister und Finanzkennzahlen','start');
       const hasInvoices = Boolean(invoices.observed());
       const invoiceDay = invoices.observed();
       const invoice = outputByDate(invoices.rows(), invoiceDay || asOf);
@@ -110,6 +111,7 @@ export function businessSession(options: ModelOptions = {}) {
         p90: invoice.latency.p90, mean: invoice.latency.mean, samples: invoice.latency.count, backtests: evaluated.length, mae,
         ...Object.fromEntries(invoice.lagBins.map((count, i) => ['lag' + i, count])), ...Object.fromEntries(invoice.groupLatency),
       } }] : [];
+      const periodOutput=outputPeriods(invoices.rows(),invoiceDay||asOf,finance.status==='approved');phase?.('Rechnungsregister und Finanzkennzahlen','end',performance.now()-invoiceStarted);const forecastStarted=performance.now();phase?.('Forecast und Kapazitätsplanung','start');
       const period = monthKey(effectivePlanDay);
       const availablePlans = options.planChoice === 'first' ? plans.map(item => ({ ...item, part: originalPlans.get(item.date) ?? item.part })) : plans;
       const horizon = shiftMonth(period, 11);
@@ -186,7 +188,8 @@ export function businessSession(options: ModelOptions = {}) {
       }
       const quality = [...evidence].map(([date, values]) => ({ date, values }));
       const weeklyQuality = [...weeklyEvidence].map(([date, values]) => ({ date, values }));
-      return { outlook: riskOutlook(backlog, asOf, staffPlans.get(monthKey(plusDays(asOf, 7)))), terms, forecastStats, training: invoice.latency, ...outputPeriods(invoices.rows(), invoiceDay || asOf, finance.status === 'approved'), output, created, invoiceStats: stats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions };
+      const outlook=riskOutlook(backlog,asOf,staffPlans.get(monthKey(plusDays(asOf,7))));phase?.('Forecast und Kapazitätsplanung','end',performance.now()-forecastStarted);
+      return { outlook, terms, forecastStats, training: invoice.latency, ...periodOutput, output, created, invoiceStats: stats, forecast, scenario, quality, weeklyQuality, transitions, weeklyTransitions };
     },
   };
 }

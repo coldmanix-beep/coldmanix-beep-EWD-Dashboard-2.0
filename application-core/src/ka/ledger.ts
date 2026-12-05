@@ -58,7 +58,7 @@ export async function encodePartition(partition: Partition) {
   for (let i = 0; i < compressed.length; i += 32768) binary += String.fromCharCode(...compressed.subarray(i, i + 32768));
   return json({ format: 'ka-columns-gzip-1', data: btoa(binary) });
 }
-async function decodePartition(text: string, entry: Entry): Promise<Partition> {
+export async function decodePartition(text: string, entry: Entry): Promise<Partition> {
   if (bytes(text) !== entry.storedBytes || await digest(text) !== entry.payloadHash) fail('Eine historische Partition ist verändert oder unvollständig.');
   const value: unknown = JSON.parse(text);
   if (!isRecord(value) || !hasKeys(value, ['format', 'data']) || value.format !== 'ka-columns-gzip-1' || typeof value.data !== 'string') {
@@ -177,6 +177,7 @@ export class KaLedger {
     }
   }
 
+  async readEncoded(entry: Entry) { return this.read(payloadName(entry.payloadHash)); }
   async load(entry: Entry) { return decodePartition(await this.read(payloadName(entry.payloadHash)), entry); }
 
   private async commit(incoming: Entry[], payloads: Map<string, string>) {

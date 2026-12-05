@@ -3,8 +3,8 @@ import { fail, hasKeys, isRecord } from '../contracts';
 import { kpis } from './kpi';
 
 export const sections = {
-  overview: 'Übersicht', output: 'Rechnungsoutput', backlog: 'Überfällige Abrechnungsaufträge',
-  forecast: 'Forecast', booking: 'Buchungsdaten fehlerhaft',
+  overview: 'KA-Übersicht', output: 'Rechnungsoutput', booking: 'Buchungsdaten fehlerhaft', backlog: 'Überfällige Abrechnungsaufträge',
+  forecast: 'Abrechnungsforecast',
 } as const;
 export type Section = keyof typeof sections;
 export type Placement = { widgetId: string; x: number; y: number; w: number; h: number };
@@ -169,3 +169,9 @@ for (const [suffix, dimension, fields] of [
   ['COMPANY-TABLE', 'company', ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean']],
   ['VERSION-TABLE', 'version', ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean']],
 ] as const) cubeWidgetGroups['KA-Q-OUTPUT-' + suffix] = { source: 'KA_001', dimension, fields: [...fields] };
+
+// Versioned scalar query binding. Rendering is generic; the KPI definition owns
+// source, measure, unit, grouping and the required public capability version.
+export const cubeScalarWidgets: Record<string,{source:'KA_005';measure:string;label:string;unit:string;group:string;minimumCube:4;note:string}> = {
+ 'KA-W064':{source:'KA_005',measure:'termination',label:'Schlussrechnungspotenzial · geplante Vertragsenden',unit:'Verträge',group:'sector',minimumCube:4,note:'Gültige endliche künftige Vertragsenden, genau einmal gewichtet. 31.12.4999 ist offen / aktiv und niemals enthalten. Keine Addition zu regulären Terminen und keine Ersetzungsregel.'},
+};

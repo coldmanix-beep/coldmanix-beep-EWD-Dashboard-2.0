@@ -1,3 +1,4 @@
+import { wrapLabel, invoiceColor } from './categories';
 import { init, use, type EChartsCoreOption, type EChartsType } from 'echarts/core';
 import { BarChart, HeatmapChart, LineChart } from 'echarts/charts';
 import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent, VisualMapComponent } from 'echarts/components';
@@ -15,8 +16,11 @@ const base = { animation: false, color: colors, textStyle: { fontFamily: 'system
 let observer: MutationObserver | undefined;
 const visibleCharts = new Map<HTMLElement, { chart: EChartsType; resize: ResizeObserver }>();
 
+const pendingCharts = new Map<HTMLElement,()=>void>();
+const intersection = new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){intersection.unobserve(entry.target);const mount=pendingCharts.get(entry.target as HTMLElement);pendingCharts.delete(entry.target as HTMLElement);mount?.();}},{rootMargin:'120px'});
+new MutationObserver(()=>{for(const node of pendingCharts.keys())if(!node.isConnected){intersection.unobserve(node);pendingCharts.delete(node);}}).observe(document.body,{childList:true,subtree:true});
 function activate(target: HTMLElement, config: EChartsCoreOption, action?: (index: number) => void) {
-  requestAnimationFrame(() => {
+  const mount = () => {
     if (!target.isConnected || !target.getBoundingClientRect().width) return;
     const chart = init(target, undefined, { renderer: 'canvas' });
     chart.setOption({ ...base, ...config });
@@ -34,7 +38,8 @@ function activate(target: HTMLElement, config: EChartsCoreOption, action?: (inde
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
-  });
+  };
+  requestAnimationFrame(()=>{if(!target.isConnected)return;const rect=target.getBoundingClientRect();if(rect.width>0&&rect.bottom>=-120&&rect.top<=innerHeight+120)mount();else{pendingCharts.set(target,mount);intersection.observe(target);}});
 }
 
 const numeric = (value: number | null | undefined) => value == null ? null : value;
@@ -47,6 +52,7 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   const box = element('div', '', 'bi-plot');
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', definition.fields.map(([, label]) => label).join(', ') + '. Einzelwerte stehen unter Werte und Berechnung.');
+  points = [...points].sort((a, b) => a.date.localeCompare(b.date));
   const dates = points.map(point => months(point, definition));
   const tooltip = { trigger: 'axis', renderMode: 'richText', confine: true,
     formatter: (items: { axisValueLabel: string; seriesName: string; value: unknown }[]) =>
@@ -96,8 +102,8 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   activate(box, {
     grid: { left: 62, right: 22, top: 28, bottom: zoom ? 72 : 54 },
     legend: { show: series.length > 1, type: 'scroll', bottom: zoom ? 28 : 0 },
-    tooltip, xAxis: { type: 'category', data: observed.map(item => item.label) },
-    yAxis: { type: 'value', axisLabel: { formatter: number } },
+    tooltip, xAxis: { type: 'category', data: observed.map(item => item.label), name: 'Zeit', axisLabel: { interval: observed.length < 13 ? 0 : 'auto', rotate: observed.length > 6 ? 25 : 0 } },
+    yAxis: { type: 'value', name: definition.unit, axisLabel: { formatter: number } },
     ...(zoom ? { dataZoom: [{ type: 'slider', bottom: 1, height: 18, filterMode: 'none' }] } : {}),
     series,
   }, index => {
@@ -110,22 +116,36 @@ export function trendChart(points: Point[], definition: Kpi, mode: string, sourc
   return [box, details];
 }
 
-export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string, choose?: (index: number) => void) {
-  const box = element('div', '', 'bi-plot');
-  box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', 'Gruppenvergleich. Die einzelnen Werte stehen unter Werte und Berechnung.');
-  const formatter = (value: unknown) =>
-    typeof value === 'number' && unit === 'EUR' ? euroCents(value) : textValue(value);
-  activate(box, {
-    grid: { left: 100, right: 24, top: 24, bottom: 76 },
-    legend: { type: 'scroll', bottom: 0 },
-    tooltip: { renderMode: 'richText', trigger: 'axis', valueFormatter: formatter },
-    ...(rows.length > 12 ? { dataZoom: [{ type: 'slider', bottom: 24, height: 14, startValue: 0, endValue: 11, filterMode: 'none' }] } : {}),
-    xAxis: { type: 'category', data: rows.map(row => row.label), axisLabel: { width: 110, overflow: 'truncate' } },
-    yAxis: { type: 'value', axisLabel: { formatter } },
-    series: fields.map(([, name], index) => ({ type: 'bar', name, data: rows.map(row => row.values[index]) })),
-  }, choose);
-  return box;
+export type GroupOptions = { timeline?: boolean; lines?: boolean; stacked?: boolean; keys?: string[]; colors?: string[]; signed?: boolean; dataColors?: string[]; annotations?: string[] };
+export function groupChart(rows: { label: string; values: (number | null)[] }[], fields: Kpi['fields'], unit: string, choose?: (index: number) => void, config: GroupOptions = {}) {
+  const box = element('div', '', 'bi-plot'); box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', (config.lines ? 'Liniendiagramm' : 'Gruppenvergleich') + ' · ' + (unit || 'Anzahl') + '. Vollständige Werte und Kategorien in Tabelle und Diagrammauswahl.');
+  const formatter = (value: unknown) => typeof value === 'number' && unit === 'EUR' ? euroCents(value) : textValue(value);
+  const horizontal = !config.timeline, zoom = rows.length > 16;
+  if (horizontal) box.style.height = Math.max(300, Math.min(16, rows.length) * Math.max(30, ...rows.map(row => wrapLabel(row.label).split('\n').length * 17 + 10)) + 110) + 'px';
+  else box.style.height = '340px';
+  const wrapped = rows.map(row => wrapLabel(row.label, horizontal ? 25 : 14));
+  const series = fields.map(([field, name], i) => ({ type: config.lines ? 'line' : 'bar', name, connectNulls: false, showSymbol: true,
+    stack: config.stacked ? 'Rechnungsarten' : undefined,
+    itemStyle: { color: config.colors?.[i] ?? (/^credit/.test(field) ? '#548826' : /^receivable/.test(field) ? '#ea543c' : colors[i % colors.length]) },
+    data: rows.map((row, index) => config.dataColors ? { value: row.values[i], itemStyle: { color: config.dataColors[index] } } : row.values[i]),
+  }));
+  const category = { type: 'category', data: wrapped, inverse: horizontal, axisLabel: { interval: rows.length < 17 ? 0 : 'auto', fontSize: 11, lineHeight: 16, ...(horizontal ? { width: 190, overflow: 'break' } : { rotate: rows.length > 5 ? 30 : 0 }) } };
+  const quantity = { type: 'value', name: unit || 'Anzahl', axisLabel: { formatter }, splitLine: { lineStyle: { color: '#e5eadf' } } };
+  activate(box, { grid: { left: horizontal ? 205 : 78, right: zoom && horizontal ? 48 : 25, top: 28, bottom: config.timeline ? 110 : 70, containLabel: !horizontal },
+    legend: { type: 'scroll', bottom: config.timeline && zoom ? 28 : 0 },
+    tooltip: { renderMode: 'richText', confine: true, trigger: 'axis', formatter: (items: { dataIndex: number; seriesName: string; value: unknown }[]) => [rows[items[0]?.dataIndex]?.label ?? '', ...items.map(item => item.seriesName + ': ' + formatter(item.value)), unit || 'Anzahl', config.annotations?.[items[0]?.dataIndex] ?? ''].filter(Boolean).join('\n') },
+    ...(zoom ? { dataZoom: [{ type: 'slider', ...(horizontal ? { yAxisIndex: 0, right: 3, width: 16, orient: 'vertical' } : { xAxisIndex: 0, bottom: 1, height: 16 }), startValue: 0, endValue: 15, filterMode: 'none' }] } : {}),
+    xAxis: horizontal ? quantity : category, yAxis: horizontal ? category : quantity, series,
+  } as EChartsCoreOption, choose);
+  const inspector = element('details', '', 'chart-inspector'); inspector.append(element('summary', 'Diagrammwerte und Tastaturauswahl'));
+  const label = element('label', 'Vollständige Kategorie'), selector = element('select'), readout = element('output');
+  options(selector, rows.map((row, i) => [String(i), row.label])); label.append(selector);
+  const inspect = () => { const row = rows[Number(selector.value)]; readout.textContent = row ? row.label + ' · ' + fields.map(([, title], i) => title + ': ' + formatter(row.values[i])).join(' · ') : 'Keine Werte'; };
+  selector.addEventListener('change', inspect); inspector.append(label, readout);
+  if (choose) { const apply = element('button', 'Sichtbare Kategorie übernehmen'); apply.type = 'button'; apply.addEventListener('click', () => choose(Number(selector.value))); inspector.append(apply); }
+  inspect(); box.append(inspector); // inspector is moved outside the canvas target below
+  const holder = element('div', '', 'chart-with-inspector'); holder.append(box, inspector); return holder;
 }
 
 export function categoricalChart(point: Point, definition: Kpi, mode: string, source: string) {
@@ -139,7 +159,7 @@ export function categoricalChart(point: Point, definition: Kpi, mode: string, so
   if (!entries.length) return box;
   if (mode === 'heatmap') {
     activate(box, { grid: { left: 85, right: 30, top: 20, bottom: 72 },
-      xAxis: { type: 'category', data: labels.map((_, i) => String(i + 1)) },
+      xAxis: { type: 'category', data: labels.map(label => wrapLabel(label, 15)), axisLabel: { interval: 0 } },
       yAxis: { type: 'category', data: [date(point.date)] },
       visualMap: { min: 0, max: Math.max(1, ...entries.map(item => item.amount)), calculable: false, orient: 'horizontal',
         bottom: 5, inRange: { color: ['#f0f5df', '#548826'] } },
@@ -149,14 +169,7 @@ export function categoricalChart(point: Point, definition: Kpi, mode: string, so
     });
     return box;
   }
-  activate(box, {
-    grid: { left: '28%', right: 60, top: 16, bottom: 32 },
-    tooltip: { renderMode: 'richText', valueFormatter: textValue },
-    xAxis: { type: 'value', axisLabel: { formatter: number } },
-    yAxis: { type: 'category', data: labels, inverse: true, axisLabel: { width: 150, overflow: 'truncate' } },
-    series: [{ type: 'bar', name: sourceTitle(source, definition.unit), data: entries.map(item => item.amount),
-      itemStyle: { borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', formatter: (event: { value: unknown }) => textValue(event.value) } }],
-  });
+  return groupChart(entries.map(item => ({ label: item.label, values: [item.amount] })), [['amount', source]], definition.unit, undefined, { dataColors: entries.map(item => invoiceColor(item.label)) });
   return box;
 }
 
@@ -176,8 +189,8 @@ export function waterfallChart(point: Point, definition: Kpi, source: string) {
       { type: 'bar', stack: 'Bestand', silent: true, itemStyle: { color: 'transparent' }, data: [0, start, stock, 0],
         tooltip: { show: false } },
       { type: 'bar', stack: 'Bestand', name: sourceTitle(source, definition.unit), data: [
-        { value: start, itemStyle: { color: colors[1] } }, { value: incoming, itemStyle: { color: colors[0] } },
-        { value: outgoing, itemStyle: { color: colors[3] } }, { value: stock, itemStyle: { color: colors[1] } },
+        { value: start, itemStyle: { color: colors[1] } }, { value: incoming, itemStyle: { color: '#ea543c' } },
+        { value: outgoing, itemStyle: { color: '#548826' } }, { value: stock, itemStyle: { color: colors[1] } },
       ], label: { show: true } },
     ],
   });

@@ -2,9 +2,15 @@
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.
 
-Entwicklungsstand: Kundenabrechnung 0.4.8 zur lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
+Entwicklungsstand: Kundenabrechnung 0.4.9 zur gemeinsamen lokalen Abnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
 
 Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisierte Tests. Produktivbetrieb ohne Installation, eigene EXE, Server oder Internet. Keine produktiven Daten, internen SQL-Abfragen, Zugangsdaten oder personenbezogenen Daten in GitHub/Cloud. Unternehmensfreigabe vorausgesetzt.
+
+## Kundenabrechnung 0.4.9 · Ein Import Center und operative Analysen
+
+Das [Vollpaket](application-core/delivery/EWD-Dashboard-0.4.9.zip) vollständig entpacken und **START_HIER.html** öffnen. **Anwenderprüfung 0.4.9 öffnen** führt ohne Kommandozeile durch zehn einfache Schritte mit synthetischen Beispielen. Ein Stammordner und ein Importstart übernehmen Prüfung, Historie, Archiv und Veröffentlichung. Alle sechs KA-Ansichten bleiben erhalten; Vergleiche, Mehrfachfehler, Latenztrend, Filter und getrenntes Schlussrechnungspotenzial sind gemeinsam überarbeitet.
+
+[Updatepaket](application-core/delivery/EWD-Dashboard-0.4.9-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.4.9.zip.sha256) · [Prüfbericht](docs/P49_PRUEFBERICHT.md) · [Anforderungsmatrix 1–20](docs/P49_ANFORDERUNGSMATRIX.md) · [Fehlerkatalog](docs/P49_FEHLERKATALOG.json) · [Widget-/Definitionskatalog](docs/P49_WIDGET_DEFINITIONEN.json). Vor Update Daten und Ergebnisse zusammen sichern; Rückfall auf altes Programm nur mit dessen passendem vollständigen Sicherungsstand. Neue Turnusklassifikation, integrierte Schlussrechnungs-Ersetzungsregel und neuer Designer #28 sind ausdrücklich zurückgestellt. P5 bleibt gesperrt.
 
 ## Kundenabrechnung 0.4.8 · BASE und Exportvertrag
 

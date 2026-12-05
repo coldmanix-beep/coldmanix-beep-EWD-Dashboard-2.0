@@ -1,0 +1,4 @@
+ANZAHL_VERTRAEGE;VERTRAGSBEGINN;VERTRAGSENDE;VERTRAGSART;VERTRAGSVERSION;FRIST;ABLESEART
+9;01.01.2020;31.12.4999;Belief_S;Synthetische Planversion Strom;zum Monatsende;Synthetische Ableseart
+5;01.01.2020;15.02.2028;Belief_S;Synthetische Planversion Strom;unendlich;Synthetische Ableseart
+3;01.01.2020;31.12.4999;Belief_S;Synthetische Planversion Strom;31.12.;Synthetische Ableseart

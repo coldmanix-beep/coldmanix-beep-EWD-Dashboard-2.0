@@ -1,5 +1,6 @@
+import { helpContext } from './help';
 import './metric-fit';
-import { renderCube } from './cube-view';
+import { renderCube, resetCubeState } from './cube-view';
 import { week } from './analysis';
 import { types, type Kind } from './schema';
 import { projections } from './projection-view';
@@ -93,6 +94,7 @@ function observedComparison(report: NonNullable<Release['kpi']>, section: Sectio
 }
 let openProjection = false;
 function render() {
+  helpContext('Freigabe ' + (current?.generation ?? '') + ' · Fachprofil ' + (current?.kpi?.profile ?? 'historisch'), current?.kpi?.version === 1, (current?.kpi?.cube?.version ?? 2) < 4);
   document.body.classList.remove('ka-population-view');
   const requested = location.hash.slice(1);
   const code = requested.replace(/^registry-/, '');
@@ -277,6 +279,8 @@ function render() {
 }
 
 function show(release: Release) {
+  if (current?.id !== release.id) resetCubeState();
+  if (!location.hash || location.hash === '#main') location.hash = '#ka';
   current = release;
   calendarChoices(release);
   const releases = new Set(Object.values(release.kpi?.series ?? {}).flatMap(points => points.flatMap(point =>
@@ -333,10 +337,14 @@ function bind(id: string, operation: () => Promise<string>, event = 'click') {
   });
 }
 async function connectResults(directory: Directory) {
+  if (!folderHandle || !await folderHandle.isSameEntry(directory)) clearReader();
   const folder = asReader(directory, 64 * 1024 * 1024);
-  if (!(await folder.names()).includes(roleFile) || await folder.read(roleFile) !== roleText('results')) {
-    return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
-  }
+  // Probe only the exact role marker first. A wrong/private folder must never
+  // be enumerated merely to discover its role.
+  let role: string;
+  try { role = await folder.read(roleFile); }
+  catch { return fail('Der Ergebnis-Rollenmarker ist nicht lesbar. Wählen Sie den freigegebenen Ergebnisordner; private Ordner werden nicht gelesen.'); }
+  if (role !== roleText('results')) return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
   const scope = await readScope(folder);
   const scan = await releases(folder);
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
@@ -348,6 +356,18 @@ async function connectResults(directory: Directory) {
   fill(scan);
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
 }
+function clearReader() {
+ current = undefined; reader = undefined; folderHandle = undefined; resetCubeState(); select.replaceChildren();
+ byId('active').textContent = 'Noch keine Freigabe geöffnet.'; byId('view-sources').textContent = ''; byId('new-release').textContent = ''; render();
+}
+bind('dashboard-root-read', async () => {
+ const root = await directoryPicker('read');
+ clearReader();
+ let results: Directory;
+ try { results = await root.getDirectoryHandle('04_RELEASE') as Directory; }
+ catch { return fail('Im gewählten Stammordner ist 04_RELEASE nicht lesbar. Wählen Sie den richtigen Stammordner oder nutzen Sie den direkten Ergebnisordner im Ausnahmebereich. Private Ordner werden nicht gelesen.'); }
+ return connectResults(results);
+});
 bind('folder', async () => connectResults(await directoryPicker('read')));
 bind('remember-view', async () => {
   if (!folderHandle || !byId<HTMLInputElement>('remember-view-consent').checked) return fail('Öffnen Sie einen Ergebnisordner und bestätigen Sie die erlaubte Browser-Freigabe.');

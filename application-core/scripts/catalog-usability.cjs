@@ -1,0 +1,9 @@
+'use strict';
+const fs=require('node:fs/promises'),path=require('node:path');
+const{errorCatalog,errorCatalogVersion}=require('../dist/ka/test/error-catalog.cjs'),{definitionFor,definitionRevision}=require('../dist/ka/test/definitions.cjs'),{registry,availability,title,cubeScalarWidgets,sections}=require('../dist/ka/test/widget-config.cjs'),{kpis}=require('../dist/ka/test/kpi.cjs');
+(async()=>{
+ const root=path.join(__dirname,'../../docs');
+ await fs.writeFile(path.join(root,'P49_FEHLERKATALOG.json'),JSON.stringify({revision:errorCatalogVersion,internalEwdCodesNotFirstSale:true,priorityMeaning:'Technical rule order, no business severity or owner assignment',originalTexts:'private',multiLabel:'KA_006',KA_003:'one approved category per order',rules:errorCatalog},null,2)+'\n');
+ const order=Object.keys(sections),rank=section=>{const i=order.indexOf(section);return i<0?order.length:i;};const widgets=Object.values(registry).sort((a,b)=>rank(a.section)-rank(b.section)||a.id.localeCompare(b.id,'de',{numeric:true})).map(widget=>{const definition=kpis[widget.id],binding=cubeScalarWidgets[widget.id],label=binding?.label??title(widget.id);return{...widget,title:label,calculation:definition??null,...(binding?{queryBinding:binding}:{}),availability:availability(widget.id)??{type:'Berechnet',reason:'Im vorhandenen Datenmodell berechnet; tatsächliche Quellen und Voraussetzungen beachten.'},help:{...definitionFor(label,widget.sources.join(', ')),...(definition?{calculation:binding?.note??definition.note,object:definition.unit}:{} )},columns:definition?.fields.map(([field,label])=>({field,...definitionFor(label,definition.source)}))??[]};});
+ await fs.writeFile(path.join(root,'P49_WIDGET_DEFINITIONEN.json'),JSON.stringify({program:'0.4.9',revision:definitionRevision,sourceCompatibility:'Old Finance-v1 and Cube 2/3 explanations stay historical in runtime',widgets},null,2)+'\n');
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,6 +1,6 @@
 {
   "name": "ewd-application-core",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -22,7 +22,9 @@
     "benchmark:p47": "node scripts/benchmark-cube.cjs",
     "test:p48": "node --test test/export-contract.test.cjs",
     "test:p48:browser": "node --test test/base-browser.test.cjs",
-    "benchmark:p48": "node scripts/benchmark-base.cjs"
+    "benchmark:p48": "node scripts/benchmark-base.cjs",
+    "test:p49": "node --test test/ka-usability-analysis.test.cjs",
+    "test:p49:browser": "node --test test/ka-usability-browser.test.cjs"
   },
   "devDependencies": {
     "esbuild": "0.27.3",

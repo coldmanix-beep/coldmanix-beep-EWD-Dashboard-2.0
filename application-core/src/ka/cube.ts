@@ -1,3 +1,5 @@
+import { categoryCompare, categoryLabel } from './categories';
+import { classifyErrors, errorCatalogVersion, publicErrorLabels, publicErrorClusters, emptyError, blockedError } from './error-catalog';
 import { describeDelivery, summarizeDeliveries, checkedPublicCoverage, exportContracts, type Delivery, type PublicCoverage } from '../export-contract';
 // Public query contract 2. Only approved dimensions, grouped measures and counted
 // membership patterns cross the admin/viewer boundary. Source IDs remain local.
@@ -11,7 +13,7 @@ import { type Mapping, targets } from './mappings';
 
 export const profile = 'ka-0.4.7-finance-v2' as const;
 export const labels: Record<string, string> = { company: 'Gesellschaft', sector: 'Sparte', version: 'Vertragsversion', invoice: 'Rechnungsart',
-  classification: 'Forderung/Guthaben', error: 'Fehlergrund', status: 'Buchungsstatus', age: 'Altersklasse', overdue: 'Fristüberschreitung',
+  classification: 'Forderung/Guthaben', error: 'Fehlergruppe', errorCluster: 'Fehler-Obergruppe', status: 'Buchungsstatus', age: 'Altersklasse', overdue: 'Fristüberschreitung',
   lock: 'Abrechnungssperre', meter: 'Ableseart', rule: 'Frist', flavor: 'Fristart', frequency: 'Fristfrequenz', plan: 'Planmonat', planYear: 'Planjahr' };
 export const profileColumns: Record<Kind, Record<string, string>> = {
   KA_001: { company: 'LIEFERANT', sector: 'VERTRAGSART', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART', classification: 'Gutschrift/Forderung' },
@@ -19,12 +21,12 @@ export const profileColumns: Record<Kind, Record<string, string>> = {
   KA_006: { company: 'LIEFERANT', sector: 'VERTRAGSART', version: 'VERTRAGSVERSION', invoice: 'RECHNUNGSART', error: 'FEHLERGRUND', status: 'RECHNUNGSSTATUS' },
   KA_005: { sector: 'VERTRAGSART', version: 'VERTRAGSVERSION', meter: 'ABLESEART', rule: 'FRIST' },
 };
-export type CubeCell = { date: string; origin: string; dims: Record<string, string>; sums: Record<string, number>; hist: Record<string, [number, number][]> };
-export type Cohort = { cells: number[]; count: number; errors?: number[]; statuses?: number[]; evidence?: number[] };
-export type SourceCube = { observed: string[]; cells: CubeCell[]; contracts: Cohort[]; entities: Cohort[]; weights: Cohort[]; future: number; horizons: Record<string, [string, string]>; coverage?: PublicCoverage };
-export type Cube = { version: 2 | 3; profile: typeof profile; sources: Partial<Record<Kind, SourceCube>> };
+export type CubeCell = { date: string; origin: string; dims: Record<string, string>; sums: Record<string, number>; hist: Record<string, [number, number][]>; errors?: string[]; clusters?: string[]; until?: string };
+export type Cohort = { cells: number[]; count: number; errors?: number[]; texts?: number[]; statuses?: number[]; evidence?: number[] };
+export type SourceCube = { observed: string[]; cells: CubeCell[]; contracts: Cohort[]; entities: Cohort[]; weights: Cohort[]; future: number; horizons: Record<string, [string, string]>; coverage?: PublicCoverage; history?: SourceCube; changes?: SourceCube; mode?: 'register-history'; catalog?: string; planning?: 1 };
+export type Cube = { version: 2 | 3 | 4; profile: typeof profile; sources: Partial<Record<Kind, SourceCube>> };
 export type Query = { from?: string; to?: string; origin?: string; filters?: Record<string, string[]>; group?: string[] };
-const numericFields = ['count', 'volume', 'volumeCount', 'receivable', 'credit', 'receivableCount', 'creditCount', 'receivableValid', 'creditValid', 'missingTotal', 'missingRest', 'unexpectedSign', 'unclassified', 'invalidLag', 'negativeLag', 'over30', 'over60', 'over90', 'locked', 'errorStatus', 'annual', 'monthly', 'single', 'invalidRule', 'openRule', 'bookingOverlap', 'bookingEvidence', 'invoiceEvidence', 'invoiceConflict', 'sourceComparable'];
+const numericFields = ['count', 'volume', 'volumeCount', 'receivable', 'credit', 'receivableCount', 'creditCount', 'receivableValid', 'creditValid', 'missingTotal', 'missingRest', 'unexpectedSign', 'unclassified', 'invalidLag', 'negativeLag', 'over30', 'over60', 'over90', 'locked', 'errorStatus', 'annual', 'monthly', 'single', 'invalidRule', 'openRule', 'bookingOverlap', 'bookingEvidence', 'invoiceEvidence', 'invoiceConflict', 'sourceComparable', 'termination', 'activeWeight', 'newIds', 'updatedIds', 'unchangedIds'];
 const histFields = ['lag', 'age', 'overdue'];
 export function safeLabel(raw: string) {
   return raw.length <= 128 && !/[\x00-\x1f<>@]|https?:|\b\d{8,}\b/i.test(raw);
@@ -36,7 +38,10 @@ function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]
     const raw = cell(kind, row, column)?.trim() ?? '';
     let label = raw || 'Ohne Angabe';
     const local = mappings.findLast(rule => rule.kind === kind && rule.dimension === dimension && rule.raw === raw);
-    if (dimension === 'error') label = !raw ? 'Ohne Fehlergrund' : local?.code ? (local.label ?? targets.error[local.code] ?? 'Nicht freigegebener Fehlergrund') : 'Nicht freigegebener Fehlergrund';
+    if (dimension === 'error') {
+      const found = classifyErrors(kind as 'KA_003' | 'KA_006', raw);
+      label = local ? (!raw ? emptyError : local.code ? (local.label ?? targets.error[local.code] ?? blockedError) : blockedError) : found.labels.length === 1 ? found.labels[0] : 'Mehrere Fehlergruppen';
+    }
     else if (local) label = local.code ? (local.label ?? targets[local.dimension]?.[local.code] ?? 'Nicht zugeordnet') : 'Nicht freigegeben';
     else if (dimension === 'sector' && kind !== 'KA_003') label = raw === 'Belief_S' ? 'Strom' : raw === 'Belief_G' ? 'Gas' : 'Nicht zugeordnet';
     else if (dimension === 'invoice') label = raw === 'JVA' ? 'Turnusrechnung' : raw === 'SR' ? 'Schlussrechnung' : label;
@@ -45,6 +50,11 @@ function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]
     else if (dimension === 'classification') label = raw === 'Forderung' || raw === 'Guthaben' ? raw : 'Nicht klassifiziert';
     else if (dimension === 'plan') label = planMonth(raw) ?? 'Planmonat fehlt / ungültig';
     dims[dimension] = safeLabel(label) ? label : 'Bezeichnung nicht freigegeben';
+  }
+  if (kind === 'KA_003' || kind === 'KA_006') {
+    const classified = classifyErrors(kind, cell(kind, row, kind === 'KA_003' ? 'Fehlergrund' : 'FEHLERGRUND') ?? '');
+    const local = mappings.findLast(rule => rule.kind === kind && rule.dimension === 'error' && rule.raw === (cell(kind, row, kind === 'KA_003' ? 'Fehlergrund' : 'FEHLERGRUND')?.trim() ?? ''));
+    dims.errorCluster = local ? local.code ? 'Lokal freigegebene Fehlergruppe' : blockedError : classified.clusters.length === 1 ? classified.clusters[0] : 'Mehrere Fehler-Obergruppen';
   }
   if (kind === 'KA_003') dims.planYear = /^\d{4}-\d{2}$/.test(dims.plan) ? dims.plan.slice(0, 4) : 'Planjahr unbekannt';
   if (kind === 'KA_003' || kind === 'KA_006') {
@@ -74,11 +84,12 @@ const histAdd = (cell: CubeCell, field: string, amount: number, weight = 1) => {
   const prior = histogram.find(([n]) => n === amount);
   if (prior) prior[1] += weight; else histogram.push([amount, weight]);
 };
-type Membership = Map<string, { cells: Set<number>; count: number; errors?: Map<number, string>; statuses?: Map<number, string>; evidence?: number[] }>;
-function membership(map: Membership, id: string | null, cell: number, count = 1, error?: string, status?: string) {
+type Membership = Map<string, { cells: Set<number>; count: number; errors?: Map<number, string>; texts?: Map<number, string>; statuses?: Map<number, string>; evidence?: number[] }>;
+function membership(map: Membership, id: string | null, cell: number, count = 1, error?: string, status?: string, text?: string) {
   if (!id) return;
   const member = map.get(id) ?? { cells: new Set<number>(), count };
   map.set(id, member); member.cells.add(cell);
+  if (text !== undefined) { member.texts ??= new Map(); member.texts.set(cell, text); }
   if (error !== undefined) { member.errors ??= new Map(); member.errors.set(cell, error); }
   if (status !== undefined) { member.statuses ??= new Map(); member.statuses.set(cell, status); }
 }
@@ -89,8 +100,9 @@ function cohorts(map: Membership): Cohort[] {
     // Per-pattern equality ordinals are reset for every private entity. They do
     // not encode a source key, hash, text or a category identifier across cohorts.
     const equality = (values: Map<number, string>) => { const seen = new Map<string, number>(); return cells.map(i => { const value = values.get(i) ?? ''; if (!seen.has(value)) seen.set(value, seen.size); return seen.get(value)!; }); };
+    const texts = member.texts ? equality(member.texts) : undefined;
     const errors = member.errors ? equality(member.errors) : undefined, statuses = member.statuses ? equality(member.statuses) : undefined;
-    const signature = { cells, ...(member.evidence ? { evidence: member.evidence } : {}), ...(errors ? { errors } : {}), ...(statuses ? { statuses } : {}) }, key = JSON.stringify(signature);
+    const signature = { cells, ...(member.evidence ? { evidence: member.evidence } : {}), ...(errors ? { errors } : {}), ...(texts ? { texts } : {}), ...(statuses ? { statuses } : {}) }, key = JSON.stringify(signature);
     const group = groups.get(key) ?? { ...signature, count: 0 };
     group.count += member.count; groups.set(key, group);
   }
@@ -113,28 +125,33 @@ export function cubeSession(mappings: Mapping[] = []) {
       }
     },
     finish(): Cube {
+      for (const [id, history] of invoiceHistory) { history.sort((a,b)=>a.known.localeCompare(b.known)); invoices.set(id,history.at(-1)!); }
       const historyForOrder = new Map<string, { row: Row; known: string }[]>();
       for (const history of invoiceHistory.values()) for (const item of history) { const id = cell('KA_001', item.row, 'ABRAUFTRAGID'); if (id) { const list = historyForOrder.get(id) ?? []; list.push(item); historyForOrder.set(id, list); } }
       const sources: Cube['sources'] = {};
       for (const [kind, dates] of observations) sources[kind] = { ...empty(), observed: [...dates].sort() };
       for (const kind of types) {
         const source = sources[kind]; if (!source) continue;
+        if (kind === 'KA_005') source.planning = 1;
+        if (kind === 'KA_003' || kind === 'KA_006') source.catalog = errorCatalogVersion;
         source.coverage = summarizeDeliveries(exportContracts[kind], deliveries.get(kind) ?? []);
         const keys = new Map<string, number>(), contractMap: Membership = new Map(), entityMap: Membership = new Map(), weights: Membership = new Map();
-        const get = (date: string, origin: string, dims: CubeCell['dims']) => {
-          const key = JSON.stringify([date, origin, dims]); let index = keys.get(key);
-          if (index === undefined) { index = source.cells.length; keys.set(key, index); source.cells.push({ date, origin, dims, sums: {}, hist: {} }); }
-          return { index, cell: source.cells[index] };
+        let destination = source;
+        const get = (date: string, origin: string, dims: CubeCell['dims'], errors?: string[], clusters?: string[], until?: string) => {
+          const key = JSON.stringify([date, origin, dims, errors, clusters, until]); let index = keys.get(key);
+          if (index === undefined) { index = destination.cells.length; keys.set(key, index); destination.cells.push({ date, origin, dims, sums: {}, hist: {}, ...(errors ? { errors, clusters } : {}), ...(until ? { until } : {}) }); }
+          return { index, cell: destination.cells[index] };
         };
         if (kind === 'KA_001') {
           const cutoff = source.observed.at(-1)!;
-          for (const { row } of invoices.values()) {
-            if (cell(kind, row, 'RECHNUNGSSTATUS')?.trim() !== 'Gebucht') continue;
-            const date = dateOnly(cell(kind, row, 'RECHNUNGSDATUM')); if (!date) continue;
-            if (date > cutoff) { source.future++; continue; }
-            const { index, cell: group } = get(date, '', dimensions(kind, row, cutoff, mappings)), sums = group.sums;
+          let activeContracts = contractMap;
+          const addInvoice = (row: Row, origin = '', until?: string) => {
+            if (cell(kind, row, 'RECHNUNGSSTATUS')?.trim() !== 'Gebucht') return;
+            const date = dateOnly(cell(kind, row, 'RECHNUNGSDATUM')); if (!date) return;
+            if (date > cutoff) { destination.future++; return; }
+            const { index, cell: group } = get(date, origin, dimensions(kind, row, cutoff, mappings), undefined, undefined, until), sums = group.sums;
             plus(sums, 'count', 1);
-            membership(contractMap, cell(kind, row, 'VERTRAGSID'), index);
+            membership(activeContracts, cell(kind, row, 'VERTRAGSID'), index);
             const finance = financeV2(cell(kind, row, 'Gutschrift/Forderung'), cell(kind, row, 'GESAMTRECHNUNG'), cell(kind, row, 'RESTBETRAG'));
             if (finance.volume !== null) { plus(sums, 'volume', Number(finance.volume)); plus(sums, 'volumeCount', 1); } else plus(sums, 'missingTotal', 1);
             if (finance.category) {
@@ -146,7 +163,20 @@ export function cubeSession(mappings: Mapping[] = []) {
             const bis = dateOnly(cell(kind, row, 'BIS')), lag = bis ? days(date, bis) : null;
             if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
             else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
+          };
+          for (const { row } of invoices.values()) addInvoice(row);
+          const history: SourceCube = { ...empty(), observed: [...source.observed], coverage: source.coverage, mode: 'register-history' };
+          source.history = history; destination = history; keys.clear(); activeContracts = new Map();
+          for (const versions of invoiceHistory.values()) for (const [i, version] of versions.entries()) addInvoice(version.row, version.known, versions[i + 1]?.known);
+          history.contracts = cohorts(activeContracts);
+          const changes: SourceCube = { ...empty(), observed: [...source.observed], coverage: source.coverage };
+          source.changes = changes; destination = changes; keys.clear();
+          for (const versions of invoiceHistory.values()) for (const [i, version] of versions.entries()) {
+            const group = get(version.known, '', dimensions(kind, version.row, version.known, mappings)).cell;
+            const business = (row: Row) => row.filter((_,index)=>!['EXPORT_TYP','EXPORT_GRUND'].includes(exportContracts.KA_001.columns[index]));
+            plus(group.sums, !i ? 'newIds' : JSON.stringify(business(version.row)) === JSON.stringify(business(versions[i-1].row)) ? 'unchangedIds' : 'updatedIds', 1);
           }
+          destination = source;
         } else if (kind === 'KA_005') {
           for (const part of plans) {
             // A finite three-year planning window per historical plan, including its whole calendar year.
@@ -156,6 +186,11 @@ export function cubeSession(mappings: Mapping[] = []) {
               const dims = dimensions(kind, row, part.execution, mappings), weight = Number(cell(kind, row, 'ANZAHL_VERTRAEGE'));
               const result = schedule([row], from, to, { openEnd: true, details: false });
               const id = part.execution + '/' + rowKey(kind, row);
+              const start = dateOnly(cell(kind, row, 'VERTRAGSBEGINN')), end = dateOnly(cell(kind, row, 'VERTRAGSENDE'));
+              if (start && end && start <= end) {
+                if (start <= part.execution && end >= part.execution) plus(get(part.execution, part.execution, dims).cell.sums, 'activeWeight', weight);
+                if (end !== '4999-12-31' && end > part.execution && end >= from && end <= to) plus(get(end, part.execution, dims).cell.sums, 'termination', weight);
+              }
               for (const term of result.terms) {
                 const { index, cell: group } = get(term.date, part.execution, dims);
                 plus(group.sums, 'count', term.weight);
@@ -175,7 +210,11 @@ export function cubeSession(mappings: Mapping[] = []) {
             for (const row of other?.rows ?? []) { const id = cell(other!.kind, row, other!.kind === 'KA_003' ? 'AbrechnungID' : 'ABRAUFTRAGID'), contract = cell(other!.kind, row, other!.kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID'); if (id && contract) { const set = related.get(id) ?? new Set<string>(); set.add(contract); related.set(id, set); } }
             for (const row of part.rows) {
             const dims = dimensions(kind, row, part.execution, mappings);
-            const { index, cell: group } = get(part.execution, '', dims);
+            const rawError = cell(kind, row, kind === 'KA_003' ? 'Fehlergrund' : 'FEHLERGRUND')?.trim() ?? '';
+            const localError = mappings.findLast(rule => rule.kind === kind && rule.dimension === 'error' && rule.raw === rawError);
+            const found = classifyErrors(kind as 'KA_003' | 'KA_006', rawError);
+            const errorLabels = localError ? [dims.error] : found.labels;
+            const { index, cell: group } = get(part.execution, '', dims, errorLabels, localError ? [dims.errorCluster] : found.clusters);
             plus(group.sums, 'count', 1);
             const order = cell(kind, row, kind === 'KA_003' ? 'AbrechnungID' : 'ABRAUFTRAGID'), contract = cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID');
             if (other) { plus(group.sums, 'sourceComparable', 1); if (order && contract && related.get(order)?.has(contract)) plus(group.sums, 'bookingOverlap', 1); }
@@ -183,7 +222,7 @@ export function cubeSession(mappings: Mapping[] = []) {
             const register = new Map<string, Row>();
             for (const item of evidence) if (item.known <= part.execution) register.set(rowKey('KA_001', item.row), item.row);
             if ([...register.values()].some(invoice => cell('KA_001', invoice, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht' && cell('KA_001', invoice, 'ABRAUFTRAGID') === order && contract && cell('KA_001', invoice, 'VERTRAGSID') === contract && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM')) && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM'))! <= part.execution && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM')) && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM'))! <= part.execution)) plus(group.sums, 'invoiceEvidence', 1);
-            membership(entityMap, rowKey(kind, row), index, 1, cell(kind, row, kind === 'KA_003' ? 'Fehlergrund' : 'FEHLERGRUND')?.trim() ?? '', kind === 'KA_006' ? cell(kind, row, 'RECHNUNGSSTATUS')?.trim() ?? '' : '');
+            membership(entityMap, rowKey(kind, row), index, 1, JSON.stringify(errorLabels), kind === 'KA_006' ? cell(kind, row, 'RECHNUNGSSTATUS')?.trim() ?? '' : '', rawError);
             membership(contractMap, cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID'), index);
             if (dims.lock === 'Ja') plus(group.sums, 'locked', 1);
             if (dims.status === 'Buchungsdaten fehlerhaft' || dims.status === 'geprüft hat Fehler') plus(group.sums, 'errorStatus', 1);
@@ -212,24 +251,40 @@ export function cubeSession(mappings: Mapping[] = []) {
         }
         source.contracts = cohorts(contractMap); source.entities = cohorts(entityMap); source.weights = cohorts(weights);
       }
-      return checkedCube({ version: 3, profile, sources });
+      return checkedCube({ version: 4, profile, sources });
     },
   };
 }
+export function dimensionValues(cell: CubeCell, dim: string): string[] { return dim === 'error' && cell.errors ? cell.errors : dim === 'errorCluster' && cell.clusters ? cell.clusters : [cell.dims[dim]].filter(Boolean); }
+const datesIndex = new WeakMap<SourceCube,{days:string[]; byDay:Map<string,number[]>; quality:number[]; all:number[]}>();
 const indexCache = new WeakMap<SourceCube, Map<string, number[]>>();
 function indexes(source: SourceCube, query: Query) {
   const key = JSON.stringify([query.from ?? '', query.to ?? '', query.origin ?? '', Object.entries(query.filters ?? {}).filter(([, values]) => values.length).sort(([a], [b]) => a.localeCompare(b)).map(([key, values]) => [key, [...values].sort()])]);
   const cache = indexCache.get(source) ?? new Map<string, number[]>(); indexCache.set(source, cache);
   const prior = cache.get(key); if (prior) return prior;
-  const result = source.cells.flatMap((cell, index) =>
-    ((query.origin && ((cell.sums.invalidRule ?? 0) > 0 || (cell.sums.openRule ?? 0) > 0)) || ((!query.from || cell.date >= query.from) && (!query.to || cell.date <= query.to))) && (!query.origin || cell.origin === query.origin) &&
-    Object.entries(query.filters ?? {}).every(([dim, values]) => !values.length || values.includes(cell.dims[dim])) ? [index] : []);
+  let dates = datesIndex.get(source);
+  if (!dates) { const byDay=new Map<string,number[]>(),quality:number[]=[],all:number[]=[];source.cells.forEach((cell,index)=>{const list=byDay.get(cell.date)??[];list.push(index);byDay.set(cell.date,list);all.push(index);if((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)quality.push(index);});dates={days:[...byDay.keys()].sort(),byDay,quality,all};datesIndex.set(source,dates); }
+  let candidates = query.from || query.to ? dates.days.filter(day=>(!query.from||day>=query.from)&&(!query.to||day<=query.to)).flatMap(day=>dates!.byDay.get(day)!) : dates.all;
+  if (query.origin && dates.quality.length) candidates=[...new Set([...candidates,...dates.quality])];
+  const filters=Object.entries(query.filters??{}).filter(([,values])=>values.length);
+  const result=candidates.filter(index=>{const cell=source.cells[index];return ((( query.origin && ((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)) || ((!query.from||cell.date>=query.from)&&(!query.to||cell.date<=query.to))) &&
+    (!query.origin || (source.mode==='register-history'?cell.origin<=query.origin&&cell.date<=query.origin&&(!cell.until||cell.until>query.origin):cell.origin===query.origin)) &&
+    filters.every(([dimension,values])=>dimensionValues(cell,dimension).some(value=>values.includes(value))));});
+
   if (cache.size >= 512) cache.clear(); cache.set(key, result); return result;
 }
-const members = (cohorts: Cohort[], selected: Set<number>) => cohorts.reduce((sum, group) => sum + (group.cells.some(index => selected.has(index)) ? group.count : 0), 0);
-export function histogram(source: SourceCube, query: Query, field: string) {
+const reverseMembership = new WeakMap<Cohort[], Map<number, number[]>>();
+function members(cohorts: Cohort[], selected: Set<number>) {
+  if (!selected.size || !cohorts.length) return 0;
+  if (selected.size > cohorts.length * 3) return cohorts.reduce((sum, group) => sum + (group.cells.some(index => selected.has(index)) ? group.count : 0), 0);
+  let reverse = reverseMembership.get(cohorts);
+  if (!reverse) { reverse = new Map(); cohorts.forEach((group, ordinal) => { for (const cell of group.cells) { const list = reverse!.get(cell) ?? []; list.push(ordinal); reverse!.set(cell,list); } }); reverseMembership.set(cohorts,reverse); }
+  const found = new Set<number>(); for (const cell of selected) for (const ordinal of reverse.get(cell) ?? []) found.add(ordinal);
+  let count = 0; for (const ordinal of found) count += cohorts[ordinal].count; return count;
+}
+export function histogram(source: SourceCube, query: Query, field: string, selection?: Set<number>) {
   const counts = new Map<number, number>();
-  for (const index of indexes(source, query)) for (const [value, count] of source.cells[index].hist[field] ?? []) counts.set(value, (counts.get(value) ?? 0) + count);
+  for (const index of indexes(source, query).filter(i => !selection || selection.has(i))) for (const [value, count] of source.cells[index].hist[field] ?? []) counts.set(value, (counts.get(value) ?? 0) + count);
   return [...counts].sort(([a], [b]) => a - b);
 }
 function statistics(hist: number[][]) {
@@ -238,15 +293,17 @@ function statistics(hist: number[][]) {
   const median = count ? (rank(Math.floor((count - 1) / 2))! + rank(Math.floor(count / 2))!) / 2 : null;
   return { samples: count, mean: count ? total / count : null, median, p90: count ? rank(Math.ceil(.9 * count) - 1) : null };
 }
-export function queryCube(source: SourceCube, query: Query = {}) {
-  const selected = new Set(indexes(source, query));
+export function queryCube(source: SourceCube, query: Query = {}, selection?: number[]) {
+  const subset = selection ? new Set(selection) : undefined;
+  const selected = new Set(indexes(source, query).filter(i => !subset || subset.has(i)));
   const sums: Record<string, number> = Object.fromEntries(numericFields.map(field => [field, 0]));
   for (const index of selected) for (const [field, amount] of Object.entries(source.cells[index].sums)) plus(sums, field, amount);
-  const lag = statistics(histogram(source, query, 'lag')), age = statistics(histogram(source, query, 'age').filter(([n]) => n >= 0)), overdue = statistics(histogram(source, query, 'overdue').filter(([n]) => n >= 0));
+  const lag = statistics(histogram(source, query, 'lag', selected)), age = statistics(histogram(source, query, 'age', selected).filter(([n]) => n >= 0)), overdue = statistics(histogram(source, query, 'overdue', selected).filter(([n]) => n >= 0));
   const bounds = query.origin ? source.horizons[query.origin] : undefined;
   const covered = bounds && (!query.from || query.from >= bounds[0]) && (!query.to || query.to <= bounds[1]);
   const present = Boolean(covered) || source.observed.some(date => (!query.from || date >= query.from) && (!query.to || date <= query.to)) || selected.size > 0;
-  return { ...sums, count: sums.count, present, contracts: members(source.contracts, selected), weight: members(source.weights, selected),
+  const activeWeight = source.planning === 1 && !selection ? indexes(source,{origin:query.origin??source.observed.at(-1),filters:query.filters}).reduce((sum,index)=>sum+(source.cells[index].sums.activeWeight??0),0) : null;
+  return { ...sums, termination: source.planning === 1 ? sums.termination : null, activeWeight, count: sums.count, present, contracts: members(source.contracts, selected), weight: members(source.weights, selected),
     mean: lag.mean, median: lag.median, p90: lag.p90, validLag: lag.samples, age: age.mean, overdue: overdue.mean,
     volume: sums.volumeCount ? sums.volume : null, average: sums.volumeCount ? sums.volume / sums.volumeCount : null,
     receivable: sums.receivableValid || !sums.receivableCount ? sums.receivable : null,
@@ -254,61 +311,90 @@ export function queryCube(source: SourceCube, query: Query = {}) {
 }
 export function groupCube(source: SourceCube, query: Query, dimensions: string[]) {
   if (new Set(dimensions).size !== dimensions.length || dimensions.length > 2 || dimensions.some(dim => !labels[dim])) fail('Wählen Sie zwei unterschiedliche unterstützte Gruppen.');
-  const groups = new Map<string, Record<string, string>>();
+  const groups = new Map<string, { dims: Record<string, string>; indices: number[] }>();
   for (const index of indexes(source, query)) {
-    const dims = Object.fromEntries(dimensions.map(dim => [dim, source.cells[index].dims[dim]]));
-    groups.set(JSON.stringify(dims), dims);
+    let combinations: Record<string, string>[] = [{}];
+    for (const dim of dimensions) combinations = combinations.flatMap(prior => dimensionValues(source.cells[index], dim).filter(value => !query.filters?.[dim]?.length || query.filters[dim].includes(value)).map(value => ({ ...prior, [dim]: value })));
+    for (const dims of combinations) { const key = JSON.stringify(dims); const group = groups.get(key) ?? { dims, indices: [] }; group.indices.push(index); groups.set(key, group); }
   }
-  return [...groups.values()].map(dims => ({ label: Object.values(dims).join(' · '), dims,
-    values: queryCube(source, { ...query, filters: { ...query.filters, ...Object.fromEntries(Object.entries(dims).map(([key, value]) => [key, [value]])) } }) }));
+  return [...groups.values()].map(({ dims, indices }) => ({ label: Object.entries(dims).map(([dim, value]) => categoryLabel(dim, value)).join(' · '), dims,
+    values: queryCube(source, query, indices) })).sort((a, b) => { for (const dim of dimensions) { const result = categoryCompare(dim, a.dims[dim], b.dims[dim]); if (result) return result; } return 0; });
 }
+
 export function availableCube(source: SourceCube, query: Query, dimension: string) {
   const filters = { ...query.filters }; delete filters[dimension];
-  return [...new Set(indexes(source, { ...query, filters }).map(index => source.cells[index].dims[dimension]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+  return [...new Set(indexes(source, { ...query, filters }).flatMap(index => dimensionValues(source.cells[index], dimension)).filter(Boolean))].sort((a, b) => categoryCompare(dimension, a, b));
 }
+type Movement = { before:number; after:number; incoming:number; outgoing:number; retained:number; newIds:number; removedIds:number; filterIn:number; filterOut:number; net:number; reentry:number; newOnly:number; errorChanges:number; statusChanges:number; rawTextChanges:number };
+const moveCache = new WeakMap<SourceCube,Map<string,Movement>>();
+const positionCache = new WeakMap<Cohort,Map<string,{index:number; ordinal:number}>>();
 export function movementCube(source: SourceCube, query: Query, before: string, after: string) {
   if (!source.observed.includes(before) || !source.observed.includes(after) || before >= after) return null;
+  const key = JSON.stringify([before,after,Object.entries(query.filters??{}).filter(([,values])=>values.length).sort(([a],[b])=>a.localeCompare(b)).map(([d,v])=>[d,[...v].sort()])]);
+  const cache=moveCache.get(source)??new Map<string,Movement>(); moveCache.set(source,cache);const cached=cache.get(key);if(cached)return cached;
   const left = new Set(indexes(source, { ...query, from: before, to: before })), right = new Set(indexes(source, { ...query, from: after, to: after }));
-  let incoming = 0, outgoing = 0, retained = 0, newIds = 0, removedIds = 0, filterIn = 0, filterOut = 0, reentry = 0, newOnly = 0, errorChanges = 0, statusChanges = 0;
+  let incoming = 0, outgoing = 0, retained = 0, newIds = 0, removedIds = 0, filterIn = 0, filterOut = 0, reentry = 0, newOnly = 0, errorChanges = 0, statusChanges = 0, rawTextChanges = 0;
   for (const cohort of source.entities) {
-    const old = cohort.cells.filter(i => source.cells[i].date === before), now = cohort.cells.filter(i => source.cells[i].date === after);
+    let positions=positionCache.get(cohort);if(!positions){positions=new Map();cohort.cells.forEach((index,ordinal)=>positions!.set(source.cells[index].date,{index,ordinal}));positionCache.set(cohort,positions);}
+    const oldPosition=positions.get(before),newPosition=positions.get(after);
+    const old = oldPosition?[oldPosition.index]:[], now = newPosition?[newPosition.index]:[];
     const l = old.some(i => left.has(i)), r = now.some(i => right.has(i)), n = cohort.count;
     if (r && !l) { incoming += n; if (!old.length) { newIds += n; if (cohort.cells.some(i => source.cells[i].date < before)) reentry += n; else newOnly += n; } else filterIn += n; }
     if (l && !r) { outgoing += n; if (!now.length) removedIds += n; else filterOut += n; }
     if (l && r) retained += n;
     if (old.length && now.length && (l || r)) {
-      if (cohort.errors ? cohort.errors[cohort.cells.indexOf(old[0])] !== cohort.errors[cohort.cells.indexOf(now[0])] : source.cells[old[0]].dims.error !== source.cells[now[0]].dims.error) errorChanges += n;
-      if (cohort.statuses ? cohort.statuses[cohort.cells.indexOf(old[0])] !== cohort.statuses[cohort.cells.indexOf(now[0])] : source.cells[old[0]].dims.status !== source.cells[now[0]].dims.status) statusChanges += n;
+      if (cohort.texts && cohort.texts[oldPosition!.ordinal] !== cohort.texts[newPosition!.ordinal]) rawTextChanges += n;
+      if (cohort.errors ? cohort.errors[oldPosition!.ordinal] !== cohort.errors[newPosition!.ordinal] : source.cells[old[0]].dims.error !== source.cells[now[0]].dims.error) errorChanges += n;
+      if (cohort.statuses ? cohort.statuses[oldPosition!.ordinal] !== cohort.statuses[newPosition!.ordinal] : source.cells[old[0]].dims.status !== source.cells[now[0]].dims.status) statusChanges += n;
     }
   }
-  return { before: queryCube(source, { ...query, from: before, to: before }).count, after: queryCube(source, { ...query, from: after, to: after }).count,
-    incoming, outgoing, retained, newIds, removedIds, filterIn, filterOut, net: incoming - outgoing, reentry, newOnly, errorChanges, statusChanges };
+  const result = { before: queryCube(source, { ...query, from: before, to: before }).count, after: queryCube(source, { ...query, from: after, to: after }).count,
+    incoming, outgoing, retained, newIds, removedIds, filterIn, filterOut, net: incoming - outgoing, reentry, newOnly, errorChanges, statusChanges, rawTextChanges };
+  if(cache.size>=512)cache.clear();cache.set(key,result);return result;
 }
 export function checkedCube(value: unknown): Cube {
   const invalid = () => fail('Die freigegebene Filtergrundlage ist ungültig. Die Version bleibt gesperrt.');
-  if (!isRecord(value) || !hasKeys(value, ['version', 'profile', 'sources']) || (value.version !== 2 && value.version !== 3) || value.profile !== profile || !isRecord(value.sources)) return invalid();
+  if (!isRecord(value) || !hasKeys(value, ['version', 'profile', 'sources']) || ![2, 3, 4].includes(Number(value.version)) || value.profile !== profile || !isRecord(value.sources)) return invalid();
   for (const [kind, source] of Object.entries(value.sources)) {
-    if (!types.includes(kind as Kind) || !isRecord(source) || !hasKeys(source, ['observed', 'cells', 'contracts', 'entities', 'weights', 'future', 'horizons', ...(value.version === 3 ? ['coverage'] : [])]) ||
+    if (!types.includes(kind as Kind) || !isRecord(source) || !hasKeys(source, ['observed', 'cells', 'contracts', 'entities', 'weights', 'future', 'horizons', ...(Number(value.version) >= 3 ? ['coverage'] : []), ...(Object.hasOwn(source, 'history') ? ['history'] : []), ...(Object.hasOwn(source, 'changes') ? ['changes'] : []), ...(Object.hasOwn(source, 'mode') ? ['mode'] : []), ...(Object.hasOwn(source, 'catalog') ? ['catalog'] : []), ...(Object.hasOwn(source,'planning') ? ['planning'] : [])]) ||
       !Array.isArray(source.observed) || source.observed.length > 5000 || source.observed.some((day, i, all) => typeof day !== 'string' || !isoDate(day) || i > 0 && day <= String(all[i - 1])) ||
       !Array.isArray(source.cells) || source.cells.length > 250000 || !Number.isSafeInteger(source.future) || Number(source.future) < 0 || !isRecord(source.horizons)) return invalid();
-    if (value.version === 3) checkedPublicCoverage(source.coverage, exportContracts[kind as Kind], source.observed as string[]);
+    if (Number(value.version) >= 3) checkedPublicCoverage(source.coverage, exportContracts[kind as Kind], source.observed as string[]);
     for (const [day, range] of Object.entries(source.horizons)) if (!source.observed.includes(day) || !Array.isArray(range) || range.length !== 2 || range.some(d => typeof d !== 'string' || !isoDate(d)) || range[0] > range[1]) return invalid();
-    const allowed = new Set([...Object.keys(profileColumns[kind as Kind]), ...(kind === 'KA_003' ? ['age', 'overdue', 'planYear'] : kind === 'KA_006' ? ['age'] : kind === 'KA_005' ? ['flavor', 'frequency'] : [])]);
+    if (value.version === 4 && kind === 'KA_005' && source.planning !== 1 || Object.hasOwn(source,'planning') && (value.version !== 4 || kind !== 'KA_005' || source.planning !== 1)) return invalid();
+    if (value.version === 4 && ['KA_003','KA_006'].includes(kind) && !Object.hasOwn(source,'catalog')) return invalid();
+    if (Object.hasOwn(source, 'catalog') && (value.version !== 4 || source.catalog !== errorCatalogVersion || !['KA_003', 'KA_006'].includes(kind))) return invalid();
+    if (Object.hasOwn(source, 'history')) {
+      if (value.version !== 4 || kind !== 'KA_001' || Object.hasOwn(source, 'mode') || !isRecord(source.history) || Object.hasOwn(source.history, 'history') || source.history.mode !== 'register-history') return invalid();
+      checkedCube({ version: 4, profile, sources: { KA_001: source.history } });
+    }
+    if (Object.hasOwn(source, 'changes')) {
+      if (value.version !== 4 || kind !== 'KA_001' || Object.hasOwn(source, 'mode') || !isRecord(source.changes) || Object.hasOwn(source.changes, 'changes') || Object.hasOwn(source.changes, 'history') || Object.hasOwn(source.changes, 'mode')) return invalid();
+      checkedCube({ version: 4, profile, sources: { KA_001: source.changes } });
+    }
+    if (Object.hasOwn(source, 'mode') && (value.version !== 4 || kind !== 'KA_001' || source.mode !== 'register-history')) return invalid();
+    const allowed = new Set([...Object.keys(profileColumns[kind as Kind]), ...(value.version === 4 && ['KA_003', 'KA_006'].includes(kind) ? ['errorCluster'] : []), ...(kind === 'KA_003' ? ['age', 'overdue', 'planYear'] : kind === 'KA_006' ? ['age'] : kind === 'KA_005' ? ['flavor', 'frequency'] : [])]);
     for (const group of source.cells) {
-      if (!isRecord(group) || !hasKeys(group, ['date', 'origin', 'dims', 'sums', 'hist']) || typeof group.date !== 'string' || !isoDate(group.date) || (kind === 'KA_003' || kind === 'KA_006') && !source.observed.includes(group.date) || kind === 'KA_001' && group.date > String(source.observed.at(-1)) ||
-        typeof group.origin !== 'string' || (kind === 'KA_005' ? !source.observed.includes(group.origin) : group.origin !== '') || !isRecord(group.dims) || !hasKeys(group.dims, [...allowed]) ||
+      if (!isRecord(group) || !hasKeys(group, ['date', 'origin', 'dims', 'sums', 'hist', ...(Object.hasOwn(group, 'errors') ? ['errors', 'clusters'] : []), ...(Object.hasOwn(group, 'until') ? ['until'] : [])]) || typeof group.date !== 'string' || !isoDate(group.date) || (kind === 'KA_003' || kind === 'KA_006') && !source.observed.includes(group.date) || kind === 'KA_001' && group.date > String(source.observed.at(-1)) ||
+        typeof group.origin !== 'string' || (kind === 'KA_005' || source.mode === 'register-history' ? !source.observed.includes(group.origin) : group.origin !== '') || !isRecord(group.dims) || !hasKeys(group.dims, [...allowed]) ||
         Object.entries(group.dims).some(([dim, label]) => !allowed.has(dim) || typeof label !== 'string' || !label || !safeLabel(label)) ||
-        !isRecord(group.sums) || Object.entries(group.sums).some(([field, amount]) => !numericFields.includes(field) || (!Number.isSafeInteger(amount) || !['volume', 'receivable', 'credit'].includes(field) && Number(amount) < 0)) || !isRecord(group.hist)) return invalid();
+        !isRecord(group.sums) || Object.entries(group.sums).some(([field, amount]) => !numericFields.includes(field) || Number(value.version)<4 && ['termination','activeWeight','newIds','updatedIds','unchangedIds'].includes(field) || (!Number.isSafeInteger(amount) || !['volume', 'receivable', 'credit'].includes(field) && Number(amount) < 0)) || !isRecord(group.hist)) return invalid();
+      if (Object.hasOwn(group, 'until') && (source.mode !== 'register-history' || typeof group.until !== 'string' || !source.observed.includes(group.until) || group.until <= group.origin)) return invalid();
+      if (value.version === 4 && ['KA_003','KA_006'].includes(kind) && !Object.hasOwn(group,'errors')) return invalid();
+      if (Object.hasOwn(group, 'errors')) {
+        if (value.version !== 4 || !['KA_003', 'KA_006'].includes(kind) || !Array.isArray(group.errors) || !group.errors.length || group.errors.length > 32 || new Set(group.errors).size !== group.errors.length || group.errors.some(label => typeof label !== 'string' || !safeLabel(label)) || !Array.isArray(group.clusters) || !group.clusters.length || group.clusters.some(label => !publicErrorClusters.has(String(label)))) return invalid();
+      }
       for (const [field, rows] of Object.entries(group.hist)) if (!histFields.includes(field) || !Array.isArray(rows) || rows.some(row => !Array.isArray(row) || row.length !== 2 || !Number.isSafeInteger(row[0]) || !Number.isSafeInteger(row[1]) || Number(row[1]) <= 0)) return invalid();
     }
     for (const field of ['contracts', 'entities', 'weights']) {
       const groups = source[field];
       if (!Array.isArray(groups) || groups.length > 1000000) return invalid();
-      for (const group of groups) if (!isRecord(group) || !hasKeys(group, ['cells', 'count', ...(Object.hasOwn(group, 'errors') ? ['errors'] : []), ...(Object.hasOwn(group, 'statuses') ? ['statuses'] : []), ...(Object.hasOwn(group, 'evidence') ? ['evidence'] : [])]) || !Number.isSafeInteger(group.count) || Number(group.count) <= 0 || !Array.isArray(group.cells) || !group.cells.length || group.cells.some((n, i, all) => !Number.isSafeInteger(n) || n < 0 || n >= (source.cells as unknown[]).length || i > 0 && n <= all[i - 1])) return invalid();
+      for (const group of groups) if (!isRecord(group) || !hasKeys(group, ['cells', 'count', ...(Object.hasOwn(group, 'errors') ? ['errors'] : []), ...(Object.hasOwn(group, 'texts') ? ['texts'] : []), ...(Object.hasOwn(group, 'statuses') ? ['statuses'] : []), ...(Object.hasOwn(group, 'evidence') ? ['evidence'] : [])]) || !Number.isSafeInteger(group.count) || Number(group.count) <= 0 || !Array.isArray(group.cells) || !group.cells.length || group.cells.some((n, i, all) => !Number.isSafeInteger(n) || n < 0 || n >= (source.cells as unknown[]).length || i > 0 && n <= all[i - 1])) return invalid();
       for (const group of groups) if (Object.hasOwn(group, 'evidence')) {
         if (field !== 'entities' || !Array.isArray(group.evidence) || group.evidence.some((n: number, i: number, all: number[]) => !Number.isSafeInteger(n) || n < 0 || n >= (source.observed as unknown[]).length || i > 0 && n <= all[i - 1])) return invalid();
       }
-      for (const group of groups) for (const fieldName of ['errors', 'statuses']) if (Object.hasOwn(group, fieldName)) {
+      for (const group of groups) for (const fieldName of ['errors', 'statuses', 'texts']) if (Object.hasOwn(group, fieldName)) {
+        if (fieldName === 'texts' && value.version !== 4) return invalid();
         const list = (group as Record<string, unknown>)[fieldName];
         if (field !== 'entities' || !Array.isArray(list) || list.length !== (group.cells as unknown[]).length || list.some(n => !Number.isSafeInteger(n) || n < 0 || n >= list.length)) return invalid();
       }
@@ -340,4 +426,10 @@ export function countsByDate(source: SourceCube, query: Query) {
     const group = source.cells[index]; counts.set(group.date, (counts.get(group.date) ?? 0) + (group.sums.count ?? 0));
   }
   return counts;
+}
+
+export function countsByDateDimension(source: SourceCube, query: Query, dimension: string) {
+ const result=new Map<string,Map<string,number>>();
+ for(const index of indexes(source,query)){const cell=source.cells[index];for(const label of dimensionValues(cell,dimension)){const dates=result.get(label)??new Map<string,number>();dates.set(cell.date,(dates.get(cell.date)??0)+(cell.sums.count??0));result.set(label,dates);}}
+ return result;
 }

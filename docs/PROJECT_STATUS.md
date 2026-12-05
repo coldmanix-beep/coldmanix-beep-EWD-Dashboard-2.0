@@ -98,3 +98,14 @@ Issue #25 wird auf `p4/base-import-contract` bearbeitet. Ausgangspunkt ist unver
 Alle vier KA-Langnamen unterstützen jetzt datierte BASE- und reguläre Lieferungen. Versionierte Herkunft, echte beobachtete Datumsspannen, nachgelieferter BASE, Bestands-/Planstände sowie sichere Archivierung laufen durch die bestehende Engine. Der [Exportvertrag](EXPORTVERTRAG.md) gilt für sämtliche künftigen Fachboards; nur KA ist implementiert. Die zusätzlichen Schriftanforderungen werden gemeinsam für KA-Kacheln und registrierte Widgets abgesichert. Kein neues UI-Konzept.
 
 [Technischer Prüfbericht](P48_PRUEFBERICHT.md), [Abdeckungsmatrix](P48_ABDECKUNG.md) und [Entwicklungsdokumentation](P48_ENTWICKLUNG.md) trennen tatsächliche synthetische Messungen von extern offenen Prüfungen. Lieferung als Voll- und Updatepaket 0.4.8, acht einfache Offline-Prüfschritte, Quellcode, Screenshots und SHA-256. Die Cloud-Prüfung ersetzt keinen nativen Windows-Dateistart, SMB/ACL, Mehrleser- oder lokalen Echtdatenversuch. Keine Produktivfreigabe. Nach Lieferung STOP zur lokalen Abnahme; P5 bleibt gesperrt.
+
+
+## 0.4.9 · Gemeinsame KA-Bedienung und Analyse · 05.12.2026
+
+Issue #27 einschließlich bestätigter Fachentscheidung ist Entwicklungsauftrag auf `p4/ka-usability-and-analysis`, Basis PR #26 / `57ae4df77a3fca2ab81f9bd4115395cb79ecd2e0`. Keine Main-Änderung und kein Merge. Alte Programme/Pakete/Berichte bleiben erhalten. Die Anwenderbefunde vom 05.12.2026 sind keine pauschale Abnahme 0.4.7/0.4.8.
+
+Gemeinsame Lieferung aller sechs KA-Ansichten: ein führendes Import Center mit derselben Engine auch für gezielte Korrekturen und synthetischen Dateifallback, automatische Neuberechnung/Veröffentlichung, geschützter Rückfall mit Auflösungssperre, Admin→Viewer und sichere Reader-Stammordnerwahl. Neue operative Vergleiche, exakte Mehrfachfehler-Union, versionierter Katalog, historische Registerkenntnis, separate endliche Vertragsenden, aktive 4999-Gewichte, verständliche Diagramme/Checkboxfilter/Hilfen und erhaltene Kachelschriften. CSV-Strukturen und JVA/SR-Zuordnung bleiben unverändert.
+
+Neue Turnusklassifikation, integrierte Schlussrechnungs-/Ersetzungslogik und neuer Designer #28 sind ausdrücklich Folgeanforderungen, keine Lieferblocker und nicht implementiert. [Anforderungsmatrix](P49_ANFORDERUNGSMATRIX.md) kennzeichnet alle 20 Punkte; [Prüfbericht](P49_PRUEFBERICHT.md) und Testprotokoll trennen tatsächliche synthetische Cloudnachweise von extern offenen Prüfungen. Voll-/Updatepaket 0.4.9, zehn Offline-Prüfschritte, Kataloge, Quellcode, Screenshots und SHA-256 werden gemeinsam zur lokalen Abnahme bereitgestellt.
+
+Windows file://, native Dialog-/Rechte-/Zoom-Prüfung, SMB, ACL, Mehrleser und kontrollierter Echtdatenabgleich bleiben offen, sofern nicht vom Produktverantwortlichen gesondert nachgewiesen. Keine produktiven Daten in Cloud/GitHub, keine Produktivfreigabe. Nach Lieferung STOP. P5 bleibt ausdrücklich gesperrt.

@@ -1,3 +1,5 @@
+import './help';
+import { classifyErrors, errorCatalog, errorCatalogVersion } from './error-catalog';
 import './metric-fit';
 import { deliveryText } from './delivery-view';
 import { strategyLabels } from '../export-contract';
@@ -99,16 +101,27 @@ const reportDate = dateField('report-date', 'date');
 const reviewDate = dateField('review-date', 'date');
 const designer = layoutDesigner((_section, items) => byId('designer-preview-area').replaceChildren(
   renderGrid(items, reference?.report ?? { version: 1, series: {} }, '', '', undefined, undefined, !pilotScope)));
+// One visible import surface and a guarded release-history exception area.
+const fileException = element('details', '', 'card'); fileException.append(element('summary','Synthetischer Ausnahmeweg ohne Ordnerzugriff'), element('p','Nur für synthetische Tests: im Cockpit „Ohne Datenordner testen“ öffnen, CSV-Dateien auswählen und denselben Prüf-/Veröffentlichungslauf starten. Daten liegen nur bis zum Schließen im Fenster; kein Roharchiv. Historie vorher sichern.'));
+fileException.append(byId('files').closest('label')!); const fileRun = element('button','Synthetische Auswahl prüfen und veröffentlichen'); fileRun.id='week-file-run'; fileException.append(fileRun); byId('wochenlauf').append(fileException);
+const importHistory = element('details', '', 'card'); importHistory.id='import-history-area'; importHistory.append(element('summary','Dateiliste und gespeicherte Importläufe'), element('p','Gespeicherte Prüfungen einschließlich früherer Versionen. Suche, Ergebnisfilter, Sortierung und Seitenwechsel ändern keine Daten. Der aktuelle Import startet ausschließlich oben.')); importHistory.append(byId('measure-card'),byId('queue').closest('.card')!); byId('wochenlauf').append(importHistory);
+const releaseExceptions = element('details', '', 'card');
+releaseExceptions.append(element('summary', 'Veröffentlichungen und Wiederherstellung · geschützter Ausnahmebereich'));
+const releasePanel = byId('release'); releasePanel.removeAttribute('data-panel'); releasePanel.hidden = false;
+releaseExceptions.append(releasePanel); byId('data').append(releaseExceptions);
+for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLButtonElement>(id).disabled = true; }
 initShell();
 renderCatalog(byId('kpi-catalog'));
 
 function navigate() {
-  const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(location.hash) ? location.hash : '#cockpit'));
+  const requested = location.hash === '#import' ? '#wochenlauf' : location.hash === '#release' ? '#data' : location.hash;
+  if (location.hash === '#release') (byId('release').parentElement as HTMLDetailsElement).open = true;
+  const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(requested) ? requested : '#cockpit'));
   if (!panel) return;
   byId('breadcrumb').textContent = panel.querySelector('h1')?.textContent ?? '';
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach(node => { node.hidden = node !== panel; });
   document.querySelectorAll<HTMLAnchorElement>('.nav-links a').forEach(anchor => {
-    if (anchor.hash === '#' + panel.id) anchor.setAttribute('aria-current', 'page');
+    if ((anchor.hash === '#import' ? '#wochenlauf' : anchor.hash) === '#' + panel.id) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
   });
 }
@@ -498,7 +511,7 @@ action('memory', 'Test im Fenster starten', async () => {
   privateHandle = undefined;
   rootHandle = archiveHandle = undefined;
   weeklyRun = undefined;
-  memory = true;
+  memory = true; releaseFolder = undefined; sourceHandle = undefined; foundVersions = undefined; windowResults = undefined;
   select('profile-mode').disabled = true;
   return 'Test im Fenster geöffnet. Sichern Sie die Historie vor dem Schließen.';
 });
@@ -580,7 +593,7 @@ action('week-source', 'Eingangsordner verbinden', async () => {
   await compatibleDirectories(folder, releaseFolder?.directory);
   sourceHandle = folder;
   rootHandle = archiveHandle = undefined;
-  return 'Eingangsordner verbunden. Sie können den Wochenlauf starten.';
+  return 'Eingangsordner verbunden. Sie können den Importlauf starten.';
 }, 'click', false);
 action('week-remember', 'Browser-Freigaben speichern', async () => {
   if (!input('remember-consent').checked) return fail('Bestätigen Sie zuerst, dass dauerhaft gespeicherte Ordnerzugriffe erlaubt sind.');
@@ -690,119 +703,7 @@ function requireImport() {
   if (stopped) fail('Öffnen Sie den Datenordner erneut. Der letzte Import wurde an einer Speicherprüfung angehalten.');
   return requireLedger();
 }
-async function runBatch(items: Item[], source: BatchInfo['source'], track: (event: EventLog) => void,
-    override?: { hash: string; correction: boolean }) {
-  const store = requireImport();
-  if (!items.length) return fail('Es wurden keine CSV-Dateien ausgewählt.');
-  previousBatch = undefined;
-  measured = items;
-  for (const item of items) item.result = pending(item.meta);
-  activeBatch = undefined;
-  const bar = byId<HTMLProgressElement>('progress');
-  const started = performance.now();
-  bar.max = items.length;
-  bar.value = 0;
-  abortRequested = false;
-  batchRunning = true;
-  elapsed = 0;
-  button('cancel').disabled = false;
-  let activePhase = '';
-  let details: { index: number; phase: string; started: number } | undefined;
-  const endPhase = (read = 0, written = 0, rows = 0) => {
-    if (details) track({ phase: details.phase, ms: performance.now() - details.started, read, written, rows, outcome: 'Info',
-      message: details.phase + ' beendet.' });
-  };
-  const timer = window.setInterval(() => {
-    elapsed = performance.now() - started;
-    byId('batch-elapsed').textContent = number(elapsed / 1000) + ' s';
-  }, 250);
-  renderImport();
-  try {
-    const result = await execute(items, source, {
-      ledger: store, journal: batchJournal!,
-      parse: (file, onPhase) => worker({ file }, onPhase, true),
-      progress: (index, step) => {
-        if (step.phase === 'CSV-Zeilen gezählt') return;
-        byId('progress-label').textContent = 'Datei ' + number(index + 1) + ' von ' + number(items.length);
-        const phase = step.phase + (step.total ? ' · ' + number(step.done) + ' / ' + number(step.total) : '');
-        byId('phase-label').textContent = phase;
-        if (activePhase !== step.phase || details?.index !== index) {
-          endPhase();
-          details = { phase: step.phase, index, started: performance.now() };
-          activePhase = step.phase;
-          byId('measure-card').dataset.phase = step.phase;
-        }
-        if (items[index].result.state !== 'Läuft') {
-          items[index].result.state = 'Läuft';
-          renderImport();
-        }
-      },
-      result: (index, item) => {
-        endPhase(item.storedRead, item.written, item.readRows ?? 0);
-        details = undefined;
-        activePhase = '';
-        bar.value = index + 1;
-        track({ phase: 'Datei gesamt', ms: item.ms ?? 0, read: item.sourceRead + item.storedRead, written: item.written,
-          rows: item.readRows ?? 0, outcome: item.state === 'Fehler' || item.state === 'Speicherung prüfen' ? 'Fehler' :
-            item.state === 'Konflikt' || item.state === 'Abgebrochen' ? 'Warnung' : 'Info',
-          message: [item.kind ?? 'CSV', item.execution ? date(item.execution) : '', item.state + '. ' + item.detail].filter(Boolean).join(' · ') });
-        renderImport();
-      },
-      begun: info => {
-        activeBatch = { info, results: [], end: null };
-        batchList.unshift(info);
-        refreshHistory();
-      },
-      aborted: () => abortRequested,
-    }, override);
-    activeBatch = result;
-    stopped = result.end.state === 'Angehalten';
-    if (stopped) fail('Import angehalten. Öffnen Sie den Datenordner erneut und prüfen Sie die gespeicherten Stände.');
-    const sum = totals(result.results);
-    const counters = number(sum.successful) + ' übernommen · ' + number(sum.duplicate) + ' Dubletten · ' +
-      number(sum.errors) + ' Fehler · ' + number(sum.conflicts) + ' Konflikte · ' + number(sum.open) + ' offen.';
-    if (result.end.state === 'Abgebrochen') return 'Sammelimport abgebrochen. ' + counters;
-    if (sum.successful && (sum.errors || sum.conflicts || sum.unsupported)) return 'Teilweise erfolgreich. ' + counters;
-    return 'Sammellauf beendet. ' + counters;
-  } catch (error) {
-    stopped = true;
-    throw error;
-  } finally {
-    window.clearInterval(timer);
-    batchRunning = false;
-    elapsed = null;
-    button('cancel').disabled = true;
-    byId('progress-label').textContent = stopped ? 'Speicherung prüfen' : abortRequested ? 'Abbruch bestätigt' : 'Dateien geprüft';
-    byId('phase-label').textContent = '';
-    delete byId('measure-card').dataset.phase;
-    renderImport();
-  }
-}
-action('source-folder', 'Sammelimport', async track => {
-  requireImport();
-  const selected = await directoryPicker('read');
-  folderSource = selected;
-  await scanFolder(selected);
-  return runBatch(files, 'Ordner', track);
-});
-action('run', 'Sammelimport', track => runBatch(files, folderSource ? 'Ordner' : 'Dateiauswahl', track));
-action('refresh-source', 'Importordner aktualisieren', async track => {
-  requireImport();
-  if (!folderSource) return fail('Wählen Sie zuerst einen Importordner.');
-  await scanFolder(folderSource);
-  return runBatch(files, 'Ordner', track);
-});
-action('confirm-conflict', 'Abweichenden Stand prüfen', async track => {
-  const selected = files[Number(select('conflict-file').value)];
-  if (previousBatch || !selected?.conflictHash || !input('confirm-correction').checked) {
-    return fail('Wählen Sie eine Konfliktdatei und bestätigen Sie die Übernahme.');
-  }
-  const store = requireImport();
-  const correction = store.active().some(entry => entry.kind === selected.meta.kind && entry.execution === selected.meta.execution);
-  const hash = selected.conflictHash;
-  input('confirm-correction').checked = false;
-  return runBatch([selected], 'Bestätigung', track, { hash, correction });
-});
+// Queue/worker/journal remain shared in runWeek; no second KA writing pipeline.
 action('batch-export', 'Importbericht bereitstellen', () => {
   if (pilotScope) return fail('Pilotdaten und Prüfberichte bleiben in den geschützten Ordnern. Nutzen Sie dort die vollständige Ordnersicherung.');
   const current = previousBatch ?? activeBatch;
@@ -1126,13 +1027,18 @@ async function publishDraft(simulate: boolean) {
   foundVersions = await releases(folder);
   return released ? 'Version ' + released.generation + ' veröffentlicht.' : 'Unterbrechung simuliert. Die vorige Freigabe bleibt gültig.';
 }
-action('publish', 'Veröffentlichung', () => publishDraft(false));
-action('simulate', 'Testunterbrechung', () => publishDraft(true));
+if (false) action('publish', 'Veröffentlichung', () => publishDraft(false));
+if (false) action('simulate', 'Testunterbrechung', () => publishDraft(true));
 action('refresh', 'Freigaben prüfen', async () => {
   foundVersions = await releases(resultFolder());
   return 'Versionsliste geprüft.';
 }, 'click', false);
 action('manual', 'Ergebnispaket erstellen', async () => {
+  if (memory && windowResults && !pilotScope) {
+    const latest = (await releases(windowResults)).versions[0]; if (!latest) return fail('Starten Sie zuerst den synthetischen Import über das Import Center.');
+    const payload = await windowResults.read('ka-view-'+latest.id+'.json'), markerName = 'ka-view-'+String(latest.generation).padStart(7,'0')+'-'+latest.id+'.ok.json';
+    download('EWD-KA-Ergebnisse-V'+latest.generation+'.json',json({format:'ewd-ka-view-package-1',marker:JSON.parse(await windowResults.read(markerName)),payload})); return 'Synthetisches Ergebnispaket bereitgestellt.';
+  }
   if (pilotScope) return fail('Pilot-Ergebnisse bleiben im geschützten Ergebnisordner. Der Paketdownload ist für synthetische Prüfungen vorgesehen.');
   const previous = journal.reduce((max, entry) =>
     Math.max(max, Number(/^Ergebnispaket Version (\d+) /.exec(entry.message)?.[1] ?? 0)), foundVersions?.highest ?? 0);
@@ -1142,6 +1048,7 @@ action('manual', 'Ergebnispaket erstellen', async () => {
   return 'Ergebnispaket Version ' + marker.generation + ' steht zum Herunterladen bereit.';
 });
 action('rollback', 'Rückfall', async () => {
+  if (!input('rollback-confirm').checked || !input('rollback-reason').value.trim()) return fail('Prüfen Sie die frühere Version, nennen Sie den Grund und bestätigen Sie den Rückfall.');
   const folder = resultFolder();
   await checkScope(folder, pilotScope);
   const state = await releases(folder);
@@ -1150,6 +1057,8 @@ action('rollback', 'Rückfall', async () => {
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
     ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}), ...(earlier.frozen ? { frozen: earlier.frozen } : {}),
     ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
+  await saveWeeklyValue(privateFolder!, 'review', { rollback: released!.id, target: earlier.id, reason: input('rollback-reason').value.trim(), at: new Date().toISOString() });
+  input('rollback-confirm').checked = false;
   foundVersions = await releases(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });
@@ -1397,7 +1306,7 @@ function displayWeek() {
   if (ledger && privateFolder) void displayBackup().catch(() => {});
   byId('week-outcome').textContent = result ?
     ({ PASS: 'Bestanden', WARN: 'Bestanden mit Hinweisen', BLOCK: 'Angehalten' })[result.status] +
-    ' · ' + time(result.at) + (result.week ? ' · ' + isoWeek(result.week) : '') : 'Noch kein gespeicherter Wochenlauf.';
+    ' · ' + time(result.at) + (result.week ? ' · ' + isoWeek(result.week) : '') : 'Noch kein gespeicherter Importlauf.';
   byId('week-detail').textContent = result ? 'Geprüfte Kennzahlen: ' + number(result.checkedKpis) +
     ' · Vorherige Freigabe: ' + number(result.previous) + ' · Bestätigte Freigabe: ' + number(result.released) +
     ' · Dauer: ' + number(result.ms / 1000) + ' s' : '';
@@ -1427,7 +1336,7 @@ action('week-save-policy', 'Lieferregel speichern', async () => {
     deliveries: Object.fromEntries(types.map(kind => [kind, { offset: input('week-offset-' + kind).valueAsNumber,
       cadence: select('week-frequency-' + kind).value }])) });
   await saveWeeklyValue(privateFolder!, 'policy', policy);
-  return 'Lieferregel gespeichert. Sie gilt ab dem nächsten Wochenlauf.';
+  return 'Lieferregel gespeichert. Sie gilt ab dem nächsten Importlauf.';
 });
 
 async function weekFiles(directory: Directory, signal?: AbortSignal) {
@@ -1455,12 +1364,18 @@ button('week-cancel').addEventListener('click', () => {
   button('week-cancel').disabled = true;
   byId('week-progress-label').textContent = 'Abbruch angefordert. Laufende Schreibprüfung wird beendet.';
 });
+let windowResults: FileWriter | undefined;
+let chosenCorrection: { name: string; kind: Kind; execution: string; hash: string; previous: string | null } | undefined;
 async function launchWeek() {
-  if (!privateHandle || !sourceHandle || !releaseFolder) {
+  const exception = memory && !pilotScope && files.length > 0;
+  if (!exception && (!privateHandle || !sourceHandle || !releaseFolder)) {
     await reconnect().catch(() => {});
   }
-  if (!privateHandle || !sourceHandle || !releaseFolder) return fail('Verbinden Sie zuerst Datenordner, Eingang und Ergebnisordner.');
-  const store = requireImport(), workspace = privateFolder!, results = releaseFolder;
+  if (!exception && (!privateHandle || !sourceHandle || !releaseFolder)) return fail('Verbinden Sie zuerst Datenordner, Eingang und Ergebnisordner.');
+  if (exception && !windowResults) {
+    const data = new Map<string,string>(); windowResults = { names: async()=>[...data.keys()], read: async name=>data.get(name)??fail('Datei fehlt.'), create: async(name,text)=>{if(data.has(name))fail('Datei bereits vorhanden.');data.set(name,text);} };
+  }
+  const store = requireImport(), workspace = privateFolder!, results = releaseFolder ?? windowResults!;
   const execution = async () => {
     const configuration = await savedPolicy(workspace);
     const boardSettings = await readBoardSettings(workspace);
@@ -1478,15 +1393,15 @@ async function launchWeek() {
     try {
       if (rootHandle) {
         const dirs = await rootChildren(rootHandle);
-        for (const [name, expected] of [['02_IMPORT', sourceHandle], ['03_DATA', privateHandle], ['04_RELEASE', results.directory], ['06_ARCHIV', archiveHandle]] as const) {
+        for (const [name, expected] of [['02_IMPORT', sourceHandle], ['03_DATA', privateHandle], ['04_RELEASE', (results as FolderWriter).directory], ['06_ARCHIV', archiveHandle]] as const) {
           if (!expected || !await dirs.get(name)!.isSameEntry(expected)) fail('Der Stammordner wurde geändert. Verbinden Sie ihn erneut.');
         }
       }
       const target = archiveHandle && archiveTarget(archiveHandle);
       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
-      const files = await weekFiles(sourceHandle!, signal);
-      displayIntake(files);
-      weeklyRun = await runWeek({ ledger: store, workspace, results, policy: configuration.policy, files,
+      const incoming = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
+      displayIntake(incoming);
+      weeklyRun = await runWeek({ correction: chosenCorrection, rollbackResolution: input('rollback-resolved').checked ? input('rollback-resolution').value.trim() : undefined, ledger: store, workspace, results, policy: configuration.policy, files: incoming,
         scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
         archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
         progress(phase, step, done, total) {
@@ -1496,7 +1411,7 @@ async function launchWeek() {
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
           if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names, (await savedFrozen(workspace)).names]) !== matching) {
-            fail('Die Einstellungen wurden während des Wochenlaufs geändert. Starten Sie erneut.');
+            fail('Die Einstellungen wurden während des Importlaufs geändert. Starten Sie erneut.');
           }
         },
         async parse(file, progress) {
@@ -1512,11 +1427,12 @@ async function launchWeek() {
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
       foundVersions = await releases(results);
+      if (weeklyRun.batch) { previousBatch = weeklyRun.batch; activeBatch = weeklyRun.batch; measured = []; batchList = await batchJournal!.list(); refreshHistory(weeklyRun.batch.info.id); }
       displayWeek();
-      if (weeklyRun.status === 'BLOCK') return fail(weeklyRun.notes.at(-1) ?? 'Der Wochenlauf wurde angehalten.');
+      if (weeklyRun.status === 'BLOCK') return fail(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.');
       return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
-    } finally { weekAbort = undefined; button('week-cancel').disabled = true; }
+    } finally { chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
   };
   if (!navigator.locks) return execution();
   return navigator.locks.request(writerLock(), { ifAvailable: true },
@@ -1536,10 +1452,54 @@ function displayIntake(files: SourceFile[]) {
         bytes(file.size), match ? 'In der Warteschlange' : 'Dateiname nicht unterstützt', match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—'];
     }), 'Keine CSV-Dateien im Eingang.');
 }
-action('week-report', 'Wochenlauf-Protokoll bereitstellen', () => {
-  if (!weeklyRun) return fail('Es ist noch kein Wochenlaufbericht vorhanden.');
+action('week-report', 'Importlauf-Protokoll bereitstellen', () => {
+  if (!weeklyRun) return fail('Es ist noch kein Importlaufbericht vorhanden.');
   if (pilotScope) return fail('Der Bericht zum Echtdatenpilot liegt geprüft im privaten Arbeitsordner.');
-  download('EWD-Wochenlauf.json', json(weeklyRun));
-  return 'Wochenlaufbericht bereitgestellt.';
+  download('EWD-Importlauf.json', json(weeklyRun));
+  return 'Importlaufbericht bereitgestellt.';
 }, 'click', false);
 displayWeek();
+
+const correctionChoices: { name: string; kind: Kind; execution: string; hash: string; previous: string | null; proof: string }[] = [];
+action('week-conflicts', 'Konflikte prüfen', async () => {
+ const store = requireImport(); if (!sourceHandle) return fail('Verbinden Sie den Stammordner.'); correctionChoices.length = 0;
+ const incoming = await weekFiles(sourceHandle);
+ for (const source of incoming) {
+  const id = identity(source.file.name); if (!id) continue;
+  const previous = store.active().find(e => e.kind === id.kind && e.execution === id.execution); if (!previous && incoming.filter(item=>{const guess=identity(item.file.name);return guess?.kind===id.kind&&guess.execution===id.execution;}).length<2) continue;
+  const result = await worker<{ parsed: Parsed; payload: string }>({ file: source.file }, () => {}, true); if (result.parsed.hash === previous?.hash) continue;
+  correctionChoices.push({ name: source.file.name, kind: id.kind, execution: id.execution, hash: result.parsed.hash, previous: previous?.id ?? null,
+   proof: source.file.name + ' · ' + id.kind + ' · ' + date(id.execution) + ' · Original-SHA-256 ' + result.parsed.hash + ' · Vorgänger ' + (previous?.id ?? 'Kein gespeicherter Stand') + ' / ' + (previous?.hash ?? '—') + ' · gültige Zeilen ' + number(result.parsed.partition.rows.length) });
+ }
+ options(select('week-correction'), correctionChoices.map((item, i) => [String(i), item.name])); showCorrection(); return 'Konfliktvorschau geprüft. Bestätigen Sie nur die gewünschte konkrete Revision.';
+});
+function showCorrection() { byId('week-correction-proof').textContent = correctionChoices[Number(select('week-correction').value)]?.proof ?? 'Keine geprüfte Konfliktdatei vorhanden.'; input('week-correction-confirm').checked = false; }
+select('week-correction').addEventListener('change', showCorrection);
+action('week-correction-run', 'Korrektur und Freigabe', async () => {
+ if (!input('week-correction-confirm').checked) return fail('Bestätigen Sie die konkrete geprüfte Korrektur.');
+ chosenCorrection = correctionChoices[Number(select('week-correction').value)]; if (!chosenCorrection) return fail('Prüfen Sie die Datei erneut.'); return launchWeek();
+}, 'click', false);
+
+byId('error-catalog-version').textContent = errorCatalogVersion;
+table(byId('error-catalog'), ['Interner EWD-Code','Quelle','Fachliche Fehlergruppe','Obergruppe','Regelart','Statische geprüfte Muster','Regelreihenfolge · keine Dringlichkeit','Revision'], errorCatalog.map(rule=>[rule.code,rule.kind,rule.label,rule.cluster,rule.mode==='exact'?'Genaue normalisierte Kategorie':'Statische Überschrift am Meldungsanfang',rule.aliases.join(' / '),rule.priority,rule.revision]), 'Keine Regeln.');
+let unknownMessages: (string|number)[][] = [], unknownPage = 0;
+function showUnknown() { table(byId('error-unknown'), ['Quelle','Stichtag','Originaltext · privat'], unknownMessages.slice(unknownPage*50,unknownPage*50+50), 'Keine unbekannten Meldungen.'); }
+byId('unknown-prev').addEventListener('click',()=>{unknownPage=Math.max(0,unknownPage-1);showUnknown();});
+byId('unknown-next').addEventListener('click',()=>{unknownPage=Math.min(Math.max(0,Math.ceil(unknownMessages.length/50)-1),unknownPage+1);showUnknown();});
+action('error-audit','Lokale Fehlerregeln prüfen',async()=>{
+ const store=requireLedger(), counts=new Map<string,number>(); unknownMessages=[]; unknownPage=0;
+ for(const entry of store.active().filter(e=>e.kind==='KA_003'||e.kind==='KA_006')){
+  const part=await store.load(entry);
+  for(const row of part.rows){const raw=cell(part.kind,row,part.kind==='KA_003'?'Fehlergrund':'FEHLERGRUND')??'', result=classifyErrors(part.kind as 'KA_003'|'KA_006',raw);
+   const local=mappingRules.findLast(rule=>rule.kind===part.kind&&rule.dimension==='error'&&rule.raw===raw.trim());
+   const category=local?'Lokale ausdrückliche Zuordnung':result.state==='empty'?'Ohne Fehlergrund':result.state==='unknown'?'Unbekannt · lokal prüfen':result.state==='blocked'?'Sensibler unbekannter Text · gesperrt':result.state==='partial'?'Mehrdeutige Artikelliste · lokal prüfen':result.labels.length>1?'Bekannt · Mehrfachfehler':'Bekannte Gruppe';
+   counts.set(part.kind+' · '+category,(counts.get(part.kind+' · '+category)??0)+1);
+   if(['unknown','blocked','partial'].includes(result.state)&&!local)unknownMessages.push([part.kind,date(part.execution),raw]);
+  }
+ }
+ table(byId('error-audit-table'),['Regelprüfung / Abdeckung','Objektbeobachtungen'],[...counts], 'Keine Quellbeobachtungen.');showUnknown();
+ byId('error-audit-status').textContent=errorCatalogVersion+' · '+number(unknownMessages.length)+' unbekannte Meldungen. Bekannte Überschriften sind erkannt; variable Detailzeilen bleiben unverändert privat. Die exakten lokalen Zuordnungen unten werden mit Revision gespeichert. Keine historischen Freigaben werden verändert.';
+ return 'Lokale Fehlerprüfung abgeschlossen.';
+},'click',false);
+
+action('week-file-run','Synthetische Ausnahme · gleiche Engine',()=>{if(!memory||pilotScope)return fail('Dieser Ausnahmeweg erfordert den synthetischen Test im Fenster.');return launchWeek();},'click',false);

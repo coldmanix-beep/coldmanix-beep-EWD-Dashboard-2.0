@@ -27,6 +27,7 @@ async function environment() {
     ['04_RELEASE/P2-Dashboard.html', join(dist, '04_RELEASE/P2-Dashboard.html')],
     ['08_DOKUMENTATION/UPDATE.html', join(dist, '08_DOKUMENTATION/UPDATE.html')],
     ['08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html')],
+    ['08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html')],
   ]);
   if (old) programs.set('old/01_ADMIN/Admin.html', join(old, '01_ADMIN/Admin.html'));
   if (previous) programs.set('previous/01_ADMIN/Admin.html', join(previous, '01_ADMIN/Admin.html'));
@@ -102,9 +103,14 @@ async function seed(page, directory, files) {
   }, { directory, files });
 }
 const panel = async (page, id) => {
-  await page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]').first().click();
-  await page.locator('#' + id + ' h1').waitFor();
+  const target = page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]');
+  if(await target.count()) await target.first().click();
+  else if(id==='wochenlauf') await page.locator('.nav-links a[href="#import"]').click();
+  else if(id==='release'){await page.locator('.nav-links a[href="#data"]').click();await page.locator('#release').evaluate(node=>node.parentElement.open=true);}
+  else throw Error('Navigation fehlt: '+id);
+  await page.locator('#' + id + (id === 'release' ? ' :is(h1,h2)' : ' h1')).first().waitFor();
 };
+
 const status = async (page, value) => {
   try {
     await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value, { timeout: 50000 });
@@ -164,6 +170,12 @@ const saved=async(page,root)=>page.evaluate(async root=>{
  const dump=async dir=>{const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push([name,await(await entry.getFile()).text()]);return out.sort(([a],[b])=>a.localeCompare(b));};
  return{data:await dump(data),results:await dump(results)};
 },root);
+async function facet(page, dimension, values) {
+ const box=page.locator('.multi-filter[data-dimension="'+dimension+'"]');
+ if(!await box.count())return page.locator('#ka-filter-'+dimension).selectOption(values);
+ await box.evaluate(node=>node.open=true);await box.getByRole('button',{name:'Auswahl löschen'}).click();
+ for(const value of values){await box.evaluate(node=>node.open=true);await box.getByRole('checkbox',{name:value,exact:true}).check();}
+}
 async function checkMetricBounds(page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const overflow = await page.evaluate(() => [...document.querySelectorAll('.ka-metric, .bi-tile, .metric')].flatMap(card => {
@@ -202,7 +214,7 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
   const frozen=await saved(admin,root),freezeFile=frozen.data.find(([n])=>n.startsWith('ka-freeze-'));
   const evidence=await require('../dist/ka/test/ledger.cjs').unseal(freezeFile[1]);
   assert.equal(evidence.private.openEnd,true);assert.equal(evidence.private.profile,'ka-0.4.7-finance-v2');assert.equal(evidence.private.financeDefinition.version,2);
-  await panel(admin,'release');await click(admin,'draft','Entwurf separat gespeichert');await click(admin,'publish','Version 3 veröffentlicht');
+  if(process.env.EWD_TEST_PROGRAM==='0.4.9'){await panel(admin,'wochenlauf');await click(admin,'week-run','Version 3 automatisch veröffentlicht');}else{await panel(admin,'release');await click(admin,'draft','Entwurf separat gespeichert');await click(admin,'publish','Version 3 veröffentlicht');}
   const coldStart=performance.now();
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));await choose(viewer,root+'/04_RELEASE');await click(viewer,'folder','Freigaben geprüft');
   const go=async board=>{await viewer.evaluate(board=>location.hash=board,board);await viewer.locator('#title').filter({hasText:board==='overview'?'KA-Übersicht':board==='projection'?'Bestandsprognose':board==='output'?'Rechnungsoutput':board==='backlog'?'Überfällige':board==='booking'?'Buchungsdaten':'Abrechnungsforecast'}).waitFor();};
@@ -215,8 +227,8 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
   assert.equal(await viewer.locator('#ka-filter-company option').count(),6);
   assert.deepEqual(await viewer.locator('#ka-year option').allTextContents(),['Alle verfügbaren','2028']);
   assert.equal(await viewer.locator('#ka-day option').count(),3);
-  await viewer.locator('#ka-filter-company').selectOption(['Beispielgesellschaft 1','Beispielgesellschaft 3']);
-  await viewer.locator('#ka-filter-sector').selectOption(['Strom']);
+  await facet(viewer,'company',['Beispielgesellschaft 1','Beispielgesellschaft 3']);
+  await facet(viewer,'sector',['Strom']);
   assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'6');
   assert.equal(await viewer.locator('[data-measure="contracts"] strong').textContent(),'5');
   assert.match(await viewer.locator('[data-measure="volume"] strong').textContent(),/600,00/);
@@ -226,7 +238,7 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
   await go('backlog');await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'12');
   assert.equal(await viewer.locator('#ka-compare option').count(),4);
   await viewer.locator('#ka-compare').selectOption('2028-01-03');assert.match(await viewer.locator('#board').textContent(),/Neue Quellschlüssel/);
-  await viewer.locator('#ka-filter-sector').selectOption(['Dienstleistung']);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'4');
+  await facet(viewer,'sector',['Dienstleistung']);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'4');
   await viewer.locator('#ka-reset').click();
   await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);
   await viewer.locator('#ka-day').selectOption('2028-01-03');await viewer.locator('#ka-grain').selectOption('week');
@@ -235,7 +247,7 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
   await viewer.locator('#ka-reset').click();
   await go('booking');assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'6');assert.equal(await viewer.locator('[data-measure="errorStatus"] strong').textContent(),'2');
   await go('forecast');await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);assert.equal(await viewer.locator('#ka-filter-company').count(),0);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'91');assert.equal(await viewer.locator('[data-measure="weight"] strong').textContent(),'14');
-  await viewer.locator('#ka-filter-sector').selectOption(['Strom']);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'84');assert.equal(await viewer.locator('[data-measure="weight"] strong').textContent(),'7');await viewer.locator('#ka-reset').click();
+  await facet(viewer,'sector',['Strom']);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'84');assert.equal(await viewer.locator('[data-measure="weight"] strong').textContent(),'7');await viewer.locator('#ka-reset').click();
   await go('output');
   const measured=await viewer.evaluate(async()=>{
     const times=[];

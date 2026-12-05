@@ -57,7 +57,8 @@ test('Nicht freigegebene Fehler wechseln ohne Textfreigabe; Lifecycle benutzt hi
  const a=values.order('PRIVATE-A','PRIVATE-V',{Fehlergrund:'PRIVATE Grund eins'}),b={...a,Fehlergrund:'PRIVATE Grund zwei'};
  const cube=await make([part('KA_003','2028-01-03',[a]),part('KA_001','2028-01-10',[values.invoice('PRIVATE-R','PRIVATE-A','PRIVATE-V','08.01.2028',{RECHNUNGSSTATUS:'Gebucht',EXPORT_TYP:'BASE'})]),part('KA_003','2028-01-10',[b]),part('KA_003','2028-01-17',[])]);
  const source=cube.sources.KA_003;
- assert.equal(movementCube(source,{},'2028-01-03','2028-01-10').errorChanges,1);
+ assert.equal(movementCube(source,{},'2028-01-03','2028-01-10').errorChanges,0);
+ assert.equal(movementCube(source,{},'2028-01-03','2028-01-10').rawTextChanges,1);
  assert.deepEqual(lifecycleCube(source,{},'2028-01-03'),{ever:1,open:1,withEvidence:0,disappearedUnknown:0,openWithEvidence:0});
  assert.deepEqual(lifecycleCube(source,{},'2028-01-17'),{ever:1,open:0,withEvidence:1,disappearedUnknown:0,openWithEvidence:0});
  assert.doesNotMatch(JSON.stringify(cube),/PRIVATE|Grund eins|Grund zwei/);

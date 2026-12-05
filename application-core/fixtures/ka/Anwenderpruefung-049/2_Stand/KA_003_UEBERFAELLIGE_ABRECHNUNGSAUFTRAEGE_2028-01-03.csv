@@ -1,0 +1,4 @@
+VertragFS;VertragID;VertragBeginn;VertragEnde;VertragVersion;Gesellschaft;Sparte;AbrechnungID;Rechnungsart;Abrechnungsmonat;Abrechnungsdatum;Überfällig Am;Überfällig IN Wochen;Abrechnungssperre;Fehlergrund;Überfälligkeit IN Tagen;Überfällig in Monaten
+SYN-FS;SYN-V0;01.01.2026;31.12.4999;Synthetische Vertragsversion 0;Synthetische Energieversorgung Nord und kommunale Dienstleistungen Beispielgesellschaft;Strom;SYN-A1;JVA;2028-01;01.10.2027;01.12.2027;1,5;Nein;Eigener Tarif <> Zähler;1;0,1
+SYN-FS;SYN-V1;01.01.2026;31.12.4999;Synthetische Vertragsversion 1;Synthetische Naturenergie Süd mit überregionaler Kundenabrechnung Beispielgesellschaft;Gas;SYN-A2;SR;2027-12;01.10.2027;01.12.2027;1,5;Nein;fehlende Messwerte;1;0,1
+SYN-FS;SYN-V3;01.01.2026;31.12.4999;Synthetische Vertragsversion 3;Synthetische Energieversorgung Nord und kommunale Dienstleistungen Beispielgesellschaft;Gas;SYN-A5;SR;2027-12;01.10.2027;01.12.2027;1,5;Nein;fehlende Messwerte;1;0,1

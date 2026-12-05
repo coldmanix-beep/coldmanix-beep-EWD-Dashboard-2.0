@@ -1,0 +1,34 @@
+{
+  "version": "0.5.0",
+  "baseline": "6d2712c0c372faf5bf72bbf513017e466af7de38",
+  "branch": "p5a/lieferantenwechsel-050",
+  "syntheticOnly": true,
+  "distinctPassedTests": 142,
+  "reproducibleZipBytes": true,
+  "packages": [
+    {
+      "file": "EWD-Dashboard-0.5.0.zip",
+      "sha256": "62c62d3361bda69abdf229db261cdfc7092e63dfca9df2096ebf05791e7f50f2",
+      "bytes": 73894279,
+      "members": 1001,
+      "checksummed": 992,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": true
+    },
+    {
+      "file": "EWD-Dashboard-0.5.0-Update.zip",
+      "sha256": "d0c1e5f9b00476a00f4ae03f4c24266fe0881b7b2586eafbf0e5f56bbc3c018f",
+      "bytes": 848534,
+      "members": 17,
+      "checksummed": 16,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": null
+    }
+  ],
+  "openAcceptance": "DATA-01–08 und lokale Fach-/Betriebsabnahme; keine Produktivfreigabe",
+  "stop": [
+    "P6",
+    "P5B",
+    "Designer #28"
+  ]
+}

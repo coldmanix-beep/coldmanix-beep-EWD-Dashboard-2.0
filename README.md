@@ -2,9 +2,15 @@
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.
 
-Entwicklungsstand: Kundenabrechnung 0.4.10 zur gemeinsamen lokalen Echtdatenabnahme. Keine Produktivfreigabe; P5 bleibt gesperrt.
+Entwicklungsstand: gemeinsamer KA/LW-Prüfstand 0.5.0 auf abgenommenem KA 0.4.10. P5A ausdrücklich freigegeben; P6/P5B/Designer #28 gesperrt. Keine Produktivfreigabe.
 
 Entwicklung über GitHub Issues, separate Branches, Pull Requests und automatisierte Tests. Produktivbetrieb ohne Installation, eigene EXE, Server oder Internet. Keine produktiven Daten, internen SQL-Abfragen, Zugangsdaten oder personenbezogenen Daten in GitHub/Cloud. Unternehmensfreigabe vorausgesetzt.
+
+## Kundenabrechnung und Lieferantenwechsel 0.5.0
+
+[Vollpaket](application-core/delivery/EWD-Dashboard-0.5.0.zip) vollständig entpacken und START_HIER.html öffnen. Bei bestehendem Arbeitsstand zuerst vollständig sichern und die Updateanleitung lesen. [Updatepaket](application-core/delivery/EWD-Dashboard-0.5.0-Update.zip) · [SHA-256](application-core/delivery/EWD-Dashboard-0.5.0.zip.sha256) · [PR #34](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/pull/34).
+
+Ein gemeinsames Import Center für vier KA- und fünf LW-Quellen, sechs erhaltene KA-Ansichten sowie LW-Übersicht und fünf Sideboards. Eindeutige Aufträge/Vorgänge trotz Mehrfachantworten, beobachtete Historienvergleiche, private Mappings, Offline-Geogrundlage, versionierte Themenverträge und REPORT-001. [Prüfbericht](docs/P5A_PRUEFBERICHT.md) · [Anforderungsmatrix](docs/P5A_ANFORDERUNGSMATRIX.md) · [Offene Datenverträge](docs/P5A_DATENANFORDERUNGEN.md). Datenabhängige Kennzahlen sind nicht verfügbar und keine Null. Vollständige fachliche P5A-Abnahme und Firmenrechnertests bleiben offen. Anwenderabnahme mit genehmigten Echtdaten ausschließlich lokal. P6/P5B/Designer STOP.
 
 ## Kundenabrechnung 0.4.10 · Stabilisierung und operative Steuerung
 

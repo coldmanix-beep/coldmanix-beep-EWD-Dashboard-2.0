@@ -1,0 +1,15 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "storage": "Reine normalisierte synthetische Historie; keine Datei-/SMB-Messung"
+  },
+  "weeks": 156,
+  "rows": 156000,
+  "buildMs": 9044.964752,
+  "queryMedianMs": 7.016186999999263,
+  "queryP95Ms": 13.616840999999113,
+  "publicBytes": 111602234,
+  "maxRSSBytes": 1326313472,
+  "stage": "P5A-Experiment vor Zustandsinternierung; kein abgenommener Versionsstand"
+}

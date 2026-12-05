@@ -1,0 +1,67 @@
+{
+  "revision": 1,
+  "domains": [
+    "company",
+    "sector",
+    "tariff",
+    "product",
+    "productFamily",
+    "version",
+    "process",
+    "processGroup",
+    "processFamily",
+    "workGroup",
+    "status",
+    "category",
+    "reason",
+    "reply",
+    "format",
+    "marketPartner",
+    "direction",
+    "role",
+    "team",
+    "incomingType",
+    "replyDuty"
+  ],
+  "approval": "Explicit local domain approval; no inferred outcome or rank",
+  "originalValues": "PRIVATE",
+  "contexts": "source + process + field + raw value + validity",
+  "rankResolution": "Only explicitly approved ASC/DESC order within the same identified process; missing direction/rank or ties remain unclear",
+  "products": {
+    "identity": "stable MAP ID",
+    "combination": [
+      "TARIF",
+      "VERTRAGSVERSION",
+      "LIEFERANT",
+      "SPARTE"
+    ],
+    "family": "Separately approved productFamily mapping",
+    "features": "NOT_COLLECTED"
+  },
+  "geoSources": [
+    {
+      "id": "GEONAMES-DE",
+      "name": "GeoNames Deutschland",
+      "license": "CC BY 4.0 – Stand und Attribution lokal prüfen",
+      "type": "Punkte"
+    },
+    {
+      "id": "BKG-VG250",
+      "name": "BKG VG250",
+      "license": "Lizenz des konkreten Datenstands lokal prüfen",
+      "type": "Verwaltungsgrenzen"
+    },
+    {
+      "id": "EUROSTAT-GISCO",
+      "name": "Eurostat GISCO",
+      "license": "Nutzungsbedingungen des konkreten Datenstands lokal prüfen",
+      "type": "PLZ-Punkte / Metadaten"
+    },
+    {
+      "id": "OSM",
+      "name": "OpenStreetMap",
+      "license": "ODbL – Attribution und Weitergabepflichten prüfen",
+      "type": "Referenzdaten"
+    }
+  ]
+}

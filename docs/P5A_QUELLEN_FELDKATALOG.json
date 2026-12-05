@@ -1,0 +1,2188 @@
+{
+  "revision": "0.5.0.1",
+  "sources": [
+    {
+      "prefix": "VERSORGERWECHSEL_KLAERFAELLE",
+      "mode": "SNAPSHOT",
+      "key": "GPKUWECHSELID",
+      "columns": [
+        "TAG",
+        "GPKUWECHSELID",
+        "NAKATEGORIE",
+        "NATRANSAKTIONSGRUND",
+        "NAANTWORTSTATUS",
+        "PRUEFIDENT",
+        "PID_VERSION",
+        "UTILMD_TYP",
+        "SENDER",
+        "SENDER_ROLLE",
+        "EMPFAENGER",
+        "EMPFAENGER_ROLLE",
+        "FXPROZESSSTATUSID",
+        "PROZESS_STATUS",
+        "FXPROZESSID",
+        "PROZESS",
+        "FXPROZESSGRUPPENID",
+        "PROZESSGRUPPE",
+        "SPARTE"
+      ],
+      "id": "LW_002",
+      "board": "LW",
+      "revision": 1,
+      "exportName": "LW_002_VERSORGERWECHSEL_KLAERFAELLE",
+      "keyColumns": [
+        "GPKUWECHSELID"
+      ],
+      "dateRoles": {
+        "caseCreated": "TAG"
+      },
+      "exportTypeColumn": null,
+      "exportTypes": [],
+      "maxBytes": 67108864,
+      "maxRows": 1000000,
+      "observationField": null,
+      "eventTimeField": null,
+      "base": "ONE_OBSERVATION",
+      "relationships": {
+        "parent": "GPKUWECHSELID",
+        "children": []
+      },
+      "dimensions": {
+        "sector": "SPARTE",
+        "process": "FXPROZESSID",
+        "processGroup": "FXPROZESSGRUPPENID",
+        "status": "FXPROZESSSTATUSID",
+        "category": "NAKATEGORIE",
+        "reason": "NATRANSAKTIONSGRUND",
+        "reply": "NAANTWORTSTATUS",
+        "format": "PRUEFIDENT",
+        "formatVersion": "PID_VERSION",
+        "messageType": "UTILMD_TYP",
+        "sender": "SENDER",
+        "recipient": "EMPFAENGER",
+        "senderRole": "SENDER_ROLLE",
+        "recipientRole": "EMPFAENGER_ROLLE"
+      },
+      "fields": [
+        {
+          "position": 1,
+          "name": "TAG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 2,
+          "name": "GPKUWECHSELID",
+          "key": true,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 3,
+          "name": "NAKATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 4,
+          "name": "NATRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 5,
+          "name": "NAANTWORTSTATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 6,
+          "name": "PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 7,
+          "name": "PID_VERSION",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 8,
+          "name": "UTILMD_TYP",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 9,
+          "name": "SENDER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 10,
+          "name": "SENDER_ROLLE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 11,
+          "name": "EMPFAENGER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 12,
+          "name": "EMPFAENGER_ROLLE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 13,
+          "name": "FXPROZESSSTATUSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 14,
+          "name": "PROZESS_STATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 15,
+          "name": "FXPROZESSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 16,
+          "name": "PROZESS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 17,
+          "name": "FXPROZESSGRUPPENID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 18,
+          "name": "PROZESSGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 19,
+          "name": "SPARTE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        }
+      ],
+      "completeness": "NOT_PROVEN"
+    },
+    {
+      "prefix": "VERSORGERWECHSEL",
+      "mode": "DELTA_UPSERT",
+      "key": "GPKUWECHSELID",
+      "columns": [
+        "TAG",
+        "GPKUWECHSELID",
+        "NAKATEGORIE",
+        "NATRANSAKTIONSGRUND",
+        "NAANTWORTSTATUS",
+        "PRUEFIDENT",
+        "PID_VERSION",
+        "UTILMD_TYP",
+        "SENDER",
+        "SENDER_ROLLE",
+        "EMPFAENGER",
+        "EMPFAENGER_ROLLE",
+        "FXPROZESSSTATUSID",
+        "PROZESS_STATUS",
+        "FXPROZESSID",
+        "PROZESS",
+        "FXPROZESSGRUPPENID",
+        "PROZESSGRUPPE",
+        "SPARTE"
+      ],
+      "id": "LW_003",
+      "board": "LW",
+      "revision": 1,
+      "exportName": "LW_003_VERSORGERWECHSEL",
+      "keyColumns": [
+        "GPKUWECHSELID"
+      ],
+      "dateRoles": {
+        "event": "TAG"
+      },
+      "exportTypeColumn": null,
+      "exportTypes": [],
+      "maxBytes": 67108864,
+      "maxRows": 1000000,
+      "observationField": null,
+      "eventTimeField": null,
+      "base": "REGISTER_NO_DELETE",
+      "relationships": {
+        "parent": "GPKUWECHSELID",
+        "children": []
+      },
+      "dimensions": {
+        "sector": "SPARTE",
+        "process": "FXPROZESSID",
+        "processGroup": "FXPROZESSGRUPPENID",
+        "status": "FXPROZESSSTATUSID",
+        "category": "NAKATEGORIE",
+        "reason": "NATRANSAKTIONSGRUND",
+        "reply": "NAANTWORTSTATUS",
+        "format": "PRUEFIDENT",
+        "formatVersion": "PID_VERSION",
+        "messageType": "UTILMD_TYP",
+        "sender": "SENDER",
+        "recipient": "EMPFAENGER",
+        "senderRole": "SENDER_ROLLE",
+        "recipientRole": "EMPFAENGER_ROLLE"
+      },
+      "fields": [
+        {
+          "position": 1,
+          "name": "TAG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 2,
+          "name": "GPKUWECHSELID",
+          "key": true,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 3,
+          "name": "NAKATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 4,
+          "name": "NATRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 5,
+          "name": "NAANTWORTSTATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 6,
+          "name": "PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 7,
+          "name": "PID_VERSION",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 8,
+          "name": "UTILMD_TYP",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 9,
+          "name": "SENDER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 10,
+          "name": "SENDER_ROLLE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 11,
+          "name": "EMPFAENGER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 12,
+          "name": "EMPFAENGER_ROLLE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 13,
+          "name": "FXPROZESSSTATUSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 14,
+          "name": "PROZESS_STATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 15,
+          "name": "FXPROZESSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 16,
+          "name": "PROZESS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 17,
+          "name": "FXPROZESSGRUPPENID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 18,
+          "name": "PROZESSGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 19,
+          "name": "SPARTE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        }
+      ],
+      "completeness": "NOT_PROVEN"
+    },
+    {
+      "prefix": "NEUKUNDENGEWINNUNG",
+      "mode": "DELTA_UPSERT",
+      "key": "CRMAUFTRAGSID",
+      "columns": [
+        "CRMAUFTRAGSID",
+        "TAG",
+        "MONAT",
+        "JAHR",
+        "LIEFERANTCODENR",
+        "ANZAHL",
+        "DATUM",
+        "SPARTE",
+        "LIEFERANT",
+        "NETZBETREIBER",
+        "TARIF",
+        "VERTRAGSVERSION",
+        "Tarif lt. Auftrag",
+        "ALTLIEFCODE",
+        "ALTLIEFKUENDIGUNG",
+        "ALTLIEFERANT",
+        "KATEGORIE",
+        "TRANSAKTIONSGRUND",
+        "UMZUGSART",
+        "KUNDENNRANDERESABRSYS",
+        "KUENDIGUNG_ID",
+        "KUENDIGUNG_KATEGORIE",
+        "KUENDIGUNG_GRUND",
+        "KUENDIGUNG_PRUEFIDENT",
+        "KUENDIGUNG_PRUEFIDENT_TEXT",
+        "Status Kuendigung Ausgang",
+        "Prozess Kuendigung Ausgang",
+        "KUENDIGUNG_ANTWORT_ID",
+        "KUENDIGUNG_ANTWORT_KATEGORIE",
+        "KUENDIGUNG_ANTWORT_GRUND",
+        "KUENDIGUNG_ANTWORT_STATUS",
+        "KUENDIGUNG_ANTWORT_PRUEFIDENT",
+        "KUENDIGUNG_ANTWORT_PRUEFIDENT_TEXT",
+        "KUENDIGUNG_ANTWORT_PRUEFFS",
+        "Status Kuendigung Antwort",
+        "Prozess Kuendigung Antwort",
+        "ANMELDUNG_ID",
+        "ANMELDUNG_KATEGORIE",
+        "ANMELDUNG_GRUND",
+        "ANMELDUNG_PRUEFIDENT",
+        "ANMELDUNG_PRUEFIDENT_TEXT",
+        "Status Anmeldung Ausgang",
+        "Prozess Anmeldung Ausgang",
+        "ANMELDUNG_ANTWORT_ID",
+        "ANMELDUNG_ANTWORT_KATEGORIE",
+        "ANMELDUNG_ANTWORT_GRUND",
+        "ANMELDUNG_ANTWORT_STATUS",
+        "ANMELDUNG_ANTWORT_PRUEFIDENT",
+        "ANMELDUNG_ANTWORT_PRUEFIDENT_TEXT",
+        "ANMELDUNG_ANTWORT_PRUEFFS",
+        "Status Anmeldung Antwort",
+        "Prozess Anmeldung Antwort",
+        "UTILMD_RICHTUNG_KUENDIGUNG",
+        "UTILMD_RICHTUNG_KUENDIGUNG_ANTWORT",
+        "UTILMD_RICHTUNG_ANMELDUNG",
+        "UTILMD_RICHTUNG_ANMELDUNG_ANTWORT",
+        "EBD_ANMELDUNG_ERWARTET",
+        "EBD_ANMELDUNG_ANTWORTGRUND",
+        "EBD_ANMELDUNG_GRUNDGRUPPE",
+        "EBD_ANMELDUNG_FACHLICHES_ERGEBNIS",
+        "EBD_ANMELDUNG_CODE_PRUEFUNG",
+        "EBD_KUENDIGUNG_ERWARTET",
+        "EBD_KUENDIGUNG_ANTWORTGRUND",
+        "EBD_KUENDIGUNG_GRUNDGRUPPE",
+        "EBD_KUENDIGUNG_FACHLICHES_ERGEBNIS",
+        "EBD_KUENDIGUNG_CODE_PRUEFUNG"
+      ],
+      "id": "LW_005",
+      "board": "LW",
+      "revision": 1,
+      "exportName": "LW_005_NEUKUNDENGEWINNUNG",
+      "keyColumns": [
+        "CRMAUFTRAGSID"
+      ],
+      "dateRoles": {
+        "order": "DATUM"
+      },
+      "exportTypeColumn": null,
+      "exportTypes": [],
+      "maxBytes": 67108864,
+      "maxRows": 1000000,
+      "observationField": null,
+      "eventTimeField": null,
+      "base": "REGISTER_NO_DELETE",
+      "relationships": {
+        "parent": "CRMAUFTRAGSID",
+        "children": [
+          {
+            "role": "Kündigungsprozess",
+            "key": "KUENDIGUNG_ID",
+            "process": null
+          },
+          {
+            "role": "Kündigungsantwort",
+            "key": "KUENDIGUNG_ANTWORT_ID",
+            "process": "KUENDIGUNG_ID"
+          },
+          {
+            "role": "Anmeldeprozess",
+            "key": "ANMELDUNG_ID",
+            "process": null
+          },
+          {
+            "role": "Anmeldeantwort",
+            "key": "ANMELDUNG_ANTWORT_ID",
+            "process": "ANMELDUNG_ID"
+          }
+        ]
+      },
+      "dimensions": {
+        "cancelProcess": "Prozess Kuendigung Ausgang",
+        "cancelStatus": "Status Kuendigung Antwort",
+        "cancelReply": "KUENDIGUNG_ANTWORT_STATUS",
+        "cancelFormat": "KUENDIGUNG_ANTWORT_PRUEFIDENT",
+        "cancelDirection": "UTILMD_RICHTUNG_KUENDIGUNG_ANTWORT",
+        "process": "Prozess Anmeldung Ausgang",
+        "sector": "SPARTE",
+        "company": "LIEFERANT",
+        "tariff": "TARIF",
+        "version": "VERTRAGSVERSION",
+        "operator": "NETZBETREIBER",
+        "oldSupplier": "ALTLIEFERANT",
+        "category": "KATEGORIE",
+        "reason": "TRANSAKTIONSGRUND",
+        "move": "UMZUGSART",
+        "status": "Status Anmeldung Antwort",
+        "reply": "ANMELDUNG_ANTWORT_STATUS",
+        "format": "ANMELDUNG_PRUEFIDENT",
+        "direction": "UTILMD_RICHTUNG_ANMELDUNG"
+      },
+      "fields": [
+        {
+          "position": 1,
+          "name": "CRMAUFTRAGSID",
+          "key": true,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 2,
+          "name": "TAG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 3,
+          "name": "MONAT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 4,
+          "name": "JAHR",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 5,
+          "name": "LIEFERANTCODENR",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 6,
+          "name": "ANZAHL",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 7,
+          "name": "DATUM",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 8,
+          "name": "SPARTE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 9,
+          "name": "LIEFERANT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 10,
+          "name": "NETZBETREIBER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 11,
+          "name": "TARIF",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 12,
+          "name": "VERTRAGSVERSION",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 13,
+          "name": "Tarif lt. Auftrag",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 14,
+          "name": "ALTLIEFCODE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 15,
+          "name": "ALTLIEFKUENDIGUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 16,
+          "name": "ALTLIEFERANT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 17,
+          "name": "KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 18,
+          "name": "TRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 19,
+          "name": "UMZUGSART",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 20,
+          "name": "KUNDENNRANDERESABRSYS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 21,
+          "name": "KUENDIGUNG_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 22,
+          "name": "KUENDIGUNG_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 23,
+          "name": "KUENDIGUNG_GRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 24,
+          "name": "KUENDIGUNG_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 25,
+          "name": "KUENDIGUNG_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 26,
+          "name": "Status Kuendigung Ausgang",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 27,
+          "name": "Prozess Kuendigung Ausgang",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 28,
+          "name": "KUENDIGUNG_ANTWORT_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 29,
+          "name": "KUENDIGUNG_ANTWORT_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 30,
+          "name": "KUENDIGUNG_ANTWORT_GRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 31,
+          "name": "KUENDIGUNG_ANTWORT_STATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 32,
+          "name": "KUENDIGUNG_ANTWORT_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 33,
+          "name": "KUENDIGUNG_ANTWORT_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 34,
+          "name": "KUENDIGUNG_ANTWORT_PRUEFFS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 35,
+          "name": "Status Kuendigung Antwort",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 36,
+          "name": "Prozess Kuendigung Antwort",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 37,
+          "name": "ANMELDUNG_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 38,
+          "name": "ANMELDUNG_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 39,
+          "name": "ANMELDUNG_GRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 40,
+          "name": "ANMELDUNG_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 41,
+          "name": "ANMELDUNG_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 42,
+          "name": "Status Anmeldung Ausgang",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 43,
+          "name": "Prozess Anmeldung Ausgang",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 44,
+          "name": "ANMELDUNG_ANTWORT_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 45,
+          "name": "ANMELDUNG_ANTWORT_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 46,
+          "name": "ANMELDUNG_ANTWORT_GRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 47,
+          "name": "ANMELDUNG_ANTWORT_STATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 48,
+          "name": "ANMELDUNG_ANTWORT_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 49,
+          "name": "ANMELDUNG_ANTWORT_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 50,
+          "name": "ANMELDUNG_ANTWORT_PRUEFFS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 51,
+          "name": "Status Anmeldung Antwort",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 52,
+          "name": "Prozess Anmeldung Antwort",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 53,
+          "name": "UTILMD_RICHTUNG_KUENDIGUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 54,
+          "name": "UTILMD_RICHTUNG_KUENDIGUNG_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 55,
+          "name": "UTILMD_RICHTUNG_ANMELDUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 56,
+          "name": "UTILMD_RICHTUNG_ANMELDUNG_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 57,
+          "name": "EBD_ANMELDUNG_ERWARTET",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 58,
+          "name": "EBD_ANMELDUNG_ANTWORTGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 59,
+          "name": "EBD_ANMELDUNG_GRUNDGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 60,
+          "name": "EBD_ANMELDUNG_FACHLICHES_ERGEBNIS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 61,
+          "name": "EBD_ANMELDUNG_CODE_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 62,
+          "name": "EBD_KUENDIGUNG_ERWARTET",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 63,
+          "name": "EBD_KUENDIGUNG_ANTWORTGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 64,
+          "name": "EBD_KUENDIGUNG_GRUNDGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 65,
+          "name": "EBD_KUENDIGUNG_FACHLICHES_ERGEBNIS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 66,
+          "name": "EBD_KUENDIGUNG_CODE_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        }
+      ],
+      "completeness": "NOT_PROVEN"
+    },
+    {
+      "prefix": "KUENDIGUNGEN_CRM",
+      "mode": "DELTA_UPSERT",
+      "key": "CRMAUFTRAGSID",
+      "columns": [
+        "TAG",
+        "MONAT",
+        "JAHR",
+        "DATUM",
+        "ANGELEGTAM",
+        "CRMAUFTRAGSID",
+        "ABSENDER",
+        "EMPFAENGER",
+        "SPARTE",
+        "KUENDIGUNG_ID",
+        "KUENDIGUNG_KATEGORIE",
+        "KUENDIGUNG_TRANSAKTIONSGRUND",
+        "KUENDIGUNG_PRUEFIDENT",
+        "PRUEFIDENTID_AUSGEHEND",
+        "KUENDIGUNG_PRUEFIDENT_TEXT",
+        "RICHTUNG_AUSGEHEND",
+        "STATUSID_AUSGEHEND",
+        "PROZESSSTATUS_AUSGEHEND",
+        "PROZESSID_AUSGEHEND",
+        "PROZESS_AUSGEHEND",
+        "ANTWORT_ID",
+        "ANTWORT_KATEGORIE",
+        "ANTWORT_TRANSAKTIONSGRUND",
+        "ANTWORT_TRANSAKTIONSGRUND_TEXT",
+        "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
+        "NAANTWORTSTATUS",
+        "ANTWORT_PRUEFIDENT",
+        "PRUEFIDENTID_EINGEHEND",
+        "ANTWORT_PRUEFIDENT_TEXT",
+        "RICHTUNG_EINGEHEND",
+        "STATUSID_EINGEHEND",
+        "PROZESSSTATUS_EINGEHEND",
+        "EBD_PRUEFFS",
+        "EBD_BESCHREIBUNG",
+        "EBD_ROHFELD_NAPRUEFFS",
+        "UTILMD_RICHTUNG_AUSGEHEND",
+        "UTILMD_RICHTUNG_EINGEHEND",
+        "EBD_ANTWORTGRUND",
+        "EBD_GRUNDGRUPPE",
+        "EBD_FACHLICHES_ERGEBNIS",
+        "EBD_CODE_PRUEFUNG",
+        "EBD_QUELLENPRUEFUNG"
+      ],
+      "id": "LW_006",
+      "board": "LW",
+      "revision": 1,
+      "exportName": "LW_006_KUENDIGUNGEN_CRM",
+      "keyColumns": [
+        "CRMAUFTRAGSID"
+      ],
+      "dateRoles": {
+        "order": "DATUM",
+        "created": "ANGELEGTAM"
+      },
+      "exportTypeColumn": null,
+      "exportTypes": [],
+      "maxBytes": 67108864,
+      "maxRows": 1000000,
+      "observationField": null,
+      "eventTimeField": null,
+      "base": "REGISTER_NO_DELETE",
+      "relationships": {
+        "parent": "CRMAUFTRAGSID",
+        "children": [
+          {
+            "role": "Kündigungsprozess",
+            "key": "KUENDIGUNG_ID",
+            "process": null
+          },
+          {
+            "role": "Kündigungsantwort",
+            "key": "ANTWORT_ID",
+            "process": "KUENDIGUNG_ID"
+          }
+        ]
+      },
+      "dimensions": {
+        "sector": "SPARTE",
+        "category": "KUENDIGUNG_KATEGORIE",
+        "reason": "KUENDIGUNG_TRANSAKTIONSGRUND",
+        "status": "STATUSID_EINGEHEND",
+        "process": "PROZESSID_AUSGEHEND",
+        "reply": "NAANTWORTSTATUS",
+        "format": "KUENDIGUNG_PRUEFIDENT",
+        "sender": "ABSENDER",
+        "recipient": "EMPFAENGER",
+        "direction": "RICHTUNG_EINGEHEND"
+      },
+      "fields": [
+        {
+          "position": 1,
+          "name": "TAG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 2,
+          "name": "MONAT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 3,
+          "name": "JAHR",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 4,
+          "name": "DATUM",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 5,
+          "name": "ANGELEGTAM",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 6,
+          "name": "CRMAUFTRAGSID",
+          "key": true,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 7,
+          "name": "ABSENDER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 8,
+          "name": "EMPFAENGER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 9,
+          "name": "SPARTE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 10,
+          "name": "KUENDIGUNG_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 11,
+          "name": "KUENDIGUNG_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 12,
+          "name": "KUENDIGUNG_TRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 13,
+          "name": "KUENDIGUNG_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 14,
+          "name": "PRUEFIDENTID_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 15,
+          "name": "KUENDIGUNG_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 16,
+          "name": "RICHTUNG_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 17,
+          "name": "STATUSID_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 18,
+          "name": "PROZESSSTATUS_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 19,
+          "name": "PROZESSID_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 20,
+          "name": "PROZESS_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 21,
+          "name": "ANTWORT_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 22,
+          "name": "ANTWORT_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 23,
+          "name": "ANTWORT_TRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 24,
+          "name": "ANTWORT_TRANSAKTIONSGRUND_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 25,
+          "name": "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 26,
+          "name": "NAANTWORTSTATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 27,
+          "name": "ANTWORT_PRUEFIDENT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 28,
+          "name": "PRUEFIDENTID_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 29,
+          "name": "ANTWORT_PRUEFIDENT_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 30,
+          "name": "RICHTUNG_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 31,
+          "name": "STATUSID_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 32,
+          "name": "PROZESSSTATUS_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 33,
+          "name": "EBD_PRUEFFS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 34,
+          "name": "EBD_BESCHREIBUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 35,
+          "name": "EBD_ROHFELD_NAPRUEFFS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 36,
+          "name": "UTILMD_RICHTUNG_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 37,
+          "name": "UTILMD_RICHTUNG_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 38,
+          "name": "EBD_ANTWORTGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 39,
+          "name": "EBD_GRUNDGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 40,
+          "name": "EBD_FACHLICHES_ERGEBNIS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 41,
+          "name": "EBD_CODE_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 42,
+          "name": "EBD_QUELLENPRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        }
+      ],
+      "completeness": "NOT_PROVEN"
+    },
+    {
+      "prefix": "EINGEHENDE_KUENDIGUNGEN",
+      "mode": "DELTA_UPSERT",
+      "key": "GPKUWECHSELID",
+      "columns": [
+        "TAG",
+        "MONAT",
+        "JAHR",
+        "DATUM",
+        "ANGELEGTAM",
+        "GPKUWECHSELID",
+        "NAKATEGORIE",
+        "NATRANSAKTIONSGRUND",
+        "STATUS_EINGANG",
+        "PROZESS",
+        "PRUEFIDENT_EINGANG",
+        "PRUEFIDENTIFIKATOR_EINGANG",
+        "PRUEFIDENTID_EINGANG",
+        "NAPRUEFIDENT_EINGANG",
+        "RICHTUNG_EINGANG",
+        "SPARTENID",
+        "SPARTE",
+        "ABSENDER",
+        "LIEFERANT",
+        "CRMAUFTRAGSID",
+        "ANTWORT_ID",
+        "ANTWORT_KATEGORIE",
+        "ANTWORT_GRUND",
+        "ANTWORT_TRANSAKTIONSGRUND_TEXT",
+        "ANTWORT_STATUS",
+        "ANTWORT_PRUEFFS",
+        "PRUEFIDENTID_ANTWORT",
+        "NAPRUEFIDENT_ANTWORT",
+        "ANTWORT_PROZESSSTATUSID",
+        "STATUS_ANTWORT",
+        "EBD_PRUEFPROZESS",
+        "EBD_BESCHREIBUNG",
+        "PRUEFIDENT_ANTWORT",
+        "PRUEFIDENTIFIKATOR_ANTWORT",
+        "RICHTUNG_ANTWORT",
+        "PRUEFIDENT_STAMMDATENPRUEFUNG",
+        "EBD_STAMMDATENPRUEFUNG",
+        "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
+        "UTILMD_RICHTUNG_AUSGEHEND",
+        "UTILMD_RICHTUNG_EINGEHEND",
+        "EBD_ANTWORTGRUND",
+        "EBD_GRUNDGRUPPE",
+        "EBD_FACHLICHES_ERGEBNIS",
+        "EBD_CODE_PRUEFUNG",
+        "EBD_QUELLENPRUEFUNG"
+      ],
+      "id": "LW_007",
+      "board": "LW",
+      "revision": 1,
+      "exportName": "LW_007_EINGEHENDE_KUENDIGUNGEN",
+      "keyColumns": [
+        "GPKUWECHSELID"
+      ],
+      "dateRoles": {
+        "received": "DATUM",
+        "created": "ANGELEGTAM"
+      },
+      "exportTypeColumn": null,
+      "exportTypes": [],
+      "maxBytes": 67108864,
+      "maxRows": 1000000,
+      "observationField": null,
+      "eventTimeField": null,
+      "base": "REGISTER_NO_DELETE",
+      "relationships": {
+        "parent": "GPKUWECHSELID",
+        "children": [
+          {
+            "role": "Eingangsantwort",
+            "key": "ANTWORT_ID",
+            "process": null
+          }
+        ]
+      },
+      "dimensions": {
+        "inStatus": "STATUS_EINGANG",
+        "sector": "SPARTE",
+        "category": "NAKATEGORIE",
+        "reason": "NATRANSAKTIONSGRUND",
+        "status": "ANTWORT_PROZESSSTATUSID",
+        "process": "PROZESS",
+        "reply": "ANTWORT_STATUS",
+        "format": "PRUEFIDENT_EINGANG",
+        "sender": "ABSENDER",
+        "company": "LIEFERANT",
+        "direction": "RICHTUNG_EINGANG"
+      },
+      "fields": [
+        {
+          "position": 1,
+          "name": "TAG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 2,
+          "name": "MONAT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 3,
+          "name": "JAHR",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 4,
+          "name": "DATUM",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 5,
+          "name": "ANGELEGTAM",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 6,
+          "name": "GPKUWECHSELID",
+          "key": true,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 7,
+          "name": "NAKATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 8,
+          "name": "NATRANSAKTIONSGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 9,
+          "name": "STATUS_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 10,
+          "name": "PROZESS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 11,
+          "name": "PRUEFIDENT_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 12,
+          "name": "PRUEFIDENTIFIKATOR_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 13,
+          "name": "PRUEFIDENTID_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 14,
+          "name": "NAPRUEFIDENT_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 15,
+          "name": "RICHTUNG_EINGANG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 16,
+          "name": "SPARTENID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 17,
+          "name": "SPARTE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 18,
+          "name": "ABSENDER",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 19,
+          "name": "LIEFERANT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 20,
+          "name": "CRMAUFTRAGSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 21,
+          "name": "ANTWORT_ID",
+          "key": false,
+          "childKey": true,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 22,
+          "name": "ANTWORT_KATEGORIE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 23,
+          "name": "ANTWORT_GRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 24,
+          "name": "ANTWORT_TRANSAKTIONSGRUND_TEXT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 25,
+          "name": "ANTWORT_STATUS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 26,
+          "name": "ANTWORT_PRUEFFS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 27,
+          "name": "PRUEFIDENTID_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 28,
+          "name": "NAPRUEFIDENT_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 29,
+          "name": "ANTWORT_PROZESSSTATUSID",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 30,
+          "name": "STATUS_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 31,
+          "name": "EBD_PRUEFPROZESS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 32,
+          "name": "EBD_BESCHREIBUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 33,
+          "name": "PRUEFIDENT_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 34,
+          "name": "PRUEFIDENTIFIKATOR_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 35,
+          "name": "RICHTUNG_ANTWORT",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 36,
+          "name": "PRUEFIDENT_STAMMDATENPRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 37,
+          "name": "EBD_STAMMDATENPRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 38,
+          "name": "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 39,
+          "name": "UTILMD_RICHTUNG_AUSGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 40,
+          "name": "UTILMD_RICHTUNG_EINGEHEND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 41,
+          "name": "EBD_ANTWORTGRUND",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 42,
+          "name": "EBD_GRUNDGRUPPE",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 43,
+          "name": "EBD_FACHLICHES_ERGEBNIS",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 44,
+          "name": "EBD_CODE_PRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        },
+        {
+          "position": 45,
+          "name": "EBD_QUELLENPRUEFUNG",
+          "key": false,
+          "childKey": false,
+          "privacy": "PRIVATE",
+          "availability": "LEGACY_COLLECTED",
+          "publicRawAllowed": false
+        }
+      ],
+      "completeness": "NOT_PROVEN"
+    }
+  ]
+}

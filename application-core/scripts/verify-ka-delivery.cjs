@@ -6,7 +6,7 @@ const code=String.raw`
 import hashlib,json,sys,zipfile
 from pathlib import Path
 root=Path(sys.argv[1]);version=sys.argv[2];tested=Path(sys.argv[3])if sys.argv[3] else None
-programs=['START_HIER.html','01_ADMIN/Admin.html','01_ADMIN/P2-Admin.html','04_RELEASE/Dashboard.html','04_RELEASE/P2-Dashboard.html','08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/UPDATE.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html','08_DOKUMENTATION/P4_PRUEFUNG.html']
+programs=['08_DOKUMENTATION/050_ANWENDERANLEITUNG.html','START_HIER.html','01_ADMIN/Admin.html','01_ADMIN/P2-Admin.html','04_RELEASE/Dashboard.html','04_RELEASE/P2-Dashboard.html','08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/UPDATE.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html','08_DOKUMENTATION/P4_PRUEFUNG.html']
 results=[]
 for suffix in ['', '-Update']:
  p=root/'application-core/dist/ka'/('EWD-Dashboard-'+version+suffix+'.zip');sha=hashlib.sha256(p.read_bytes()).hexdigest()
@@ -32,6 +32,12 @@ for suffix in ['', '-Update']:
    for n in required:assert '08_DOKUMENTATION/'+n in z.namelist(),n
    images=list((root/'docs/P410_SCREENSHOTS').glob('*.png'));assert len(images)>=51
    for pimage in images:assert z.read('08_DOKUMENTATION/P410_SCREENSHOTS/'+pimage.name)==pimage.read_bytes()
+   if version=='0.5.0':
+    for required in ['P5A_FACHKONZEPT.md','P5A_ANFORDERUNGSMATRIX.md','P5A_ANFORDERUNGSMATRIX.json','P5A_PRUEFBERICHT.md','P5A_DATENANFORDERUNGEN.md','P5A_KPI_WIDGET_KATALOG.json','P5A_QUELLEN_FELDKATALOG.json','P5A_REPORT-001.json','P5A_THEMENSPEICHER.json','P5A_DATENSCHUTZ_INTEGRITAET.md','P5A_WIEDERHERSTELLUNG.md','P5A_PERFORMANCEBERICHT.md','P5A_GERENDERTE_REGISTRY.json']:
+     assert '08_DOKUMENTATION/'+required in z.namelist(),required
+    pictures=list((root/'docs/P5A_SCREENSHOTS').glob('*.jpg'));assert len(pictures)>=96
+    for picture in pictures:assert z.read('08_DOKUMENTATION/P5A_SCREENSHOTS/'+picture.name)==picture.read_bytes()
+    assert len([n for n in z.namelist()if n.startswith('08_DOKUMENTATION/Testdaten/Lieferantenwechsel/')and n.endswith('.csv')])==15
    for directory in ['src','scripts','templates','test','fixtures']:
     for source in (root/'application-core'/directory).rglob('*'):
      if source.is_file()and source.suffix in ['.ts','.mjs','.cjs','.js','.css','.html','.json','.csv']:

@@ -1,6 +1,6 @@
 import { checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
 import { digest, fail, hasKeys, isHash, isId, isRecord, json, newId, type FileWriter } from '../contracts';
-import { adapters, isoDate, types, type Kind, type Parsed, type Partition } from './schema';
+import { adapters, isoDate, sourceTypes as types, type Kind, type Parsed, type Partition } from './schema';
 
 export type Entry = {
   id: string; kind: Kind; execution: string; importedAt: string; reportPeriod: null;

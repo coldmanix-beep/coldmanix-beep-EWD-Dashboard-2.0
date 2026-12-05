@@ -14,7 +14,7 @@ for (const [index, path] of ['03_DATA', '04_RELEASE'].entries()) {
   await writeFile(join(dist, path, 'ewd-p2-ordner.json'), JSON.stringify({ format: 'ewd-p2-folder-1', role: roles[index] }));
 }
 
-const programs = ['START_HIER.html', '01_ADMIN/Admin.html', '01_ADMIN/P2-Admin.html',
+const programs = ['08_DOKUMENTATION/050_ANWENDERANLEITUNG.html','START_HIER.html', '01_ADMIN/Admin.html', '01_ADMIN/P2-Admin.html',
   '04_RELEASE/Dashboard.html', '04_RELEASE/P2-Dashboard.html', '08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html', '08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html', '08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html', '08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html'];
 const programInputs = Object.fromEntries(programs.map(name => [name, join(dist, name)]));
 const updateDoc = join(dist, '08_DOKUMENTATION/UPDATE.html');
@@ -53,7 +53,7 @@ async function checksum(path, name) {
 const update = 'EWD-Dashboard-' + version + '-Update.zip';
 const guide = join(dist, '08_DOKUMENTATION/P4_PRUEFUNG.html');
 const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDATE.html': updateDoc, '08_DOKUMENTATION/UPDATE.html': updateDoc,
-  '08_DOKUMENTATION/P4_PRUEFUNG.html': guide, ...((version === '0.4.8' || ['0.4.9','0.4.10'].includes(version)) ? { '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root, '../docs/EXPORTVERTRAG.md') } : {}) }, 'update-SHA256SUMS.txt'), []);
+  '08_DOKUMENTATION/P4_PRUEFUNG.html': guide, ...((version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].includes(version)) ? { '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root, '../docs/EXPORTVERTRAG.md') } : {}) }, 'update-SHA256SUMS.txt'), []);
 await checksum(updatePath, update);
 
 const fixtures = join(root, 'fixtures/ka');
@@ -134,7 +134,7 @@ if (version !== '0.4.2') {
     inputs['08_DOKUMENTATION/P43_SCREENSHOTS/' + name] = join(outputCaptures, name);
   }
 }
-if (['0.4.4', '0.4.5', '0.4.6', '0.4.7', '0.4.8', '0.4.9', '0.4.10'].includes(version)) {
+if (['0.4.4', '0.4.5', '0.4.6', '0.4.7', '0.4.8', '0.4.9', '0.4.10', '0.5.0'].includes(version)) {
   for (const name of ['P44_PRUEFBERICHT.md', 'P44_WIDGET_ABDECKUNG.md', 'P44_TESTPROTOKOLL.txt']) {
     inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   }
@@ -143,7 +143,7 @@ if (['0.4.4', '0.4.5', '0.4.6', '0.4.7', '0.4.8', '0.4.9', '0.4.10'].includes(ve
     inputs['08_DOKUMENTATION/P44_SCREENSHOTS/' + name] = join(snapshots, name);
   }
 }
-if (version === '0.4.5' || version === '0.4.6' || version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10'].includes(version))) {
+if (version === '0.4.5' || version === '0.4.6' || version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].includes(version))) {
   const require = createRequire(import.meta.url);
   const { registry, availability } = require(join(dist, 'test/widget-config.cjs'));
   const { kpis } = require(join(dist, 'test/kpi.cjs'));
@@ -160,7 +160,7 @@ if (version === '0.4.5' || version === '0.4.6' || version === '0.4.7' || (versio
     inputs['08_DOKUMENTATION/P45_SCREENSHOTS/' + name] = join(projections, name);
   }
 }
-if (version === '0.4.6' || version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10'].includes(version))) {
+if (version === '0.4.6' || version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].includes(version))) {
   for (const name of ['P46_PRUEFBERICHT.md', 'P46_TESTPROTOKOLL.txt', 'P46_PERFORMANCE.json']) {
     inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   }
@@ -169,23 +169,25 @@ if (version === '0.4.6' || version === '0.4.7' || (version === '0.4.8' || ['0.4.
     inputs['08_DOKUMENTATION/P46_SCREENSHOTS/' + name] = join(screenshots, name);
   }
 }
-if (version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10'].includes(version))) {
+if (version === '0.4.7' || (version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].includes(version))) {
   inputs['08_DOKUMENTATION/ADR-005.md'] = join(root, '../docs/ADR-005.md');
   inputs['08_DOKUMENTATION/PROJEKTSTATUS.md'] = join(root, '../docs/PROJECT_STATUS.md');
   inputs['QUELLCODE/README.md'] = join(root, '../README.md');
   inputs['QUELLCODE/AGENTS.md'] = join(root, '../AGENTS.md');
+  inputs['QUELLCODE/.gitattributes'] = join(root, '../.gitattributes');
   for (const name of (await readdir(join(root, '../docs'))).filter(name => /^P47_|^FACHKONZEPT_KA_0\.4\.7/.test(name) && /\.(md|json|txt)$/.test(name))) inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   for (const name of (await readdir(join(root, '../docs/P47_SCREENSHOTS'))).filter(name => name.endsWith('.png'))) inputs['08_DOKUMENTATION/P47_SCREENSHOTS/' + name] = join(root, '../docs/P47_SCREENSHOTS', name);
 }
-if ((version === '0.4.8' || ['0.4.9','0.4.10'].includes(version))) {
+if ((version === '0.4.8' || ['0.4.9','0.4.10','0.5.0'].includes(version))) {
   for (const name of ['EXPORTVERTRAG.md', 'ARCHITEKTUR.md', 'FACHBOARD_AUFTRAG_STANDARD.md', ...(await readdir(join(root, '../docs'))).filter(name => /^P48_.*\.(md|json|txt)$/.test(name))]) inputs['08_DOKUMENTATION/' + name] = join(root, '../docs', name);
   for (const name of (await readdir(join(root, '../docs/P48_SCREENSHOTS'))).filter(name => name.endsWith('.png'))) inputs['08_DOKUMENTATION/P48_SCREENSHOTS/' + name] = join(root, '../docs/P48_SCREENSHOTS', name);
 }
-if (['0.4.9','0.4.10'].includes(version)) {
+if (['0.4.9','0.4.10','0.5.0'].includes(version)) {
   for (const name of (await readdir(join(root,'../docs'))).filter(name=>/^P49_.*\.(md|json|txt)$/.test(name))) inputs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);
   for (const name of (await readdir(join(root,'../docs/P49_SCREENSHOTS'))).filter(name=>name.endsWith('.png'))) inputs['08_DOKUMENTATION/P49_SCREENSHOTS/'+name]=join(root,'../docs/P49_SCREENSHOTS',name);
 }
-if(version==='0.4.10'){for(const name of (await readdir(join(root,'../docs'))).filter(n=>/^P410_.*\.(md|json|txt|html)$/.test(n)))inputs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);for(const name of(await readdir(join(root,'../docs/P410_SCREENSHOTS'))).filter(n=>n.endsWith('.png')))inputs['08_DOKUMENTATION/P410_SCREENSHOTS/'+name]=join(root,'../docs/P410_SCREENSHOTS',name);}
+if(['0.4.10','0.5.0'].includes(version)){for(const name of (await readdir(join(root,'../docs'))).filter(n=>/^P410_.*\.(md|json|txt|html)$/.test(n)))inputs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);for(const name of(await readdir(join(root,'../docs/P410_SCREENSHOTS'))).filter(n=>n.endsWith('.png')))inputs['08_DOKUMENTATION/P410_SCREENSHOTS/'+name]=join(root,'../docs/P410_SCREENSHOTS',name);}
+if(version==='0.5.0'){for(const name of (await readdir(join(root,'../docs'))).filter(n=>/^P5A_.*\.(md|json|txt|html)$/.test(n)))inputs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);for(const name of(await readdir(join(root,'../docs/P5A_SCREENSHOTS'))).filter(n=>n.endsWith('.jpg')))inputs['08_DOKUMENTATION/P5A_SCREENSHOTS/'+name]=join(root,'../docs/P5A_SCREENSHOTS',name);for await(const path of find(join(root,'fixtures/lw')))inputs['08_DOKUMENTATION/Testdaten/Lieferantenwechsel/'+relative(join(root,'fixtures/lw'),path).replaceAll('\\','/')]=path;}
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
   inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);
 }
@@ -198,7 +200,7 @@ for (const directory of ['src', 'scripts', 'templates', 'test', 'fixtures']) {
   }
 }
 for (const path of new Set(Object.values(inputs))) {
-  if (path.startsWith(join(root, '../docs') + '/') && !path.endsWith('.png')) {
+  if (path.startsWith(join(root, '../docs') + '/') && !path.endsWith('.png')&&!path.endsWith('.jpg')) {
     inputs['QUELLCODE/docs/' + relative(join(root, '../docs'), path).replaceAll('\\', '/')] = path;
   }
 }

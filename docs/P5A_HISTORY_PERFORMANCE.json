@@ -1,0 +1,14 @@
+{
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "storage": "Reine normalisierte synthetische Historie; keine Datei-/SMB-Messung"
+  },
+  "weeks": 156,
+  "rows": 156000,
+  "buildMs": 6597.639969,
+  "queryMedianMs": 0.003733999999894877,
+  "queryP95Ms": 0.09104799999931856,
+  "publicBytes": 1606321,
+  "maxRSSBytes": 994091008
+}

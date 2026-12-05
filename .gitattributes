@@ -1,0 +1,2 @@
+# Die synthetischen Windows-CSV-Fixtures behalten ihre echten CRLF-Bytes.
+application-core/fixtures/lw/**/*.csv whitespace=cr-at-eol

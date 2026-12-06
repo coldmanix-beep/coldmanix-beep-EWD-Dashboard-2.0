@@ -18,6 +18,13 @@ const labels: Record<string, string> = {
 };
 
 const groupLimit = 20_000;
+const unavailableReasons: Record<string, string> = {
+  'LW3-K14': 'Die Berechnung des Bearbeitungsbedarfs ist zurückgestellt.',
+  'LW5-K18': 'Die regionale Verteilung ist für eine spätere Entwicklungsstufe vorgesehen.',
+  'LW6-K13': 'Die regionale Verteilung ist für eine spätere Entwicklungsstufe vorgesehen.',
+  'LW6-K14': 'Ein Lieferende für CRM-Kündigungen war nicht beauftragt.',
+  'LW7-K17': 'Die regionale Verteilung ist für eine spätere Entwicklungsstufe vorgesehen.',
+};
 async function summarize(folder: FileReader, index: SlicedSource, q: Query, detailed: boolean,
     dimensions: string[], primaryDimensions: string[], alive: () => boolean) {
   const values = new Map<string, Set<string>>();
@@ -160,7 +167,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         const method = kpi.method, value = result.current.value(kpi), former = result.before?.value(kpi) ?? null;
         if (method === 'unavailable' || method.startsWith('group:') && value === null) {
           contents.append(element('p', 'Nicht verfügbar', 'lw-kpi-value'),
-            element('p', kpi.dependency ?? 'Keine bestätigte Auswertungsgrundlage'));
+            element('p', unavailableReasons[kpi.id] ?? 'Für diese Auswertung fehlt eine bestätigte fachliche Zuordnung.'));
         } else if (method.startsWith('group:')) {
           contents.append(element('p', 'Gefilterte Hauptobjekte: ' + number(value), 'lw-kpi-value'));
           const dimension = method.slice(6);

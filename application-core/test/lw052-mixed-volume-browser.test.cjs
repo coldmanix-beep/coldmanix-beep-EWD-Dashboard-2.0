@@ -42,26 +42,34 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     await waitVersion(1);
     const first = Math.round(performance.now()-started);
     const viewer = await context.newPage();
-    await viewer.goto(env.url('04_RELEASE/Dashboard.html#wechsel'));
-    await choose(viewer,root);
-    await click(viewer,'dashboard-root-read','Freigaben geprüft');
-    for (const [source, widget] of Object.entries(mainWidget)) {
-      await viewer.locator('#board nav a[href="#lw-' + source.slice(-3) + '"]').click();
-      const metric = '[data-binding="' + widget + '"] tbody td:nth-child(2)';
-      await viewer.waitForFunction(({metric,value}) => document.querySelector(metric)?.textContent === value,
-        {metric,value:localized(expected.rows[source].population)}, {timeout: 110_000});
-      if (source !== 'LW_005') continue;
-      await viewer.getByText('Fachfilter öffnen', {exact:true}).click();
-      await viewer.locator('summary').filter({ hasText: /^Sparte ·/ }).click();
-      await viewer.getByLabel('Gas', {exact:true}).check();
-      await viewer.waitForFunction(({metric,value}) => document.querySelector(metric)?.textContent === value,
-        {metric,value:localized(expected.rows[source].gas)}, {timeout: 110_000});
-    }
+    const waitMetric = async (widget, value) => viewer.waitForFunction(({widget,value})=>
+      document.querySelector(`[data-binding="${widget}"] .lw-kpi-value`)?.textContent === value,
+      {widget,value:localized(value)}, {timeout:110_000});
+    const checkGeneration = async (generation, checkFilter) => {
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html#wechsel'));
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      assert.match(await viewer.locator('#active').textContent(), new RegExp('Version ' + generation + '\\b'));
+      for (const [source,widget] of Object.entries(mainWidget)) await waitMetric(widget,expected.rows[source].population);
+      for (const [source,widget] of Object.entries(mainWidget)) {
+        const route = 'lw-' + source.slice(-3);
+        await viewer.locator('#board nav a[href="#' + route + '"]').click();
+        await viewer.locator('#board nav a[href="#' + route + '"][aria-current="page"]').waitFor();
+        await waitMetric(widget,expected.rows[source].population);
+        if (source !== 'LW_005' || !checkFilter) continue;
+        await viewer.getByText('Fachfilter öffnen',{exact:true}).click();
+        await viewer.locator('summary').filter({hasText:/^Sparte ·/}).click();
+        await viewer.getByLabel('Gas',{exact:true}).check();
+        await waitMetric(widget,expected.rows[source].gas);
+      }
+    };
+    await checkGeneration(1,true);
     await viewer.locator('#board nav a[href="#lw-003"]').click();
     await viewer.getByText('Für diesen Bereich fehlt noch eine freigegebene Quelle.', {exact:true}).waitFor();
     await prepare(admin,root,[['LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv','Kein gültiger Header\r\n']]);
     await waitVersion(2);
     assert.match(await admin.locator('#week-notes').textContent(), /LW_003.*Kopfzeile/);
+    await checkGeneration(2,false);
     await admin.locator('.nav-links a[href="#sicherung"]').click();
     await choose(admin,'SYN-052-MIXED-BACKUP');
     await click(admin,'system-backup','Sicherungsteile geprüft');

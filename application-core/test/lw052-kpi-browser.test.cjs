@@ -64,7 +64,11 @@ test('Alle 78 gebundenen Widgets im echten Viewer zeigen unabhängige Sollwerte 
         const card=viewer.locator('[data-binding="'+binding+'"]');
         assert.ok(await card.locator('h3').isVisible(), binding + ' Titel');
         const text=await card.locator('.lw-kpi-value').innerText();
-        if (value === null) { assert.equal(text,'Nicht verfügbar',binding); unavailable++; }
+        if (value === null) {
+          assert.equal(text,'Nicht verfügbar',binding);
+          assert.match(await card.innerText(),/zurückgestellt|Entwicklungsstufe|Lieferende/,binding);
+          unavailable++;
+        }
         else { assert.equal(text.replace(/^Gefilterte Hauptobjekte: /,''),fmt.format(value),binding); ready++; }
       }
     }

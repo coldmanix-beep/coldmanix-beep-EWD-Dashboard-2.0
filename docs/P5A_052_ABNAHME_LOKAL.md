@@ -12,3 +12,7 @@ Die Cloud kann Chromium mit aktivem Sandbox-Schutz im automatisierten OPFS-/Loop
 8. „Vollständige Sicherung wählen“ ausführen und in leeren getrennten Zielordnern wiederherstellen. Ohne erneutes CSV-Einlesen den wiederhergestellten Viewerstand und die Neuberechnung prüfen. Für einen Rückfall das alte Programm mit seiner zuvor geprüften vollständigen Sicherung in separaten Ordnern öffnen.
 
 Vertrauliche Prüfdaten und Befunde verbleiben im geschützten Unternehmensbereich. Das GitHub-Protokoll kann die anonymisierten Ergebnisse, Versionskennung und Gate-Entscheidung aufnehmen.
+
+### Beschädigter veröffentlichter Abschnitt
+
+Im Datenmanager „Freigabe und Rückfall“ öffnen und „Versionen prüfen“ wählen. Vor jeder Änderung die letzte verwendbare Version, die Ergebnisse der Prüfung und die Sicherung kontrollieren. Unter „Fehlerhaften Freigabemarker kennzeichnen“ den konkret geprüften Marker auswählen, den Befund begründen, die Prüfung bestätigen und „Marker kennzeichnen“ wählen. Danach kann das Import Center aus den gespeicherten Daten neu freigeben. Die Originaldatei des Markers sowie beschädigte Abschnitte bleiben für die Wiederherstellung erhalten.

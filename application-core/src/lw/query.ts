@@ -33,24 +33,31 @@ export function population(source:Source,kind:LwKind,q:Query={}){if(unsupportedD
   const day=q.asOf??source.observed.at(-1)!;
   return source.cohorts.flatMap(c=>{const state=stateAt(source,c.states,day,kind==='LW_002');return state&&matches(state,q,kind)?[{state,count:c.count}]:[];});
 });}
-export function query(source:Source,kind:LwKind,q:Query={}){return cached(source,'query:'+queryKey(kind,q),()=>{
+export function query(source:Source,kind:LwKind,q:Query={},form:'full'|'sums'='full'){return cached(source,'query:'+form+':'+queryKey(kind,q),()=>{
   const p=population(source,kind,q),count=p.reduce((n,x)=>n+x.count,0),day=q.asOf??source.observed.at(-1)!;
-  const hist=p.flatMap(({state,count})=>{const a=age(state,day);return a!==null&&a>=0?[[a,count] as [number,number]]:[];});
   const countIf=(fn:(s:State)=>boolean)=>p.reduce((n,x)=>n+(fn(x.state)?x.count:0),0);
   const quantity=(suffix:string,field:'processes'|'answers')=>{let total=0;for(const x of p){const n=childQuantity(x.state,kind,q,suffix,x.state[field]);if(n===null)return null;total+=n*x.count;}return total;};
   const older=countIf(s=>(age(s,day)??-1)>90);
   const values:Record<string,number|null>={count,operational:countIf(s=>s.dims.workGroup?.includes('Operativ')),technical:countIf(s=>s.dims.workGroup?.includes('Technisch')),
-    unassigned:countIf(s=>s.dims.workGroup?.includes(unknown)),mean:mean(hist),median:quantile(hist,.5),p90:quantile(hist,.9),max:hist.length?hist.reduce((n,x)=>Math.max(n,x[0]),-Infinity):null,
-    older,olderShare:ratio(older,count),missingDate:countIf(s=>s.dateQuality==='EMPTY'),invalidDate:countIf(s=>s.dateQuality==='INVALID'),missingAge:kind==='LW_002'?countIf(s=>s.dateQuality==='EMPTY'):null,invalidAge:kind==='LW_002'?countIf(s=>s.dateQuality==='INVALID'):null,negativeAge:countIf(s=>(age(s,day)??0)<0),
+    unassigned:countIf(s=>s.dims.workGroup?.includes(unknown)),
+    older,missingDate:countIf(s=>s.dateQuality==='EMPTY'),invalidDate:countIf(s=>s.dateQuality==='INVALID'),missingAge:kind==='LW_002'?countIf(s=>s.dateQuality==='EMPTY'):null,invalidAge:kind==='LW_002'?countIf(s=>s.dateQuality==='INVALID'):null,negativeAge:countIf(s=>(age(s,day)??0)<0),
     processes:quantity('prozess','processes'),answers:quantity('antwort','answers'),
     withRegistration:countIf(s=>s.hasRegistration),withoutRegistration:countIf(s=>!s.hasRegistration),conflicts:countIf(s=>s.conflicts>0),
     technicalUnclear:countIf(s=>s.dims.outcome?.some(v=>v==='technisch'||v==='ungeklärt')),technicalOutcome:countIf(s=>s.dims.outcome?.includes('technisch')),confirmed:countIf(s=>s.dims.outcome?.includes('bestätigt')),rejected:countIf(s=>s.dims.outcome?.includes('abgelehnt')),open:countIf(s=>s.dims.outcome?.includes('offen')),unclear:countIf(s=>s.dims.outcome?.includes('ungeklärt'))};
-  const factCount=(fn:(f:NonNullable<State['facts']>)=>boolean)=>p.some(x=>x.state.facts)||(source.provenance?.structureRevision??0)>=2?p.reduce((n,x)=>n+(x.state.facts&&fn(x.state.facts)?x.count:0),0):null;
-  const factMean=(field:'orderToAnswerHours'|'shippingHours')=>{const h=p.flatMap(x=>x.state.facts?.[field]===null||x.state.facts?.[field]===undefined?[]:[[x.state.facts[field]!,x.count] as [number,number]]);return mean(h);};
-  Object.assign(values,{cancellations:factCount(f=>f.cancellation===true),nonCancellations:factCount(f=>f.cancellation===false),cancellationUnknown:factCount(f=>f.cancellation===null),requests:factCount(f=>f.inputType==='Abmeldungsanfrage'),information:factCount(f=>f.inputType==='Information'),otherInputs:factCount(f=>f.inputType==='Stornierung'||f.inputType==='Sonstige'),replyMissing:p.some(x=>x.state.facts)?p.reduce((n,x)=>n+(x.state.facts?.replyDuty===true&&x.state.answers===0?x.count:0),0):null,beginReached:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin<=day),beginFuture:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin>day),beginMissing:factCount(f=>f.beginConfirmed&&!f.reportedBegin),endEligible:factCount(f=>f.endEligible),endUnknown:factCount(f=>f.cancellation===true&&!f.endEligible),referenceMissing:factCount(f=>f.referenceMissing>0),flagConflicts:factCount(f=>f.flagConflicts>0),multipleReferences:factCount(f=>f.multipleReferences),deadlineExceeded:factCount(f=>f.deadlineExceeded===true),orderToAnswerHours:factMean('orderToAnswerHours'),shippingHours:factMean('shippingHours')});
-  const eventAges=(select:(s:State)=>boolean)=>p.flatMap(x=>{const value=x.state.event?(Date.parse(day)-Date.parse(x.state.event))/86400000:null;return value!==null&&value>=0&&select(x.state)?[[value,x.count] as [number,number]]:[];});Object.assign(values,{knownAgeMean:mean(eventAges(()=>true)),openAgeMean:mean(eventAges(s=>s.dims.outcome?.includes('offen'))),waitingAgeMean:mean(eventAges(s=>Object.entries(s.facts?.system??{}).some(([key,value])=>/:(?:wartet_auf_extern|wartet_auf_intern)$/.test(key)&&value===true)))});
+  const actualFacts=p.some(x=>x.state.facts), hasFacts=actualFacts||(source.provenance?.structureRevision??0)>=2;
+  const factCount=(fn:(f:NonNullable<State['facts']>)=>boolean)=>hasFacts?p.reduce((n,x)=>n+(x.state.facts&&fn(x.state.facts)?x.count:0),0):null;
+  Object.assign(values,{cancellations:factCount(f=>f.cancellation===true),nonCancellations:factCount(f=>f.cancellation===false),cancellationUnknown:factCount(f=>f.cancellation===null),requests:factCount(f=>f.inputType==='Abmeldungsanfrage'),information:factCount(f=>f.inputType==='Information'),otherInputs:factCount(f=>f.inputType==='Stornierung'||f.inputType==='Sonstige'),replyMissing:actualFacts?p.reduce((n,x)=>n+(x.state.facts?.replyDuty===true&&x.state.answers===0?x.count:0),0):null,beginReached:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin<=day),beginFuture:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin>day),beginMissing:factCount(f=>f.beginConfirmed&&!f.reportedBegin),endEligible:factCount(f=>f.endEligible),endUnknown:factCount(f=>f.cancellation===true&&!f.endEligible),referenceMissing:factCount(f=>f.referenceMissing>0),flagConflicts:factCount(f=>f.flagConflicts>0),multipleReferences:factCount(f=>f.multipleReferences),deadlineExceeded:factCount(f=>f.deadlineExceeded===true)});
   if(kind!=='LW_002'&&kind!=='LW_003'){values.operational=null;values.technical=null;values.unassigned=null;}
-  values.decided=values.confirmed!+values.rejected!;values.confirmationAll=ratio(values.confirmed!,count);values.confirmationDecided=ratio(values.confirmed!,values.decided);
+  values.decided=values.confirmed!+values.rejected!;
+  if(form==='full'){
+    const hist=p.flatMap(({state,count})=>{const a=age(state,day);return a!==null&&a>=0?[[a,count] as [number,number]]:[];});
+    const factMean=(field:'orderToAnswerHours'|'shippingHours')=>{const h=p.flatMap(x=>x.state.facts?.[field]===null||x.state.facts?.[field]===undefined?[]:[[x.state.facts[field]!,x.count] as [number,number]]);return mean(h);};
+    const eventAges=(select:(s:State)=>boolean)=>p.flatMap(x=>{const value=x.state.event?(Date.parse(day)-Date.parse(x.state.event))/86400000:null;return value!==null&&value>=0&&select(x.state)?[[value,x.count] as [number,number]]:[];});
+    Object.assign(values,{mean:mean(hist),median:quantile(hist,.5),p90:quantile(hist,.9),max:hist.length?hist.reduce((n,x)=>Math.max(n,x[0]),-Infinity):null,
+      olderShare:ratio(older,count),confirmationAll:ratio(values.confirmed!,count),confirmationDecided:ratio(values.confirmed!,values.decided),
+      orderToAnswerHours:factMean('orderToAnswerHours'),shippingHours:factMean('shippingHours'),knownAgeMean:mean(eventAges(()=>true)),
+      openAgeMean:mean(eventAges(s=>s.dims.outcome?.includes('offen'))),waitingAgeMean:mean(eventAges(s=>Object.entries(s.facts?.system??{}).some(([key,value])=>/:(?:wartet_auf_extern|wartet_auf_intern)$/.test(key)&&value===true)))});
+  }
   return values;
 });}
 export function group(source:Source,kind:LwKind,q:Query,dimension:string,second?:string){
@@ -87,7 +94,8 @@ export function registerPeriods(source:Source,kind:LwKind,q:Query,grain:'week'|'
  const cutoff=q.asOf??source.observed.at(-1)!,from=selected||completedPeriod(cutoff,grain),end=periodEnd(from,grain),to=partial&&end>cutoff?cutoff:end;
  const beforeFrom=comparison||(grain==='week'?plusDays(from,-7):shiftMonth(from.slice(0,7),-1)+'-01'),beforeTo=partial?[plusDays(beforeFrom,Math.round((Date.parse(to)-Date.parse(from))/86400000)),periodEnd(beforeFrom,grain)].sort()[0]:periodEnd(beforeFrom,grain);
  if(kind==='LW_002'||end>cutoff&&!partial||to<from||beforeTo>=from)return null;
- const now=query(source,kind,{...q,from,to}).count!,before=query(source,kind,{...q,from:beforeFrom,to:beforeTo}).count!;
+ const count=(start:string,end:string)=>population(source,kind,{...q,from:start,to:end}).reduce((total,cohort)=>total+cohort.count,0);
+ const now=count(from,to),before=count(beforeFrom,beforeTo);
  return {from,to,beforeFrom,beforeTo,cutoff,current:now,before,net:now-before,percent:ratio(now-before,before),partial:to<end,coverage:'Bekanntes Register; vollständige Abdeckung nicht bestätigt.'};
 }
 

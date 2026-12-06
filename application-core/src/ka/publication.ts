@@ -148,7 +148,7 @@ type RejectedRelease = { marker: string; generation: number; hash: string };
 export async function quarantineRelease(folder: FileWriter, candidate: RejectedRelease) {
   const match = markerPattern.exec(candidate.marker);
   if (!match || Number(match[1]) !== candidate.generation || !isHash(candidate.hash)) fail('Der Prüfbeleg der Freigabe ist ungültig.');
-  const current = await releaseIndex(folder);
+  const current = await releaseIndex(folder, undefined, true);
   if (!current.invalidMarkers.some(item => item.marker === candidate.marker && item.hash === candidate.hash)) {
     fail('Die fehlerhafte Freigabe hat sich geändert. Prüfen Sie die Versionsliste erneut.');
   }
@@ -178,9 +178,10 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
       if (marker === '') { incomplete++; continue; }
       const current = await verify(JSON.parse(marker), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
+      const checkQuarantine = current.slicedLw && names.has(quarantineName(name, await digest(marker)));
       for (const source of current.slicedLw ?? []) {
         if (source.slices.some(block => !names.has(sliceName(block.hash)))) fail('Ein freigegebener LW-Ergebnisabschnitt fehlt.');
-        if (checkSlices) for await (const _ of readSlices(folder, source)) { /* Verify each bounded block. */ }
+        if (checkSlices || checkQuarantine) for await (const _ of readSlices(folder, source)) { /* Verify each bounded block. */ }
       }
       occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
       keep(current);

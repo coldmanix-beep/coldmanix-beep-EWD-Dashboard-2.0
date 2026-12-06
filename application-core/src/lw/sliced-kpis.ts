@@ -5,8 +5,6 @@ import type { Source } from './model';
 import { age, movements, population, query, registerPeriods, type Query } from './query';
 import type { KpiDefinition } from './registry';
 
-const aggregateOnly = new Set(['mean', 'median', 'p90', 'max', 'olderShare', 'confirmationAll', 'confirmationDecided',
-  'orderToAnswerHours', 'shippingHours', 'knownAgeMean', 'openAgeMean', 'waitingAgeMean']);
 type MetricRecord = Record<string, number | null>;
 const countLimit = 200_000;
 
@@ -17,8 +15,7 @@ export function sliceKpis(kind: LwKind, q: Query) {
   const eligible: Record<string, number> = { requestOutcome: 0, cancellationSupplier: 0, requestOperator: 0, operatorRole: 0 };
   return {
     add(source: Source) {
-      for (const [field, value] of Object.entries(query(source, kind, q))) {
-        if (aggregateOnly.has(field)) continue;
+      for (const [field, value] of Object.entries(query(source, kind, q, 'sums'))) {
         values[field] ??= null;
         if (value !== null) values[field] = (values[field] ?? 0) + value;
       }

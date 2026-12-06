@@ -433,10 +433,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     for (const source of analysis.slicedLw ?? []) {
       signal.throwIfAborted();
       try {
-        await copySlices(api.workspace, api.results, source);
-        slicedLw.push(source);
-      } catch {
+        slicedLw.push(await copySlices(api.workspace, api.results, source));
+      } catch (error) {
         signal.throwIfAborted();
+        run.notes.push(source.source + ' · Ergebnisabschnitte konnten nicht bestätigt werden. ' + (error instanceof Error ? error.message : 'Ordnerzugriff prüfen.'));
         failedLw.add(source.source);
       }
     }
@@ -461,11 +461,11 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           stale = true;
         }
       }
-      const previousDay = prior?.weekly?.sources[kind];
-      const previousCoverage = prior?.weekly && prior.weekly.rule !== 1 ? prior.weekly.coverage[kind] : undefined;
-      if (stale && previousDay && previousCoverage) {
-        run.sources[kind] = previousDay;
-        coverage[kind] = previousCoverage;
+      const previousSource = previousIndex?.metadata ?? prior?.kpi?.lw?.sources[kind];
+      const days = previousSource?.provenance?.nominalDates ?? previousSource?.observed;
+      if (stale && days?.length) {
+        run.sources[kind] = days.at(-1)!;
+        coverage[kind] = { first: days[0], count: days.length };
       } else {
         delete run.sources[kind];
         delete coverage[kind];

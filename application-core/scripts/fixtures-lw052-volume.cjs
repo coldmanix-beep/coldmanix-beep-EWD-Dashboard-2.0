@@ -2,7 +2,9 @@
 
 const { createHash } = require('node:crypto');
 const { open } = require('node:fs/promises');
-const { basename } = require('node:path');
+const { createReadStream } = require('node:fs');
+const { basename, join } = require('node:path');
+const { createInterface } = require('node:readline');
 const assert = require('node:assert/strict');
 
 const columns = [
@@ -114,13 +116,45 @@ function companionSources() {
     ['Prozess-Status_20261207_120000.csv', header.join(';') + '\r\n' + rows.join('\r\n') + '\r\n']];
 }
 
+// Only this generator's synthetic, single-physical-line records are supported.
+async function multipartFixture(file, output) {
+  assert.match(basename(file), /^LW_003_VERSORGERWECHSEL_BASE_2026-12-07\.csv$/);
+  const paths = Array.from({length:3}, (_,i)=>join(output,basename(file,'.csv') + '_PART0' + (i + 1) + '_OF03.csv'));
+  const files = [];
+  const buffers = ['','',''];
+  let count = 0;
+  const copy = async (part, line) => {
+    buffers[part] += line + '\r\n';
+    if (buffers[part].length < 1024 * 1024) return;
+    await files[part].writeFile(buffers[part]);
+    buffers[part] = '';
+  };
+  try {
+    for (const path of paths) files.push(await open(path, 'wx'));
+    for await (const line of createInterface({input:createReadStream(file),crlfDelay:Infinity})) {
+      if (!count++) {
+        assert.equal(line,columns.join(';'));
+        for (let part=0;part<3;part++) await copy(part,line);
+        continue;
+      }
+      assert.match(line,/^\d{4}-\d{2}-\d{2};SYN-WECHSEL-\d{12};/);
+      const part=(count-2)%3;
+      await copy(part,line);
+      if (count < 5) await copy((part + 1)%3,line);
+    }
+    for (let part=0;part<3;part++) await files[part].writeFile(buffers[part]);
+  } finally { await Promise.all(files.map(file=>file.close())); }
+  return paths;
+}
+
 if (require.main === module) {
-  generate(process.argv[2] ?? '', Number(process.argv[3] ?? 3_000_000), Number(process.argv[4] ?? 385052),
-    { matchedReference: process.env.EWD_LW052_MATCH_REFERENCE === '1' })
+  (process.argv[2]==='--multipart' ? multipartFixture(process.argv[3],process.argv[4]) :
+    generate(process.argv[2] ?? '', Number(process.argv[3] ?? 3_000_000), Number(process.argv[4] ?? 385052),
+      { matchedReference: process.env.EWD_LW052_MATCH_REFERENCE === '1' }))
     .then(value => console.log(JSON.stringify(value)))
     .catch(error => {
       console.error(error);
       process.exitCode = 1;
     });
 }
-module.exports = { generate, companionSources };
+module.exports = { generate, companionSources, multipartFixture };

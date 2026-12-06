@@ -1140,7 +1140,7 @@ async function publishDraft(simulate: boolean) {
 if (false) action('publish', 'Veröffentlichung', () => publishDraft(false));
 if (false) action('simulate', 'Testunterbrechung', () => publishDraft(true));
 action('refresh', 'Freigaben prüfen', async () => {
-  foundVersions = await releaseIndex(resultFolder());
+  foundVersions = await releaseIndex(resultFolder(), undefined, true);
   return 'Versionsliste geprüft.';
 }, 'click', false);
 action('manual', 'Ergebnispaket erstellen', async () => {

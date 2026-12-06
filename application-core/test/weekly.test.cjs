@@ -547,6 +547,37 @@ test('Eine ausdrücklich geprüfte Quarantäne hält alle Dateien und bindet sic
   await assert.rejects(quarantineRelease(state.results, inspection.invalidMarkers[0]), /hat sich geändert/);
 });
 
+test('Beschädigter LW-Block bleibt im Ordner und ein neuer Marker nutzt die geprüfte Ersatzadresse', async () => {
+  const { createHash } = require('node:crypto');
+  const { makeDraft, publish, quarantineRelease, releaseIndex } = out('publication');
+  const { copySlices, readSlices, sliceName } = out('lw-sliced-history');
+  const { golden } = require('./lw052-kpi-fixture.cjs');
+  const { cube, parts } = await golden();
+  const source = cube.sources.LW_003, kind = 'LW_003';
+  const { states, cohorts, ...metadata } = source;
+  const body = JSON.stringify(source);
+  const hash = createHash('sha256').update(body).digest('hex');
+  const name = sliceName(hash), privateFolder = memory(), publicFolder = memory();
+  const original = { source: kind, metadata, slices: [{ hash, bytes: Buffer.byteLength(body) }] };
+  await privateFolder.create(name, body);
+  const draft = makeDraft(calculate(parts, '2026-11'), 'wide');
+  await publish(publicFolder, { ...draft, slicedLw: [await copySlices(privateFolder, publicFolder, original)] });
+  publicFolder.files.set(name, 'synthetisch beschädigt');
+  const audit = await releaseIndex(publicFolder, undefined, true);
+  assert.equal(audit.rejected, 1);
+  await quarantineRelease(publicFolder, audit.invalidMarkers[0]);
+  const replacement = await copySlices(privateFolder, publicFolder, original);
+  assert.notEqual(replacement.slices[0].hash, hash);
+  assert.equal(publicFolder.files.get(name), 'synthetisch beschädigt');
+  const release = await publish(publicFolder, { ...draft, slicedLw: [replacement] });
+  assert.equal(release.generation, 2);
+  assert.deepEqual(await Array.fromAsync(readSlices(publicFolder, replacement)), [source]);
+  assert.deepEqual(await copySlices(privateFolder, publicFolder, original), replacement);
+  assert.equal((await releaseIndex(publicFolder)).quarantined, 1);
+  publicFolder.files.set(name, body);
+  assert.deepEqual((await releaseIndex(publicFolder)).versions.map(item => item.generation), [2, 1]);
+});
+
 test('Falscher Stichtag und fehlerhafte Struktur verhindern die BASE-Aktivierung bis zum geprüften Ersatz', async () => {
   const fs = require('node:fs/promises');
   const { join } = require('node:path');

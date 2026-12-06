@@ -13,6 +13,8 @@ const supplied = process.env.EWD_LW052_VOLUME;
 const combined = process.env.EWD_LW052_COMBINED === '1';
 const mixed = process.env.EWD_LW052_MIXED_DIR;
 const backup = process.env.EWD_LW052_BACKUP === '1';
+const quarantine = process.env.EWD_LW052_QUARANTINE === '1';
+const multipart = process.env.EWD_LW052_PARTS_DIR;
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
@@ -25,7 +27,8 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
   try {
     const file = supplied ?? join(temp, name);
     const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined });
-    const context = await env.launch('de-DE'), admin = context.pages()[0], root = 'SYN-052-LARGE';
+    let context = await env.launch('de-DE'), admin = context.pages()[0];
+    const root = 'SYN-052-LARGE';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     const companions = combined ? companionSources() : [];
     await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
@@ -34,23 +37,28 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       assert.ok(otherFiles.length >= 4);
       await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
-    await admin.evaluate(() => {
-      const transfer = document.createElement('input');
-      transfer.type = 'file';
-      transfer.id = 'fixture-transfer';
-      document.body.append(transfer);
-    });
-    const input = admin.locator('#fixture-transfer');
-    await input.setInputFiles(file);
-    const bytes = await input.evaluate(async (control, { root, name }) => {
-      const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
-      const inbox = await base.getDirectoryHandle('02_IMPORT');
-      const sink = await (await inbox.getFileHandle(name, { create: true })).createWritable();
-      const original = control.files[0];
-      await original.stream().pipeTo(sink);
-      control.remove();
-      return original.size;
-    }, { root, name });
+    let bytes;
+    if (multipart) {
+      assert.ok(!combined && !mixed);
+      const parts = [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv')));
+      bytes = await seedFromFiles(admin, root, [parts[2],parts[0]]);
+      await choose(admin, root);
+      await click(admin,'dashboard-root','Stammordner verbunden');
+      await panel(admin,'wochenlauf');
+      await admin.locator('#week-run').click();
+      await admin.getByText('Vollständige Gruppe erforderlich.',{exact:false}).first().waitFor({timeout:1_500_000});
+      const markers = await admin.evaluate(async root => {
+        const base=await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+        const results=await base.getDirectoryHandle('04_RELEASE');
+        return (await Array.fromAsync(results.keys())).filter(name=>name.endsWith('.ok.json'));
+      },root);
+      assert.deepEqual(markers,[]);
+      context=await env.restart('de-DE');
+      admin=context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      bytes += await seedFromFiles(admin,root,[parts[1]]);
+      console.log(JSON.stringify({checkpoint:'Unvollständige BASE-Gruppe bis zum Browserverlassen ohne Marker',inputBytes:bytes}));
+    } else bytes = await seedFromFiles(admin, root, [file]);
     if (rows >= 3_000_000) assert.ok(bytes >= 1024 ** 3);
     await choose(admin, root);
     await click(admin, 'dashboard-root', 'Stammordner verbunden');
@@ -143,11 +151,43 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
       localized(expected.population.Gas), { timeout: supplied ? 950_000 : 90_000 });
     assert.equal(await metric.textContent(), localized(expected.population.Gas));
+    if (quarantine) {
+      const damaged = `ka-lw-slice-${index.index.slices[0].hash}.json`;
+      const edit = async (target, mutation) => target.evaluate(async ({root, damaged, mutation}) => {
+        const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+        const dir = await base.getDirectoryHandle('04_RELEASE');
+        const handle = await dir.getFileHandle(damaged);
+        if (mutation) {
+          const writer = await handle.createWritable();
+          await writer.write('Synthetischer defekter Ergebnisabschnitt');
+          await writer.close();
+        }
+        return (await handle.getFile()).text();
+      }, {root, damaged, mutation});
+      const damagedText = await edit(admin, true);
+      await panel(admin,'release');
+      await click(admin,'refresh','Versionsliste geprüft');
+      await admin.getByText('Fehlerhaften Freigabemarker kennzeichnen', { exact:true }).click();
+      assert.equal(await admin.locator('#rejected-version option').count(),1);
+      await admin.locator('#quarantine-reason').fill('Synthetischer unterbrochener Blocktest');
+      await admin.locator('#quarantine-confirm').check();
+      await click(admin,'release-quarantine','Fehlerhafte Freigabe gekennzeichnet');
+      await panel(admin,'wochenlauf');
+      await click(admin,'week-resume','Version 2 automatisch veröffentlicht');
+      assert.equal(await edit(admin, false),damagedText);
+      await viewer.getByText('Versionen und Paketdatei',{exact:true}).click();
+      await click(viewer,'refresh','Neue Freigabe verfügbar');
+      const selected = await viewer.locator('#versions option').filter({ hasText:/^V2\b|^Version 2\b/ }).getAttribute('value');
+      await viewer.locator('#versions').selectOption(selected);
+      await click(viewer,'switch','Gewählte Version angezeigt');
+      await viewer.waitForFunction(value => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent===value,
+        localized(expected.rows));
+    }
     if (backup) {
       await admin.locator('.nav-links a[href="#sicherung"]').click();
       await choose(admin,'SYN-052-LARGE-BACKUP');
       await admin.locator('#system-backup').click();
-      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:360_000});
+      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:supplied ? 900_000 : 360_000});
       await click(admin,'restore-source','Sicherung gewählt');
       await choose(admin,'SYN-052-LARGE-DATA');
       await click(admin,'restore-data','Leerer Datenordner gewählt');
@@ -155,7 +195,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
       admin.once('dialog',dialog=>dialog.accept());
       await admin.locator('#system-restore').click();
-      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:400_000});
+      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:supplied ? 900_000 : 400_000});
       const restored = await context.newPage();
       await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
       await choose(restored,'SYN-052-LARGE-RESULTS');

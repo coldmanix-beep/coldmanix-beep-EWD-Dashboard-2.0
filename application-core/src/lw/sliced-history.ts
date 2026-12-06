@@ -81,19 +81,31 @@ export async function* readSlices(reader: FileReader, index: SlicedSource) {
 
 export async function copySlices(reader: FileReader, target: FileWriter, index: SlicedSource) {
   const names = new Set(await target.names());
+  const slices: SliceDescriptor[] = [];
   let rows = 0, excluded = 0;
   for (const piece of checkedSlicedSource(index).slices) {
-    const name = sliceName(piece.hash), text = await verifiedText(reader, piece);
+    const text = await verifiedText(reader, piece);
     const source = await decodeSlice(text, index, piece);
     rows += source.rows;
     excluded += source.excluded;
-    if (!names.has(name)) {
-      await target.create(name, text);
-      names.add(name);
+    let name = sliceName(piece.hash), descriptor = piece, stored = text;
+    // Keep an invalid existing file for diagnosis. JSON and Base64 both permit
+    // trailing whitespace, so a verified copy can get a different address.
+    for (let attempt = 0; names.has(name) && await target.read(name, sliceBytes) !== stored; attempt++) {
+      if (attempt === 32 || descriptor.bytes === sliceBytes) fail('Ein beschädigter LW-Ergebnisabschnitt konnte nicht unter einer neuen Adresse abgelegt werden.');
+      stored += '\n';
+      descriptor = { ...piece, bytes: descriptor.bytes + 1, hash: await digest(stored) };
+      name = sliceName(descriptor.hash);
     }
-    await verifiedText(target, piece);
+    if (!names.has(name)) {
+      await target.create(name, stored);
+      names.add(name);
+      await verifiedText(target, descriptor);
+    }
+    slices.push(descriptor);
   }
   if (rows !== index.metadata.rows || excluded !== index.metadata.excluded) fail('Die geprüften Quellmengen stimmen nicht überein.');
+  return { ...index, slices };
 }
 
 export async function verifySliceHashes(folder: FileReader, index: SlicedSource) {

@@ -75,3 +75,5 @@ export function euroCents(value: number | null | undefined) {
   const formatted = euro.formatToParts(BigInt(digits.slice(0, -2)));
   return (value < 0 ? '−' : '') + formatted.map(part => part.type === 'fraction' ? digits.slice(-2) : part.value).join('');
 }
+
+export function dayInBerlin(value:string){const parts=Object.fromEntries(new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(value)).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}

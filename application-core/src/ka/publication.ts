@@ -105,7 +105,7 @@ export function checkedDraft(value: unknown): Draft {
       }
     }
     for(const kind of types.filter(k=>k.startsWith('LW_'))){
-      const source=(value.kpi as Report|undefined)?.lw?.sources[kind as import('../lw/headers').LwKind],days=source?.observed??[],coverage=run.coverage[kind];
+      const source=(value.kpi as Report|undefined)?.lw?.sources[kind as import('../lw/headers').LwKind],days=source?.provenance?.nominalDates??source?.observed??[],coverage=run.coverage[kind];
       if(run.sources[kind]!==days.at(-1)||coverage?.first!==days[0]||(coverage?.count??0)!==days.length)fail('LW-Quellenabdeckung widerspricht der geprüften Historie.');
     }
     if (run.cutoff !== rows.at(-1)?.date) fail('Der Berichtsstichtag stimmt nicht mit dem letzten Quellstand überein.');

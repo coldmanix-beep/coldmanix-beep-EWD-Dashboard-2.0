@@ -149,7 +149,7 @@ export function pointsFor(report: Report, definition: Kpi, start = '', end = '',
 export function kpiSession(filter: Filter = {}, model: ModelOptions = {}, phase?: (name:string,stage:'start'|'end',ms?:number)=>void) {
   const timed=<T>(name:string,fn:()=>T):T=>{phase?.(name,'start');const start=performance.now();try{return fn();}finally{phase?.(name,'end',performance.now()-start);}};
   const cube = cubeSession(model.mappings);
-  const lw=lwSession(model.lwMappings,model.lwMappingRevision);
+  const lw=lwSession(model.lwMappings,model.lwMappingRevision,model.lwOrdered,model.lwObservations);
   const backlog = snapshotSeries('KA_003', filter, model.mappings);
   const booking = snapshotSeries('KA_006', {}, model.mappings);
   const backlogWeekly = snapshotSeries('KA_003', filter, model.mappings, true);

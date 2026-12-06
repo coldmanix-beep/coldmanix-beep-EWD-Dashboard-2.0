@@ -1,9 +1,12 @@
+import { finalHeaders, permittedHeaders, structureRevision } from './lw/structures';
+import type { LwKind } from './lw/headers';
 import { legacyHeaders } from './lw/headers';
 import { fail, hasKeys, isRecord } from './contracts';
 
 const invoiceTail = 'GESAMTSUMME;GESAMTSTEUERN;GESAMTRECHNUNG;RESTBETRAG;VERTRAGSID;VERTRAG;VERTRAGSVERSION;VERTRAGSART;VERTRAGSBEGINN;VERTRAGSENDE;LIEFERANT;Gutschrift/Forderung;RECHNUNGSART;EXPORT_GRUND;LATENZ_RECHNUNG_TAGE;LATENZ_NACH_ANLAGE_TAGE;EXPORT_TYP';
 const invoice = 'RECHNUNGSID;ABRAUFTRAGID;RECHNUNG;RECHNUNGSDATUM;RECHNUNGSSTATUS;VON;BIS';
 const definitions = {
+  REF_001:{prefix:'PROZESSSTATUS',mode:'DELTA_UPSERT',key:'ProzessStatus_ID',columns:finalHeaders.REF_001},
   KA_001: { prefix: 'RECHNUNGSOUTPUT', mode: 'DELTA_UPSERT', key: 'RECHNUNGSID',
     columns: ('ANGELEGTAM;JAHR;KALENDERWOCHE;' + invoice + ';' + invoiceTail).split(';') },
   KA_003: { prefix: 'UEBERFAELLIGE_ABRECHNUNGSAUFTRAEGE', mode: 'SNAPSHOT', key: 'AbrechnungID',
@@ -31,6 +34,7 @@ export type ExportContract = {
   base: 'REGISTER_NO_DELETE' | 'ONE_OBSERVATION' | 'EXPLICIT_OBSERVATIONS' | 'EXPLICIT_EVENTS';
 };
 const roles = {
+  REF_001:{},
   KA_001: { invoice: 'RECHNUNGSDATUM', created: 'ANGELEGTAM', serviceStart: 'VON', serviceEnd: 'BIS' },
   KA_003: { order: 'Abrechnungsdatum', due: 'Überfällig Am', planMonth: 'Abrechnungsmonat' },
   KA_005: { contractStart: 'VERTRAGSBEGINN', contractEnd: 'VERTRAGSENDE' },
@@ -69,9 +73,11 @@ export function calendarDate(value: string) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 export function identifyExport(name: string, catalog: Record<string, ExportContract> = exportContracts) {
+  const ref=/^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(name);
+  if(ref&&catalog.REF_001){const day=ref[1]+'-'+ref[2]+'-'+ref[3];if(calendarDate(day)&&+ref[4]<24&&+ref[5]<60&&+ref[6]<60)return {id:'REF_001',asOf:day,filenameRole:'REGULAR' as const,contract:catalog.REF_001};}
   for (const contract of Object.values(catalog)) {
     validateExportContract(contract);
-    const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(name);
+    const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(name.replace(/\s+(?=_BASE_|_\d{4}-|\.csv$)/gi,''));
     if (match && calendarDate(match[2])) return { id: contract.id, asOf: match[2], filenameRole: match[1] ? 'BASE' as const : 'REGULAR' as const, contract };
   }
   return null;
@@ -81,7 +87,7 @@ export type Delivery = { version: 1; contract: typeof exportContractVersion; ada
   originalName: string | null; filenameRole: 'BASE' | 'REGULAR' | null; role: 'BASE' | 'REGULAR' | 'LEGACY_BASE' | 'LEGACY_UNCLASSIFIED';
   sourceAsOf: string; baseAsOf: string | null; technicalExecutedAt: null;
   content: 'BASE' | 'DELTA' | 'SNAPSHOT' | 'EMPTY' | 'LEGACY_UNKNOWN';
-  dates: Record<string, DateRange>; completeness: 'NOT_PROVEN' };
+  dates: Record<string, DateRange>; completeness: 'NOT_PROVEN'; structure?:{revision:number;header:string[]} };
 export function describeDelivery(contract: ExportContract, sourceAsOf: string, rows: readonly (readonly (string | null)[])[], originalName: string | null = null): Delivery {
   const identity = originalName ? identifyExport(originalName, { [contract.id]: contract }) : null;
   if (!calendarDate(sourceAsOf) || originalName && (!identity || identity.asOf !== sourceAsOf)) fail('Der Quellstichtag passt nicht zum Exportvertrag.');
@@ -111,12 +117,13 @@ export function describeDelivery(contract: ExportContract, sourceAsOf: string, r
     technicalExecutedAt: null, content, dates, completeness: 'NOT_PROVEN' };
 }
 export function checkedDelivery(value: unknown, contract: ExportContract, asOf: string): Delivery {
-  if (!isRecord(value) || !hasKeys(value, ['version', 'contract', 'adapter', 'revision', 'originalName', 'filenameRole', 'role', 'sourceAsOf', 'baseAsOf', 'technicalExecutedAt', 'content', 'dates', 'completeness']) ||
+  if (!isRecord(value) || !hasKeys(value, ['version', 'contract', 'adapter', 'revision', 'originalName', 'filenameRole', 'role', 'sourceAsOf', 'baseAsOf', 'technicalExecutedAt', 'content', 'dates', 'completeness',...(Object.hasOwn(value,'structure')?['structure']:[])]) ||
     value.version !== 1 || value.contract !== exportContractVersion || value.adapter !== contract.id || value.revision !== contract.revision || value.sourceAsOf !== asOf || !calendarDate(asOf) ||
     !(value.originalName === null || typeof value.originalName === 'string' && value.originalName.length <= 512 && !/[\/\\]/.test(value.originalName)) ||
     !['BASE', 'REGULAR', null].includes(value.filenameRole as string | null) || !['BASE','REGULAR','LEGACY_BASE','LEGACY_UNCLASSIFIED'].includes(String(value.role)) ||
     value.baseAsOf !== (value.role === 'BASE' || value.role === 'LEGACY_BASE' ? asOf : null) || value.technicalExecutedAt !== null ||
     !['BASE','DELTA','SNAPSHOT','EMPTY','LEGACY_UNKNOWN'].includes(String(value.content)) || value.completeness !== 'NOT_PROVEN' || !isRecord(value.dates) || !hasKeys(value.dates, Object.keys(contract.dateRoles))) fail('Der gespeicherte Exportbeleg ist ungültig.');
+  if(value.structure){const st=value.structure;if(!contract.id.startsWith('LW_')||!isRecord(st)||!hasKeys(st,['revision','header'])||!Array.isArray(st.header))fail('Der Strukturbeleg ist ungültig.');const header=st.header as string[];if(!permittedHeaders(contract.id as LwKind).some(h=>h.length===header.length&&new Set(header).size===h.length&&h.every(c=>header.includes(c)))||st.revision!==structureRevision(contract.id as LwKind,header))fail('Der Strukturbeleg ist ungültig.');}
   if (value.originalName) {
     const identified = identifyExport(String(value.originalName), { [contract.id]: contract });
     if (!identified || identified.asOf !== asOf || identified.filenameRole !== value.filenameRole) fail('Dateiname und gespeicherter Exportbeleg widersprechen sich.');

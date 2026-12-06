@@ -39,7 +39,7 @@ async function verifiedHistory(folder: FileWriter) {
   if (!ledger.entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
   const checked = new Set<string>();
   for (const entry of ledger.entries) {
-    if (!checked.has(entry.payloadHash)) await ledger.load(entry);
+    if (!checked.has(entry.payloadHash)) await ledger.verify(entry);
     checked.add(entry.payloadHash);
   }
   return ledger;

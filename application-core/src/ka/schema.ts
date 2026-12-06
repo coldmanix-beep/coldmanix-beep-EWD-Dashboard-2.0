@@ -1,3 +1,4 @@
+import { storageColumns, permittedHeaders, toStorage, structureRevision } from '../lw/structures';
 import { normalizeRelations } from '../lw/relations';
 import type { LwKind } from '../lw/headers';
 import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
@@ -6,15 +7,15 @@ import { fail, digest } from '../contracts';
 export const kaTypes = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
 export type KaKind = typeof kaTypes[number];
 export const types = kaTypes;
-export const sourceTypes = [...kaTypes, 'LW_002', 'LW_003', 'LW_005', 'LW_006', 'LW_007'] as const;
+export const sourceTypes = [...kaTypes, 'LW_002', 'LW_003', 'LW_005', 'LW_006', 'LW_007', 'REF_001'] as const;
 export type Kind = typeof sourceTypes[number];
 export type Cell = string | null;
 export type Row = Cell[];
-export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery };
+export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery; knownAt?:string; provenanceHash?:string };
 export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
-export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number };
+export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number; storedRows?:number;segments?:import('./ledger').Segment[] };
 const mib = 1024 * 1024;
-export const csvLimit = (kind: Kind | null) => kind ? exportContracts[kind].maxBytes : 64 * mib;
+export const csvLimit = (kind: Kind | null) => kind?.startsWith('LW_')||kind==='REF_001'?Number.MAX_SAFE_INTEGER:kind ? exportContracts[kind].maxBytes : 64 * mib;
 export type Progress = (phase: string, done: number, total: number) => void;
 
 export const adapters = exportContracts;
@@ -38,10 +39,11 @@ export function identity(name: string): { kind: Kind; execution: string; base?: 
   const found = identifyExport(name);
   return found ? { kind: found.id as Kind, execution: found.asOf, ...(found.filenameRole === 'BASE' ? { base: true as const } : {}) } : null;
 }
-export const cell = (kind: Kind, row: Row, name: string) => row[adapters[kind].columns.indexOf(name)] ?? null;
+export const columnsFor = (kind:Kind):readonly string[] => kind.startsWith('LW_')?storageColumns(kind as LwKind):adapters[kind].columns;
+export const cell = (kind: Kind, row: Row, name: string) => row[columnsFor(kind).indexOf(name)] ?? null;
 export function rowKey(kind: Kind, row: Row): string {
   const key = adapters[kind].key;
-  return key ? (kind.startsWith('LW_') ? JSON.stringify([cell(kind,row,key), ...adapters[kind].columns.filter(c => c.endsWith('_ID') && /^(KUENDIGUNG|ANMELDUNG|ANTWORT)/.test(c)).map(c=>cell(kind,row,c))]) : cell(kind, row, key)!) : JSON.stringify(row.slice(1));
+  return key ? (kind.startsWith('LW_') ? JSON.stringify([cell(kind,row,key), ...columnsFor(kind).filter(c => c.endsWith('_ID') && /^(KUENDIGUNG|ANMELDUNG|ANTWORT)/.test(c)).map(c=>cell(kind,row,c))]) : cell(kind, row, key)!) : JSON.stringify(row.slice(1));
 }
 
 function decimal(text: string) {
@@ -116,7 +118,7 @@ export function planMonth(value: Cell) {
   return match ? match[1] + '-' + match[2] : null;
 }
 
-function resemblesUtf8(bytes: Uint8Array) {
+export function resemblesUtf8(bytes: Uint8Array) {
   const continuation = (value: number) => value >= 0x80 && value <= 0xbf;
   for (let i = 0; i + 1 < bytes.length; i++) {
     const a = bytes[i], b = bytes[i + 1];
@@ -157,9 +159,11 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   progress('Kodierung · ' + encoding, 0, input.byteLength);
   const definition = adapters[id.kind];
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
-  const csv = records(text, definition.columns.length);
+  const lw=id.kind.startsWith('LW_');
+  const csv = records(text, lw?512:definition.columns.length);
   const header = csv.next().value?.fields;
-  if (!header || header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i])) {
+  const selected=lw?permittedHeaders(id.kind as LwKind).find(h=>header&&h.length===header.length&&new Set(header).size===header.length&&h.every(c=>header.includes(c))):definition.columns;
+  if (!header || !selected || !lw&&(header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i]))) {
     const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
     return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.');
   }
@@ -171,8 +175,9 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
     for (const { fields, line, offset } of csv) {
       if (fields.length === 1 && fields[0] === '') continue;
       if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
-      if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
-      const row = fields.map((value, i) => id.kind.startsWith('LW_') ? normalizeLw(definition.columns[i], value, line) : normalize(definition.columns[i], value, line));
+      if (fields.length !== header.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
+      const normalized=fields.map((value,i)=>lw?normalizeLw(header[i],value,line):id.kind==='REF_001'?(value.trim()||null):normalize(header[i],value,line));
+      const row=lw?toStorage(id.kind as LwKind,header,normalized):normalized;
       if (id.kind === 'KA_001' && input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
         fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
       }
@@ -183,7 +188,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
       }
       const previous = seen.get(key);
       if (previous !== undefined) {
-        if (JSON.stringify(rows[previous]) !== JSON.stringify(row)) fail('Zeile ' + line + ': Widersprüchliche Zeilen für denselben ' + (definition.key ?? 'Forecast-Gruppenschlüssel') + '.');
+        if (JSON.stringify(rows[previous]) !== JSON.stringify(row)) {if(id.kind==='LW_007'){const core=(r:Row)=>r.map((v,i)=>/^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(columnsFor(id.kind)[i])?null:v);if(JSON.stringify(core(rows[previous]))===JSON.stringify(core(row))){rows.push(row);continue;}}fail('Zeile ' + line + ': Widersprüchliche Zeilen für denselben ' + (definition.key ?? 'Forecast-Gruppenschlüssel') + '.');}
         duplicates++;
       } else {
         seen.set(key, rows.length);
@@ -198,14 +203,16 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   if (id.kind === 'KA_001' && input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
   if(id.kind.startsWith('LW_')){progress('CSV-Zeilen gezählt',readRows,0);progress('Typisierte Beziehungen prüfen',0,rows.length);normalizeRelations({kind:id.kind as LwKind,execution:id.execution,rows},(done,total)=>progress('Typisierte Beziehungen prüfen',done,total));}
+  if(id.kind==='REF_001'){const {statusDefinitions}=await import('../lw/status-library');statusDefinitions(rows);}
   const source = describeDelivery(definition, id.execution, rows, name);
+  if(lw&&structureRevision(id.kind as LwKind,header)>1)source.structure={revision:structureRevision(id.kind as LwKind,header),header};
   return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
 }
 
 function normalizeLw(name:string, value:string, line:number):Cell {
   const text=value.trim(); if(!text)return null;
   if(['DATUM','ANGELEGTAM'].includes(name) || name==='TAG' && !/^\d{1,2}$/.test(text)) {
-    const date=localDate(text); if(!date)fail('Zeile '+line+', Spalte '+name+': Ungültiges deutsches Datum.'); return date;
+    const date=/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(text)&&isoDate(text.slice(0,10))?text:localDate(text); if(!date)fail('Zeile '+line+', Spalte '+name+': Ungültiges deutsches Datum.'); return date;
   }
   return text;
 }

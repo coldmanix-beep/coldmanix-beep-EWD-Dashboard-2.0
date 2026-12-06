@@ -1,3 +1,4 @@
+import { hashFile } from '../csv-stream';
 import { ioMeasure, readBuffer, tagFile } from '../io-metrics';
 import { digest, fail, newId, type FileWriter } from '../contracts';
 import type { Directory } from '../files';
@@ -37,7 +38,7 @@ export function archiveTarget(root: Directory) {
 }
 
 async function verified(file: File | null, size: number, hash: string) {
-  return file !== null && file.size === size && await digest(await readBuffer(file)) === hash;
+  return file !== null && file.size === size && await hashFile(file) === hash;
 }
 
 export async function archiveIntake(source: Intake, entry: Entry, workspace: FileWriter,

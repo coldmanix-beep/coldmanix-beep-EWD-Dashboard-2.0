@@ -133,7 +133,7 @@ function navigate() {
   });
 }
 window.addEventListener('hashchange', navigate);
-for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
+for(const kind of sourceTypes.filter(k=>!k.startsWith('KA_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
 options(select('policy-kind'), values(sourceTypes));
 byId('registry').append(...boards.map(board => element('li', board.label + ' · ' +
   (board.id==='wechsel'?lwBoards.map(b=>b.label).join(', '):board.widgets.length ? board.widgets.map(widget => widgets[widget]).join(', ') : 'vorbereitet'))));
@@ -144,7 +144,7 @@ function fingerprint() { return json(requireLedger().active().map(entry => entry
 function worker<T>(task: unknown, progress: (phase: Phase) => void, cancellable = false): Promise<T> {
   const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
   return new Promise((resolve, reject) => {
-    let instance: Worker;let workerIO=false;
+    let instance: Worker;let workerIO=false;let staging:Promise<void>|undefined;let aborted=false;
     const stop = () => {
       if(workerIO&&activeTrace){activeTrace.pending--;workerIO=false;}instance?.terminate();
       URL.revokeObjectURL(url);
@@ -153,9 +153,10 @@ function worker<T>(task: unknown, progress: (phase: Phase) => void, cancellable 
     try { instance = new Worker(url); }
     catch { stop(); reject(new ImportSystemError('Der Verarbeitungsdienst konnte nicht gestartet werden.')); return; }
     if (cancellable) {
-      cancel = () => { stop(); reject(new DOMException('Abbruch', 'AbortError')); };
+      cancel = () => {aborted=true;instance.terminate();const finish=()=>{stop();reject(new DOMException('Abbruch','AbortError'));};if(staging)staging.then(finish,finish);else finish();};
     }
     instance.onmessage = ({ data }) => {
+      if(data.segment){staging=requireLedger().stage(data.segment.payload,data.segment.descriptor);staging.then(()=>{if(!aborted)instance.postMessage({segmentAck:true});},()=>{stop();reject(new ImportSystemError('Ein Importabschnitt konnte nicht bestätigt werden. Quelle erhalten und Datenordner erneut öffnen.'));});return;}
       if(data.ioStart){if(activeTrace){activeTrace.pending++;workerIO=true;}return;}
       if(data.phaseTiming){if(activeTrace)activeTrace.current.workerMs=(activeTrace.current.workerMs??0)+data.phaseTiming.ms;return;}
       if(data.io){const trace=activeTrace;if(trace&&workerIO){trace.pending--;workerIO=false;}if(trace)trace.record(trace.current,trace.value.currentFile||data.io.name,data.io.ms,data.io.read,0);return;}
@@ -859,8 +860,8 @@ function viewAudit(current: Audit) {
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
     model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void) {
   await store.assertUnchanged();
-  const platform=await readPlatform(privateFolder!);model={...model,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
-  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf);
+  const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
+  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf).sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure?a.importedAt:a.execution).localeCompare(b.source?.structure?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
   const started = performance.now(), read = store.io.read;
   let readMs = 0, index = 0;
@@ -885,16 +886,16 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       signal?.throwIfAborted();
       const execution = active[index].execution;
       const encodedParts: {entry: import('./ledger').Entry;text:string;original?:boolean}[]=[];
-      const readStarted = performance.now();
+      const readStarted = performance.now();let workerWait=0;
       while (active[index]?.execution === execution) {
         progress?.(index + 1, active.length);
         const entry = active[index++];
-        encodedParts.push({entry,text:await store.readEncoded(entry)});
+        if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
         signal?.throwIfAborted();
         const first = firstPlan.get(execution);
         if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});
       }
-      readMs += performance.now() - readStarted;
+      readMs += performance.now() - readStarted-workerWait;
       await send({encodedParts});
     }
     result = await send<typeof result>({ finish: true });
@@ -1432,7 +1433,7 @@ async function launchWeek() {
           trace.phase(phase);if(step===6){bar.max=trace.value.files||1;bar.value=bar.max;}else if(total&&done!==undefined){bar.max=total;bar.value=done;}else bar.removeAttribute('value');
           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
         },
-        verifyPartition:async(store,entry)=>{await worker({verifyPart:{entry,text:await store.readEncoded(entry)}},()=>{});},
+        verifyPartition:async(store,entry)=>{for await(const p of store.encodedParts(entry))await worker({verifyPart:{entry:p.entry,text:p.text}},()=>{});},
         fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(s=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(s)).length;},
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
@@ -1445,7 +1446,7 @@ async function launchWeek() {
           const abort = () => cancel?.();
           signal.addEventListener('abort', abort, { once: true });
           try {
-            return await worker({ file }, item => progress(item.phase, item.done, item.total), true);
+            return await worker({ file }, item => {progress(item.phase,item.done,item.total);if(item.total){bar.max=item.total;bar.value=item.done;byId('week-progress-label').textContent=item.phase+' · '+number(item.done)+' / '+number(item.total);}}, true);
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',

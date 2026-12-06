@@ -10,7 +10,7 @@ import { cell, type Partition } from './schema';
 import type { Point } from './kpi';
 import type { SnapshotPoint } from './snapshots';
 
-export type ModelOptions = { lwMappingRevision?:number; lwMappings?:import('../lw/model').Mapping[]; openEnd?: boolean; planChoice?: PlanChoice; planDate?: string; asOf?: string; mappings?: Mapping[]; staffPlans?: StaffPlan[]; finance?: Finance; financeRevision?: number };
+export type ModelOptions = { lwObservations?:import('../lw/settings').Observation[];lwOrdered?:boolean; lwMappingRevision?:number; lwMappings?:import('../lw/model').Mapping[]; openEnd?: boolean; planChoice?: PlanChoice; planDate?: string; asOf?: string; mappings?: Mapping[]; staffPlans?: StaffPlan[]; finance?: Finance; financeRevision?: number };
 type Plan = { date: string; part: Partition };
 const oneMonth = (period: string) => [period + '-01', plusDays(shiftMonth(period, 1) + '-01', -1)] as const;
 const finite = (n: number) => Number.isSafeInteger(n) ? n : null;

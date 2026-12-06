@@ -176,6 +176,16 @@ test('Release-Isolation, Freigabemarker zuletzt, Rückfall, manipulierter Stand 
   assert.equal(rollback.rollbackOf, v1.id);
   folder.files.set('ka-view-' + rollback.id + '.json', '{}');
   assert.deepEqual((await releases(folder)).versions.map(item => item.generation), [2, 1]);
+  const { releaseIndex } = core('publication');
+  const index = await releaseIndex(folder);
+  assert.equal(index.highest, 3);
+  assert.equal(index.rejected, 1);
+  assert.deepEqual(index.versions.map(version => version.generation), [2, 1]);
+  assert.ok(index.versions.every(version => !('rows' in version) && !('kpi' in version)));
+  assert.equal(index.selected, undefined);
+  assert.deepEqual((await releaseIndex(folder, { id: v1.id })).selected, v1);
+  assert.equal((await releaseIndex(folder, 'latest')).selected.generation, 2);
+  assert.equal((await releaseIndex(folder, { id: rollback.id })).selected, undefined);
   const { marker, payload } = await prepare(draft, 4);
   assert.doesNotMatch(payload, /SYN-A02|SYN-V01|RECHNUNGSID|VertragID/);
   assert.equal((await openPackage(JSON.stringify({ format: 'ewd-ka-view-package-1', marker, payload }))).generation, 4);

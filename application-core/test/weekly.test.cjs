@@ -384,3 +384,22 @@ test('Bestätigte positive Forderung und Guthaben bleiben disjunkt; späterer DE
   assert.equal(release.kpi.series.output.find(row => row.date === '2028-01-03').values.issued, 2);
   assert.equal(release.kpi.series.output.find(row => row.date === '2028-01-05').values.issued, 1);
 });
+
+test('REF65 kann aus leerem Bestand ohne Berechnung eines Fachreleases übernommen werden', async () => {
+  const state = await setup();
+  const { finalHeaders } = out('lw-structures');
+  const headers = finalHeaders.REF_001;
+  const text = headers.join(';') + '\n' + headers.map(header => header === 'ProzessStatus_ID' ? 'SYN-R1' : '').join(';') + '\n';
+  const file = [['Prozess-Status_20261207_120000 (1).csv', text]];
+  const options = { async analyze() { throw new Error('Fachberechnung ohne Fachbestand'); } };
+  const first = await state.run(file, options);
+  assert.equal(first.status, 'PASS', first.notes.join(' '));
+  assert.equal(first.referenceOnly, true);
+  assert.equal(first.released, null);
+  const reopened = await new KaLedger(state.workspace).open();
+  assert.equal(reopened.active().length, 1);
+  assert.equal(reopened.active()[0].kind, 'REF_001');
+  const repeat = await state.run(file, { ...options, ledger: reopened });
+  assert.equal(repeat.records[0].state, 'Dublette');
+  assert.equal((await releases(state.results)).versions.length, 0);
+});

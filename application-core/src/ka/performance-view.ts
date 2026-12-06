@@ -1,8 +1,8 @@
-import { activeTrace, type RunMetric } from '../io-metrics';
+import { activeTrace, supportTiming, type RunMetric } from '../io-metrics';
 import type { FileWriter } from '../contracts';
 import type {WeekRun} from './weekly';
 import { seal, unseal } from './ledger';
-import { element, options, table } from '../ui';
+import { download, element, options, table } from '../ui';
 import { number, time, bytes } from '../locale';
 let history: RunMetric[] = [];
 export async function persistMetric(folder: FileWriter, value: RunMetric, end: boolean) { const text=await seal(value), name='ka-performance-'+value.id+(end?'-end':'-start')+'.json';await folder.create(name,text);if(await folder.read(name)!==text)throw Error('Die Laufmessung konnte nicht bestätigt werden.');if(end)history=[value,...history.filter(row=>row.id!==value.id)]; }
@@ -17,7 +17,12 @@ export function renderMetrics(target: HTMLElement) {
  const controls=element('div','','ka-filter-row'),selectors=[element('select'),element('select')];
  selectors.forEach((select,i)=>{select.id='performance-run-'+i;const label=element('label',i?'Vergleichslauf':'Importlauf');options(select,[['','Bitte wählen'],...runs.map(r=>[r.id,time(r.at)+' · '+r.status+' · '+r.id.slice(0,8)] as [string,string])],old[i]??runs[i]?.id??'');label.append(select);controls.append(label);});target.append(controls);const details=element('div');target.append(details);
  const draw=()=>{details.replaceChildren();const a=runs.find(r=>r.id===selectors[0].value),b=runs.find(r=>r.id===selectors[1].value);const summary=element('div','','table-scroll');table(summary,['Lauf','Status','Dauer (s)','Dateien fertig / erfasst','Hinweis'],[a,b].flatMap(r=>r?[[r.id.slice(0,8),r.status,number(r.ms/1000),number(r.processed)+' / '+number(r.files),r.note]]:[]),'Noch keine Importmessungen.');details.append(summary);
- for(const r of [a,b])if(r){const card=element('section','','card'),scroll=element('div','','table-scroll');card.append(element('h3','Phasen '+r.id.slice(0,8)),element('p','Letzte 200 Teilphasen in der Ansicht. Der vollständige private Laufbeleg erhält sämtliche Datei-/Phasenmessungen; Vergleich summiert alle Phasen.'));table(scroll,['Phase','Datei · privat','Status','Dauer ms','I/O-Wartezeit ms · Summe','Längster Zugriff ms','Dateizugriffe','Dateien gelesen / geschrieben','Byte gelesen / geschrieben','Gelesene Zeilen','Übernommene Zeilen','Ungültige Zeilen · soweit bekannt','Zusammengeführte Dublettenzeilen','Worker-Verarbeitung ms'],r.phases.slice(-200).map(p=>[p.phase,p.file??'—',p.state,number(p.ms),number(p.ioMs),number(p.maxIoMs),number(p.operations),number(p.readFiles)+' / '+number(p.writtenFiles),bytes(p.readBytes)+' / '+bytes(p.writtenBytes),number(p.rows),number(p.acceptedRows),number(p.rejectedRows),number(p.duplicateRows),number(p.workerMs)]),'Keine abgeschlossene Phase bekannt.');card.append(scroll);details.append(card);}
+ if(a){
+  const support=element('button','Bereinigten Zeitbericht speichern');
+  support.addEventListener('click',()=>download('EWD-Zeitbericht.json',JSON.stringify(supportTiming(a),null,2)));
+  details.append(support);
+ }
+ for(const r of [a,b])if(r){const card=element('section','','card'),scroll=element('div','','table-scroll');card.append(element('h3','Phasen '+r.id.slice(0,8)+' · Programm '+(r.program??'unbekannt')),element('p','Letzte 200 Teilphasen in der Ansicht. Der vollständige private Laufbeleg erhält sämtliche Datei-/Phasenmessungen; Vergleich summiert alle Phasen.'));table(scroll,['Phase','Datei · privat','Status','Dauer ms','I/O-Wartezeit ms · Summe','Längster Zugriff ms','Dateizugriffe','Dateien gelesen / geschrieben','Byte gelesen / geschrieben','Gelesene Zeilen','Übernommene Zeilen','Ungültige Zeilen · soweit bekannt','Zusammengeführte Dublettenzeilen','Worker-Verarbeitung ms'],r.phases.slice(-200).map(p=>[p.phase,p.file??'—',p.state,number(p.ms),number(p.ioMs),number(p.maxIoMs),number(p.operations),number(p.readFiles)+' / '+number(p.writtenFiles),bytes(p.readBytes)+' / '+bytes(p.writtenBytes),number(p.rows),number(p.acceptedRows),number(p.rejectedRows),number(p.duplicateRows),number(p.workerMs)]),'Keine abgeschlossene Phase bekannt.');card.append(scroll);details.append(card);}
  if(a&&b){const rows=[...new Set([...a.phases,...b.phases].map(p=>p.phase))].map(phase=>{const left=a.phases.filter(p=>p.phase===phase),right=b.phases.filter(p=>p.phase===phase);const sum=(v:typeof left)=>v.reduce((n,p)=>n+p.ms,0);return[phase,left.length?number(sum(left)):'Nicht gemessen',right.length?number(sum(right)):'Nicht gemessen',left.length&&right.length?number(sum(right)-sum(left)):'Keine Vergleichsbasis'];});const comparison=element('div','','table-scroll');table(comparison,['Phase','Lauf A ms','Lauf B ms','Differenz B − A ms'],rows,'Keine Vergleichsbasis.');details.append(comparison);}
  };selectors.forEach(s=>s.addEventListener('change',draw));draw();
 }

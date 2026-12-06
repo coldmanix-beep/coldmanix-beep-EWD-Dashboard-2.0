@@ -127,12 +127,12 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
   return value as Release;
 }
 
-export async function releases(folder: FileReader) {
-  const versions: Release[] = [];
+async function inspectReleases(folder: FileReader, keep: (release: Release) => void) {
   let rejected = 0, highest = 0;
   let readLimit: string | undefined;
   const occupied = new Map<number, number>();
-  for (const name of await folder.names()) {
+  // Fixed-width marker numbers sort by generation before the release ID.
+  for (const name of (await folder.names()).sort().reverse()) {
     const match = markerPattern.exec(name);
     if (!match) continue;
     const generation = Number(match[1]);
@@ -141,14 +141,32 @@ export async function releases(folder: FileReader) {
     try {
       const current = await verify(JSON.parse(await folder.read(name)), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
-      versions.push(current);
+      keep(current);
     } catch (error) {
       rejected++;
       if (error instanceof FileReadLimitError) readLimit ??= error.message;
     }
   }
-  return { versions: versions.sort((a, b) => b.generation - a.generation),
-    highest, rejected, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
+  return { highest, rejected, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
+}
+
+export async function releases(folder: FileReader) {
+  const versions: Release[] = [];
+  const scan = await inspectReleases(folder, release => versions.push(release));
+  return { ...scan, versions };
+}
+
+type ReleaseSummary = Pick<Release, 'id' | 'generation' | 'at' | 'pilot' | 'rollbackOf'> & { rowCount: number };
+
+export async function releaseIndex(folder: FileReader, selection?: 'latest' | { id: string }) {
+  const versions: ReleaseSummary[] = [];
+  let selected: Release | undefined;
+  const scan = await inspectReleases(folder, release => {
+    const { id, generation, at, pilot, rollbackOf, rows } = release;
+    versions.push({ id, generation, at, pilot, rollbackOf, rowCount: rows.length });
+    if (selection === 'latest' && !selected || typeof selection === 'object' && selection.id === id) selected = release;
+  });
+  return { ...scan, versions, selected };
 }
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);
@@ -163,7 +181,7 @@ export async function prepare(draft: Draft, generation: number, rollbackOf: stri
 }
 type CommitCheck = { expected: number; beforeCommit(): Promise<void>; strict: boolean };
 export async function publish(folder: FileWriter, draft: Draft, simulate = false, rollbackOf: string | null = null, check?: CommitCheck) {
-  const scan = await releases(folder);
+  const scan = await releaseIndex(folder);
   if (scan.conflict || check && (scan.highest !== check.expected || check.strict && scan.rejected)) {
     fail('Versionskonflikt. Die bisherige Freigabe bleibt erhalten.');
   }
@@ -172,7 +190,7 @@ export async function publish(folder: FileWriter, draft: Draft, simulate = false
   await folder.create(name, built.payload);
   await verify(built.marker, await folder.read(name));
   if (simulate) return null;
-  const current = await releases(folder);
+  const current = await releaseIndex(folder);
   if (current.conflict || current.highest !== scan.highest || check?.strict && current.rejected) fail('Der Ergebnisordner wurde geändert. Prüfen Sie die Versionsliste erneut.');
   await check?.beforeCommit();
   await folder.create(markerName(built.release), json(built.marker));

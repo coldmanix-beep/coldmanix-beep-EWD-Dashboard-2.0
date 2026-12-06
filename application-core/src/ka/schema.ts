@@ -64,7 +64,8 @@ export function addAmounts(values: Cell[]): string | null {
   return (sum < 0n ? '-' : '') + number.slice(0, -scale) + ',' + number.slice(-scale);
 }
 
-function* records(text: string, columns: number) {
+function* records(text: string, columns: number, skippedLines: number) {
+  const lineNumber = (line: number) => line === 1 ? line : line + skippedLines;
   // Slice whole spans instead of retaining a chain of character concatenations
   // for every CSV field. Quoted escapes add only actual string segments.
   let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
@@ -86,19 +87,19 @@ function* records(text: string, columns: number) {
       parts = []; length = 0; mode = 'plain';
       if (char !== ';') {
         if (char === '\r' && text[i + 1] === '\n') i++;
-        yield { fields, line: rowLine, offset: i + 1 };
+        yield { fields, line: lineNumber(rowLine), offset: i + 1 };
         fields = []; rowLine = ++physicalLine;
       }
       segment = i + 1;
     } else if (char === '"' && length === 0 && mode === 'plain') {
       mode = 'quoted'; segment = i + 1;
     } else if (char === '"' || mode === 'closed') {
-      fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
+      fail('Zeile ' + lineNumber(rowLine) + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
     } else length++;
-    if (length > 65536 || fields.length >= columns) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+    if (length > 65536 || fields.length >= columns) fail('Zeile ' + lineNumber(rowLine) + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
   }
-  if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
-  if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
+  if (mode === 'quoted') fail('Zeile ' + lineNumber(rowLine) + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
+  if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: lineNumber(rowLine), offset: text.length };
 }
 
 function normalize(name: string, text: string, line: number): Cell {
@@ -149,7 +150,7 @@ function decodeCsv(input: ArrayBuffer): { text: string; encoding: Encoding } {
   return { text, encoding };
 }
 
-export async function parseCSV(name: string, input: ArrayBuffer, progress: Progress = () => {}): Promise<Parsed> {
+export async function parseCSV(name: string, input: ArrayBuffer, progress: Progress = () => {}, skippedLines = 0): Promise<Parsed> {
   const id = identity(name);
   if (!id) return fail('Dateiname nicht erkannt. Verwenden Sie den Exportnamen mit KA-Typ und Ausführungsdatum.');
   if (!input.byteLength || input.byteLength > csvLimit(id.kind)) return fail('Die CSV muss gefüllt und höchstens ' + csvLimit(id.kind) / mib + ' MiB groß sein.');
@@ -160,12 +161,13 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   const definition = adapters[id.kind];
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
   const lw=id.kind.startsWith('LW_');
-  const csv = records(text, lw?512:definition.columns.length);
+  const csv = records(text, lw?512:definition.columns.length, skippedLines);
   const header = csv.next().value?.fields;
   const selected=lw?permittedHeaders(id.kind as LwKind).find(h=>header&&h.length===header.length&&new Set(header).size===header.length&&h.every(c=>header.includes(c))):definition.columns;
   if (!header || !selected || !lw&&(header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i]))) {
     const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
-    return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.');
+    const counts = id.kind === 'LW_003' && header ? ' Erwartet: 20 Felder; erkannt: ' + header.length + '.' : '';
+    return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.' + counts + (counts ? ' Bei Teilung nur an CSV-Datensatzgrenzen trennen und die Originalfelder und Anführungszeichen unverändert lassen.' : ''));
   }
   const rows: Row[] = [];
   const seen = new Map<string, number>();
@@ -175,7 +177,10 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
     for (const { fields, line, offset } of csv) {
       if (fields.length === 1 && fields[0] === '') continue;
       if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
-      if (fields.length !== header.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
+      if (fields.length !== header.length) {
+        const hint = id.kind === 'LW_003' ? ' Bei Teilung nur an CSV-Datensatzgrenzen trennen und die Originalfelder und Anführungszeichen unverändert lassen.' : '';
+        fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder. Erwartet: ' + header.length + '; erkannt: ' + fields.length + '.' + hint);
+      }
       const normalized=fields.map((value,i)=>lw?normalizeLw(header[i],value,line):id.kind==='REF_001'?(value.trim()||null):normalize(header[i],value,line));
       const row=lw?toStorage(id.kind as LwKind,header,normalized):normalized;
       if (id.kind === 'KA_001' && input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
@@ -188,6 +193,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
       }
       const previous = seen.get(key);
       if (previous !== undefined) {
+        if (id.kind === 'REF_001') fail('Zeile ' + line + ': Die Systemreferenz benötigt eindeutige ProzessStatus_ID.');
         if (JSON.stringify(rows[previous]) !== JSON.stringify(row)) {if(id.kind==='LW_007'){const core=(r:Row)=>r.map((v,i)=>/^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(columnsFor(id.kind)[i])?null:v);if(JSON.stringify(core(rows[previous]))===JSON.stringify(core(row))){rows.push(row);continue;}}fail('Zeile ' + line + ': Widersprüchliche Zeilen für denselben ' + (definition.key ?? 'Forecast-Gruppenschlüssel') + '.');}
         duplicates++;
       } else {

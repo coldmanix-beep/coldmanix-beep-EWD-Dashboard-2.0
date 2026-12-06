@@ -140,3 +140,5 @@ Abschließender synthetischer Prüfstand 0.5.0: Typprüfung und Build erfolgreic
 ## 0.5.2 · Entwicklungszwischenstand zu Issue #38
 
 Basis ist PR #37 bei `370fc33`. Die erste Diagnose- und Wiederanlaufänderung sowie die gezielten 0.5.1-Reproduktionen stehen im [Prüfstand](P5A_052_PRUEFSTAND.md). Technische Auslieferung und lokale Echtdatenabnahme sind offen.
+
+Der Folgebranch enthält zusätzlich die isolierte REF-Übernahme, eine getrennte Tarifoberfläche und einen Metadaten-Scan alter Freigaben. Der native Versuch mit drei Millionen synthetischen LW_003-Vorgängen endet weiterhin an der Zeilengrenze. Die neue Persistenz-, Berechnungs- und Freigabearchitektur und der Browser-Großnachweis bleiben offen.

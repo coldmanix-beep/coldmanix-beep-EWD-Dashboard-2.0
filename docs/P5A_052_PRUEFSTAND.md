@@ -17,6 +17,61 @@ Der gemeinsame Ordnerleser benennt bei einer Größenverletzung die Datei, Datei
 - Typprüfung, beide Builds und 208 Kernfälle bestanden unter Node 24.22.3. Der erweiterte Markertest öffnet das private Ledger erneut, veröffentlicht mit leerem Eingang und überprüft die idempotente Wiederholung.
 - Zwei kleine Chromium-Regressionen mit OPFS und Schleifenhost bestanden unter Chromium 156.0.8078.79. Der Chromium-Prozess benötigte den Befehlsmodus außerhalb der verschachtelten Befehls-Sandbox. Seine eigene Browser-Sandbox blieb aktiv. Die kleinen Regressionen ersetzen keine der vorgeschriebenen Großprüfungen.
 
-## Offener Lieferstand
+## Zweiter Folgeschritt · Referenz, Navigation, Versionsscan
 
-G01 ist mit klar ausgewiesener, unbekannter lokaler Fehlerdatei reproduziert. G02–G11 sind offen. Die Größenbegrenzung und die monolithischen Verarbeitungsphasen bleiben offene Implementierungsarbeit. Version 0.5.2 ist kein veröffentlichter Prüf- oder Lieferstand. Die vorliegende Dokumentation gehört ausschließlich zum Entwicklungszwischenstand.
+- Das Import Center erklärt den Dateinamen der FirstSale-Statusbibliothek und bietet die private Versionsprüfung mit Status-, Prozess- und Gruppenzahlen. Ein reiner REF-Import speichert und prüft die Referenz ohne Fachrelease. Doppelte Status-IDs werden beim Eingang abgewiesen. Die indizierte Suche wertet nur eindeutige ID- oder Namens-/Kontexttreffer aus. Gleichdatierte Änderungen unterliegen weiterhin dem bestehenden Korrekturpfad.
+- Die Navigation trennt Steuerung, Konfiguration und System. Tarife, Vertragsversionen, Produkte und Produktfamilien haben eine eigene Oberfläche. Vorhandene Fachregeln bleiben im bisherigen versionierten Speicher und über die technische Fachprüfung erreichbar. Geodaten und Themen bleiben erreichbar.
+- Die LW_003-CSV-Diagnose zählt physische Zeilen auch nach Abschnittswechseln und zeigt die erwartete und erkannte Feldzahl. Äußerlich gequotete Zeilen werden abgewiesen.
+- Programmversion und Berichtsschema werden getrennt geführt. Der bereinigte Zeitbericht umfasst Ergebnis und Laufzeit, ohne Dateinamen, Hinweise mit Rohtext und Fachmengen. Der private Prüfbeleg bleibt erhalten.
+- Der Scan alter Freigaben prüft weiterhin pro Marker SHA-256, Schema, Versionsnummer und Dateinamen. Die Versionsliste enthält nur Metadaten. Admin, Backup und Viewer behalten beim Scan höchstens die eine gezielt benötigte Freigabe zusätzlich zum gerade geprüften Inhalt. Alle Freigabedateien des Altformats bleiben unverändert. Speicher und I/O des einzelnen monolithischen Altformats bleiben begrenzt durch die bestehenden Dateigrenzen.
+
+## Datenprofil für die Großprüfung
+
+Erzeugung aus `application-core` mit `node scripts/fixtures-lw052-volume.cjs <leerer-Testordner>/LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv`. Digitale Prüfsumme getrennt mit `sha256sum` kontrollieren. Seed 385052. 3.000.000 eindeutige synthetische GPKUWECHSELID, 1.448.584.050 Byte, SHA-256 `04e374939197b8702bc88f51d9db6b276cf3b54657e0b412917d78091d21160e`. Strom 999.881, Gas 1.000.062, Wärme 1.000.057. 2.189.025 verschiedene Kombinationen aus Tag, Sender, Status und Sparte. 374.903 fehlende Antwortstatus und 150.293 fehlende Kommunikationsangaben. Diese Fixture deckt LW_003 und dessen 20-Feld-Vertrag ab. Mehrfachantworten in LW_005/006/007 und REF-/KA-Mischlast erfordern eigene Großfixtures.
+
+## Ausgeführte Regressionen und offene REDTEAM-Nachweise
+
+- `npm run typecheck`, `npm run build`, `npm run build:ka` und `npm run test:051` bestanden. Die Kernsuite enthält 212 ausgeführte Fälle, ohne Fehler oder Skip.
+- `EWD_P31_MODE=loopback node --test test/lw051-browser.test.cjs test/stabilization-browser.test.cjs` führte zwölf Fälle erfolgreich aus. Der vom Harness ohne Altentpackung übersprungene Versionswechsel wurde nach Entpacken des unveränderten 0.4.9-Pakets mit `EWD_P4_PREVIOUS` und `--test-name-pattern='0.4.9→0.4.10'` einzeln nachgeholt und bestanden. Insgesamt 13 verschiedene Browserfälle. Kleintest mit vier LW-Quellen vor und nach fehlerhaftem LW_003 zeigt je nach Quelle 6/8/6/6 Hauptobjekte, Overview und die vier sichtbaren Fachboards. Der Browserharness nutzt Chromium 156.0.8078.79, aktive Browser-Sandbox, Linux, Loopback und OPFS.
+- Der native Großversuch mit obiger Fixture setzte die Datei mit `fs.openAsBlob` und dem normalen `parseFile`-/Ledger-Staging ein. Der Lauf scheiterte nach 228 rückgelesenen Abschnitten mit 999.328 vorläufig geschriebenen Zeilen und rund 75,8 s an der Millionengrenze. Neueröffnung bestätigte null aktive Importe. Der gemessene Prozess-Spitzen-RSS betrug 1.386.225.664 Byte, einschließlich Node und Staging. Der Wert ist kein Peak des Browsers oder der nachfolgenden Phasen. [Rohmessung](P5A_052_GROSSIMPORT_ABBRUCH.json).
+- Bei absichtlich fehlerhafter Kopfzeile und zusätzlicher äußerer Quoting-Ebene bleibt die Eingabe ungültig. Der Test eines Fehlers nach einem Abschnittswechsel bestätigt Zeile 162 einschließlich interner Zeilenumbrüche. Das Staging wird nicht als aktive Revision ausgegeben.
+- Der Marker-Unterbrechungstest lässt Version 1 gültig. Nach erneut geöffnetem Ledger und leerem Eingang entsteht Version 2 genau einmal. Eine beschädigte alte Ergebnisdatei bleibt bei der Versionsauswahl ausgeschlossen. Die Versionsliste enthält keine vollständigen KPI-/Freeze-Objekte.
+- Weiterhin mögliche Engstellen nach dem Import sind Historienregister, Kohorten, Filtermaterialisierung und vollständige Ergebnisserialisierung. Der native Großversuch endet vor diesen Phasen. Offen bleiben insbesondere die Prüfung privater Merkmalskombinationen im segmentierten öffentlichen Format, der Neustart zwischen Multipart-Lieferungen und Schema-/ACL-Wechsel während der Veröffentlichung.
+
+## Anforderungsstand
+
+| ID | Stand im Folgebranch |
+| --- | --- |
+| P052-01 | Offen. Der vorhandene Abschnittsparser hat weiterhin die kumulative Zeilengrenze und einen globalen Schlüsselindex. |
+| P052-02 | CSV-Diagnose umgesetzt. Dateiübergreifende BASE-Gruppen, Revisionen und Aktivierung fehlen. |
+| P052-03 | Offen. Der Befund zu globalen Historien- und Kohortenregistern bleibt bestehen. |
+| P052-04 | Sequentieller Altversionsscan mit Metadatenliste. Segmentiertes Entwurfs-, Freigabe- und Viewerformat fehlt. |
+| P052-05 | Keine neue Veröffentlichung privater Felder oder Umstellung veröffentlichten Bestands. Vollständiger Datenschutz-, Integritäts-, Migrations- und Restore-Nachweis für die Zielarchitektur offen. |
+| P052-06 | Explizite Neuberechnung ohne Eingang. Datei- und Releasezustand werden getrennt. Vollständige dauerhafte Zustandsmaschine und Fehlerprüfung fehlen. |
+| P052-07 | Gültige Kleineingänge können bereits gemeinsam freigeben. Isolierte Berechnungs- und Freigabegenerationen je Quelle fehlen. |
+| P052-08 | Größenfehler benennen Datei und Grenzwerte. Programmschema und privater Bericht getrennt vom bereinigten Zeitbericht. Vollständiges Ressourcenprofil offen. |
+| P052-09 | Separater REF-only-Ablauf im Import Center. Vollständige Intraday-Revisionsführung, aktive Versionswahl und Abdeckungsprüfung offen. |
+| P052-10 | Indizierte eindeutige Referenzprüfung. Vollständiger Nachweis zu Prozessgruppen und fachlichen Marktergebnissen offen. |
+| P052-11 | Bestehende Register und sichtbare Kleinfall-Ansichten geprüft. Vollständige neue KPI-/Widget-Abnahme offen. |
+| P052-12 | Gruppierte Navigation und Wege zu den vorhandenen Funktionen umgesetzt. Vollständige Desktop-, Zoom- und Tastaturabnahme offen. |
+| P052-13 | Kompakte Referenzprüfung ins Import Center verschoben. |
+| P052-14 | Eigene Tarif-/Produktoberfläche, vorhandene Fachregeln separat zugänglich. Fachregelbestand bleibt im bestehenden Speicher. |
+| P052-15 | Baseline-Reproduktionen und Teilregressionen liegen vor. Vollständige REDTEAM- und Browserabnahme fehlen. |
+
+## Freigabegates
+
+| Gate | Stand |
+| --- | --- |
+| G01 | PASS für die gezielten Baseline-Reproduktionen. Die konkrete lokale auslösende Datei ist unbekannt. |
+| G02 | FAIL. Kumulative Zeilengrenze im Folgebranch weiterhin wirksam. |
+| G03 | BLOCKED. Atomare Multipart-BASE-Gruppen fehlen. |
+| G04 | BLOCKED für das volle Gate. REF-only und Referenzkontext im Kleinfall geprüft. |
+| G05 | BLOCKED für das volle Gate. Die geforderte hohe Kardinalität ohne LW_003 ist ungetestet. |
+| G06 | BLOCKED. Segmentierter Freigabevertrag und Mischlast fehlen. |
+| G07 | BLOCKED für das volle Gate. Teilnachweis für Schreibgrenzen, Markerausfall und leeren Wiederanlauf. |
+| G08 | BLOCKED für das volle Gate. Browser-Kleinlast und bestehende KPI-Kerntests ersetzen keine vollständige Browserprüfung aller fachlichen Interaktionen. |
+| G09 | BLOCKED für das volle Gate. Vollständige Zielmigration und passender Rollback fehlen. |
+| G10 | BLOCKED. Kein vollständiger Großlauf aus einem Liefer-ZIP. |
+| G11 | BLOCKED für das volle Gate. Kleinfall in Chromium mit OPFS, kein Windows-/SMB-/ACL- oder vollständiger Mehrlesernachweis. |
+
+Dieser Zwischenstand ist kein technisches Lieferpaket. Es gibt keine Freigabe zur lokalen Echtdatenabnahme oder zum Produktiveinsatz.

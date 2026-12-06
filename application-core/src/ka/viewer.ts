@@ -16,7 +16,7 @@ import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
-import { openPackage, releases, type Release } from './publication';
+import { openPackage, releaseIndex, type Release } from './publication';
 import { date, isoWeek, month, number, time } from '../locale';
 import { plusDays, shiftMonth } from './planning';
 import { calendarRange } from './calendar-filter';
@@ -314,10 +314,10 @@ function show(release: Release) {
   render();
 }
 
-function fill(result: Awaited<ReturnType<typeof releases>>) {
+function fill(result: Awaited<ReturnType<typeof releaseIndex>>) {
   options(select, result.versions.map(release => [release.id, 'Version ' + release.generation]), current?.id ?? '');
 }
-function notices(scan: Awaited<ReturnType<typeof releases>>) {
+function notices(scan: Awaited<ReturnType<typeof releaseIndex>>) {
   return (scan.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
     (scan.conflict ? ' Die Versionsnummern sind widersprüchlich.' : '');
 }
@@ -349,13 +349,13 @@ async function connectResults(directory: Directory) {
   catch { return fail('Der Ergebnis-Rollenmarker ist nicht lesbar. Wählen Sie den freigegebenen Ergebnisordner; private Ordner werden nicht gelesen.'); }
   if (role !== roleText('results')) return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
   const scope = await readScope(folder);
-  const scan = await releases(folder);
+  const scan = await releaseIndex(folder, current ? undefined : 'latest');
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   if (current && Boolean(current.pilot) !== Boolean(scope)) { current = undefined; byId('active').textContent = 'Noch keine Freigabe geöffnet.'; }
   reader = folder;
   readerPilot = Boolean(scope);
   folderHandle = directory;
-  if (!current && !scan.conflict && scan.versions[0]) show(scan.versions[0]);
+  if (!current && !scan.conflict && scan.selected) show(scan.selected);
   fill(scan);
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
 }
@@ -379,7 +379,7 @@ bind('remember-view', async () => {
 });
 bind('forget-view', async () => { await rememberFolders('viewer', null); return 'Gespeicherter Browserzugriff entfernt.'; });
 bind('refresh', async () => {
-  const scan = await releases(reader!);
+  const scan = await releaseIndex(reader!);
   fill(scan);
   const newest = scan.versions[0];
   return (newest && newest.id !== current?.id && !scan.conflict ?
@@ -388,8 +388,8 @@ bind('refresh', async () => {
 });
 bind('switch', async () => {
   const id = select.value;
-  const scan = await releases(reader!);
-  const chosen = scan.versions.find(release => release.id === id);
+  const scan = await releaseIndex(reader!, { id });
+  const chosen = scan.selected;
   fill(scan);
   if (!chosen || scan.conflict || Boolean(chosen.pilot) !== readerPilot) return fail('Die gewählte Version ist nicht eindeutig verfügbar.' + notices(scan));
   show(chosen);
@@ -420,7 +420,7 @@ window.addEventListener('focus', async () => {
   if (!reader || !current || busy || performance.now() - lastNotice < 3000) return;
   lastNotice = performance.now();
   try {
-    const scan = await releases(reader);
+    const scan = await releaseIndex(reader);
     const newest = scan.versions[0];
     if (newest && !scan.conflict && newest.id !== current.id && Boolean(newest.pilot) === readerPilot) {
       fill(scan);

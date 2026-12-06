@@ -34,7 +34,7 @@ import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
 import { byId, download, element, options, status, table, smartTable, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
-import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
+import { checkedDraft, makeDraft, prepare, publish, releaseIndex, type Draft } from './publication';
 import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, sourceTypes, kaTypes, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, analysisSession, type Audit } from './analysis';
 import type { ModelOptions } from './business';
@@ -73,7 +73,7 @@ const profile = () => select('profile-mode').value as Profile;
 let privateFolder: FileWriter | undefined;
 let privateHandle: FolderWriter['directory'] | undefined;
 let releaseFolder: FolderWriter | undefined;
-let foundVersions: Awaited<ReturnType<typeof releases>> | undefined;
+let foundVersions: Awaited<ReturnType<typeof releaseIndex>> | undefined;
 let draft: Saved | undefined;
 let audit: Audit | undefined;
 let reference: Calculation | undefined;
@@ -122,16 +122,19 @@ initShell();
 renderCatalog(byId('kpi-catalog'));
 
 function navigate() {
-  const requested = location.hash === '#import' ? '#wochenlauf' : location.hash === '#release' ? '#data' : location.hash;
+  const route = location.hash;
+  const requested = route === '#import' ? '#wochenlauf' : ['#release', '#sicherung'].includes(route) ? '#data' : route;
   if (location.hash === '#release') (byId('release').parentElement as HTMLDetailsElement).open = true;
   const panel = document.querySelector<HTMLElement>('section[data-panel]' + (/^#[a-z]+$/.test(requested) ? requested : '#cockpit'));
   if (!panel) return;
-  byId('breadcrumb').textContent = panel.querySelector('h1')?.textContent ?? '';
+  const destination = route === '#sicherung' ? byId('backup-area') : route === '#release' ? byId('release') : panel;
+  byId('breadcrumb').textContent = destination.querySelector('h1, h2')?.textContent ?? '';
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach(node => { node.hidden = node !== panel; });
   document.querySelectorAll<HTMLAnchorElement>('.nav-links a').forEach(anchor => {
-    if ((anchor.hash === '#import' ? '#wochenlauf' : anchor.hash) === '#' + panel.id) anchor.setAttribute('aria-current', 'page');
+    if (anchor.hash === route || (!route || route === '#wochenlauf') && anchor.hash === (route ? '#import' : '#cockpit')) anchor.setAttribute('aria-current', 'page');
     else anchor.removeAttribute('aria-current');
   });
+  if (destination !== panel) destination.scrollIntoView({ block: 'start' });
 }
 window.addEventListener('hashchange', navigate);
 for(const kind of sourceTypes.filter(k=>!k.startsWith('KA_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
@@ -248,7 +251,7 @@ function render() {
   options(select('versions'), (foundVersions?.versions ?? []).map(item => [item.id, 'Version ' + item.generation]));
   table(byId('release-history'), ['Version', 'Erstellt', 'Stände', 'Herkunft'],
     (foundVersions?.versions ?? []).map(item => [item.generation, time(item.at),
-      number(item.rows.length), item.rollbackOf ? 'Rückfall' : 'Freigabe']), 'Keine geprüfte Version gefunden.');
+      number(item.rowCount), item.rollbackOf ? 'Rückfall' : 'Freigabe']), 'Keine geprüfte Version gefunden.');
   byId('release-status').textContent = (draft ? draft.fingerprint === fingerprint() && draft.draft.layout === layout ?
     'Geprüfter Entwurf gespeichert.' : 'Daten oder Layout wurden geändert. Werten Sie erneut aus und speichern Sie den Entwurf.' :
     'Noch kein gespeicherter Entwurf.') + (foundVersions?.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
@@ -415,7 +418,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
   if (profile() === 'pilot' && !pilotScope) return fail('Wählen Sie zuerst den geschützten Pilot-Datenordner.');
   if (pilotScope && provision) await initPilot(selected, pilotScope.id);
   await checkScope(selected, pilotScope);
-  const scan = await releases(selected);
+  const scan = await releaseIndex(selected);
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(pilotScope))) {
     return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   }
@@ -576,7 +579,7 @@ async function connectRoot(root: Directory, provision = false) {
   if (profile() === 'pilot' && !scope) return fail('Der Stammordner ist noch nicht als Echtdatenpilot eingerichtet.');
   if (profile() === 'synthetic' && scope) return fail('Wählen Sie für diesen Stammordner das lokale Pilotprofil.');
   await checkScope(results, scope);
-  const scan = await releases(results);
+  const scan = await releaseIndex(results);
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Die Freigaben gehören zu einem anderen Betriebsprofil.');
   await connect(data);
   select('profile-mode').disabled = true;
@@ -1068,18 +1071,18 @@ async function publishDraft(simulate: boolean) {
   const proposal = await requireDraft();
   if (Boolean(proposal.pilot) !== Boolean(pilotScope)) return fail('Der Entwurf gehört zu einem anderen Betriebsprofil.');
   const released = await publish(folder, proposal, simulate);
-  foundVersions = await releases(folder);
+  foundVersions = await releaseIndex(folder);
   return released ? 'Version ' + released.generation + ' veröffentlicht.' : 'Unterbrechung simuliert. Die vorige Freigabe bleibt gültig.';
 }
 if (false) action('publish', 'Veröffentlichung', () => publishDraft(false));
 if (false) action('simulate', 'Testunterbrechung', () => publishDraft(true));
 action('refresh', 'Freigaben prüfen', async () => {
-  foundVersions = await releases(resultFolder());
+  foundVersions = await releaseIndex(resultFolder());
   return 'Versionsliste geprüft.';
 }, 'click', false);
 action('manual', 'Ergebnispaket erstellen', async () => {
   if (memory && windowResults && !pilotScope) {
-    const latest = (await releases(windowResults)).versions[0]; if (!latest) return fail('Starten Sie zuerst den synthetischen Import über das Import Center.');
+    const latest = (await releaseIndex(windowResults)).versions[0]; if (!latest) return fail('Starten Sie zuerst den synthetischen Import über das Import Center.');
     const payload = await windowResults.read('ka-view-'+latest.id+'.json'), markerName = 'ka-view-'+String(latest.generation).padStart(7,'0')+'-'+latest.id+'.ok.json';
     download('EWD-KA-Ergebnisse-V'+latest.generation+'.json',json({format:'ewd-ka-view-package-1',marker:JSON.parse(await windowResults.read(markerName)),payload})); return 'Synthetisches Ergebnispaket bereitgestellt.';
   }
@@ -1095,15 +1098,15 @@ action('rollback', 'Rückfall', async () => {
   if (!input('rollback-confirm').checked || !input('rollback-reason').value.trim()) return fail('Prüfen Sie die frühere Version, nennen Sie den Grund und bestätigen Sie den Rückfall.');
   const folder = resultFolder();
   await checkScope(folder, pilotScope);
-  const state = await releases(folder);
-  const earlier = state.versions.find(item => item.id === select('versions').value);
-  if (!earlier || state.versions[0] === earlier) return fail('Wählen Sie eine frühere, intakte Version.');
+  const state = await releaseIndex(folder, { id: select('versions').value });
+  const earlier = state.selected;
+  if (!earlier || state.versions[0]?.id === earlier.id) return fail('Wählen Sie eine frühere, intakte Version.');
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
     ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}), ...(earlier.frozen ? { frozen: earlier.frozen } : {}),
     ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
   await saveWeeklyValue(privateFolder!, 'review', { rollback: released!.id, target: earlier.id, reason: input('rollback-reason').value.trim(), at: new Date().toISOString() });
   input('rollback-confirm').checked = false;
-  foundVersions = await releases(folder);
+  foundVersions = await releaseIndex(folder);
   return 'Rückfall als Version ' + released!.generation + ' veröffentlicht.';
 });
 function readableBatch(batch: BatchSnapshot) {
@@ -1298,7 +1301,7 @@ action('review-run', 'Lokale Referenz vergleichen', async () => {
     actual = entry.rows;
     day = entry.execution;
   } else {
-    const release = asOf ? undefined : (await releases(resultFolder())).versions[0];
+    const release = asOf ? undefined : (await releaseIndex(resultFolder(), 'latest')).selected;
     const review = asOf ? await computeAnalysis(store, asOf.slice(0, 7), '', {
       asOf, mappings: mappingRules, finance: finance.effective, financeRevision: finance.names.length, staffPlans,
       openEnd: true,
@@ -1425,7 +1428,7 @@ async function launchWeek(resume = false) {
   }
   const store = requireImport(), workspace = privateFolder!, results = releaseFolder ?? windowResults!;
   const execution = async () => {
-    const trace=new RunTrace();const controller=new AbortController(),signal=controller.signal;weekAbort=controller;button('week-cancel').disabled=false;let traceStatus: 'PASS'|'WARN'|'BLOCK'|'Abgebrochen'='BLOCK';let traceNote='Vorbereitung unterbrochen';
+    const trace=new RunTrace(__KA_VERSION__);const controller=new AbortController(),signal=controller.signal;weekAbort=controller;button('week-cancel').disabled=false;let traceStatus: 'PASS'|'WARN'|'BLOCK'|'Abgebrochen'='BLOCK';let traceNote='Vorbereitung unterbrochen';
     const pulse=window.setInterval(()=>{updateGlobalProgress();if(location.hash==='#performance')renderMetrics(byId('import-performance'));},1000);
     let lastBeat=performance.now();const heartbeat=window.setInterval(()=>{const now=performance.now();trace.value.heartbeatMaxMs=Math.max(trace.value.heartbeatMaxMs??0,now-lastBeat-100);lastBeat=now;},100);
     try { await persistMetric(workspace,trace.snapshot(),false);
@@ -1484,11 +1487,12 @@ async function launchWeek(resume = false) {
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
       });
-      trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releases(results);
+      trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releaseIndex(results);
       if (weeklyRun.batch) { previousBatch = weeklyRun.batch; activeBatch = weeklyRun.batch; measured = []; batchList = await batchJournal!.list(); refreshHistory(weeklyRun.batch.info.id); }
       displayWeek();displayIntake(intakeFiles);
       traceStatus=signal.aborted?'Abgebrochen':weeklyRun.status;traceNote=weeklyRun.notes.join(' · ')||weeklyRun.phase;
       if (weeklyRun.status === 'BLOCK') return fail(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.');
+      if (weeklyRun.referenceOnly) return 'Systemreferenz gespeichert. Eine Fachfreigabe ist noch nicht erforderlich.';
       return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
@@ -1583,4 +1587,5 @@ window.addEventListener('beforeunload',event=>{if(activeTrace){event.preventDefa
 
 action('error-coverage-save','Lokale Abdeckungsübersicht speichern',()=>{if(!latestErrorCoverage)return fail('Zuerst lokale Fehlerregeln prüfen.');download('EWD-Fehlerkatalog-Abdeckung-privat.json',json(latestErrorCoverage));return 'Abdeckungsübersicht nur im geschützten Firmenbereich aufbewahren. Nicht nach GitHub oder in die Cloud übertragen.';},'click',false);
 
-mountPlatform(byId('platform-content'),()=>({workspace:privateFolder??fail('Stammordner zuerst öffnen.'),ledger:requireImport()}),(id,label,fn)=>action(id,label,fn));
+mountPlatform({ technical: byId('platform-content'), tariff: byId('tariff-content'),
+  reference: byId('reference-content'), geo: byId('geo-content'), topics: byId('topics-content') },()=>({workspace:privateFolder??fail('Stammordner zuerst öffnen.'),ledger:requireImport()}),(id,label,fn)=>action(id,label,fn));

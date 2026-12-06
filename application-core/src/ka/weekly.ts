@@ -9,7 +9,7 @@ import { BatchJournal, execute, queue, totals, type BatchSnapshot } from './batc
 import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
-import { checkedDraft, makeDraft, publish, releases, type Draft, type WeekRelease } from './publication';
+import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
 import { cell, csvLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
@@ -69,7 +69,7 @@ export type WeekRun = {
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
   previous: number | null; released: number | null; checkedKpis: number; batch: BatchSnapshot | null;
-  archive?: ArchiveResult[]; records?:IntakeRecord[];
+  archive?: ArchiveResult[]; records?:IntakeRecord[]; referenceOnly?: true;
 };
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
@@ -172,6 +172,30 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
   const records=new Map(files.filter(s=>/\.csv$/i.test(s.file.name)).map(source=>[source.file,{name:source.file.name,path:source.relativePath??source.file.name,size:source.file.size,state:identity(source.file.name)?'In der Warteschlange':'Nicht unterstützt',archive:'Kein bestätigtes Archiv',publication:'Noch nicht bestätigt'}]));run.records=[...records.values()];
   const verifiedSources = new Map<File, string>();
   const fileStatus=(file:File,state:string)=>{const record=records.get(file);if(record)record.state=state;api.fileStatus?.(file,state);};
+  const complete = async () => {
+    const publishedInputs = new Set(run.released === null ? [] : ledger.active().map(entry =>
+      entry.kind + '/' + entry.execution + '/' + entry.hash));
+    for (const [file, record] of records) {
+      if (['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state)) {
+        record.state = signal.aborted ? 'Abgebrochen' : 'Nicht verarbeitet';
+      }
+      const source = identity(file.name);
+      const hash = verifiedSources.get(file);
+      if (!source || !hash || !accepted.has(record.state)) continue;
+      if (publishedInputs.has(source.kind + '/' + source.execution + '/' + hash)) {
+        record.publication = 'Version ' + run.released + ' bestätigt';
+      } else if (run.referenceOnly && source.kind === 'REF_001') {
+        record.publication = 'Systemreferenz gespeichert · Fachfreigabe entfällt';
+      } else if (run.released === null) {
+        record.publication = 'Gespeichert · Freigabe offen';
+      } else {
+        record.publication = 'Gespeichert · keine aktive Revision dieser Freigabe';
+      }
+    }
+    run.ms = performance.now() - started;
+    await saveWeeklyValue(api.workspace, 'run', run);
+    return run;
+  };
   let mark = started, io = { ...ledger.io };
   const measure = (phase: string) => {
     const now = performance.now();
@@ -190,7 +214,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     await ledger.assertUnchanged();
     await checkScope(api.workspace, api.scope);
     await checkScope(api.results, api.scope);
-    const old = await releases(api.results);
+    const old = await releaseIndex(api.results, 'latest');
     run.previous = old.versions[0]?.generation ?? null;
     if (old.readLimit) fail(old.readLimit);
     if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
@@ -256,7 +280,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           if (!entry) continue;
           if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
           try {
-            if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.load(entry);
+            if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.verify(entry);
             const archived=await api.archive(source,entry);run.archive.push(archived);const record=records.get(item.file);if(record)record.archive=archived.detail;
           } catch {
             run.archive.push({ kind: entry.kind, execution: entry.execution, state: 'open', detail: 'Historischer Inhalt konnte nicht geprüft werden.' });
@@ -282,6 +306,26 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.sources[entry.kind] = entry.execution;
       const previous = coverage[entry.kind];
       coverage[entry.kind] = { first: previous?.first ?? entry.execution, count: (previous?.count ?? 0) + 1 };
+    }
+    if (active.every(entry => entry.kind === 'REF_001')) {
+      measure('Import und Kontrolllesen');
+      phase('Gespeicherte Systemreferenz prüfen', 3);
+      for (const entry of active) {
+        signal.throwIfAborted();
+        if (api.verifyPartition) await api.verifyPartition(ledger, entry);
+        else await ledger.verify(entry);
+      }
+      await ledger.assertUnchanged();
+      await api.assertConfiguration();
+      signal.throwIfAborted();
+      measure('Referenzprüfung');
+
+      run.referenceOnly = true;
+      run.status = run.notes.length ? 'WARN' : 'PASS';
+      run.phase = 'Systemreferenz gespeichert';
+      run.notes.push('Es liegen nur Systemreferenzen vor. Eine Fachfreigabe ist noch nicht erforderlich.');
+      api.progress(run.phase, 6);
+      return complete();
     }
     run.cutoff = active.at(-1)!.execution;
     const target = week(run.cutoff);
@@ -329,7 +373,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     };
     await beforeCommit();
     if (api.rollbackResolution?.trim() && old.versions[0]?.rollbackOf) await saveWeeklyValue(api.workspace, 'review', { rollback: old.versions[0].id, reason: api.rollbackResolution.trim(), at: new Date().toISOString(), fingerprint: checksum });
-    const previous = old.versions[0];
+    const previous = old.selected;
     const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
       previous.weekly.policyHash === weekly.policyHash && previous.weekly.mappingRevision === weekly.mappingRevision &&
@@ -363,26 +407,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       error instanceof Error ? error.message : 'Der Importlauf wurde angehalten.');
     measure(run.phase);run.phase=signal.aborted?'Abbruch bestätigt · Teilresultate erhalten':'Import angehalten · letzte Freigabe erhalten';
   }
-  const publishedInputs = new Set(run.released === null ? [] : ledger.active().map(entry =>
-    entry.kind + '/' + entry.execution + '/' + entry.hash));
-  for (const [file, record] of records) {
-    if (['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state)) {
-      record.state = signal.aborted ? 'Abgebrochen' : 'Nicht verarbeitet';
-    }
-    const source = identity(file.name);
-    const hash = verifiedSources.get(file);
-    if (!source || !hash || !accepted.has(record.state)) continue;
-    if (publishedInputs.has(source.kind + '/' + source.execution + '/' + hash)) {
-      record.publication = 'Version ' + run.released + ' bestätigt';
-    } else if (run.released === null) {
-      record.publication = 'Gespeichert · Freigabe offen';
-    } else {
-      record.publication = 'Gespeichert · keine aktive Revision dieser Freigabe';
-    }
-  }
-  run.ms = performance.now() - started;
-  await saveWeeklyValue(api.workspace, 'run', run);
-  return run;
+  return complete();
 }
 const numberText = (value: number) => new Intl.NumberFormat('de-DE').format(value);
 declare const __KA_VERSION__: string;

@@ -1,7 +1,7 @@
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
 import { roleFile, roleText } from '../files';
 import { KaLedger, seal, unseal } from './ledger';
-import { releases } from './publication';
+import { releaseIndex } from './publication';
 
 type Role = 'workspace' | 'results';
 type Member = { role: Role; file: string; sha256: string };
@@ -45,7 +45,7 @@ async function verifiedHistory(folder: FileWriter) {
   return ledger;
 }
 async function verifiedResults(folder: FileReader) {
-  const scan = await releases(folder);
+  const scan = await releaseIndex(folder);
   if (scan.rejected || scan.conflict) fail('Prüfen Sie die beschädigten oder widersprüchlichen Freigaben vor der vollständigen Sicherung.');
 }
 

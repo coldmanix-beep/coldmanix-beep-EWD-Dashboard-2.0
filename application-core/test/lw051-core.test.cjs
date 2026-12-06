@@ -22,3 +22,47 @@ test('Windows1252-Abschnittsimport und Abbruch vor Indexaktivierung erhalten Ori
 test('Vollsicherung ignoriert nicht aktivierte verwaiste Programmabschnitte, ohne sie oder Originale zu löschen',async()=>{const folder=memory(),ledger=await new KaLedger(folder).open(),file=new File([csv('LW_003',[row('LW_003','SYN-BACKUP')])],name('LW_003')),p=await parseFile(file,(t,s)=>ledger.stage(t,s));await ledger.import(p.parsed,false,p.payload);const orphan='ka-part-'+'f'.repeat(64)+'.json';folder.files.set(orphan,'unvollständig');const target=memory();await out('full-backup').fullBackup(folder,undefined,target,'0.5.1');assert.ok(folder.files.has(orphan));assert.ok(![...target.files.keys()].some(n=>n.includes(orphan)));const restored=memory();await out('full-backup').fullRestore(target,restored);assert.equal((await new KaLedger(restored).open()).entries.length,1);});
 test('Quellvertrag unterscheidet fehlende Spalte, leeren Wert, ungültige Daten und deutsche Zahlen/Zeitstempel',async()=>{const p=(await parse('LW_005',[row('LW_005','SYN-TYPES',{AUFTRAG_BIS_ANTWORT_STD:'1.234,5',AA_GEMELDETER_BEGINN:'2027-01-01',CRM_ANGELEGTAM:'2026-11-01 10:30:00'})])).partition,{availability}=out('schema'),r=p.rows[0];assert.equal(cell('LW_005',r,'AUFTRAG_BIS_ANTWORT_STD'),'1234.5');assert.equal(cell('LW_005',r,'CRM_ANGELEGTAM'),'2026-11-01T10:30:00');assert.equal(availability(p,r,'AA_GEMELDETER_BEGINN'), 'VALID');assert.equal(availability(p,r,'A_VERSAND'),'EMPTY');assert.equal(availability(p,r,'UNBEKANNT'),'NOT_COLLECTED');assert.equal(availability(p,r,'AA_GEMELDETER_BEGINN',()=>false),'INVALID');});
 test('Negative belegte Dauern bleiben QS-Fehler statt Mittelwert; explizite Mehrfachreferenzflags bleiben sichtbar',async()=>{const p=known((await parse('LW_005',[row('LW_005','SYN-NEGATIVE',{AUFTRAG_BIS_ANTWORT_STD:'-12,5',DQ_A_MEHRERE_REFERENZEN:'True'})])).partition,'2026-12-09'),s=cube([p]).sources.LW_005,q=query(s,'LW_005');assert.equal(q.orderToAnswerHours,null);assert.equal(q.multipleReferences,1);assert.ok(q.conflicts>0);assert.equal(cell('LW_005',p.rows[0],'AUFTRAG_BIS_ANTWORT_STD'),'-12.5');});
+
+test('LW003: vollständig gequotete Kopfzeile und fehlerhafte Felder in späterem Abschnitt bleiben ungültig', async () => {
+  const fullHeader = headers003.join(';');
+  const basename = name('LW_003', '2026-12-07', true);
+  await assert.rejects(parseFile(new File(['"' + fullHeader + '";;\r\n'], basename), async () => {}),
+    /Zeile 1:.*Erwartet: 20 Felder; erkannt: 3/);
+
+  const firstRows = Array.from({length: 80}, (_, i) =>
+    row('LW_003', 'SYN-WRAPPED-' + i, { PROZESS: 'Zeile im Feld\r\n' + '.'.repeat(30_000) }));
+  const wrapped = '"' + headers003.map(key => row('LW_003','SYN-BROKEN')[key] ?? '').join(';') + '";;\r\n';
+  const file = new File([csv('LW_003', firstRows), wrapped], basename);
+  let staged = 0;
+  await assert.rejects(parseFile(file, async () => { staged++; }),
+    /Zeile 162:.*Erwartet: 20; erkannt: 3/);
+  assert.ok(staged > 0);
+});
+
+test('Statussuche wahrt Mehrdeutigkeit, Kontext und neueren Referenzstichtag bei Nachlieferung', async () => {
+  const { lookupStatus, referenceFrom } = out('lw-status-library');
+  const r = (id, name) => row('REF_001', id, { 'Prozess-Status_FS': name, Prozess_ID: 'SYN-PROC' });
+  const a = r('SYN-REF-A', 'Synthetischer Status');
+  const b = r('SYN-REF-B', 'Synthetischer Status');
+  await assert.rejects(parse('REF_001', [a, a]), /eindeutige ProzessStatus_ID/);
+  const recent = { ...(await parse('REF_001', [a, b], headers('REF_001'), '2026-12-07')).partition, knownAt: '2026-12-07T10:00:00.000Z' };
+  const late = { ...(await parse('REF_001', [r('SYN-REF-ALTE', 'Alt')], headers('REF_001'), '2026-12-06')).partition, knownAt: '2026-12-08T10:00:00.000Z' };
+  const library = referenceFrom([recent, late]);
+  assert.equal(library.revision, '2026-12-07');
+  assert.equal(lookupStatus(library, 'SYN-REF-A', '', 'SYN-PROC').id, 'SYN-REF-A');
+  assert.equal(lookupStatus(library, 'SYN-REF-A', '', 'SYN-ANDERER-PROZESS'), null);
+  assert.equal(lookupStatus(library, '', 'Synthetischer Status', 'SYN-PROC'), null);
+});
+
+test('Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen', () => {
+  const { supportTiming } = out('io-metrics');
+  const summary = supportTiming({
+    version: 1, program: '0.5.1', id: 'SYN-RUN', status: 'BLOCK', ms: 23.45, heartbeatMaxMs: null,
+    currentFile: 'SYN-PRIVAT.csv', note: 'SYN-PRIVAT', files: 90000, processed: 90000,
+    phases: [{ phase: 'SYN-PRIVAT', rows: 90000, readBytes: 80300 }],
+  });
+  assert.deepEqual(summary, {
+    schemaVersion: 1, programVersion: '0.5.1', status: 'BLOCK', durationMs: 23, maxHeartbeatDelayMs: null,
+    measurement: 'Zeitmessung der Anwendung im Browser; keine Speichermessung',
+  });
+});

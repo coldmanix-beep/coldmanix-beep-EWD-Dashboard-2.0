@@ -107,6 +107,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         output.append(quality);
         const dates = element('label', 'Quellstand');
         const pick = element('select');
+        pick.setAttribute('aria-label', 'Quellstand');
         options(pick, source.observed.map(day => [day, date(day)]), query.asOf);
         pick.addEventListener('change', () => {
           query.asOf = pick.value;
@@ -115,6 +116,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         });
         dates.append(pick);
         const comparison = element('label', 'Vergleichsstand'), previous = element('select');
+        previous.setAttribute('aria-label', 'Vergleichsstand');
         options(previous, [['', 'Kein Vergleich'], ...source.observed.filter(day => day < query.asOf!).map(day => [day, date(day)] as [string,string])], query.before);
         previous.addEventListener('change', () => { query.before = previous.value; void draw(); });
         comparison.append(previous);

@@ -157,7 +157,7 @@ export async function calculateOrReuseSlices(source: LwKind, entries: Entry[], r
   const relevant: Settings = { ...settings, mappings: settings.mappings.filter(rule => rule.source === source),
     observations: source === 'LW_002' ? settings.observations : undefined };
   const entryKeys = entries.map(entry => [entry.id, entry.payloadHash, entry.importedAt, entry.knowledgePolicy]);
-  const key = await digest(json(['lw-slice-cache-1', source, entryKeys, reference?.payloadHash, reference?.id,
+  const key = await digest(json(['lw-slice-cache-2', source, entryKeys, reference?.payloadHash, reference?.id,
     relevant.mappings, relevant.observations]));
   const name = 'ka-lw-cache-' + key + '.json';
   const names = new Set(await target.names());

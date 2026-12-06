@@ -160,11 +160,11 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
       if (!safeLabel(label)) return false;
       let keys = privateKeys.get(row);
       if (!keys) {
-        keys = identifiers.map(id => at(kind,row,id)).filter(value => value.length >= 5).map(value => value.toLowerCase());
+        keys = identifiers.map(id => at(kind,row,id).toLowerCase()).filter(Boolean);
         privateKeys.set(row, keys);
       }
-      const normalized = label.toLowerCase();
-      return !keys.some(key => normalized.includes(key));
+      const normalized = label.trim().toLowerCase();
+      return !keys.some(key => normalized === key || key.length >= 5 && normalized.includes(key));
     };
     const labelFor = (dim:string,field:string,raw:string,row:Row) => {
       const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;

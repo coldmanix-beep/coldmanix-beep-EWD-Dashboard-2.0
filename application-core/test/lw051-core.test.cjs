@@ -124,6 +124,10 @@ test('Ein in einem sichtbaren Originalfeld wiederholter privater Hauptschlüssel
   const result = cube([known(parsed.partition,'2026-12-09')]);
   assert.ok(!JSON.stringify(result).includes(id));
   assert.equal(query(result.sources.LW_003,'LW_003').count,1);
+  const short = await parse('LW_003',[row('LW_003','XY7',{SENDER:'xy7',KURZBEZEICHNUNG:'XY7'})]);
+  const shortResult = cube([known(short.partition,'2026-12-09')]);
+  assert.doesNotMatch(JSON.stringify(shortResult), /\bxy7\b/i);
+  assert.equal(query(shortResult.sources.LW_003,'LW_003').count,1);
 });
 
 test('REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CSV-Abschnitten', async () => {

@@ -7,7 +7,7 @@ import type { Fristart } from './forecast';
 import { csvLimit, identity, parseCSV, type Partition } from './schema';
 import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
 
-type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
+type Task = { file: File; scratch?: FileSystemDirectoryHandle } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
 let nonKaDates=new Set<string>();
 let acknowledge:undefined|(()=>void);
 let kpis: ReturnType<typeof kpiSession> | undefined;
@@ -18,7 +18,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
   const respond=(result:unknown)=>self.postMessage({result,workerMs:Math.max(0,performance.now()-started-ioMs-taskMeasuredMs)});
   try {
     if ('file' in data) {
-      const kind=identity(data.file.name)?.kind;if(kind?.startsWith('LW_')||kind==='REF_001'){const result=await parseFile(data.file,async(payload,segment)=>{await new Promise<void>(resolve=>{acknowledge=resolve;self.postMessage({segment:{payload,descriptor:segment}});});},(phase,done,total)=>self.postMessage({progress:{phase,done,total}}),(ms,read)=>self.postMessage({io:{name:data.file.name,ms,read}}));ioMs=result.metrics.readMs+result.metrics.waitMs;respond(result);return;}
+      const kind=identity(data.file.name)?.kind;if(kind?.startsWith('LW_')||kind==='REF_001'){const result=await parseFile(data.file,async(payload,segment)=>{await new Promise<void>(resolve=>{acknowledge=resolve;self.postMessage({segment:{payload,descriptor:segment}});});},(phase,done,total)=>self.postMessage({progress:{phase,done,total}}),(ms,read)=>self.postMessage({io:{name:data.file.name,ms,read}}),data.scratch);ioMs=result.metrics.readMs+result.metrics.waitMs;respond(result);return;}
       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
       if (data.file.size > limit) throw new Error('Die Datei ist größer als ' + limit / (1024 * 1024) + ' MiB.');
       self.postMessage({ progress: { phase: 'Datei lesen', done: 0, total: data.file.size } });

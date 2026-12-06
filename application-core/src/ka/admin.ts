@@ -1480,7 +1480,7 @@ async function launchWeek(resume = false) {
           const abort = () => cancel?.();
           signal.addEventListener('abort', abort, { once: true });
           try {
-            return await worker({ file }, item => {progress(item.phase,item.done,item.total);if(item.total){bar.max=item.total;bar.value=item.done;byId('week-progress-label').textContent=item.phase+' · '+number(item.done)+' / '+number(item.total);}}, true);
+            return await worker({ file, scratch: privateHandle }, item => {progress(item.phase,item.done,item.total);if(item.total){bar.max=item.total;bar.value=item.done;byId('week-progress-label').textContent=item.phase+' · '+number(item.done)+' / '+number(item.total);}}, true);
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
@@ -1534,7 +1534,7 @@ action('week-conflicts', 'Konflikte prüfen', async () => {
  for (const source of incoming) {
   const id = identity(source.file.name); if (!id) continue;
   const previous = store.active().find(e => e.kind === id.kind && e.execution === id.execution); if (!previous && incoming.filter(item=>{const guess=identity(item.file.name);return guess?.kind===id.kind&&guess.execution===id.execution;}).length<2) continue;
-  const result = await worker<{ parsed: Parsed; payload: string }>({ file: source.file }, () => {}, true); if (result.parsed.hash === previous?.hash) continue;
+  const result = await worker<{ parsed: Parsed; payload: string }>({ file: source.file, scratch: privateHandle }, () => {}, true); if (result.parsed.hash === previous?.hash) continue;
   correctionChoices.push({ name: source.file.name, path:source.relativePath, kind: id.kind, execution: id.execution, hash: result.parsed.hash, previous: previous?.id ?? null,
    proof: (source.relativePath??source.file.name) + ' · ' + id.kind + ' · ' + date(id.execution) + ' · Original-SHA-256 ' + result.parsed.hash + ' · Vorgänger ' + (previous?.id ?? 'Kein gespeicherter Stand') + ' / ' + (previous?.hash ?? '—') + ' · gültige Zeilen ' + number(result.parsed.partition.rows.length) });
  }

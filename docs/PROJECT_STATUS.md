@@ -142,3 +142,5 @@ Abschließender synthetischer Prüfstand 0.5.0: Typprüfung und Build erfolgreic
 Basis ist PR #37 bei `370fc33`. Die erste Diagnose- und Wiederanlaufänderung sowie die gezielten 0.5.1-Reproduktionen stehen im [Prüfstand](P5A_052_PRUEFSTAND.md). Technische Auslieferung und lokale Echtdatenabnahme sind offen.
 
 Der Folgebranch enthält zusätzlich die isolierte REF-Übernahme, eine getrennte Tarifoberfläche und einen Metadaten-Scan alter Freigaben. Der native Versuch mit drei Millionen synthetischen LW_003-Vorgängen endet weiterhin an der Zeilengrenze. Die neue Persistenz-, Berechnungs- und Freigabearchitektur und der Browser-Großnachweis bleiben offen.
+
+Die Fortsetzung auf PR #39 ersetzt im dateibasierten LW-/REF-Ordnerimport den globalen Zeilenindex durch einen privaten temporären Präfixabgleich mit überprüften Abschnittsdateien. Der Importpfad und die unveränderten kleinen Browserregressionen werden getrennt von der nachfolgenden historischen Berechnung geprüft.

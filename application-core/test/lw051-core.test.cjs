@@ -66,3 +66,32 @@ test('Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen', 
     measurement: 'Zeitmessung der Anwendung im Browser; keine Speichermessung',
   });
 });
+
+test('Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und prüft Konflikte', async () => {
+  const fs = require('node:fs/promises');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { scratch } = require('./fs-scratch.cjs');
+  const target = await fs.mkdtemp(join(tmpdir(), 'ewd-spill-test-'));
+  try {
+    const k = 'LW_003';
+    const original = row(k, 'SYN-RERUN', { PROZESS: 'Synthetischer Vorgang' });
+    const filler = Array.from({ length: 95 }, (_, i) => row(k, 'SYN-' + i, { PROZESS: 'ä'.repeat(25_000) }));
+    const store = await new KaLedger(memory()).open();
+    const makeFile = last => new File([csv(k, [original, ...filler, last])], name(k));
+    const valid = await parseFile(makeFile(original), (text, segment) => store.stage(text, segment),
+      undefined, undefined, scratch(target));
+    assert.deepEqual(await fs.readdir(target), []);
+    assert.ok(valid.parsed.segments.length > 1);
+    assert.equal(valid.parsed.readRows, 97);
+    assert.equal(valid.parsed.storedRows, 96);
+    assert.equal(valid.parsed.duplicates, 1);
+    const imported = await store.import(valid.parsed, false, valid.payload);
+    await store.verify(imported.entry);
+
+    await assert.rejects(parseFile(makeFile({ ...original, SPARTE: 'Gas' }), async () => {},
+      undefined, undefined, scratch(target)), /Widersprüchliche Kernattribute/);
+    assert.equal(store.active().length, 1);
+    assert.deepEqual(await fs.readdir(target), []);
+  } finally { await fs.rm(target, { recursive: true, force: true }); }
+});

@@ -2,7 +2,9 @@ import { readBuffer } from './io-metrics';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { fail, digest } from './contracts';
-import { parseCSV, rowKey, columnsFor, resemblesUtf8, adapters, type Parsed, type Progress, type Row } from './ka/schema';
+import { createCsvSpill, type CsvSpill, type ScratchFolder } from './csv-spill';
+import { describeDelivery, exportContracts } from './export-contract';
+import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, adapters, type Parsed, type Progress, type Row } from './ka/schema';
 import { encodePartition, type Segment } from './ka/ledger';
 const blockBytes=2*1024*1024;
 export async function* fileChunks(file:Blob,signal?:AbortSignal,onRead?:(ms:number,bytes:number)=>void){for(let offset=0;offset<file.size;offset+=blockBytes){signal?.throwIfAborted();const part=new File([file.slice(offset,offset+blockBytes)],file instanceof File?file.name:'CSV-Abschnitt'),started=performance.now(),buffer=await readBuffer(part);onRead?.(performance.now()-started,buffer.byteLength);yield new Uint8Array(buffer);}}
@@ -14,19 +16,154 @@ async function* records(file:Blob,encoding:string,onRead?:(ms:number,bytes:numbe
   if(start){pending=pending.slice(start);offset-=start;start=0;}if(pending.length>32*1024*1024)fail('Ein CSV-Datensatz überschreitet die sichere Feldgrenze.');};
  for await(const chunk of fileChunks(file,undefined,onRead)){pending+=decoder.decode(chunk,{stream:true});yield*scan();}pending+=decoder.decode();yield*scan(true);if(pending)yield pending;
 }
-export async function parseFile(file:File,onSegment:(payload:string,segment:Segment)=>Promise<void>,progress:Progress=()=>{},onRead?:(ms:number,bytes:number)=>void):Promise<{parsed:Parsed;payload:string;metrics:{readMs:number;waitMs:number;parseMs:number;compressionMs:number}}>{
- let readMs=0,waitMs=0,parseMs=0,compressionMs=0,totalRead=0;const measuredRead=(ms:number,n:number)=>{readMs+=ms;totalRead+=n;onRead?.(ms,n);progress('Dateiabschnitte gelesen',totalRead,file.size*2);};
- if(!file.size)fail('Die CSV ist leer.');const original=sha256.create(),utf8=new TextDecoder('utf-8',{fatal:true});let utfValid=true,done=0,bom=false,looksUtf8=false;
- for await(const chunk of fileChunks(file,undefined,measuredRead)){if(!done)bom=chunk[0]===239&&chunk[1]===187&&chunk[2]===191;original.update(chunk);looksUtf8 ||= resemblesUtf8(chunk);if(utfValid)try{utf8.decode(chunk,{stream:true});}catch{utfValid=false;}done+=chunk.length;progress('Original prüfen',done,file.size);}if(utfValid)try{utf8.decode();}catch{utfValid=false;}if((bom||looksUtf8)&&!utfValid)fail('Die UTF-8-Datei enthält beschädigte Zeichen.');const encoding=utfValid?'utf-8':'windows-1252';
- const segments:Segment[]=[],seen=new Map<string,string>(),seenGeo=new Set<string>();let header='',body='',readRows=0,duplicates=0,storedRows=0;let example:Parsed|undefined,skippedLines=0,bodyLines=0;
- const flush=async()=>{if(!header)return;const parseStarted=performance.now(),parsed=await parseCSV(file.name,new TextEncoder().encode(header+body).buffer,undefined,skippedLines);skippedLines+=bodyLines;bodyLines=0;parseMs+=performance.now()-parseStarted;body='';example=parsed;readRows+=parsed.readRows;if(readRows>adapters[parsed.partition.kind].maxRows)fail('Die Datei überschreitet die sichere Grenze von einer Million logischen Datensätzen. Quelle bleibt erhalten.');duplicates+=parsed.duplicates;
- const unique:Row[]=[];for(const row of parsed.partition.rows){const key=rowKey(parsed.partition.kind,row),cols=columnsFor(parsed.partition.kind),geo=parsed.partition.kind==='LW_007',core=geo?row.map((v,i)=>/^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(cols[i])?null:v):row,signature=bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(core)))),old=seen.get(key);if(old&&parsed.partition.kind==='REF_001')fail('Die Systemreferenz enthält dieselbe ProzessStatus_ID in mehreren CSV-Abschnitten. Original bleibt erhalten.');if(old&&old!==signature)fail('Widersprüchliche Kernattribute derselben Identität in verschiedenen CSV-Abschnitten. Original bleibt erhalten.');if(!geo&&old){duplicates++;continue;}if(geo){const whole=key+'/'+bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(row))));if(seenGeo.has(whole)){duplicates++;continue;}seenGeo.add(whole);}seen.set(key,signature);unique.push(row);}
+type Stager = (payload: string, segment: Segment) => Promise<void>;
+type ReaderMetric = (ms: number, bytes: number) => void;
 
- parsed.partition.rows=unique;const {describeDelivery,exportContracts}=await import('./export-contract');const source=describeDelivery(exportContracts[parsed.partition.kind],parsed.partition.execution,unique,file.name);if(parsed.partition.source?.structure)source.structure=parsed.partition.source.structure;parsed.partition.source=source;
- const compressionStarted=performance.now(),payload=await encodePartition(parsed.partition),segment:Segment={payloadHash:await digest(payload),storedBytes:new TextEncoder().encode(payload).length,rows:unique.length,source};compressionMs+=performance.now()-compressionStarted;const waited=performance.now();await onSegment(payload,segment);waitMs+=performance.now()-waited;segments.push(segment);storedRows+=unique.length;progress('CSV-Abschnitte bestätigt',segments.length,0);};
- for await(const record of records(file,encoding,measuredRead)){if(!header){header=record.endsWith('\n')||record.endsWith('\r')?record:record+'\n';continue;}body+=record;bodyLines+=record.match(/\r\n|\r|\n/g)?.length??0;if(body.length>=blockBytes)await flush();}if(body||!segments.length)await flush();if(!example)fail('CSV-Kopfzeile fehlt.');
- const ranges=structuredClone(segments[0].source!);for(const role of Object.keys(ranges.dates)){const rs=segments.map(s=>s.source!.dates[role]);ranges.dates[role]={...rs[0],first:rs.flatMap(r=>r.first?[r.first]:[]).sort()[0]??null,last:rs.flatMap(r=>r.last?[r.last]:[]).sort().at(-1)??null,values:rs.reduce((n,r)=>n+r.values,0),missing:rs.reduce((n,r)=>n+r.missing,0),invalid:rs.reduce((n,r)=>n+r.invalid,0),future:rs.reduce((n,r)=>n+r.future,0)};}if(storedRows)ranges.content=segments.find(s=>s.rows)?.source!.content??ranges.content;
- progress('CSV-Zeilen vollständig bestätigt',storedRows,storedRows);
- const parsed:Parsed={knowledgePolicy:'IMPORT_TIME',encoding:utfValid?bom?'UTF-8 mit BOM':'UTF-8':'Windows-1252',hash:bytesToHex(original.digest()),bytes:file.size,originalModified:file.lastModified,readRows,duplicates,storedRows,segments,partition:{kind:example.partition.kind,execution:example.partition.execution,source:ranges,rows:[]}};
- return {metrics:{readMs,waitMs,parseMs,compressionMs},parsed,payload:JSON.stringify({format:'ka-segments-1',kind:parsed.partition.kind,execution:parsed.partition.execution,rows:storedRows,source:ranges,segments})};
+export async function parseFile(file: File, onSegment: Stager, progress: Progress = () => {},
+    onRead?: ReaderMetric, scratch?: ScratchFolder) {
+  const kind = identity(file.name)?.kind;
+  const geoColumns = kind === 'LW_007' ? columnsFor(kind).map(column => /^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(column)) : undefined;
+  const spill = scratch && (kind?.startsWith('LW_') || kind === 'REF_001') ? await createCsvSpill(scratch, {
+    uniqueOnly: kind === 'REF_001',
+    core: geoColumns && (row => JSON.stringify(row.map((value, i) => geoColumns[i] ? null : value))),
+  }) : undefined;
+  try {
+    return await parseIntoSegments(file, onSegment, progress, onRead, spill);
+  } finally {
+    await spill?.close();
+  }
+}
+
+async function parseIntoSegments(file: File, onSegment: Stager, progress: Progress, onRead?: ReaderMetric, spill?: CsvSpill) {
+  let readMs = 0, waitMs = 0, parseMs = 0, compressionMs = 0, totalRead = 0;
+  const measuredRead = (ms: number, bytes: number) => {
+    readMs += ms;
+    totalRead += bytes;
+    onRead?.(ms, bytes);
+    progress('Dateiabschnitte gelesen', totalRead, file.size * 2);
+  };
+  if (!file.size) fail('Die CSV ist leer.');
+  const original = sha256.create(), utf8 = new TextDecoder('utf-8', { fatal: true });
+  let utfValid = true, done = 0, bom = false, looksUtf8 = false;
+  for await (const chunk of fileChunks(file, undefined, measuredRead)) {
+    if (!done) bom = chunk[0] === 239 && chunk[1] === 187 && chunk[2] === 191;
+    original.update(chunk);
+    looksUtf8 ||= resemblesUtf8(chunk);
+    if (utfValid) try { utf8.decode(chunk, { stream: true }); } catch { utfValid = false; }
+    done += chunk.length;
+    progress('Original prüfen', done, file.size);
+  }
+  if (utfValid) try { utf8.decode(); } catch { utfValid = false; }
+  if ((bom || looksUtf8) && !utfValid) fail('Die UTF-8-Datei enthält beschädigte Zeichen.');
+  const encoding = utfValid ? 'utf-8' : 'windows-1252';
+  const segments: Segment[] = [], seen = new Map<string, string>(), seenGeo = new Set<string>();
+  const encoder = new TextEncoder();
+  let header = '', body = '', readRows = 0, duplicates = 0, storedRows = 0;
+  let example: Parsed['partition'] | undefined, skippedLines = 0, bodyLines = 0;
+
+  async function stage(template: Parsed['partition'], rows: Row[]) {
+    if (segments.length >= 8192) fail('Der Import überschreitet das Budget von 8.192 geprüften Datenabschnitten. Original bleibt erhalten.');
+    const { kind, execution } = template;
+    const source = describeDelivery(exportContracts[kind], execution, rows, file.name);
+    if (template.source?.structure) source.structure = template.source.structure;
+    const compressionStarted = performance.now();
+    const payload = await encodePartition({ kind, execution, rows, source });
+    const segment: Segment = { payloadHash: await digest(payload), storedBytes: encoder.encode(payload).length, rows: rows.length, source };
+    compressionMs += performance.now() - compressionStarted;
+    const waited = performance.now();
+    await onSegment(payload, segment);
+    waitMs += performance.now() - waited;
+    segments.push(segment);
+    storedRows += rows.length;
+    progress('CSV-Abschnitte bestätigt', segments.length, 0);
+  }
+
+  async function flush() {
+    const parseStarted = performance.now();
+    const parsed = await parseCSV(file.name, encoder.encode(header + body).buffer, undefined, skippedLines);
+    skippedLines += bodyLines;
+    bodyLines = 0;
+    body = '';
+    example = { ...parsed.partition, rows: [] };
+    readRows += parsed.readRows;
+    if (!spill && readRows > adapters[parsed.partition.kind].maxRows) {
+      fail('Die Datei überschreitet die sichere Grenze von einer Million logischen Datensätzen. Quelle bleibt erhalten.');
+    }
+    duplicates += parsed.duplicates;
+    parseMs += performance.now() - parseStarted;
+    const { kind, rows } = parsed.partition;
+    if (spill) {
+      for (const row of rows) await spill.add(rowKey(kind, row), row);
+      return;
+    }
+    const unique: Row[] = [];
+    const cols = columnsFor(kind), geo = kind === 'LW_007';
+    for (const row of rows) {
+      const key = rowKey(kind, row);
+      const core = geo ? row.map((value, i) => /^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(cols[i]) ? null : value) : row;
+      const signature = bytesToHex(sha256(encoder.encode(JSON.stringify(core))));
+      const old = seen.get(key);
+      if (old && kind === 'REF_001') fail('Die Systemreferenz enthält dieselbe ProzessStatus_ID in mehreren CSV-Abschnitten. Original bleibt erhalten.');
+      if (old && old !== signature) fail('Widersprüchliche Kernattribute derselben Identität in verschiedenen CSV-Abschnitten. Original bleibt erhalten.');
+      if (!geo && old) { duplicates++; continue; }
+      if (geo) {
+        const whole = key + '/' + bytesToHex(sha256(encoder.encode(JSON.stringify(row))));
+        if (seenGeo.has(whole)) { duplicates++; continue; }
+        seenGeo.add(whole);
+      }
+      seen.set(key, signature);
+      unique.push(row);
+    }
+    await stage(example, unique);
+  }
+
+  for await (const record of records(file, encoding, measuredRead)) {
+    if (!header) {
+      header = record.endsWith('\n') || record.endsWith('\r') ? record : record + '\n';
+      continue;
+    }
+    body += record;
+    bodyLines += record.match(/\r\n|\r|\n/g)?.length ?? 0;
+    if (body.length >= blockBytes) await flush();
+  }
+  if (header && (body || !example)) await flush();
+  if (!example) return fail('CSV-Kopfzeile fehlt.');
+  if (spill) {
+    let rows: Row[] = [], bytes = 0;
+    for await (const item of spill.rows()) {
+      duplicates += item.duplicates;
+      const size = encoder.encode(JSON.stringify(item.row)).byteLength + 1;
+      if (rows.length && bytes + size > blockBytes) {
+        await stage(example, rows);
+        rows = [];
+        bytes = 0;
+      }
+      rows.push(item.row);
+      bytes += size;
+    }
+    if (rows.length || !segments.length) await stage(example, rows);
+  }
+  const ranges = structuredClone(segments[0].source!);
+  for (const role of Object.keys(ranges.dates)) {
+    const total = ranges.dates[role];
+    for (const segment of segments.slice(1)) {
+      const range = segment.source!.dates[role];
+      if (range.first && (!total.first || range.first < total.first)) total.first = range.first;
+      if (range.last && (!total.last || range.last > total.last)) total.last = range.last;
+      total.values += range.values;
+      total.missing += range.missing;
+      total.invalid += range.invalid;
+      total.future += range.future;
+    }
+  }
+  if (storedRows) ranges.content = segments.find(segment => segment.rows)?.source!.content ?? ranges.content;
+  progress('CSV-Zeilen vollständig bestätigt', storedRows, storedRows);
+  const parsed: Parsed = {
+    knowledgePolicy: 'IMPORT_TIME', encoding: utfValid ? bom ? 'UTF-8 mit BOM' : 'UTF-8' : 'Windows-1252',
+    hash: bytesToHex(original.digest()), bytes: file.size, originalModified: file.lastModified,
+    readRows, duplicates, storedRows, segments, partition: { ...example, source: ranges },
+  };
+  const payload = JSON.stringify({ format: 'ka-segments-1', kind: example.kind, execution: example.execution,
+    rows: storedRows, source: ranges, segments });
+  return { metrics: { readMs, waitMs, parseMs, compressionMs }, parsed, payload };
 }

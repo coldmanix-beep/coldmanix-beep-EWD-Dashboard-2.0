@@ -1,5 +1,6 @@
+import { referenceTimestamp } from '../export-contract';
 import { fieldAliases } from './structures';
-import { statusDefinitions, flagFields } from './status-library';
+import { activeReference, statusDefinitions, flagFields } from './status-library';
 import { element, smartTable as table, options, download } from '../ui';
 import { date, time, number } from '../locale';
 import type { FileWriter } from '../contracts';
@@ -25,7 +26,10 @@ export function mountPlatform(hosts:Hosts,context:()=>Context,register:Register)
  reference.append(element('summary','FirstSale-Prozessstatusbibliothek (REF_001)'),element('p',
   'Legen Sie Prozess-Status_JJJJMMTT_HHMMSS.csv in 02_IMPORT ab und wählen Sie „Import starten – prüfen und veröffentlichen“. Der Import erkennt REF_001 automatisch. Öffnen Sie hier die private Versionsprüfung. Systemflags und fachliche Marktergebnisse werden getrennt ausgewertet.'));
  hosts.reference.append(reference);
- const openRef=element('button','Statusbibliothek öffnen');openRef.id='lw-reference-open';const versions=element('select');versions.id='lw-reference-version';versions.setAttribute('aria-label','Referenzversion');const refInfo=element('p'),refTable=element('div');reference.append(openRef,versions,refInfo,refTable);
+ const openRef=element('button','Statusbibliothek öffnen');openRef.id='lw-reference-open';const versions=element('select');versions.id='lw-reference-version';versions.setAttribute('aria-label','Referenzversion');const refInfo=element('p'),refTable=element('div'),refActive=element('p');
+ const useRef=element('button','Geprüfte Version aktivieren');useRef.id='lw-reference-activate';
+ const autoRef=element('button','Neueste geprüfte Version automatisch verwenden');autoRef.id='lw-reference-auto';
+ reference.append(openRef,refActive,versions,useRef,autoRef,refInfo,refTable);
  const showRef=async()=>{const {ledger}=context(),entry=ledger.entries.find(e=>e.id===versions.value);refInfo.textContent='Noch keine Systemreferenz importiert.';refTable.replaceChildren();if(!entry)return;
  const defs:ReturnType<typeof statusDefinitions>=[];
  const processes=new Set<string>(),groups=new Set<string>();let count=0;
@@ -36,7 +40,40 @@ export function mountPlatform(hosts:Hosts,context:()=>Context,register:Register)
   if(defs.length<200)defs.push(definition);
  }
  refInfo.textContent='Version aus Import '+time(entry.importedAt)+' · '+number(count)+' Statusdefinitionen · '+number(processes.size)+' Prozesse · '+number(groups.size)+' Prozessgruppen'+(count>defs.length?' · Vorschau der ersten 200 Statusdefinitionen':'')+' · Original-SHA-256 '+entry.hash;table(refTable,['Status-ID','Originalname','Prozess-ID','Prozessgruppe','Tabelle',...flagFields],defs.map(s=>[s.id,s.name,s.process??'Unbekannt',s.group??'Unbekannt',s.table??'Unbekannt',...flagFields.map(f=>s.flags[f]===null?'Unbekannt':s.flags[f]?'Ja':'Nein')]),'Noch keine Systemreferenz importiert.');};
- register('lw-reference-open','Systemreferenz prüfen',async()=>{const refs=context().ledger.entries.filter(e=>e.kind==='REF_001').sort((a,b)=>a.importedAt.localeCompare(b.importedAt));options(versions,refs.map(e=>[e.id,time(e.importedAt)+' · '+e.hash.slice(0,12)]),refs.at(-1)?.id??'');await showRef();return refs.length?'Statusbibliothek geöffnet.':'REF_001 fehlt. Grundimport bleibt verfügbar.';});versions.onchange=()=>{showRef().catch(()=>{refInfo.textContent='Referenzprüfung fehlgeschlagen. Datenordner und Sicherung prüfen.';});};
+ const refLabel=(entry:import('../ka/ledger').Entry)=> (referenceTimestamp(entry.source?.originalName)??entry.execution) +
+  ' · Import '+time(entry.importedAt)+' · '+entry.hash.slice(0,12);
+ const showActive=async()=>{
+  const {workspace,ledger}=context(),settings=await readSettings(workspace);
+  const selected=activeReference(ledger.entries,settings.value.referencePin);
+  refActive.textContent=selected?'Aktiv: '+refLabel(selected)+(settings.value.referencePin?' · ausgewählt':' · automatisch'):'Noch keine aktive Systemreferenz.';
+  return selected;
+ };
+ register('lw-reference-open','Systemreferenz prüfen',async()=>{
+  const refs=context().ledger.entries.filter(e=>e.kind==='REF_001');
+  const selected=await showActive();
+  options(versions,refs.map(e=>[e.id,refLabel(e)]),selected?.id??'');
+  await showRef();
+  return refs.length?'Statusbibliothek geöffnet.':'REF_001 fehlt. Grundimport bleibt verfügbar.';
+ });
+ register(useRef.id,'Systemreferenz aktivieren',async()=>{
+  const {workspace,ledger}=context(),candidate=ledger.entries.find(e=>e.kind==='REF_001'&&e.id===versions.value);
+  if(!candidate) return fail('Wählen Sie zuerst eine prüfbare Referenzversion aus.');
+  await ledger.assertUnchanged();
+  await ledger.verify(candidate);
+  const current=await readSettings(workspace);
+  await saveSettings(workspace,{...current.value,referencePin:{entry:candidate.id,hash:candidate.hash,at:new Date().toISOString()}},current.names);
+  await showActive();
+  return 'Referenzrevision aktiviert. Berechnung aus gespeicherten Daten fortsetzen.';
+ });
+ register(autoRef.id,'Automatische Referenzwahl',async()=>{
+  const {workspace,ledger}=context(),current=await readSettings(workspace),candidate=activeReference(ledger.entries);
+  await ledger.assertUnchanged();
+  if(candidate)await ledger.verify(candidate);
+  await saveSettings(workspace,{...current.value,referencePin:null},current.names);
+  await showActive();
+  return 'Die neueste geprüfte Referenzrevision wird automatisch verwendet.';
+ });
+ versions.onchange=()=>{showRef().catch(()=>{refInfo.textContent='Referenzprüfung fehlgeschlagen. Datenordner und Sicherung prüfen.';});};
  const observe=section('LW_002 – tatsächlichen Beobachtungstag bestätigen');observe.append(element('p','Nur einen lokal belegten vollständigen Snapshot bestätigen. Das nominale Dateidatum allein ist kein Nachweis. Ohne Bestätigung bleibt der aktuelle Bestand verfügbar; historische Bewegungen und Trends bleiben gesperrt.'));
  const scanObservations=element('button','Snapshots zur Prüfung laden');scanObservations.id='lw-observations-open';const snapshot=element('select');snapshot.id='lw-observation-source';const observationDate=element('input');observationDate.id='lw-observation-date';observationDate.placeholder='TT.MM.JJJJ';const reason=element('input');reason.id='lw-observation-reason';const confirm=element('input');confirm.type='checkbox';confirm.id='lw-observation-confirm';const observeConfirmLabel=element('label','Tatsächlichen Beobachtungstag aus lokalem Nachweis geprüft');observeConfirmLabel.append(confirm);const saveObservation=element('button','Beobachtungstag mit Prüfbeleg speichern');saveObservation.id='lw-observation-save';observe.append(scanObservations,snapshot,element('p','Belegtes Datum (TT.MM.JJJJ)'),observationDate,element('p','Nachweis / Begründung ohne vertrauliche Daten'),reason,observeConfirmLabel,saveObservation);
  register('lw-observations-open','Snapshotnachweise laden',async()=>{options(snapshot,context().ledger.active().filter(e=>e.kind==='LW_002').map(e=>[e.id,'Nominal '+date(e.execution)+' · Import '+time(e.importedAt)+' · '+number(e.rows)+' Zeilen']));return 'Snapshots geladen.';});

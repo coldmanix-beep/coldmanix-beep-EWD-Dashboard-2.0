@@ -1,4 +1,5 @@
-import { checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
+import type { BaseGroup } from './base-parts';
+import { basePartIdentity, referenceTimestamp, sameReferenceVersion, checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
 import { digest, fail, hasKeys, isHash, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { adapters, columnsFor, isoDate, sourceTypes as types, type Kind, type Parsed, type Partition } from './schema';
 
@@ -6,7 +7,7 @@ export type Segment={payloadHash:string;storedBytes:number;rows:number;source?:D
 export type Entry = {
   id: string; kind: Kind; execution: string; importedAt: string; reportPeriod: null;
   hash: string; payloadHash: string; bytes: number; storedBytes: number; rows: number; duplicates: number;
-  previous: string | null; source?: Delivery; knowledgePolicy?:'IMPORT_TIME';totalStoredBytes?:number;segmentCount?:number;encoding?:Parsed['encoding'];originalModified?:number;
+  previous: string | null; source?: Delivery; knowledgePolicy?:'IMPORT_TIME';totalStoredBytes?:number;segmentCount?:number;encoding?:Parsed['encoding'];originalModified?:number; baseGroup?: BaseGroup;
 };
 type Transaction = { schema: 'ewd-ka-registry-1' | 'ewd-ka-registry-2' | 'ewd-ka-registry-3'; sequence: number; entries: Entry[] };
 export type Log = { id: string; time: string; phase: string; ms: number; read: number; written: number; rows: number; outcome: 'Info' | 'Warnung' | 'Fehler'; message: string };
@@ -79,13 +80,15 @@ export async function decodePartition(text: string, entry: Entry): Promise<Parti
 }
 
 const logical = (entry: Pick<Entry, 'kind' | 'execution'>) => entry.kind + '/' + entry.execution;
+const contextHash = (entry: Entry) => logical(entry) + '/' +
+  (entry.kind === 'REF_001' ? (referenceTimestamp(entry.source?.originalName) ?? '') + '/' : '') + entry.hash;
 function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
   const ids = new Set(earlier.map(entry => entry.id));
-  const hashes = new Set(earlier.map(entry => logical(entry) + '/' + entry.hash));
+  const hashes = new Set(earlier.map(contextHash));
   const active = new Map(earlier.map(entry => [logical(entry), entry.id]));
   for (const record of incoming) {
     if (!isRecord(record) || !hasKeys(record, ['id', 'kind', 'execution', 'importedAt', 'reportPeriod', 'hash', 'payloadHash',
-      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous', ...(Object.hasOwn(record,'knowledgePolicy')?['knowledgePolicy']:[]),...(Object.hasOwn(record,'encoding')?['encoding']:[]),...(Object.hasOwn(record,'originalModified')?['originalModified']:[]),...(Object.hasOwn(record,'totalStoredBytes')?['totalStoredBytes']:[]),...(Object.hasOwn(record,'segmentCount')?['segmentCount']:[]),...(Object.hasOwn(record, 'source') ? ['source'] : [])]) || !isId(record.id) || ids.has(record.id) ||
+      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous', ...(Object.hasOwn(record,'knowledgePolicy')?['knowledgePolicy']:[]),...(Object.hasOwn(record,'baseGroup')?['baseGroup']:[]),...(Object.hasOwn(record,'encoding')?['encoding']:[]),...(Object.hasOwn(record,'originalModified')?['originalModified']:[]),...(Object.hasOwn(record,'totalStoredBytes')?['totalStoredBytes']:[]),...(Object.hasOwn(record,'segmentCount')?['segmentCount']:[]),...(Object.hasOwn(record, 'source') ? ['source'] : [])]) || !isId(record.id) || ids.has(record.id) ||
       !types.includes(record.kind as Kind) || typeof record.execution !== 'string' || !isoDate(record.execution) ||
       typeof record.importedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.importedAt) ||
       record.reportPeriod !== null || !isHash(record.hash) || !isHash(record.payloadHash) ||
@@ -93,11 +96,15 @@ function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
       fail('Das Importregister hat einen ungültigen Eintrag.');
     }
     if (Object.hasOwn(record, 'source')) checkedDelivery(record.source, adapters[record.kind as keyof typeof adapters], String(record.execution));
+    if (Object.hasOwn(record, 'baseGroup') && (record.kind !== 'LW_003' || !isRecord(record.baseGroup) ||
+        !hasKeys(record.baseGroup, ['parts']) || !Array.isArray(record.baseGroup.parts) ||
+        record.baseGroup.parts.length < 2 || record.baseGroup.parts.length > 200 ||
+        !record.baseGroup.parts.every(isHash))) fail('Ungültiger Beleg zur gemeinsamen BASE-Version.');
     const key = logical(record as Entry);
-    const contextHash = key + '/' + record.hash;
-    if (hashes.has(contextHash) || record.previous !== (active.get(key) ?? null)) fail('Das Importregister enthält einen Konflikt in der Versionsfolge.');
+    const contextualHash = contextHash(record as Entry);
+    if (hashes.has(contextualHash) || record.previous !== (active.get(key) ?? null)) fail('Das Importregister enthält einen Konflikt in der Versionsfolge.');
     ids.add(record.id);
-    hashes.add(contextHash);
+    hashes.add(contextualHash);
     active.set(key, record.id);
   }
   return incoming as Entry[];
@@ -145,26 +152,33 @@ export class KaLedger {
   }
 
   active() {
-    return [...new Map(this.entries.map(entry => [entry.kind.startsWith('LW_')&&entry.kind!=='LW_002'&&entry.source?.structure?entry.id:logical(entry), entry])).values()]
+    return [...new Map(this.entries.map(entry => [entry.baseGroup ? logical(entry) + '/base-group' : entry.kind === 'REF_001' ? logical(entry) + '/' + (referenceTimestamp(entry.source?.originalName) ?? '') : entry.kind.startsWith('LW_')&&entry.kind!=='LW_002'&&entry.source?.structure?entry.id:logical(entry), entry])).values()]
       .sort((a, b) => a.execution.localeCompare(b.execution) || a.kind.localeCompare(b.kind));
   }
 
   async stage(payload:string,segment:Segment){const name=payloadName(segment.payloadHash);if(await digest(payload)!==segment.payloadHash||bytes(payload)!==segment.storedBytes)fail('Abschnittsprüfsumme ungültig.');if(this.objects.has(name)){if(await this.read(name)!==payload)fail('Abschnittskollision.');}else{await this.write(name,payload);this.objects.add(name);if(await this.read(name)!==payload)fail('Abschnitt konnte nicht rückgelesen werden.');}}
   async import(parsed: Parsed, correction: boolean, prepared?: string) {
     const { kind, execution, rows } = parsed.partition;
+    const multipart = basePartIdentity(parsed.partition.source?.originalName ?? '');
+    if (multipart && (!parsed.baseGroup || multipart.total !== parsed.baseGroup.parts.length ||
+        parsed.hash !== await digest(json(['lw003-base-group-1', execution, parsed.baseGroup.parts])))) {
+      fail('Ein BASE-Teil darf nur als geprüfte vollständige Gruppe aktiviert werden.');
+    }
     if (!parsed.segments&&parsed.partition.source && json({...checkedDelivery(parsed.partition.source, adapters[kind], execution),structure:undefined}) !== json(describeDelivery(adapters[kind], execution, rows, parsed.partition.source.originalName))) fail('Exportvertrag und gelieferte Daten widersprechen sich.');
     const versions = this.entries.filter(entry => entry.kind === kind && entry.execution === execution);
-    if (versions.some(entry => entry.hash === parsed.hash)) return { state: 'duplicate' as const };
+    if (versions.some(entry => entry.hash === parsed.hash && (kind !== 'REF_001' || sameReferenceVersion(entry.source?.originalName, parsed.partition.source?.originalName)))) return { state: 'duplicate' as const };
     const previous = versions.at(-1);
-    if (previous && !correction&&!(kind.startsWith('LW_')&&kind!=='LW_002'&&parsed.partition.source?.structure)) fail('Für diesen Stichtag gibt es einen anderen Stand. Prüfen Sie die Datei und bestätigen Sie eine Korrektur.');
+    const conflicts = kind === 'REF_001' ? versions.some(entry =>
+      sameReferenceVersion(entry.source?.originalName, parsed.partition.source?.originalName)) : Boolean(previous);
+    if (conflicts && !correction&&!(kind.startsWith('LW_')&&kind!=='LW_002'&&parsed.partition.source?.structure)) fail('Für diesen Stichtag gibt es einen anderen Stand. Prüfen Sie die Datei und bestätigen Sie eine Korrektur.');
     const late = this.active().some(entry => entry.kind === kind && entry.execution > execution);
     const payload = prepared ?? await encodePartition(parsed.partition);
     const entry: Entry = { id: newId(), kind, execution, importedAt: new Date().toISOString(), reportPeriod: null,
-      ...(parsed.knowledgePolicy?{knowledgePolicy:parsed.knowledgePolicy}:{}),encoding:parsed.encoding,...(parsed.originalModified!==undefined?{originalModified:parsed.originalModified}:{}),hash: parsed.hash, payloadHash: await digest(payload), bytes: parsed.bytes, storedBytes: bytes(payload),
+      ...(parsed.baseGroup ? { baseGroup: parsed.baseGroup } : {}),...(parsed.knowledgePolicy?{knowledgePolicy:parsed.knowledgePolicy}:{}),encoding:parsed.encoding,...(parsed.originalModified!==undefined?{originalModified:parsed.originalModified}:{}),hash: parsed.hash, payloadHash: await digest(payload), bytes: parsed.bytes, storedBytes: bytes(payload),
       ...(parsed.segments?{totalStoredBytes:bytes(payload)+[...new Map(parsed.segments.map(s=>[s.payloadHash,s.storedBytes])).values()].reduce((a,b)=>a+b,0),segmentCount:parsed.segments.length}:{}),rows: parsed.storedRows??rows.length, duplicates: parsed.duplicates, previous: previous?.id ?? null, ...(parsed.partition.source ? { source: parsed.partition.source } : {}) };
     if(parsed.segments){for await(const part of this.parts(entry,payload)){if(part.partition.kind!==kind)fail('Abschnitt hat falsche Quelle.');}}
     await this.commit([entry], new Map([[entry.payloadHash, payload]]));
-    return { state: previous ? 'correction' as const : late ? 'late' as const : 'new' as const, entry };
+    return { state: conflicts ? 'correction' as const : late ? 'late' as const : 'new' as const, entry };
   }
 
   assertReadableHistory() {

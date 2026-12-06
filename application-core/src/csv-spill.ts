@@ -173,3 +173,42 @@ export async function createCsvSpill(parent: ScratchFolder,
 }
 
 export type CsvSpill = Awaited<ReturnType<typeof createCsvSpill>>;
+
+/** Preserves input order within each entity across all observations. */
+export async function createHistorySpill(parent: ScratchFolder, leafBytes = 1024 * 1024) {
+  const name = 'ewd-import-staging-' + newId();
+  const scratch = await parent.getDirectoryHandle(name, { create: true });
+  const first = new BucketWriter(scratch, 'history-', 0);
+
+  async function* leaves(bucket: Bucket, depth: number): AsyncGenerator<AsyncIterable<string>> {
+    const file = await (await scratch.getFileHandle(bucket.name)).getFile();
+    if (bucket.bytes <= leafBytes) {
+      yield lines(file, bucket);
+      await scratch.removeEntry(bucket.name);
+      return;
+    }
+    if (depth >= maxDepth) fail('Die Historie eines Schlüssels überschreitet das Speicherbudget eines Analyseabschnitts.');
+    const child = new BucketWriter(scratch, bucket.name + '-', depth);
+    let next: Bucket[];
+    try {
+      for await (const line of lines(file, bucket)) await child.write(line.slice(2, 66), line);
+      next = await child.finish();
+    } finally { await child.abort(); }
+    await scratch.removeEntry(bucket.name);
+    for (const part of next) yield* leaves(part, depth + 1);
+  }
+
+  return {
+    add(entity: string, value: unknown) {
+      const hash = bytesToHex(sha256(encoder.encode(entity)));
+      return first.write(hash, JSON.stringify([hash, value]));
+    },
+    async *leaves() {
+      for (const bucket of await first.finish()) yield* leaves(bucket, 1);
+    },
+    async close() {
+      await first.abort();
+      await parent.removeEntry(name, { recursive: true });
+    },
+  };
+}

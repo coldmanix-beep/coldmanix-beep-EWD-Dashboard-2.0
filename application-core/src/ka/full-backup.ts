@@ -1,3 +1,6 @@
+import { inputReceiptPattern } from './weekly';
+import { slicePattern } from '../lw/sliced-history';
+import { basePartPattern, multipartReceipts } from './base-parts';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
 import { roleFile, roleText } from '../files';
 import { KaLedger, seal, unseal } from './ledger';
@@ -12,7 +15,8 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const managed = (role: Role, files: string[]) => files.filter(name => roleFilePatterns[role].test(name)).sort();
+const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) || role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name)) || role === 'results' && slicePattern.test(name);
+const managed = (role: Role, files: string[]) => files.filter(name => knownFile(role, name)).sort();
 type Progress = (done: number, total: number) => void;
 
 function verifyMembers(value: unknown): { members: Member[]; version: string } {
@@ -25,7 +29,7 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
   for (const member of value.members) {
     if (!isRecord(member) || !hasKeys(member, ['role', 'file', 'sha256']) ||
         (member.role !== 'workspace' && member.role !== 'results') || typeof member.file !== 'string' ||
-        !roleFilePatterns[member.role].test(member.file) || !isHash(member.sha256) || seen.has(segment(member.role, member.file))) {
+        !knownFile(member.role, member.file) || !isHash(member.sha256) || seen.has(segment(member.role, member.file))) {
       fail('Das Inhaltsverzeichnis enthält eine ungültige oder doppelte Datei.');
     }
     seen.add(segment(member.role, member.file));
@@ -36,16 +40,19 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
 async function verifiedHistory(folder: FileWriter) {
   const ledger = await new KaLedger(folder).open();
   ledger.assertReadableHistory();
-  if (!ledger.entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
-  const checked = new Set<string>();
-  for (const entry of ledger.entries) {
-    if (!checked.has(entry.payloadHash)) await ledger.verify(entry);
+  const entries = [...ledger.entries, ...(await multipartReceipts(folder)).map(receipt => receipt.entry)];
+  if (!entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+  const checked = new Set<string>(), reachable = new Set<string>();
+  for (const entry of entries) {
+    if (checked.has(entry.payloadHash)) continue;
+    reachable.add('ka-part-' + entry.payloadHash + '.json');
+    for await (const part of ledger.parts(entry)) reachable.add('ka-part-' + part.entry.payloadHash + '.json');
     checked.add(entry.payloadHash);
   }
-  return ledger;
+  return reachable;
 }
 async function verifiedResults(folder: FileReader) {
-  const scan = await releaseIndex(folder);
+  const scan = await releaseIndex(folder, undefined, true);
   if (scan.rejected || scan.conflict) fail('Prüfen Sie die beschädigten oder widersprüchlichen Freigaben vor der vollständigen Sicherung.');
 }
 
@@ -54,7 +61,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
   if ((await target.names()).length) fail('Wählen Sie für die vollständige Sicherung einen neuen leeren Ordner.');
   const sources = [{ role: 'workspace' as const, folder: workspace }, ...(results ? [{ role: 'results' as const, folder: results }] : [])];
   const manifest: Member[] = [];
-  const ledger=await verifiedHistory(workspace),reachable=new Set<string>();for(const entry of ledger.entries){reachable.add('ka-part-'+entry.payloadHash+'.json');for await(const p of ledger.encodedParts(entry))reachable.add('ka-part-'+p.entry.payloadHash+'.json');}
+  const reachable = await verifiedHistory(workspace);
 
   const members = await Promise.all(sources.map(async ({ role, folder }) => ({ role, folder, allFiles:managed(role,await folder.names()),files: managed(role, await folder.names()).filter(n=>role!=='workspace'||!n.startsWith('ka-part-')||reachable.has(n)) })));
   const total = members.reduce((count, item) => count + item.files.length, 0);

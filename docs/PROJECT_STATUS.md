@@ -144,3 +144,5 @@ Basis ist PR #37 bei `370fc33`. Die erste Diagnose- und Wiederanlaufänderung so
 Der Folgebranch enthält zusätzlich die isolierte REF-Übernahme, eine getrennte Tarifoberfläche und einen Metadaten-Scan alter Freigaben. Der native Versuch mit drei Millionen synthetischen LW_003-Vorgängen endet weiterhin an der Zeilengrenze. Die neue Persistenz-, Berechnungs- und Freigabearchitektur und der Browser-Großnachweis bleiben offen.
 
 Die Fortsetzung auf PR #39 ersetzt im dateibasierten LW-/REF-Ordnerimport den globalen Zeilenindex durch einen privaten temporären Präfixabgleich mit überprüften Abschnittsdateien. Der Importpfad und die unveränderten kleinen Browserregressionen werden getrennt von der nachfolgenden historischen Berechnung geprüft.
+
+Die ungeteilte synthetische 1,45-GB-LW_003-Datei wurde im nativen Pfad mit 3.000.000 Vorgängen persistiert und rückgelesen. Drei historisierte BASE-Teile wurden nach Neustart im Chromium-Kleinfall als Gruppe mit fünf Hauptobjekten sichtbar. Der neue blockbasierte LW_003-Viewer wird separat im Browser geprüft. Auslieferungs- und Gate-Status bleiben bis zum Abschluss der Pflichtfälle offen.

@@ -72,11 +72,36 @@ export function calendarDate(value: string) {
   const time = Date.parse(value + 'T00:00:00Z');
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
+export function basePartIdentity(name: string) {
+  const match = /^LW_003_VERSORGERWECHSEL_BASE_(\d{4}-\d{2}-\d{2})_PART(\d{1,3})_OF(\d{1,3})(?: ?\(\d+\))?\.csv$/i.exec(name);
+  if (!match || !calendarDate(match[1])) return null;
+  const part = Number(match[2]), total = Number(match[3]);
+  if (total < 2 || total > 200 || part < 1 || part > total) return null;
+  return { execution: match[1], part, total };
+}
+
+export function referenceTimestamp(name: string | null | undefined) {
+  const match = /^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(name ?? '');
+  if (!match) return null;
+  const day = match[1] + '-' + match[2] + '-' + match[3];
+  if (!calendarDate(day) || Number(match[4]) > 23 || Number(match[5]) > 59 || Number(match[6]) > 59) return null;
+  return day + 'T' + match[4] + ':' + match[5] + ':' + match[6];
+}
+
+export function sameReferenceVersion(left: string | null | undefined, right: string | null | undefined) {
+  const a = referenceTimestamp(left), b = referenceTimestamp(right);
+  return a === null || b === null || a === b;
+}
+
 export function identifyExport(name: string, catalog: Record<string, ExportContract> = exportContracts) {
+  const multipart = basePartIdentity(name);
+  if (multipart && catalog.LW_003) {
+    return { id: 'LW_003', asOf: multipart.execution, filenameRole: 'BASE' as const, contract: catalog.LW_003 };
+  }
   const normalized=name.replace(/_\s+(?=(?:BASE_)?\d{4}-\d{2}-\d{2})/gi,'_').replace(/\s+(?=_(?:BASE_)?\d{4}-\d{2}-\d{2}|\.csv$)/gi,'').replace(/\s+(?=\(\d+\)\.csv$)/gi,' ');
   if(catalog.REF_001){const alias=/^REF_001(?:_PROZESS_STATUS)?_(BASE_)?(\d{4}-\d{2}-\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);if(alias&&calendarDate(alias[2]))return {id:'REF_001',asOf:alias[2],filenameRole:alias[1]?'BASE' as const:'REGULAR' as const,contract:catalog.REF_001};}
-  const ref=/^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);
-  if(ref&&catalog.REF_001){const day=ref[1]+'-'+ref[2]+'-'+ref[3];if(calendarDate(day)&&+ref[4]<24&&+ref[5]<60&&+ref[6]<60)return {id:'REF_001',asOf:day,filenameRole:'REGULAR' as const,contract:catalog.REF_001};}
+  const timestamp = referenceTimestamp(normalized);
+  if (timestamp && catalog.REF_001) return { id: 'REF_001', asOf: timestamp.slice(0, 10), filenameRole: 'REGULAR' as const, contract: catalog.REF_001 };
   for (const contract of Object.values(catalog)) {
     validateExportContract(contract);
     const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(normalized);

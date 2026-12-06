@@ -72,3 +72,43 @@ test('Vier LW-Quellen zeigen vollständige Kleinmengen trotz fehlerhaftem LW_003
     await env.close();
   }
 });
+
+test('BASE-Teile überstehen Browser-Neustart und werden erst vollständig sichtbar', { timeout: 240_000 }, async () => {
+  const { csv, row } = require('../scripts/fixtures-lw051.cjs');
+  const env = await environment();
+  try {
+    let context = await env.launch('de-DE'), admin = context.pages()[0];
+    const root = 'SYN-052-BASE-BROWSER';
+    const part = (index, numbers) => [
+      'LW_003_VERSORGERWECHSEL_BASE_2026-12-07_PART0' + index + '_OF03.csv',
+      csv('LW_003', numbers.map(n => row('LW_003', n))),
+    ];
+    await admin.goto(env.url('01_ADMIN/Admin.html'));
+    await prepare(admin, root, [part(3,[4,3]), part(1,[2,0])]);
+    await choose(admin, root);
+    await click(admin, 'dashboard-root', 'Stammordner verbunden');
+    await panel(admin, 'wochenlauf');
+    await click(admin, 'week-run', 'Vollständige Gruppe erforderlich');
+    assert.equal((await saved(admin, root)).results.some(([name]) => name.endsWith('.ok.json')), false);
+
+    context = await env.restart('de-DE');
+    admin = context.pages()[0];
+    await admin.goto(env.url('01_ADMIN/Admin.html'));
+    await prepare(admin, root, [part(2,[1,2,4])]);
+    await choose(admin, root);
+    await click(admin, 'dashboard-root', 'Stammordner verbunden');
+    await panel(admin, 'wochenlauf');
+    await click(admin, 'week-run', 'Version 1 automatisch veröffentlicht');
+    await click(admin, 'week-resume', 'Die aktuelle Freigabe ist bereits vorhanden.');
+    const viewer = await context.newPage();
+    await viewer.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
+    await choose(viewer, root);
+    await click(viewer, 'dashboard-root-read', 'Freigaben geprüft');
+    await viewer.locator('#board [data-widget][data-source="LW_003"]').first().waitFor({ state: 'visible' });
+    const files = await saved(admin, root);
+    const release = JSON.parse(files.results.find(([name]) => /^ka-view-[a-f0-9]{32}\.json$/.test(name))[1]);
+    assert.equal(release.kpi.lw.sources.LW_003.cohorts.reduce((sum, cohort) => sum + cohort.count, 0), 5);
+    assert.deepEqual(env.errors, []);
+    assert.deepEqual(env.external, []);
+  } finally { await env.close(); }
+});

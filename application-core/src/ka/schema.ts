@@ -13,7 +13,7 @@ export type Cell = string | null;
 export type Row = Cell[];
 export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery;knowledgePolicy?:'IMPORT_TIME'; knownAt?:string; provenanceHash?:string;provenanceId?:string };
 export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
-export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number;knowledgePolicy?:'IMPORT_TIME';originalModified?:number; storedRows?:number;segments?:import('./ledger').Segment[] };
+export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number;knowledgePolicy?:'IMPORT_TIME';originalModified?:number; storedRows?:number;segments?:import('./ledger').Segment[];baseGroup?:import('./base-parts').BaseGroup };
 const mib = 1024 * 1024;
 export const csvLimit = (kind:Kind|null):number=>kind?(exportContracts[kind].maxBytes??Number.POSITIVE_INFINITY):64*mib;
 export type Progress = (phase: string, done: number, total: number) => void;

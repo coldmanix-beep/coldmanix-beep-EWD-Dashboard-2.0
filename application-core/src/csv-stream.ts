@@ -35,7 +35,7 @@ export async function parseFile(file: File, onSegment: Stager, progress: Progres
 }
 
 async function parseIntoSegments(file: File, onSegment: Stager, progress: Progress, onRead?: ReaderMetric, spill?: CsvSpill) {
-  let readMs = 0, waitMs = 0, parseMs = 0, compressionMs = 0, totalRead = 0;
+  let readMs = 0, parseMs = 0, totalRead = 0;
   const measuredRead = (ms: number, bytes: number) => {
     readMs += ms;
     totalRead += bytes;
@@ -56,28 +56,12 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   if (utfValid) try { utf8.decode(); } catch { utfValid = false; }
   if ((bom || looksUtf8) && !utfValid) fail('Die UTF-8-Datei enthält beschädigte Zeichen.');
   const encoding = utfValid ? 'utf-8' : 'windows-1252';
-  const segments: Segment[] = [], seen = new Map<string, string>(), seenGeo = new Set<string>();
+  const seen = new Map<string, string>(), seenGeo = new Set<string>();
   const encoder = new TextEncoder();
-  let header = '', body = '', readRows = 0, duplicates = 0, storedRows = 0;
+  let header = '', body = '', readRows = 0, duplicates = 0;
   let example: Parsed['partition'] | undefined, skippedLines = 0, bodyLines = 0;
 
-  async function stage(template: Parsed['partition'], rows: Row[]) {
-    if (segments.length >= 8192) fail('Der Import überschreitet das Budget von 8.192 geprüften Datenabschnitten. Original bleibt erhalten.');
-    const { kind, execution } = template;
-    const source = describeDelivery(exportContracts[kind], execution, rows, file.name);
-    if (template.source?.structure) source.structure = template.source.structure;
-    const compressionStarted = performance.now();
-    const payload = await encodePartition({ kind, execution, rows, source });
-    const segment: Segment = { payloadHash: await digest(payload), storedBytes: encoder.encode(payload).length, rows: rows.length, source };
-    compressionMs += performance.now() - compressionStarted;
-    const waited = performance.now();
-    await onSegment(payload, segment);
-    waitMs += performance.now() - waited;
-    segments.push(segment);
-    storedRows += rows.length;
-    progress('CSV-Abschnitte bestätigt', segments.length, 0);
-  }
-
+  const sink = segmentSink(file.name, onSegment, progress);
   async function flush() {
     const parseStarted = performance.now();
     const parsed = await parseCSV(file.name, encoder.encode(header + body).buffer, undefined, skippedLines);
@@ -114,7 +98,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
       seen.set(key, signature);
       unique.push(row);
     }
-    await stage(example, unique);
+    await sink.stage(example, unique);
   }
 
   for await (const record of records(file, encoding, measuredRead)) {
@@ -129,41 +113,75 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   if (header && (body || !example)) await flush();
   if (!example) return fail('CSV-Kopfzeile fehlt.');
   if (spill) {
-    let rows: Row[] = [], bytes = 0;
-    for await (const item of spill.rows()) {
-      duplicates += item.duplicates;
-      const size = encoder.encode(JSON.stringify(item.row)).byteLength + 1;
-      if (rows.length && bytes + size > blockBytes) {
-        await stage(example, rows);
-        rows = [];
-        bytes = 0;
-      }
-      rows.push(item.row);
-      bytes += size;
-    }
-    if (rows.length || !segments.length) await stage(example, rows);
+    duplicates += await drainRows(spill, example, sink);
   }
-  const ranges = structuredClone(segments[0].source!);
-  for (const role of Object.keys(ranges.dates)) {
-    const total = ranges.dates[role];
-    for (const segment of segments.slice(1)) {
-      const range = segment.source!.dates[role];
-      if (range.first && (!total.first || range.first < total.first)) total.first = range.first;
-      if (range.last && (!total.last || range.last > total.last)) total.last = range.last;
-      total.values += range.values;
-      total.missing += range.missing;
-      total.invalid += range.invalid;
-      total.future += range.future;
-    }
-  }
-  if (storedRows) ranges.content = segments.find(segment => segment.rows)?.source!.content ?? ranges.content;
+  const normalized = sink.finish(example);
+  const { rows: storedRows, source: ranges, segments, payload, waitMs, compressionMs } = normalized;
   progress('CSV-Zeilen vollständig bestätigt', storedRows, storedRows);
   const parsed: Parsed = {
     knowledgePolicy: 'IMPORT_TIME', encoding: utfValid ? bom ? 'UTF-8 mit BOM' : 'UTF-8' : 'Windows-1252',
     hash: bytesToHex(original.digest()), bytes: file.size, originalModified: file.lastModified,
     readRows, duplicates, storedRows, segments, partition: { ...example, source: ranges },
   };
-  const payload = JSON.stringify({ format: 'ka-segments-1', kind: example.kind, execution: example.execution,
-    rows: storedRows, source: ranges, segments });
   return { metrics: { readMs, waitMs, parseMs, compressionMs }, parsed, payload };
+}
+
+export function segmentSink(originalName: string, onSegment: Stager, progress: Progress = () => {}) {
+  const segments: Segment[] = [];
+  let rows = 0, waitMs = 0, compressionMs = 0;
+  return {
+    async stage(template: Parsed['partition'], data: Row[]) {
+      if (segments.length >= 8192) fail('Der Import überschreitet das Budget von 8.192 geprüften Datenabschnitten. Original bleibt erhalten.');
+      const { kind, execution } = template;
+      const source = describeDelivery(exportContracts[kind], execution, data, originalName);
+      if (template.source?.structure) source.structure = template.source.structure;
+      const start = performance.now();
+      const payload = await encodePartition({ kind, execution, rows: data, source });
+      const segment = { payloadHash: await digest(payload), storedBytes: new TextEncoder().encode(payload).length, rows: data.length, source };
+      compressionMs += performance.now() - start;
+      const before = performance.now();
+      await onSegment(payload, segment);
+      waitMs += performance.now() - before;
+      segments.push(segment);
+      rows += data.length;
+      progress('CSV-Abschnitte bestätigt', segments.length, 0);
+    },
+    finish(template: Parsed['partition']) {
+      const source = structuredClone(segments[0].source!);
+      for (const role of Object.keys(source.dates)) {
+        const total = source.dates[role];
+        for (const segment of segments.slice(1)) {
+          const range = segment.source!.dates[role];
+          if (range.first && (!total.first || range.first < total.first)) total.first = range.first;
+          if (range.last && (!total.last || range.last > total.last)) total.last = range.last;
+          total.values += range.values;
+          total.missing += range.missing;
+          total.invalid += range.invalid;
+          total.future += range.future;
+        }
+      }
+      if (rows) source.content = segments.find(segment => segment.rows)!.source!.content;
+      const payload = JSON.stringify({ format: 'ka-segments-1', kind: template.kind, execution: template.execution,
+        rows, source, segments });
+      return { payload, rows, source, segments, waitMs, compressionMs };
+    },
+  };
+}
+
+export async function drainRows(spill: CsvSpill, template: Parsed['partition'], sink: ReturnType<typeof segmentSink>) {
+  const encoder = new TextEncoder();
+  let duplicates = 0, rows: Row[] = [], bytes = 0;
+  for await (const item of spill.rows()) {
+    duplicates += item.duplicates;
+    const size = encoder.encode(JSON.stringify(item.row)).byteLength + 1;
+    if (rows.length && bytes + size > blockBytes) {
+      await sink.stage(template, rows);
+      rows = [];
+      bytes = 0;
+    }
+    rows.push(item.row);
+    bytes += size;
+  }
+  await sink.stage(template, rows);
+  return duplicates;
 }

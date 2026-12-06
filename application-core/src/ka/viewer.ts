@@ -115,7 +115,15 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
-  if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if(renderLw(current?.kpi?.lw,code,container))return; }
+  if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if (renderLw(current?.kpi?.lw, code, container, reader && current?.slicedLw ? { reader, sources: current.slicedLw } : undefined)) {
+    for (const [source, state] of Object.entries(current?.lwStatus ?? {})) {
+      if (code !== 'wechsel' && code !== 'lw-' + source.slice(-3)) continue;
+      container.prepend(element('p', source + (state === 'stale' ?
+        ' · Letzter geprüfter Quellstand. Die neuere Berechnung oder Freigabe ist fehlgeschlagen.' :
+        ' · Die Berechnung oder Freigabe ist fehlgeschlagen. Kein gültiger Quellstand verfügbar.'), 'notice'));
+    }
+    return;
+  } }
   const stockView = section === 'backlog' || section === 'booking';
   byId('stock-grain-field').hidden = !stockView || !current;
   byId('stock-compare-field').hidden = true;
@@ -159,7 +167,7 @@ function render() {
       const known = sources?.[kind] ?? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null)?.date;
       const snapshot = kind === 'KA_003' || kind === 'KA_006';
       const day = snapshot && end ? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null && row.date <= end)?.date : known;
-      const coverage = current!.weekly?.rule === 2 ? current!.weekly.coverage[kind] : undefined;
+      const coverage = current!.weekly && current!.weekly.rule !== 1 ? current!.weekly.coverage[kind] : undefined;
       const label = kind + ' · ' + (day ? date(day) : known ? 'Kein Stand bis zur Auswahl' : 'Keine Quelle verfügbar');
       return { label: label + (day && coverage ? ' · Historie ab ' + date(coverage.first) + ' (' + number(coverage.count) + (coverage.count === 1 ? ' Stand)' : ' Stände)') : '') +
         (day && current!.weekly && day < current!.weekly.cutoff ? ' · älter als letzter Quelltag der Freigabe' : ''), day };

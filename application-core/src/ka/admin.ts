@@ -1,3 +1,6 @@
+import { activeReference } from '../lw/status-library';
+import { calculateSlices, type SlicedSource } from '../lw/sliced-history';
+import { basePartIdentity, sameReferenceVersion } from '../export-contract';
 import { hashFile } from '../csv-stream';
 import { lwBoards } from '../lw/registry';
 import { mountPlatform } from '../lw/admin';
@@ -137,7 +140,7 @@ function navigate() {
   if (destination !== panel) destination.scrollIntoView({ block: 'start' });
 }
 window.addEventListener('hashchange', navigate);
-for(const kind of sourceTypes.filter(k=>!k.startsWith('KA_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
+for(const kind of sourceTypes.filter(k=>!k.startsWith('KA_'))){const row=byId('week-offset-KA_001').closest('tr')!.cloneNode(true) as HTMLTableRowElement;row.querySelector('th')!.textContent=kind;for(const node of row.querySelectorAll<HTMLElement>('[id],[aria-label]')){if(node.id)node.id=node.id.replace('KA_001',kind);if(node instanceof HTMLInputElement && /week-(min|max)-/.test(node.id))node.removeAttribute('max');const label=node.getAttribute('aria-label');if(label)node.setAttribute('aria-label',label.replace('KA_001',kind));}byId('week-offset-KA_001').closest('tbody')!.append(row);}
 options(select('policy-kind'), values(sourceTypes));
 byId('registry').append(...boards.map(board => element('li', board.label + ' · ' +
   (board.id==='wechsel'?lwBoards.map(b=>b.label).join(', '):board.widgets.length ? board.widgets.map(widget => widgets[widget]).join(', ') : 'vorbereitet'))));
@@ -871,16 +874,44 @@ async function verifyEncodedPiece(entry:import('./ledger').Entry,text:string){
  await worker({verifyPart:{entry,text}},()=>{});if(verifiedPieces.size>=10000)verifiedPieces.clear();verifiedPieces.add(key);
 }
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
-    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void) {
+    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void, publishSlices = false) {
   await store.assertUnchanged();
   const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
-  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf).sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
+  const referenceChoices = store.entries.filter(entry => !model.asOf || entry.execution <= model.asOf);
+  const reference = activeReference(referenceChoices, platform.value.referencePin && referenceChoices.some(entry => entry.id === platform.value.referencePin?.entry)
+    ? platform.value.referencePin : null);
+  const active = store.active().filter(entry => entry.kind !== 'REF_001' && (!model.asOf || entry.execution <= model.asOf));
+  if (reference) active.push(reference);
+  active.sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
+  const slicedLw: SlicedSource[] = [];
+  const failedLw: import('../lw/headers').LwKind[] = [];
+  const slicedKinds = new Set<string>();
+  if (publishSlices && privateHandle && signal) {
+    for (const kind of ['LW_003'] as const) {
+      const deliveries = active.filter(entry => entry.kind === kind);
+      if (!deliveries.every(entry => entry.source?.structure) || deliveries.reduce((sum, entry) => sum + entry.rows, 0) <= 65_536) continue;
+      slicedKinds.add(kind);
+      try {
+        activeTrace?.phase('LW_003 · Historie und Ergebnisse abschnittsweise berechnen');
+        const index = await calculateSlices(kind, deliveries, active.findLast(entry => entry.kind === 'REF_001'),
+          store, privateHandle, privateFolder!, {
+            mappings: platform.value.mappings,
+            mappingRevision: model.lwMappingRevision ?? 0,
+            observations: platform.value.observations,
+          }, signal);
+        slicedLw.push(index);
+      } catch {
+        signal.throwIfAborted();
+        failedLw.push(kind);
+      }
+    }
+  }
   const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
   const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
   const cachedKa=kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
   const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
-  for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
+  for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
 
   const started = performance.now(), read = store.io.read;
@@ -910,7 +941,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       while (active[index]?.execution === execution) {
         progress?.(index + 1, active.length);
         const entry = active[index++];
-        if(entry.kind.startsWith('KA_')&&cachedKa||sourceHits.has(entry.kind))continue;
+        if(entry.kind.startsWith('KA_')&&cachedKa||sourceHits.has(entry.kind)||slicedKinds.has(entry.kind))continue;
         if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
         signal?.throwIfAborted();
         const first = firstPlan.get(execution);
@@ -934,7 +965,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     URL.revokeObjectURL(url);
   }
   await store.assertUnchanged();
-  return { ...result, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, slicedLw, failedLw, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 
@@ -1103,7 +1134,7 @@ action('rollback', 'Rückfall', async () => {
   if (!earlier || state.versions[0]?.id === earlier.id) return fail('Wählen Sie eine frühere, intakte Version.');
   const released = await publish(folder, { rows: earlier.rows, month: earlier.month, layout: earlier.layout,
     ...(earlier.kpi ? { kpi: earlier.kpi } : {}), ...(earlier.design ? { design: earlier.design } : {}), ...(earlier.frozen ? { frozen: earlier.frozen } : {}),
-    ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
+    ...(earlier.pilot ? { pilot: true } : {}), ...(earlier.slicedLw ? { slicedLw: earlier.slicedLw } : {}), ...(earlier.lwStatus ? { lwStatus: earlier.lwStatus } : {}), ...(earlier.weekly ? { weekly: earlier.weekly } : {}) }, false, earlier.id);
   await saveWeeklyValue(privateFolder!, 'review', { rollback: released!.id, target: earlier.id, reason: input('rollback-reason').value.trim(), at: new Date().toISOString() });
   input('rollback-confirm').checked = false;
   foundVersions = await releaseIndex(folder);
@@ -1458,8 +1489,12 @@ async function launchWeek(resume = false) {
       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
       displayIntake(incoming);
       weeklyRun = await runWeek({ correction: chosenCorrection, rollbackResolution: input('rollback-resolved').checked ? input('rollback-resolution').value.trim() : undefined, ledger: store, workspace, results, policy: configuration.policy, files: incoming,
-        scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+        scope: pilotScope, scratch: privateHandle, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
         archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
+        archivePart: target ? async (source, entry) => {
+          const result = await archiveIntake(source, entry, workspace, target, signal, false);
+          return result.state === 'copy-only' ? { ...result, detail: 'BASE-Teilkopie geprüft. Das Original bleibt im Eingang.' } : result;
+        } : undefined,
         progress(phase, step, done, total) {
           trace.phase(phase);if(step===6){bar.max=trace.value.files||1;bar.value=bar.max;}else if(total&&done!==undefined){bar.max=total;bar.value=done;}else bar.removeAttribute('value');
           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
@@ -1485,14 +1520,16 @@ async function launchWeek(resume = false) {
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
-          (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }),
+          (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }, true),
       });
       trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releaseIndex(results);
       if (weeklyRun.batch) { previousBatch = weeklyRun.batch; activeBatch = weeklyRun.batch; measured = []; batchList = await batchJournal!.list(); refreshHistory(weeklyRun.batch.info.id); }
       displayWeek();displayIntake(intakeFiles);
       traceStatus=signal.aborted?'Abgebrochen':weeklyRun.status;traceNote=weeklyRun.notes.join(' · ')||weeklyRun.phase;
       if (weeklyRun.status === 'BLOCK') return fail(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.');
-      if (weeklyRun.referenceOnly) return 'Systemreferenz gespeichert. Eine Fachfreigabe ist noch nicht erforderlich.';
+      if (weeklyRun.multipartOnly) return 'BASE-Teil gespeichert. Vollständige Gruppe erforderlich.';
+      if (weeklyRun.referenceOnly) return 'Systemreferenz gespeichert. ' +
+        (store.active().some(entry => entry.kind !== 'REF_001') ? 'Bei Bedarf die Berechnung aus gespeicherten Daten fortsetzen.' : 'Eine Fachfreigabe ist noch nicht erforderlich.');
       return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
@@ -1533,10 +1570,12 @@ action('week-conflicts', 'Konflikte prüfen', async () => {
  const incoming = await weekFiles(sourceHandle);
  for (const source of incoming) {
   const id = identity(source.file.name); if (!id) continue;
-  const previous = store.active().find(e => e.kind === id.kind && e.execution === id.execution); if (!previous && incoming.filter(item=>{const guess=identity(item.file.name);return guess?.kind===id.kind&&guess.execution===id.execution;}).length<2) continue;
+  const part = basePartIdentity(source.file.name);
+  const previous = store.entries.findLast(e => e.kind === id.kind && e.execution === id.execution && (!part || e.baseGroup) &&
+   (id.kind !== 'REF_001' || sameReferenceVersion(e.source?.originalName, source.file.name))); if (!part && !previous && incoming.filter(item=>{const guess=identity(item.file.name);return guess?.kind===id.kind&&guess.execution===id.execution;}).length<2) continue;
   const result = await worker<{ parsed: Parsed; payload: string }>({ file: source.file, scratch: privateHandle }, () => {}, true); if (result.parsed.hash === previous?.hash) continue;
   correctionChoices.push({ name: source.file.name, path:source.relativePath, kind: id.kind, execution: id.execution, hash: result.parsed.hash, previous: previous?.id ?? null,
-   proof: (source.relativePath??source.file.name) + ' · ' + id.kind + ' · ' + date(id.execution) + ' · Original-SHA-256 ' + result.parsed.hash + ' · Vorgänger ' + (previous?.id ?? 'Kein gespeicherter Stand') + ' / ' + (previous?.hash ?? '—') + ' · gültige Zeilen ' + number(result.parsed.partition.rows.length) });
+   proof: (source.relativePath??source.file.name) + ' · ' + id.kind + ' · ' + date(id.execution) + ' · Original-SHA-256 ' + result.parsed.hash + ' · Vorgänger ' + (previous?.id ?? 'Kein gespeicherter Stand') + ' / ' + (previous?.hash ?? '—') + ' · gültige Zeilen ' + number(result.parsed.storedRows ?? result.parsed.partition.rows.length) });
  }
  options(select('week-correction'), correctionChoices.map((item, i) => [String(i), item.path??item.name])); showCorrection(); return 'Konfliktvorschau geprüft. Bestätigen Sie nur die gewünschte konkrete Revision.';
 });

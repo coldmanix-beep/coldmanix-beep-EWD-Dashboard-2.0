@@ -1,3 +1,4 @@
+import { checkedSlicedSource, readSlices, sliceName, type SlicedSource } from '../lw/sliced-history';
 import { FileReadLimitError } from '../files';
 import { checkedFrozen, type FrozenForecast } from './freeze';
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
@@ -15,8 +16,8 @@ const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as co
 type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
 export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
   Record<typeof countKeys[number], number | null>;
-export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true };
-export type Release = Draft & { schema: 'ewd-ka-release-1'; generation: number; id: string; at: string; rollbackOf: string | null };
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true; slicedLw?: SlicedSource[]; lwStatus?: Partial<Record<import('../lw/headers').LwKind, 'stale' | 'missing'>> };
+export type Release = Draft & { schema: 'ewd-ka-release-1' | 'ewd-ka-release-2'; generation: number; id: string; at: string; rollbackOf: string | null };
 type Marker = { id: string; generation: number; sha256: string };
 const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
 const markerName = (release: Release) => 'ka-view-' + String(release.generation).padStart(7, '0') + '-' + release.id + '.ok.json';
@@ -32,12 +33,13 @@ type Coverage = { first: string; count: number };
 type ReleaseRun = { week: string; cutoff: string; fingerprint: string; program: string; policyHash: string; mappingRevision: number };
 export type WeekRelease = ReleaseRun & (
   { rule: 1; sources: Partial<Record<SourceKind, string>> } |
-  { rule: 2; sources: SourceDates; coverage: Partial<Record<SourceKind, Coverage>> }
+  { rule: 2; sources: SourceDates; coverage: Partial<Record<SourceKind, Coverage>> } |
+  { rule: 3; sources: SourceDates; coverage: Partial<Record<SourceKind, Coverage>>; receipt: string }
 );
 export function checkedWeekRelease(value: unknown): WeekRelease {
   const keys = ['rule', 'week', 'cutoff', 'sources', 'fingerprint', 'program', 'policyHash', 'mappingRevision'];
-  if (!isRecord(value) || !hasKeys(value, value.rule === 2 ? [...keys, 'coverage'] : keys) ||
-      (value.rule !== 1 && value.rule !== 2) ||
+  if (!isRecord(value) || !hasKeys(value, value.rule === 3 ? [...keys, 'coverage', 'receipt'] : value.rule === 2 ? [...keys, 'coverage'] : keys) ||
+      (![1, 2, 3].includes(Number(value.rule))) || value.rule === 3 && !isHash(value.receipt) ||
       typeof value.week !== 'string' || !isoDate(value.week) || week(value.week) !== value.week ||
       typeof value.cutoff !== 'string' || !isoDate(value.cutoff) || !isHash(value.fingerprint) || !isHash(value.policyHash) || !count(value.mappingRevision) ||
       typeof value.program !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.program) || !isRecord(value.sources)) {
@@ -48,7 +50,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
       sources.some(([kind, day]) => !types.includes(kind as SourceKind) || typeof day !== 'string' || !isoDate(day) || day > String(value.cutoff))) {
     return fail('Die Quellstichtage der Freigabe sind ungültig.');
   }
-  if (value.rule === 2) {
+  if (value.rule !== 1) {
     const coverage = value.coverage;
     if (!isRecord(coverage) || !hasKeys(coverage, sources.map(([kind]) => kind)) ||
         sources.some(([kind, day]) => {
@@ -59,7 +61,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
   }
   return value as WeekRelease;
 }
-const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot'] as const;
+const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot', 'slicedLw', 'lwStatus'] as const;
 const present = (value: Record<string, unknown>) => optionalDraftKeys.filter(key => Object.hasOwn(value, key));
 
 export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report, design?: Design): Draft {
@@ -80,6 +82,18 @@ export function checkedDraft(value: unknown): Draft {
   if (Object.hasOwn(value, 'weekly')) checkedWeekRelease(value.weekly);
   if (Object.hasOwn(value, 'frozen')) checkedFrozen(value.frozen);
   if (Object.hasOwn(value, 'pilot') && value.pilot !== true) fail('Die Kennzeichnung des Ergebnisprofils ist ungültig.');
+  const sliced = new Map<string, SlicedSource>();
+  if (Object.hasOwn(value, 'slicedLw')) {
+    if (!Array.isArray(value.slicedLw) || !value.slicedLw.length || value.slicedLw.length > 5) fail('Ungültige Gliederung der LW-Ergebnisse.');
+    for (const candidate of value.slicedLw) {
+      const index = checkedSlicedSource(candidate);
+      if (sliced.has(index.source) || (value.kpi as Report | undefined)?.lw?.sources[index.source]) fail('Eine LW-Quelle ist doppelt freigegeben.');
+      sliced.set(index.source, index);
+    }
+  }
+  if (Object.hasOwn(value, 'lwStatus') && (!isRecord(value.lwStatus) ||
+      Object.entries(value.lwStatus).some(([kind, state]) => !types.includes(kind as SourceKind) ||
+        !kind.startsWith('LW_') || state !== 'stale' && state !== 'missing'))) fail('Ungültiger Status einer LW-Quelle.');
   let previous = '';
   for (const row of value.rows) {
     if (!isRecord(row) || !hasKeys(row, ['date', 'totals', 'forecast', ...countKeys]) || !date(row.date) ||
@@ -94,8 +108,8 @@ export function checkedDraft(value: unknown): Draft {
     }
     previous = String(row.date);
   }
-  if (isRecord(value.weekly) && value.weekly.rule === 2) {
-    const run = value.weekly as WeekRelease & { rule: 2 };
+  if (isRecord(value.weekly) && value.weekly.rule !== 1) {
+    const run = value.weekly as Extract<WeekRelease, { rule: 2 | 3 }>;
     const rows = value.rows as PublicRow[];
     for (const kind of kaTypes) {
       const observed = rows.filter(row => row.totals[kind] !== null);
@@ -106,7 +120,7 @@ export function checkedDraft(value: unknown): Draft {
       }
     }
     for(const kind of types.filter(k=>k.startsWith('LW_'))){
-      const source=(value.kpi as Report|undefined)?.lw?.sources[kind as import('../lw/headers').LwKind],days=source?.provenance?.nominalDates??source?.observed??[],coverage=run.coverage[kind];
+      const source=sliced.get(kind)?.metadata??(value.kpi as Report|undefined)?.lw?.sources[kind as import('../lw/headers').LwKind],days=source?.provenance?.nominalDates??source?.observed??[],coverage=run.coverage[kind];
       if(run.sources[kind]!==days.at(-1)||coverage?.first!==days[0]||(coverage?.count??0)!==days.length)fail('LW-Quellenabdeckung widerspricht der geprüften Historie.');
     }
     if (run.cutoff !== rows.at(-1)?.date) fail('Der Berichtsstichtag stimmt nicht mit dem letzten Quellstand überein.');
@@ -119,7 +133,7 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
       !count(marker.generation) || !isHash(marker.sha256) || await digest(payload) !== marker.sha256) fail('Die Freigabe-Prüfsumme stimmt nicht.');
   const value: unknown = JSON.parse(payload);
   if (!isRecord(value) || !hasKeys(value, ['schema', 'id', 'generation', 'at', 'rollbackOf', 'month', 'layout', 'rows', ...present(value)]) ||
-      value.schema !== 'ewd-ka-release-1' || value.id !== marker.id || value.generation !== marker.generation ||
+      value.schema !== (Object.hasOwn(value, 'slicedLw') ? 'ewd-ka-release-2' : 'ewd-ka-release-1') || value.id !== marker.id || value.generation !== marker.generation ||
       Number(value.generation) < 1 || Number(value.generation) > 9999999 || typeof value.at !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value.at) ||
       !(value.rollbackOf === null || isId(value.rollbackOf))) fail('Die veröffentlichte Versionsbeschreibung ist ungültig.');
@@ -127,12 +141,13 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
   return value as Release;
 }
 
-async function inspectReleases(folder: FileReader, keep: (release: Release) => void) {
+async function inspectReleases(folder: FileReader, keep: (release: Release) => void, checkSlices = false) {
   let rejected = 0, highest = 0;
   let readLimit: string | undefined;
   const occupied = new Map<number, number>();
   // Fixed-width marker numbers sort by generation before the release ID.
-  for (const name of (await folder.names()).sort().reverse()) {
+  const names = new Set((await folder.names()).sort().reverse());
+  for (const name of names) {
     const match = markerPattern.exec(name);
     if (!match) continue;
     const generation = Number(match[1]);
@@ -141,6 +156,10 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
     try {
       const current = await verify(JSON.parse(await folder.read(name)), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
+      for (const source of current.slicedLw ?? []) {
+        if (source.slices.some(block => !names.has(sliceName(block.hash)))) fail('Ein freigegebener LW-Ergebnisabschnitt fehlt.');
+        if (checkSlices) for await (const _ of readSlices(folder, source)) { /* Verify each bounded block. */ }
+      }
       keep(current);
     } catch (error) {
       rejected++;
@@ -158,19 +177,19 @@ export async function releases(folder: FileReader) {
 
 type ReleaseSummary = Pick<Release, 'id' | 'generation' | 'at' | 'pilot' | 'rollbackOf'> & { rowCount: number };
 
-export async function releaseIndex(folder: FileReader, selection?: 'latest' | { id: string }) {
+export async function releaseIndex(folder: FileReader, selection?: 'latest' | { id: string }, checkSlices = false) {
   const versions: ReleaseSummary[] = [];
   let selected: Release | undefined;
   const scan = await inspectReleases(folder, release => {
     const { id, generation, at, pilot, rollbackOf, rows } = release;
     versions.push({ id, generation, at, pilot, rollbackOf, rowCount: rows.length });
     if (selection === 'latest' && !selected || typeof selection === 'object' && selection.id === id) selected = release;
-  });
+  }, checkSlices);
   return { ...scan, versions, selected };
 }
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);
-  const release: Release = { ...draft, schema: 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
+  const release: Release = { ...draft, schema: draft.slicedLw ? 'ewd-ka-release-2' : 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
   const payload = json(release);
   const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
   if (new TextEncoder().encode(json({ format: 'ewd-ka-view-package-1', marker, payload })).length > 64 * 1024 * 1024) {
@@ -193,6 +212,7 @@ export async function publish(folder: FileWriter, draft: Draft, simulate = false
   const current = await releaseIndex(folder);
   if (current.conflict || current.highest !== scan.highest || check?.strict && current.rejected) fail('Der Ergebnisordner wurde geändert. Prüfen Sie die Versionsliste erneut.');
   await check?.beforeCommit();
+  for (const source of built.release.slicedLw ?? []) for await (const _ of readSlices(folder, source)) { /* Confirm before publishing the marker. */ }
   await folder.create(markerName(built.release), json(built.marker));
   return verify(JSON.parse(await folder.read(markerName(built.release))), await folder.read(name));
 }
@@ -200,5 +220,7 @@ export async function openPackage(text: string) {
   const value: unknown = JSON.parse(text);
   if (!isRecord(value) || !hasKeys(value, ['format', 'marker', 'payload']) || value.format !== 'ewd-ka-view-package-1' ||
       typeof value.payload !== 'string') return fail('Wählen Sie ein veröffentlichtes KA-Ergebnispaket.');
-  return verify(value.marker, value.payload);
+  const release = await verify(value.marker, value.payload);
+  if (release.slicedLw) fail('Diese Freigabe enthält externe Ergebnisabschnitte. Öffnen Sie den freigegebenen Ergebnisordner.');
+  return release;
 }

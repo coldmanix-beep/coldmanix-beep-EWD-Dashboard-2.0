@@ -37,7 +37,7 @@ async function setup(options = {}) {
     },
     async analyze(cutoff) {
       const parts = [];
-      for (const entry of ledger.active()) parts.push(await ledger.load(entry));
+      for (const entry of this.ledger.active()) parts.push(await this.ledger.load(entry));
       const session = kpiSession({}, { asOf: cutoff });
       const byDay = new Map();
       for (const part of parts) {
@@ -402,4 +402,79 @@ test('REF65 kann aus leerem Bestand ohne Berechnung eines Fachreleases übernomm
   const repeat = await state.run(file, { ...options, ledger: reopened });
   assert.equal(repeat.records[0].state, 'Dublette');
   assert.equal((await releases(state.results)).versions.length, 0);
+});
+
+test('Drei BASE-Teile bleiben bis zur vollständigen Gruppe privat und aktivieren exakt eine deduplizierte Revision', async () => {
+  const fs = require('node:fs/promises');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { scratch } = require('./fs-scratch.cjs');
+  const { parseFile } = out('csv-stream');
+  const { csv, row } = require('../scripts/fixtures-lw051.cjs');
+  const target = await fs.mkdtemp(join(tmpdir(), 'ewd-base-parts-'));
+  const state = await setup();
+  const day = '2026-12-07';
+  const file = (part, indexes, update) => [
+    'LW_003_VERSORGERWECHSEL_BASE_' + day + '_PART0' + part + '_OF03.csv',
+    csv('LW_003', indexes.map(index => ({ ...row('LW_003', index), ...update }))),
+  ];
+  try {
+    let ledger = state.ledger;
+    const run = (inputs, correction) => state.run(inputs, {
+      ledger, scratch: scratch(target), correction,
+      parse: (file, progress) => parseFile(file, (text, segment) => ledger.stage(text, segment), progress, undefined, scratch(target)),
+    });
+    const first = await run([file(3,[4,3]), file(1,[2,0])]);
+    assert.equal(first.status, 'WARN', first.notes.join(' '));
+    assert.deepEqual(ledger.active(), []);
+    assert.deepEqual((await releases(state.results)).versions, []);
+    const backup = memory();
+    await fullBackup(state.workspace, undefined, backup, '0.5.1');
+    const restored = memory();
+    await fullRestore(backup, restored);
+    assert.ok([...restored.files.keys()].some(name => name.startsWith('ka-basepart-')));
+    ledger = await new KaLedger(state.workspace).open();
+    const completed = await run([file(2,[1,2,4])]);
+    assert.equal(completed.released, 1, completed.notes.join(' '));
+    assert.equal(ledger.active()[0].rows, 5);
+    assert.equal(ledger.active()[0].duplicates, 2);
+    assert.equal(ledger.active()[0].baseGroup.parts.length, 3);
+
+    const collision = file(2,[1,2,4], { SPARTE: 'Wärme' });
+    assert.equal((await run([collision])).released, 1);
+    assert.equal(ledger.active()[0].rows, 5);
+    const previous = ledger.active()[0].id;
+    const corrected = file(2,[1,2,4,5]);
+    const [name, text] = corrected;
+    const hash = require('node:crypto').createHash('sha256').update(text).digest('hex');
+    const changed = await run([corrected], { name, hash, previous, kind:'LW_003', execution:day });
+    assert.equal(changed.released, 2, changed.notes.join(' '));
+    assert.equal(ledger.active()[0].rows, 6);
+    assert.equal(ledger.entries.length, 2);
+    assert.equal((await run([])).released, 2);
+  } finally { await fs.rm(target, { recursive: true, force: true }); }
+});
+
+test('REF65 mit Uhrzeit wird eigenständig auf vorhandenen Fachständen importiert', async () => {
+  const state = await setup();
+  const first = await state.run(groups[0]);
+  assert.equal(first.released, 1, first.notes.join(' '));
+  const { finalHeaders } = out('lw-structures');
+  const headers = finalHeaders.REF_001;
+  const revision = (stamp, flag) => ['Prozess-Status_20261207_' + stamp + '.csv',
+    headers.join(';') + '\n' + headers.map(header => header === 'ProzessStatus_ID' ? 'SYN-R1' : header === 'beendet' ? flag : '').join(';') + '\n'];
+  const newest = revision('120000','True');
+  const historical = revision('110000','False');
+  const checked = await state.run([newest]);
+  assert.equal(checked.referenceOnly, true);
+  assert.equal(checked.released, null);
+  const old = await state.run([historical]);
+  assert.equal(old.referenceOnly, true);
+  assert.equal(state.ledger.entries.filter(item => item.kind === 'REF_001').length, 2);
+  const { activeReference } = out('lw-status-library');
+  assert.equal(activeReference(state.ledger.entries).source.originalName, newest[0]);
+  const conflict = await state.run([revision('120000','False')]);
+  assert.equal(conflict.batch.results[0].state, 'Konflikt');
+  assert.equal(activeReference(state.ledger.entries).source.originalName, newest[0]);
+  assert.equal((await releases(state.results)).versions.length, 1);
 });

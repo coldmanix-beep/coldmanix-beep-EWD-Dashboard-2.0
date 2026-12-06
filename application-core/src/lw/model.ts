@@ -84,7 +84,7 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
   checkedMappings(mappings);
   const mappingIndex:MappingIndex=new Map();for(const m of mappings.filter(m=>m.approved)){let source=mappingIndex.get(m.source);if(!source)mappingIndex.set(m.source,source=new Map());const key=m.field+'\0'+m.domain;let field=source.get(key);if(!field)source.set(key,field=new Map());const rows=field.get(m.raw)??[];rows.push(m);field.set(m.raw,rows);}
   const strings=new Map<string,string>();const intern=(value:string)=>{const known=strings.get(value);if(known!==undefined)return known;if(strings.size>=50000)strings.delete(strings.keys().next().value!);strings.set(value,value);return value;};
-  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
+  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','STATUS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','STATUS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','PROZESSGRUPPE','PROZESS_AUSGEHEND','PROZESSSTATUS_AUSGEHEND','PROZESSSTATUS_EINGEHEND','STATUS_ANTWORT','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
 
   type Context={entities:Map<string,Entity>;snapshotMembers:Map<string,{token:string;ids:Set<string>}>;original:Partition[];rowCount:number;excluded:number;last:string;statePool:Map<string,State>};
   const contexts=new Map<LwKind,Context>(),pending:Partition[]=[],proofParts:Partition[]=[];let reference:StatusLibrary|undefined,referenceToken='';
@@ -97,7 +97,64 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
     const kind=input.kind as LwKind,part={...project(input),execution:observed(input)},key=knowledgeKey(input);
     let ctx=contexts.get(kind);if(!ctx){ctx={entities:new Map(),snapshotMembers:new Map(),original:[],rowCount:0,excluded:0,last:'',statePool:new Map()};contexts.set(kind,ctx);}if(ctx.last>key)fail('LW-Historie muss nach belegter Kenntnis sortiert verarbeitet werden.');ctx.last=key;ctx.original.push({...input,rows:[]});
     const {entities,snapshotMembers}=ctx;
-    const labelFor=(dim:string,field:string,raw:string,row:Row)=>{const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;if(part.source?.structure&&!part.source.structure.header.includes(actual))return unknown;const m=mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim));let label=m?.label??unknown;if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))label=raw;if(dim==='process'&&processLabels[raw])label=processLabels[raw];if(part.source?.structure&&!m&&['shortLabel','step','communication','tariff','version','company','operator','oldSupplier','format','reply','category','reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim)&&safeLabel(raw))label=raw;if(dim==='status'&&part.source?.structure&&!m){const resolved=lookupStatus(reference,raw,'',kind==='LW_002'||kind==='LW_003'?at(kind,row,'FXPROZESSID'):'');if(resolved&&safeLabel(resolved.name))label=resolved.name;}return label;};
+    const referenceLabels = (dimension: string, row: Row) => {
+      if (kind === 'LW_002' || kind === 'LW_003') {
+        const process = at(kind,row,'FXPROZESSID');
+        const status = lookupStatus(reference,at(kind,row,'FXPROZESSSTATUSID'),at(kind,row,'PROZESS_STATUS'),process);
+        if (dimension === 'status') return status?.name || at(kind,row,'PROZESS_STATUS');
+        if (dimension === 'process') return status?.processName || at(kind,row,'PROZESS');
+        if (dimension === 'processGroup') {
+          const supplied = at(kind,row,'FXPROZESSGRUPPENID');
+          if (status?.groupName && (!supplied || supplied === status.group)) return status.groupName;
+          return at(kind,row,'PROZESSGRUPPE');
+        }
+      }
+      if (kind === 'LW_005') {
+        const cancellation = dimension === 'cancelStatus' || dimension === 'cancelProcess';
+        const code = cancellation ? 'KA_STATUS_ID' : 'AA_STATUS_ID';
+        const original = cancellation ? 'STATUS_KUENDIGUNG_ANTWORT' : 'STATUS_ANMELDUNG_ANTWORT';
+        const processName = cancellation ? 'PROZESS_KUENDIGUNG_ANTWORT' : 'PROZESS_ANMELDUNG_ANTWORT';
+        if (['cancelStatus','status'].includes(dimension)) {
+          return lookupStatus(reference,at(kind,row,code),at(kind,row,original),at(kind,row,processName))?.name || at(kind,row,original);
+        }
+        if (dimension === 'process' || dimension === 'cancelProcess') {
+          const outgoing = cancellation ? ['K_STATUS_ID','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_AUSGANG'] :
+            ['A_STATUS_ID','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_AUSGANG'];
+          return lookupStatus(reference,at(kind,row,outgoing[0]),at(kind,row,outgoing[1]),at(kind,row,outgoing[2]))?.processName ||
+            at(kind,row,outgoing[2]);
+        }
+      }
+      if (kind === 'LW_006') {
+        if (dimension === 'status') return lookupStatus(reference,at(kind,row,'STATUSID_EINGEHEND'),
+          at(kind,row,'PROZESSSTATUS_EINGEHEND'),at(kind,row,'PROZESS_EINGEHEND'))?.name || at(kind,row,'PROZESSSTATUS_EINGEHEND');
+        if (dimension === 'process') return lookupStatus(reference,at(kind,row,'STATUSID_AUSGEHEND'),
+          at(kind,row,'PROZESSSTATUS_AUSGEHEND'),at(kind,row,'PROZESSID_AUSGEHEND'))?.processName || at(kind,row,'PROZESS_AUSGEHEND');
+      }
+      if (kind === 'LW_007') {
+        if (dimension === 'status') return lookupStatus(reference,at(kind,row,'ANTWORT_PROZESSSTATUSID'),at(kind,row,'STATUS_ANTWORT'))?.name ||
+          at(kind,row,'STATUS_ANTWORT');
+        if (dimension === 'inStatus' || dimension === 'process') {
+          const resolved = lookupStatus(reference,at(kind,row,'EINGANG_PROZESSSTATUSID'),at(kind,row,'STATUS_EINGANG'),at(kind,row,'PROZESS'));
+          return dimension === 'inStatus' ? resolved?.name || at(kind,row,'STATUS_EINGANG') : resolved?.processName || at(kind,row,'PROZESS');
+        }
+      }
+      return '';
+    };
+    const labelFor = (dim:string,field:string,raw:string,row:Row) => {
+      const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;
+      if(part.source?.structure&&!part.source.structure.header.includes(actual))return unknown;
+      const m=mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim));
+      if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))return raw;
+      if (m) return m.label;
+      if (part.source?.structure) {
+        const label = referenceLabels(dim,row);
+        if (safeLabel(label)) return label;
+        if (['shortLabel','step','communication','tariff','version','company','operator','oldSupplier','format','reply','category',
+          'reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim) && safeLabel(raw)) return raw;
+      }
+      return dim==='process'&&processLabels[raw] ? processLabels[raw] : unknown;
+    };
+
 
     if(!knowledge(input)&&(kind==='LW_002'||kind==='LW_003')){const indices=['GPKUWECHSELID','FXPROZESSID','TAG'].map(f=>storageColumns(kind).indexOf(f));proofParts.push({...input,rows:input.rows.map(row=>storageColumns(kind).map((_,i)=>indices.includes(i)?row[i]??null:null))});}
 

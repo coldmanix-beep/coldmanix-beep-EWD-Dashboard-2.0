@@ -1,13 +1,14 @@
 import { checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
 import { digest, fail, hasKeys, isHash, isId, isRecord, json, newId, type FileWriter } from '../contracts';
-import { adapters, isoDate, sourceTypes as types, type Kind, type Parsed, type Partition } from './schema';
+import { adapters, columnsFor, isoDate, sourceTypes as types, type Kind, type Parsed, type Partition } from './schema';
 
+export type Segment={payloadHash:string;storedBytes:number;rows:number;source?:Delivery};
 export type Entry = {
   id: string; kind: Kind; execution: string; importedAt: string; reportPeriod: null;
   hash: string; payloadHash: string; bytes: number; storedBytes: number; rows: number; duplicates: number;
-  previous: string | null; source?: Delivery;
+  previous: string | null; source?: Delivery; knowledgePolicy?:'IMPORT_TIME';totalStoredBytes?:number;segmentCount?:number;encoding?:Parsed['encoding'];originalModified?:number;
 };
-type Transaction = { schema: 'ewd-ka-registry-1' | 'ewd-ka-registry-2'; sequence: number; entries: Entry[] };
+type Transaction = { schema: 'ewd-ka-registry-1' | 'ewd-ka-registry-2' | 'ewd-ka-registry-3'; sequence: number; entries: Entry[] };
 export type Log = { id: string; time: string; phase: string; ms: number; read: number; written: number; rows: number; outcome: 'Info' | 'Warnung' | 'Fehler'; message: string };
 export type Policy = { kind: Kind; weeks: number; granularity: 'source' | 'weekly' };
 const txPattern = /^ka-index-(\d{7})-[a-f0-9]{32}\.json$/;
@@ -68,13 +69,13 @@ export async function decodePartition(text: string, entry: Entry): Promise<Parti
   const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(raw, 'decompress')));
   if (!isRecord(decoded) || !hasKeys(decoded, ['kind', 'execution', 'rows', ...(Object.hasOwn(decoded, 'source') ? ['source'] : [])]) || decoded.kind !== entry.kind ||
       decoded.execution !== entry.execution || !Array.isArray(decoded.rows) || decoded.rows.length !== entry.rows ||
-      !decoded.rows.every(row => Array.isArray(row) && row.length === adapters[entry.kind].columns.length &&
+      !decoded.rows.every(row => Array.isArray(row) && (row.length === adapters[entry.kind].columns.length||row.length===columnsFor(entry.kind).length) &&
         row.every(value => value === null || typeof value === 'string'))) return fail('Die historische Partition hat ein ungültiges Schema.');
   if (Object.hasOwn(decoded, 'source')) {
     const source = checkedDelivery(decoded.source, adapters[entry.kind], entry.execution);
-    if (json(source) !== json(describeDelivery(adapters[entry.kind], entry.execution, decoded.rows as Partition['rows'], source.originalName)) || entry.source && json(source) !== json(entry.source)) fail('Exportbeleg und normalisierte Daten widersprechen sich.');
+    if (json({...source,structure:undefined}) !== json(describeDelivery(adapters[entry.kind], entry.execution, decoded.rows as Partition['rows'], source.originalName)) || entry.source && json(source) !== json(entry.source)) fail('Exportbeleg und normalisierte Daten widersprechen sich.');
   } else if (entry.source) fail('Die Partition hat ihren Exportbeleg verloren.');
-  return decoded as Partition;
+  return {...decoded as Partition,...(entry.kind.startsWith('LW_')||entry.kind==='REF_001'?{...(entry.knowledgePolicy?{knowledgePolicy:entry.knowledgePolicy}:{}),knownAt:entry.importedAt,provenanceHash:entry.hash,provenanceId:entry.id}:{})};
 }
 
 const logical = (entry: Pick<Entry, 'kind' | 'execution'>) => entry.kind + '/' + entry.execution;
@@ -84,11 +85,11 @@ function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
   const active = new Map(earlier.map(entry => [logical(entry), entry.id]));
   for (const record of incoming) {
     if (!isRecord(record) || !hasKeys(record, ['id', 'kind', 'execution', 'importedAt', 'reportPeriod', 'hash', 'payloadHash',
-      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous', ...(Object.hasOwn(record, 'source') ? ['source'] : [])]) || !isId(record.id) || ids.has(record.id) ||
+      'bytes', 'storedBytes', 'rows', 'duplicates', 'previous', ...(Object.hasOwn(record,'knowledgePolicy')?['knowledgePolicy']:[]),...(Object.hasOwn(record,'encoding')?['encoding']:[]),...(Object.hasOwn(record,'originalModified')?['originalModified']:[]),...(Object.hasOwn(record,'totalStoredBytes')?['totalStoredBytes']:[]),...(Object.hasOwn(record,'segmentCount')?['segmentCount']:[]),...(Object.hasOwn(record, 'source') ? ['source'] : [])]) || !isId(record.id) || ids.has(record.id) ||
       !types.includes(record.kind as Kind) || typeof record.execution !== 'string' || !isoDate(record.execution) ||
       typeof record.importedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(record.importedAt) ||
       record.reportPeriod !== null || !isHash(record.hash) || !isHash(record.payloadHash) ||
-      !counter(record.bytes) || !counter(record.storedBytes) || !counter(record.rows) || !counter(record.duplicates)) {
+      Object.hasOwn(record,'knowledgePolicy')&&record.knowledgePolicy!=='IMPORT_TIME'||Object.hasOwn(record,'encoding')&&!['UTF-8','UTF-8 mit BOM','Windows-1252'].includes(String(record.encoding))||Object.hasOwn(record,'originalModified')&&!Number.isSafeInteger(record.originalModified)||Object.hasOwn(record,'totalStoredBytes')&&(!counter(record.totalStoredBytes)||Number(record.totalStoredBytes)<Number(record.storedBytes))||Object.hasOwn(record,'segmentCount')&&(!counter(record.segmentCount)||Number(record.segmentCount)<1)||!counter(record.bytes) || !counter(record.storedBytes) || !counter(record.rows) || !counter(record.duplicates)) {
       fail('Das Importregister hat einen ungültigen Eintrag.');
     }
     if (Object.hasOwn(record, 'source')) checkedDelivery(record.source, adapters[record.kind as keyof typeof adapters], String(record.execution));
@@ -103,7 +104,7 @@ function checkEntries(incoming: unknown[], earlier: Entry[]): Entry[] {
 }
 function decodeTransaction(value: unknown, sequence: number, previous: Entry[]): Transaction {
   if (!isRecord(value) || !hasKeys(value, ['schema', 'sequence', 'entries']) ||
-      !['ewd-ka-registry-1', 'ewd-ka-registry-2'].includes(String(value.schema)) || value.sequence !== sequence || !Array.isArray(value.entries)) {
+      !['ewd-ka-registry-1', 'ewd-ka-registry-2', 'ewd-ka-registry-3'].includes(String(value.schema)) || value.sequence !== sequence || !Array.isArray(value.entries)) {
     return fail('Die Notiz zum gespeicherten Import konnte nicht geöffnet werden.');
   }
   return { schema: value.schema as Transaction['schema'], sequence, entries: checkEntries(value.entries, previous) };
@@ -144,22 +145,24 @@ export class KaLedger {
   }
 
   active() {
-    return [...new Map(this.entries.map(entry => [logical(entry), entry])).values()]
+    return [...new Map(this.entries.map(entry => [entry.kind.startsWith('LW_')&&entry.kind!=='LW_002'&&entry.source?.structure?entry.id:logical(entry), entry])).values()]
       .sort((a, b) => a.execution.localeCompare(b.execution) || a.kind.localeCompare(b.kind));
   }
 
+  async stage(payload:string,segment:Segment){const name=payloadName(segment.payloadHash);if(await digest(payload)!==segment.payloadHash||bytes(payload)!==segment.storedBytes)fail('Abschnittsprüfsumme ungültig.');if(this.objects.has(name)){if(await this.read(name)!==payload)fail('Abschnittskollision.');}else{await this.write(name,payload);this.objects.add(name);if(await this.read(name)!==payload)fail('Abschnitt konnte nicht rückgelesen werden.');}}
   async import(parsed: Parsed, correction: boolean, prepared?: string) {
     const { kind, execution, rows } = parsed.partition;
-    if (parsed.partition.source && json(checkedDelivery(parsed.partition.source, adapters[kind], execution)) !== json(describeDelivery(adapters[kind], execution, rows, parsed.partition.source.originalName))) fail('Exportvertrag und gelieferte Daten widersprechen sich.');
+    if (!parsed.segments&&parsed.partition.source && json({...checkedDelivery(parsed.partition.source, adapters[kind], execution),structure:undefined}) !== json(describeDelivery(adapters[kind], execution, rows, parsed.partition.source.originalName))) fail('Exportvertrag und gelieferte Daten widersprechen sich.');
     const versions = this.entries.filter(entry => entry.kind === kind && entry.execution === execution);
     if (versions.some(entry => entry.hash === parsed.hash)) return { state: 'duplicate' as const };
     const previous = versions.at(-1);
-    if (previous && !correction) fail('Für diesen Stichtag gibt es einen anderen Stand. Prüfen Sie die Datei und bestätigen Sie eine Korrektur.');
+    if (previous && !correction&&!(kind.startsWith('LW_')&&kind!=='LW_002'&&parsed.partition.source?.structure)) fail('Für diesen Stichtag gibt es einen anderen Stand. Prüfen Sie die Datei und bestätigen Sie eine Korrektur.');
     const late = this.active().some(entry => entry.kind === kind && entry.execution > execution);
     const payload = prepared ?? await encodePartition(parsed.partition);
     const entry: Entry = { id: newId(), kind, execution, importedAt: new Date().toISOString(), reportPeriod: null,
-      hash: parsed.hash, payloadHash: await digest(payload), bytes: parsed.bytes, storedBytes: bytes(payload),
-      rows: rows.length, duplicates: parsed.duplicates, previous: previous?.id ?? null, ...(parsed.partition.source ? { source: parsed.partition.source } : {}) };
+      ...(parsed.knowledgePolicy?{knowledgePolicy:parsed.knowledgePolicy}:{}),encoding:parsed.encoding,...(parsed.originalModified!==undefined?{originalModified:parsed.originalModified}:{}),hash: parsed.hash, payloadHash: await digest(payload), bytes: parsed.bytes, storedBytes: bytes(payload),
+      ...(parsed.segments?{totalStoredBytes:bytes(payload)+[...new Map(parsed.segments.map(s=>[s.payloadHash,s.storedBytes])).values()].reduce((a,b)=>a+b,0),segmentCount:parsed.segments.length}:{}),rows: parsed.storedRows??rows.length, duplicates: parsed.duplicates, previous: previous?.id ?? null, ...(parsed.partition.source ? { source: parsed.partition.source } : {}) };
+    if(parsed.segments){for await(const part of this.parts(entry,payload)){if(part.partition.kind!==kind)fail('Abschnitt hat falsche Quelle.');}}
     await this.commit([entry], new Map([[entry.payloadHash, payload]]));
     return { state: previous ? 'correction' as const : late ? 'late' as const : 'new' as const, entry };
   }
@@ -178,7 +181,16 @@ export class KaLedger {
   }
 
   async readEncoded(entry: Entry) { return this.read(payloadName(entry.payloadHash)); }
-  async load(entry: Entry) { return decodePartition(await this.read(payloadName(entry.payloadHash)), entry); }
+  async *encodedParts(entry:Entry,encoded?:string):AsyncGenerator<{entry:Entry;text:string}>{
+    const text=encoded??await this.readEncoded(entry);if(bytes(text)!==entry.storedBytes||await digest(text)!==entry.payloadHash)fail('Eine historische Partition ist verändert oder unvollständig.');const value=JSON.parse(text);
+    if(value.format!=='ka-segments-1'){yield {entry,text};return;}
+    if(!hasKeys(value,['format','kind','execution','rows','source','segments'])||value.kind!==entry.kind||value.execution!==entry.execution||value.rows!==entry.rows||json(value.source)!==json(entry.source)||!Array.isArray(value.segments)||!value.segments.length||value.segments.some((s:unknown)=>!isRecord(s)||!hasKeys(s,['payloadHash','storedBytes','rows',...(Object.hasOwn(s,'source')?['source']:[])])||!isHash(s.payloadHash)||!counter(s.rows)||!counter(s.storedBytes))||value.segments.reduce((n:number,s:Segment)=>n+s.rows,0)!==entry.rows)fail('Ungültiger Abschnittsindex.');
+    for(const segment of value.segments as Segment[]){const piece={...entry,...segment};const encoded=await this.read(payloadName(segment.payloadHash));yield {entry:piece,text:encoded};}
+  }
+  async *parts(entry:Entry,encoded?:string){for await(const p of this.encodedParts(entry,encoded))yield {...p,partition:await decodePartition(p.text,p.entry)};}
+  async verify(entry:Entry){for await(const _ of this.parts(entry)){} }
+  async load(entry: Entry) {const rows:Partition['rows']=[];let result:Partition|undefined;for await(const p of this.parts(entry)){result=p.partition;rows.push(...p.partition.rows);}return {...result!,rows,source:entry.source};}
+
 
   private async commit(incoming: Entry[], payloads: Map<string, string>) {
     if (this.rejected) fail('Das Register enthält beschädigte Stände. Prüfen Sie die Sicherung in einem getrennten Ordner.');
@@ -198,7 +210,7 @@ export class KaLedger {
     }
     const next = this.sequence + 1;
     const name = 'ka-index-' + String(next).padStart(7, '0') + '-' + newId() + '.json';
-    const marker = await seal({ schema: incoming.some(entry => entry.source) ? 'ewd-ka-registry-2' : 'ewd-ka-registry-1', sequence: next, entries: incoming });
+    const marker = await seal({ schema: incoming.some(entry => entry.segmentCount || entry.knowledgePolicy || entry.encoding) ? 'ewd-ka-registry-3' : incoming.some(entry => entry.source) ? 'ewd-ka-registry-2' : 'ewd-ka-registry-1', sequence: next, entries: incoming });
     await this.write(name, marker);
     if (await this.read(name) !== marker) fail('Der neue Registereintrag konnte nicht bestätigt werden.');
     this.known.push(name);
@@ -213,8 +225,8 @@ export class KaLedger {
       const name = entry.payloadHash;
       if (Object.hasOwn(parts, name)) continue;
       const text = await this.read(payloadName(name));
-      await decodePartition(text, entry);
-      parts[name] = text;
+      await this.verify(entry);
+      parts[name] = text;for await(const p of this.parts(entry)){parts[p.entry.payloadHash]=p.text;}
     }
     return seal({ schema: 'ewd-ka-backup-1', entries: this.entries, parts });
   }
@@ -230,7 +242,8 @@ export class KaLedger {
     for (const entry of entries) {
       const part = value.parts[entry.payloadHash];
       if (typeof part !== 'string') return fail('Eine Partition fehlt in der Sicherung.');
-      if (!payloads.has(entry.payloadHash)) await decodePartition(part, entry);
+      if (!payloads.has(entry.payloadHash)&&JSON.parse(part).format!=='ka-segments-1') await decodePartition(part, entry);
+      if(JSON.parse(part).format==='ka-segments-1'){for(const s of JSON.parse(part).segments){const child=value.parts[s.payloadHash];if(typeof child!=='string')fail('Sicherungsabschnitt fehlt.');await decodePartition(child,{...entry,...s});payloads.set(s.payloadHash,child);}}
       payloads.set(entry.payloadHash, part);
     }
     if (Object.keys(value.parts).length !== payloads.size) fail('Die Sicherung enthält unerwartete Dateien.');

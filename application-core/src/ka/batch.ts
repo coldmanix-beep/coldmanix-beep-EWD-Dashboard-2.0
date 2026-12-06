@@ -1,3 +1,4 @@
+import { hashFile } from '../csv-stream';
 import { readBuffer } from '../io-metrics';
 import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
@@ -174,9 +175,8 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
         const started = clock();
         api.progress(index, { phase: 'Gleichdatierte Dateien vergleichen', done: 0, total: 0 });
         try {
-          const buffer = await readBuffer(items[index].file);
-          const hash = await digest(buffer);
-          preflight.set(index, { hash, ms: clock() - started, read: buffer.byteLength });
+          const hash = await hashFile(items[index].file);
+          preflight.set(index, { hash, ms: clock() - started, read: items[index].file.size });
           candidates.add(hash);
         } catch {
           preflight.set(index, { ms: clock() - started, read: 0, unavailable: true });
@@ -199,8 +199,10 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
         if (!item.meta.kind) mark('Nicht unterstützt', 'Dateiname oder Exporttyp wird nicht unterstützt.');
         else if (early?.unavailable) mark('Fehler', 'Die Datei konnte nicht gelesen werden. Wählen Sie den Ordner erneut.');
         else {
+          let streamingRead=false;
           const { parsed, payload } = await api.parse(item.file, phase => {
-            if (phase.phase === 'Original prüfen') measured.sourceRead = (early?.read ?? 0) + item.file.size;
+            if (phase.phase === 'Dateiabschnitte gelesen'){streamingRead=true;measured.sourceRead=(early?.read??0)+phase.done;}
+            if (phase.phase === 'Original prüfen'&&!streamingRead) measured.sourceRead = Math.max(measured.sourceRead,(early?.read ?? 0) + item.file.size);
             if (phase.phase === 'Original rückgelesen') measured.sourceRead += item.file.size;
             if (phase.phase === 'CSV-Zeilen gezählt') measured.readRows = phase.done;
             api.progress(index, phase);
@@ -208,7 +210,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
           measured.encoding = parsed.encoding;
           measured.source = parsed.partition.source;
           measured.readRows = parsed.readRows;
-          measured.validRows = parsed.partition.rows.length;
+          measured.validRows = parsed.storedRows??parsed.partition.rows.length;
           measured.duplicates = parsed.duplicates;
           const previous = api.ledger.entries.filter(entry => entry.kind === item.meta.kind);
           const sameDate = previous.filter(entry => entry.execution === item.meta.execution);
@@ -217,7 +219,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
           } else if (sameDate.some(entry => entry.hash === parsed.hash)) {
             measured.acceptedRows = 0;
             mark('Dublette', 'Identischer Inhalt bereits im Register. Der Stand bleibt erhalten.');
-          } else if (!explicit && (sameDate.length || ambiguous.has(key(item.meta)))) {
+          } else if (!explicit && !(parsed.partition.kind.startsWith('LW_')&&parsed.partition.kind!=='LW_002'&&parsed.partition.source?.structure) && (sameDate.length || ambiguous.has(key(item.meta)))) {
             item.conflictHash = parsed.hash;
             measured.canConfirm = true;
             mark('Konflikt', sameDate.length ? 'Ein anderer Stand ist gespeichert. Bestätigen Sie genau diese Datei, wenn sie ihn korrigiert.' :

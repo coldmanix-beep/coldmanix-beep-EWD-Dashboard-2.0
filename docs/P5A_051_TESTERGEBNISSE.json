@@ -1,0 +1,62 @@
+{
+  "version": "0.5.1",
+  "suites": [
+    {
+      "scope": "Kern/KA/LW/Wochenlauf/78 unabhängige KPI-Sollwerte",
+      "passed": 208,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "P1-Kern",
+      "passed": 6,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "P1/P2-Browser",
+      "passed": 4,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "KA-Stabilisierung aus tatsächlich entpacktem051-ZIP inklusive050-Update",
+      "passed": 10,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "BASE/Update047",
+      "passed": 3,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "Fachprofil/Finanzen/3Jahre/Update046",
+      "passed": 2,
+      "failed": 0,
+      "syntheticOnly": true
+    },
+    {
+      "scope": "LW051 aus tatsächlich entpacktemZIP inklusive Abschnittsabbruch Write/Close",
+      "passed": 2,
+      "failed": 0,
+      "syntheticOnly": true
+    }
+  ],
+  "passed": 235,
+  "failed": 0,
+  "typecheck": "passed",
+  "build": "passed",
+  "browserEnvironment": "Linux Chromium156.0.8078.79; aktive Sandbox; Loopback-Testhost und native OPFS-Dialogsurrogate; kein Firmen-file://-Nachweis",
+  "packageHtmlTested": true,
+  "screenshots": 120,
+  "operationalAcceptance": "Offen, ausschließlich geschützt lokal mit Echtdaten",
+  "stops": [
+    "P6",
+    "P5B",
+    "vollständiger Designer",
+    "Produktivfreigabe",
+    "Merge"
+  ]
+}

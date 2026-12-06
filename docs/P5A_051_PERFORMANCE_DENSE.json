@@ -1,0 +1,51 @@
+{
+  "version": "0.5.1",
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "linux",
+    "medium": "Native lokale synthetische Dateien, File/Blob-Slices und derselbe Abschnittsparser/Ledger/KPI-/Archiv-/Backup-/Releasekern; kein Windows-/SMB-Nachweis"
+  },
+  "inputBytes": 1162000264,
+  "logicalRows": 1000000,
+  "sha256": "c7af7f02963f89d58b667bba2ee62c9ebc225544573c9af3cf082f1f01bdb881",
+  "sections": 555,
+  "readBytesParser": 2324000528,
+  "maxReadChunkBytes": 2097152,
+  "queueInFlight": 1,
+  "phasesMs": {
+    "generateMs": 6961.904514,
+    "parseAndStageMs": 218944.45502,
+    "originalReadbackMs": 34412.50447599997,
+    "atomicCommitMs": 27615.946255000017,
+    "calculateMs": 83708.43426899996,
+    "releaseMs": 4.795847999979742,
+    "archiveMs": 26373.402453000017,
+    "backupMs": 19131.20982800005,
+    "restoreMs": 9737.553940000013,
+    "recalculateWithoutOriginalMs": 66896.80563399999
+  },
+  "totalMs": 493806.182908,
+  "peakRssSampledBytes": 1530396672,
+  "peakHeapSampledBytes": 1206438680,
+  "sampleIntervalMs": 50,
+  "processMaxRssBytes": 1530396672,
+  "publicPayloadBytes": 4623,
+  "privateManifestBytes": 488702,
+  "integrity": {
+    "atomicActivation": true,
+    "originalReadback": true,
+    "originalPreserved": true,
+    "archiveReadback": true,
+    "releaseReadback": true,
+    "segmentedBackupRestore": true,
+    "recalculatedWithoutOriginal": true,
+    "expectedPopulation": 1000000,
+    "expectedGas": 500000
+  },
+  "limits": {
+    "logicalRowsPerFile": 1000000,
+    "maxFieldCharacters": 65536,
+    "publicEnvelopeMiB": 64
+  },
+  "syntheticRootRetained": true
+}

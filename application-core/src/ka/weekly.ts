@@ -1,3 +1,4 @@
+import { hashFile } from '../csv-stream';
 import { activeTrace, readBuffer } from '../io-metrics';
 import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
@@ -209,7 +210,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (api.correction) {
         const c = api.correction, chosen = items.find(item => item.file.name === c.name && item.meta.kind === c.kind && item.meta.execution === c.execution && (!c.path || sources.get(item.file)?.relativePath===c.path));
         const prior = ledger.active().find(entry => entry.kind === c.kind && entry.execution === c.execution);
-        if (!chosen || (prior?.id ?? null) !== c.previous || await digest(await readBuffer(chosen.file)) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
+        if (!chosen || (prior?.id ?? null) !== c.previous || await hashFile(chosen.file) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
         confirmations.set(chosen.file, { hash: c.hash, correction: Boolean(prior) });
         await saveWeeklyValue(api.workspace, 'review', { correction: c, at: new Date().toISOString() });
       }
@@ -222,14 +223,14 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           progress({ phase: 'Original rücklesen', done: 0, total: file.size });
           const again = await sources.get(file)!.reread();
           if(again.size!==file.size||again.lastModified!==file.lastModified)fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
-          const originalBuffer=await readBuffer(again);progress({phase:'Original rückgelesen',done:originalBuffer.byteLength,total:again.size});
-          if (await digest(originalBuffer) !== result.parsed.hash) {
+          const originalHash=await hashFile(again,(_,done,total)=>progress({phase:'Original rücklesen',done,total}));progress({phase:'Original rückgelesen',done:again.size,total:again.size});
+          if (originalHash !== result.parsed.hash) {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }
           invoiceCalendar(result.parsed, run);
           invoiceControl(result.parsed, policy.invoiceMode, run);
           const bound = policy.limits?.[result.parsed.partition.kind];
-          const rows = result.parsed.partition.rows.length;
+          const rows = result.parsed.storedRows??result.parsed.partition.rows.length;
           if (bound && (bound.minimum !== null && rows < bound.minimum || bound.maximum !== null && rows > bound.maximum)) {
             fail('Die Datei liegt außerhalb der gespeicherten fachlichen Zeilengrenzen.');
           }
@@ -274,7 +275,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const active = ledger.active();
     if (!active.length) fail('Es gibt noch keinen gültigen Quellstand für eine Freigabe.');
     const coverage: Partial<Record<Kind, { first: string; count: number }>> = {};
+    const countedSources=new Set<string>();
     for (const entry of active) {
+      if(countedSources.has(entry.kind+'/'+entry.execution))continue;countedSources.add(entry.kind+'/'+entry.execution);
       run.sources[entry.kind] = entry.execution;
       const previous = coverage[entry.kind];
       coverage[entry.kind] = { first: previous?.first ?? entry.execution, count: (previous?.count ?? 0) + 1 };
@@ -306,7 +309,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     for (const entry of ledger.entries) {
       signal.throwIfAborted();
       if (checked.has(entry.payloadHash)) continue;
-      if(api.verifyPartition)await api.verifyPartition(ledger,entry);else await ledger.load(entry);
+      if(api.verifyPartition)await api.verifyPartition(ledger,entry);else await ledger.verify(entry);
       checked.add(entry.payloadHash);
     }
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),

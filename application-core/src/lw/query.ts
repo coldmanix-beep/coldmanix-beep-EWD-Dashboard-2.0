@@ -13,7 +13,7 @@ export const age=(state:State,day:string)=>state.created?(Date.parse(day)-Date.p
 export function ageBand(value:number|null,compact=false){return value===null?'Datum fehlt':value<0?'Negatives Alter':compact?value<=30?'0–30':value<=90?'31–90':'>90':value<=7?'0–7':value<=14?'8–14':value<=30?'15–30':value<=60?'31–60':value<=90?'61–90':'>90';}
 export const weekdayNames=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 export const unsupportedDimensions=(kind:LwKind,q:Query)=>Object.entries(q.filters??{}).filter(([d,v])=>v.length&&!compatibleDimensions(kind).includes(d)).map(([d])=>d);
-export function dimensionValues(state:State,dimension:string){return dimension==='day'?[state.event??'Datum fehlt']:dimension==='week'?[state.event?week(state.event):'Datum fehlt']:dimension==='month'?[state.event?.slice(0,7)??'Datum fehlt']:dimension==='weekday'?[state.event?weekdayNames[(new Date(state.event).getUTCDay()+6)%7]:'Datum fehlt']:dimension==='age'||dimension==='ageCompact'?[ageBand(age(state,state.observed),dimension==='ageCompact')]:state.dims[dimension]??['Nicht zugeordnet'];}
+export function dimensionValues(state:State,dimension:string){return dimension==='incomingType'?[state.facts?.inputType??'Ungeklärt']:dimension==='replyDuty'?[state.facts?.replyDuty===true?'Ja':state.facts?.replyDuty===false?'Nein':'Unbekannt']:dimension==='reportedBeginMonth'?[state.facts?.reportedBegin?.slice(0,7)??'Datum fehlt']:dimension==='reportedEndMonth'?[state.facts?.endEligible?state.facts.reportedEnd!.slice(0,7):'Nicht auswertbar']:dimension==='day'?[state.event??'Datum fehlt']:dimension==='week'?[state.event?week(state.event):'Datum fehlt']:dimension==='month'?[state.event?.slice(0,7)??'Datum fehlt']:dimension==='weekday'?[state.event?weekdayNames[(new Date(state.event).getUTCDay()+6)%7]:'Datum fehlt']:dimension==='age'||dimension==='ageCompact'?[ageBand(age(state,state.observed),dimension==='ageCompact')]:state.dims[dimension]??['Nicht zugeordnet'];}
 export function unsupportedCorrelatedFilters(source:Source,kind:LwKind,q:Query){const roles=new Map<string,number>();for(const [d,values]of Object.entries(q.filters??{})){const role=dimensionRole(kind,d);if(role&&values.length)roles.set(role,(roles.get(role)??0)+1);}return roles.size>0&&source.states.some(s=>!s.facets);}
 function facetMatches(facet:RoleFacet,kind:LwKind,q:Query){return Object.entries(q.filters??{}).every(([d,v])=>!v.length||dimensionRole(kind,d)!==facet.role||v.some(x=>facet.dims[d]?.includes(x)));}
 function childQuantity(state:State,kind:LwKind,q:Query,suffix:string,fallback:number){if(!state.facets&&Object.entries(q.filters??{}).some(([d,v])=>v.length&&dimensionRole(kind,d)?.endsWith(suffix)))return null;return state.facets?state.facets.filter(f=>f.role.endsWith(suffix)&&facetMatches(f,kind,q)).reduce((n,f)=>n+f.count,0):fallback;}
@@ -45,6 +45,10 @@ export function query(source:Source,kind:LwKind,q:Query={}){return cached(source
     processes:quantity('prozess','processes'),answers:quantity('antwort','answers'),
     withRegistration:countIf(s=>s.hasRegistration),withoutRegistration:countIf(s=>!s.hasRegistration),conflicts:countIf(s=>s.conflicts>0),
     technicalUnclear:countIf(s=>s.dims.outcome?.some(v=>v==='technisch'||v==='ungeklärt')),technicalOutcome:countIf(s=>s.dims.outcome?.includes('technisch')),confirmed:countIf(s=>s.dims.outcome?.includes('bestätigt')),rejected:countIf(s=>s.dims.outcome?.includes('abgelehnt')),open:countIf(s=>s.dims.outcome?.includes('offen')),unclear:countIf(s=>s.dims.outcome?.includes('ungeklärt'))};
+  const factCount=(fn:(f:NonNullable<State['facts']>)=>boolean)=>p.some(x=>x.state.facts)||(source.provenance?.structureRevision??0)>=2?p.reduce((n,x)=>n+(x.state.facts&&fn(x.state.facts)?x.count:0),0):null;
+  const factMean=(field:'orderToAnswerHours'|'shippingHours')=>{const h=p.flatMap(x=>x.state.facts?.[field]===null||x.state.facts?.[field]===undefined?[]:[[x.state.facts[field]!,x.count] as [number,number]]);return mean(h);};
+  Object.assign(values,{cancellations:factCount(f=>f.cancellation===true),nonCancellations:factCount(f=>f.cancellation===false),cancellationUnknown:factCount(f=>f.cancellation===null),requests:factCount(f=>f.inputType==='Abmeldungsanfrage'),information:factCount(f=>f.inputType==='Information'),otherInputs:factCount(f=>f.inputType==='Stornierung'||f.inputType==='Sonstige'),replyMissing:p.some(x=>x.state.facts)?p.reduce((n,x)=>n+(x.state.facts?.replyDuty===true&&x.state.answers===0?x.count:0),0):null,beginReached:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin<=day),beginFuture:factCount(f=>f.beginConfirmed&&!!f.reportedBegin&&f.reportedBegin>day),beginMissing:factCount(f=>f.beginConfirmed&&!f.reportedBegin),endEligible:factCount(f=>f.endEligible),endUnknown:factCount(f=>f.cancellation===true&&!f.endEligible),referenceMissing:factCount(f=>f.referenceMissing>0),flagConflicts:factCount(f=>f.flagConflicts>0),multipleReferences:factCount(f=>f.multipleReferences),deadlineExceeded:factCount(f=>f.deadlineExceeded===true),orderToAnswerHours:factMean('orderToAnswerHours'),shippingHours:factMean('shippingHours')});
+  const eventAges=(select:(s:State)=>boolean)=>p.flatMap(x=>{const value=x.state.event?(Date.parse(day)-Date.parse(x.state.event))/86400000:null;return value!==null&&value>=0&&select(x.state)?[[value,x.count] as [number,number]]:[];});Object.assign(values,{knownAgeMean:mean(eventAges(()=>true)),openAgeMean:mean(eventAges(s=>s.dims.outcome?.includes('offen'))),waitingAgeMean:mean(eventAges(s=>Object.entries(s.facts?.system??{}).some(([key,value])=>/:(?:wartet_auf_extern|wartet_auf_intern)$/.test(key)&&value===true)))});
   if(kind!=='LW_002'&&kind!=='LW_003'){values.operational=null;values.technical=null;values.unassigned=null;}
   values.decided=values.confirmed!+values.rejected!;values.confirmationAll=ratio(values.confirmed!,count);values.confirmationDecided=ratio(values.confirmed!,values.decided);
   return values;
@@ -52,7 +56,9 @@ export function query(source:Source,kind:LwKind,q:Query={}){return cached(source
 export function group(source:Source,kind:LwKind,q:Query,dimension:string,second?:string){
  const result=new Map<string,number>();
  for(const {state,count}of population(source,kind,q)){
-  const baseLabels=(d:string)=>dimensionValues(state,d);
+  if(dimension==='reportedBeginMonth'&&!state.facts?.beginConfirmed)continue;
+  if(dimension==='requestOutcome'&&state.facts?.inputType!=='Abmeldungsanfrage'||dimension==='cancellationSupplier'&&!(state.facts?.cancellation&&state.facts?.partnerRole==='Neuer Lieferant')||dimension==='requestOperator'&&!(state.facts?.inputType==='Abmeldungsanfrage'&&state.facts?.partnerRole==='Netzbetreiber')||dimension==='operatorRole'&&state.facts?.partnerRole!=='Netzbetreiber')continue;
+  const baseLabels=(d:string)=>d==='requestOutcome'?state.dims.outcome??[unknown]:['cancellationSupplier','requestOperator','operatorRole'].includes(d)?[state.facts?.partnerLabel??unknown]:dimensionValues(state,d);
   const role=dimensionRole(kind,dimension),other=second?dimensionRole(kind,second):null;
   if(!state.facets&&role&&((second&&other===role&&second!==dimension)||Object.entries(q.filters??{}).some(([d,v])=>v.length&&dimensionRole(kind,d)===role&&d!==dimension)))fail('Die historische Freigabe unterstützt diese korrelierte Gruppierung nicht. Bitte im Admin neu berechnen.');
   const projected=(d:string,r:string|null)=>r&&state.facets?[...new Set(state.facets.filter(f=>f.role===r&&facetMatches(f,kind,q)).flatMap(f=>f.dims[d]??[unknown]))]:baseLabels(d).filter(v=>!q.filters?.[d]?.length||q.filters[d].includes(v));
@@ -65,6 +71,7 @@ export function group(source:Source,kind:LwKind,q:Query,dimension:string,second?
 }
 export function movements(source:Source,kind:LwKind,q:Query){return cached(source,'movements:'+queryKey(kind,q)+':'+q.before,()=>{
   const day=q.asOf??source.observed.at(-1)!,before=q.before??comparisonDay(source,day);
+  if(source.provenance?.unconfirmedSnapshots.includes(day)||before&&source.provenance?.unconfirmedSnapshots.includes(before))return null;
   if(!before||!source.observed.includes(before)||before>=day)return null;
   const r={before:0,current:0,incoming:0,outgoing:0,retained:0,reentry:0,first:0,status:0,process:0,group:0,sourceIncoming:0,sourceOutgoing:0,filterIn:0,filterOut:0,net:0,percent:null as number|null};
   for(const c of source.cohorts){const a=stateAt(source,c.states,before,kind==='LW_002'),b=stateAt(source,c.states,day,kind==='LW_002');const old=!!a&&matches(a,q,kind),cur=!!b&&matches(b,q,kind),n=c.count;
@@ -91,9 +98,9 @@ export function compareGroups(source:Source,kind:LwKind,q:Query,dimension:string
 const trendCaches=new WeakMap<Source,Map<string,{date:string;count:number;operational:number;technical:number;unassigned:number}[]>>();
 export function observedTrend(source:Source,q:Query){
  const key=queryKey('LW_002',{filters:q.filters,from:q.from,to:q.to});let cache=trendCaches.get(source);if(!cache)trendCaches.set(source,cache=new Map());const known=cache.get(key);if(known)return known;
- const points=new Map(source.observed.map(date=>[date,{date,count:0,operational:0,technical:0,unassigned:0}]));
+ const points=new Map(source.observed.filter(date=>!source.provenance?.unconfirmedSnapshots.includes(date)).map(date=>[date,{date,count:0,operational:0,technical:0,unassigned:0}]));
  // One pass over counted snapshot memberships; no per-date full cohort scan or age calculation.
- for(const c of source.cohorts)for(const index of c.states){const state=source.states[index];if(!matches(state,q,'LW_002'))continue;const point=points.get(state.observed)!;point.count+=c.count;if(state.dims.workGroup?.includes('Operativ'))point.operational+=c.count;if(state.dims.workGroup?.includes('Technisch'))point.technical+=c.count;if(state.dims.workGroup?.includes('Nicht zugeordnet'))point.unassigned+=c.count;}
+ for(const c of source.cohorts)for(const index of c.states){const state=source.states[index];if(!matches(state,q,'LW_002'))continue;const point=points.get(state.observed);if(!point)continue;point.count+=c.count;if(state.dims.workGroup?.includes('Operativ'))point.operational+=c.count;if(state.dims.workGroup?.includes('Technisch'))point.technical+=c.count;if(state.dims.workGroup?.includes('Nicht zugeordnet'))point.unassigned+=c.count;}
  const result=[...points.values()];if(cache.size>=8)cache.delete(cache.keys().next().value!);cache.set(key,result);return result;
 }
 export function transitionGroups(source:Source,kind:LwKind,q:Query,dimension:'status'|'process'|'workGroup'){
@@ -103,3 +110,7 @@ export function transitionGroups(source:Source,kind:LwKind,q:Query,dimension:'st
   for(const left of a.dims[dimension]??[unknown])for(const right of b.dims[dimension]??[unknown]){const key=JSON.stringify([left,right]);values.set(key,(values.get(key)??0)+c.count);}
  }return [...values].map(([key,count])=>({labels:JSON.parse(key) as [string,string],count}));
 }
+
+export function systemFlagCounts(source:Source,kind:LwKind,q:Query){const p=population(source,kind,q),keys=[...new Set(p.flatMap(x=>Object.keys(x.state.facts?.system??{})))].sort();return keys.map(key=>{let yes=0,no=0,unknown=0;for(const x of p){const value=x.state.facts?.system[key];if(value===true)yes+=x.count;else if(value===false)no+=x.count;else unknown+=x.count;}return {key,yes,no,unknown};});}
+
+export function lastObservationGroups(source:Source,kind:LwKind,q:Query){const counts=new Map<string,number>();for(const x of population(source,kind,q))counts.set(x.state.observed,(counts.get(x.state.observed)??0)+x.count);return [...counts].sort(([a],[b])=>a.localeCompare(b)).map(([day,count])=>({day,count}));}

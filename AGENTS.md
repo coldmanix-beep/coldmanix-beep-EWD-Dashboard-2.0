@@ -42,3 +42,7 @@ Issue #30 ist freigegeben, neue Boards/Designer #28 und P5 bleiben gesperrt. All
 ## P5A · ausdrückliches GO 05.12.2026
 
 Issue #33 und ausdrücklicher Folgeauftrag autorisieren ausschließlich P5A.01–17, Ziel 0.5.0, Baseline PR #32 / 6d2712c0c372faf5bf72bbf513017e466af7de38. Frühere P5A-Startsperren sind insoweit ersetzt. P4 ist durch Produktverantwortlichen fachlich abgenommen; daraus keine fehlenden SMB-/ACL-/Mehrlesernachweise ableiten. Bestehende Engine um fünf exakt bestätigte LW-Legacy-Verträge erweitern; keine erfundenen neuen Header, Status-/Rangregeln oder SQL-Änderungen. DATA-01–08 getrennt dokumentieren; abhängige Kennzahlen nicht als Null ausgeben. P6/P5B/Designer #28 und weitere Boards bleiben STOP. Kein Merge/Produktivfreigabe. Entwickler ausschließlich synthetisch; Anwenderabnahme ausschließlich mit geschützten lokalen Echtdaten.
+
+## P5A 0.5.1 · ausdrückliches GO 06.12.2026
+
+Issue #35 konkretisiert #33. Finalstrukturen 20/20/175/133/94, LW_007 BASE93 und REF65 sind geliefert; keine neuen SQL-/Exportanforderungen als Startbedingung. Priorität Import, 21-Tage-/Kenntnishistorie, versionierte Systemstatusbibliothek, KPIs/Widgets. Geo-/Tarif-/Produktfamilienmapping zurückgestellt. Referenz PR #34 / 4d7484d, eigener Folgebranch, bestehende KA-Funktionen und alte Daten/Releases erhalten. P6/P5B/Designer und Produktivfreigabe weiterhin STOP; keine Merges.

@@ -59,3 +59,10 @@ export function download(name: string, text: string, type = 'application/json') 
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export { number } from './locale';
+
+// Shared bounded table used by data-heavy specialist/reference views.
+export function smartTable(container:HTMLElement,headers:string[],rows:(string|number)[][],empty:string){
+ if(rows.length<=50){table(container,headers,rows,empty);return;}
+ const toolbar=element('div','','filters table-tools'),search=element('input'),label=element('label','Tabelle durchsuchen'),previous=element('button','Zurück'),next=element('button','Weiter'),status=element('span');label.append(search);search.type='search';search.setAttribute('aria-label','Tabelle durchsuchen');toolbar.append(label,previous,status,next);const area=element('div','','table-scroll');container.replaceChildren(toolbar,area);let page=0,sort=-1,descending=false;
+ const draw=()=>{const collator=new Intl.Collator('de-DE',{numeric:true}),filtered=rows.filter(row=>row.some(v=>String(v).toLocaleLowerCase('de-DE').includes(search.value.toLocaleLowerCase('de-DE'))));if(sort>=0)filtered.sort((a,b)=>(descending?-1:1)*collator.compare(String(a[sort]),String(b[sort])));page=Math.min(page,Math.max(0,Math.ceil(filtered.length/50)-1));table(area,headers,filtered.slice(page*50,page*50+50),empty);status.textContent='Seite '+(page+1)+' · '+filtered.length.toLocaleString('de-DE')+' Zeilen · höchstens 50 Zeilen gleichzeitig';previous.disabled=page===0;next.disabled=(page+1)*50>=filtered.length;area.querySelectorAll('th').forEach((th,i)=>{const button=element('button',headers[i]+(sort===i?descending?' ↓':' ↑':''));button.onclick=()=>{descending=sort===i?!descending:false;sort=i;page=0;draw();};th.replaceChildren(button);th.setAttribute('aria-sort',sort===i?descending?'descending':'ascending':'none');});};search.oninput=()=>{page=0;draw();};previous.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};draw();
+}

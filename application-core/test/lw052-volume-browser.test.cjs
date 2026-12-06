@@ -14,6 +14,8 @@ const combined = process.env.EWD_LW052_COMBINED === '1';
 const mixed = process.env.EWD_LW052_MIXED_DIR;
 const backup = process.env.EWD_LW052_BACKUP === '1';
 const quarantine = process.env.EWD_LW052_QUARANTINE === '1';
+const rollback = process.env.EWD_LW052_ROLLBACK === '1';
+const stale = process.env.EWD_LW052_STALE === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
@@ -153,6 +155,71 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       localized(expected.population.Gas), { timeout: supplied ? 950_000 : 90_000 });
     assert.equal(await metric.textContent(), localized(expected.population.Gas));
     console.log(JSON.stringify({checkpoint:'Gasfilter im Viewer geprüft',gas:expected.population.Gas}));
+    if (stale) {
+      assert.ok(!rollback && !quarantine && !backup && !multipart);
+      const { csv, name, row } = require('../scripts/fixtures-lw051.cjs');
+      await prepare(admin,root,[
+        [name('LW_003','2026-12-14'),csv('LW_003',[{...row('LW_003',0),TAG:'10.12.2026',GPKUWECHSELID:'SYN-SPAETER'}])],
+        [name('LW_002','2026-12-14',true),csv('LW_002',[{...row('LW_002',0),TAG:'10.12.2026',GPKUWECHSELID:'SYN-UNABHAENGIG'}])],
+      ]);
+      await admin.evaluate(() => {
+        const get = FileSystemDirectoryHandle.prototype.getFileHandle;
+        FileSystemDirectoryHandle.prototype.getFileHandle = function(name,options) {
+          if (window.denyResultWrite && this.name === '04_RELEASE' && options?.create && name.startsWith('ka-lw-slice-')) {
+            throw new DOMException('Synthetische Schreibsperre des Ergebnisblocks','NotAllowedError');
+          }
+          return get.call(this,name,options);
+        };
+        window.denyResultWrite = true;
+      });
+      await admin.locator('#week-run').click();
+      await admin.getByText('Version 2 automatisch veröffentlicht.', {exact:false}).first().waitFor({timeout:180_000});
+      assert.match(await admin.locator('#week-notes').innerText(),/LW_003.*Letzter geprüfter Quellstand/);
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      assert.match(await viewer.locator('#active').innerText(),/Version 2\b/);
+      await viewer.getByText(/LW_003 · Letzter geprüfter Quellstand/).waitFor();
+      await viewer.waitForFunction(value=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent===value,
+        localized(expected.rows));
+      await viewer.locator('#board nav a[href="#lw-002"]').click();
+      const independent = viewer.locator('[data-widget="LW2-W01"] .ka-metric strong');
+      await independent.waitFor();
+      assert.equal(await independent.innerText(),'1');
+      await viewer.locator('#board nav a[href="#lw-003"]').click();
+      await admin.evaluate(()=>{window.denyResultWrite = false;});
+      await admin.locator('#week-resume').click();
+      await admin.getByText('Version 3 automatisch veröffentlicht.', {exact:false}).first().waitFor({timeout:180_000});
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      assert.match(await viewer.locator('#active').innerText(),/Version 3\b/);
+      await viewer.waitForFunction(value=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent===value,
+        localized(expected.rows + 1));
+    }
+    if (rollback) {
+      assert.ok(!quarantine && !backup && !multipart);
+      const { csv, name, row } = require('../scripts/fixtures-lw051.cjs');
+      const extra = { ...row('LW_003',0), TAG:'10.12.2026', GPKUWECHSELID:'SYN-RUECKFALL-ZUSATZ' };
+      await prepare(admin,root,[[name('LW_003','2026-12-14'),csv('LW_003',[extra])]]);
+      await admin.locator('#week-run').click();
+      await admin.getByText('Version 2 automatisch veröffentlicht.', {exact:false}).first().waitFor({timeout:180_000});
+      await panel(admin,'release');
+      await click(admin,'refresh','Versionsliste geprüft');
+      const earlier=await admin.locator('#versions option').filter({hasText:/^Version 1\b/}).getAttribute('value');
+      await admin.locator('#versions').selectOption(earlier);
+      await admin.locator('#rollback-reason').fill('Synthetische Prüfung der älteren Ergebnisblöcke');
+      await admin.locator('#rollback-confirm').check();
+      await click(admin,'rollback','Rückfall als Version 3 veröffentlicht');
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      assert.match(await viewer.locator('#active').innerText(),/Version 3\b/);
+      await viewer.waitForFunction(value=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent===value,
+        localized(expected.rows));
+      await panel(admin,'wochenlauf');
+      await click(admin,'week-resume','Nach einem Rückfall bleibt die automatische Veröffentlichung gesperrt.');
+      assert.match(await admin.locator('#week-notes').innerText(),/Rückfall.*gesperrt/);
+    }
     if (quarantine) {
       const damaged = `ka-lw-slice-${index.index.slices[0].hash}.json`;
       const edit = async (target, mutation) => target.evaluate(async ({root, damaged, mutation}) => {

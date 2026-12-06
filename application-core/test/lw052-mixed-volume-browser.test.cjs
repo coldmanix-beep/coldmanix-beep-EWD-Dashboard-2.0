@@ -105,14 +105,16 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     await checkGeneration(2,false);
     await admin.locator('.nav-links a[href="#sicherung"]').click();
     await choose(admin,'SYN-052-MIXED-BACKUP');
-    await click(admin,'system-backup','Sicherungsteile geprüft');
+    await admin.locator('#system-backup').click();
+    await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:360_000});
     await click(admin,'restore-source','Sicherung gewählt');
     await choose(admin,'SYN-052-MIXED-DATA');
     await click(admin,'restore-data','Leerer Datenordner gewählt');
     await choose(admin,'SYN-052-MIXED-RESULTS');
     await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
     admin.once('dialog',dialog=>dialog.accept());
-    await click(admin,'system-restore','Teile wiederhergestellt');
+    await admin.locator('#system-restore').click();
+    await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:420_000});
     const restored = await context.newPage();
     await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-007'));
     await choose(restored,'SYN-052-MIXED-RESULTS');

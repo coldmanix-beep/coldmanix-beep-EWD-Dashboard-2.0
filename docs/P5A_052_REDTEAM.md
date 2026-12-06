@@ -16,3 +16,14 @@
 | Ein beschädigter unveränderlicher Block verhindert die erneute Veröffentlichung derselben Fachwerte | Die Versionsprüfung verifiziert betroffene Blöcke. Nach dokumentierter Prüfung kann der Marker an seine konkret geprüften Bytes gebunden gekennzeichnet werden. Ein neu geprüfter Block erhält bei Bedarf eine andere Prüfsummenadresse. Die beschädigte Datei bleibt erhalten und der zuvor ausgeschlossene Marker wird bei einer echten Wiederherstellung wieder als gültig erkannt. | Kerntest für alternative Adresse, Wiederholung und Wiederherstellung. Browser auf entpacktem Paket `0614acd` mit 66.000 Vorgängen, absichtlich beschädigtem Block, dokumentierter Kennzeichnung und sichtbarer neuer Freigabe bestanden. |
 
 Namen und Codewerte der Prüfquellen sind synthetisch. Die aufgeführten Ergebnisse sind Teilnachweise, keine Freigabe für die Echtdatenabnahme.
+
+## Wiederanlauf über die Schreibgrenzen
+
+| Eingriff in der Prüfung | Beobachtung und Nachweis |
+| --- | --- |
+| Kontrollierter Abbruch beim Speichern oder Schließen eines privaten CSV-Abschnitts | Der Browser behält das Original und Version 1. Der nächste Lauf übernimmt einmal und stellt Version 2 bereit. `lw051-browser.test.cjs` prüft Write und Close getrennt. |
+| Worker- und Browserabbruch | Der Worker-Test im gemeinsamen Lauf hält die alte Freigabe lesbar. Ein neu gestarteter Browser kann eine unvollständige BASE-Gruppe aus dem privaten Bestand fortführen. |
+| Unterbrochener Marker nach Speicherung und Archivierung | Der Browserwechsel aus dem tatsächlich entpackten 0.5.1-Paket erhält die geprüften Altbytes. Der 0.5.2-Wiederanlauf veröffentlicht ohne ursprüngliche CSVs, sichert und stellt in getrennte Verzeichnisse wieder her. |
+| Veränderte Marker- oder Ergebnisdatei | SHA-256 und Schema schließen den betroffenen Stand aus. Ein expliziter Beleg ermöglicht die Kennzeichnung der unveränderten fehlerhaften Markerbytes. Eine erneute Freigabe nutzt einen geprüften, separat adressierten Block. |
+| Schreibrecht fällt ausschließlich beim neuen großen LW_003-Ergebnisabschnitt aus | Im Paketbrowser `b3aee96` blieb der bisherige LW_003-Stand von 66.000 Vorgängen als alt sichtbar. Die gültige neue LW_002-Lieferung erschien in derselben neuen Freigabegeneration. Nach Aufhebung der simulierten Schreibsperre wurde LW_003 mit 66.001 Vorgängen aus dem gespeicherten Stand freigegeben. |
+| Parallel geöffnete Leser und zwei gleichzeitige Schreibvorgänge | Zehn Browserseiten bleiben am geöffneten Marker, bis sie ausdrücklich wechseln. Der zweite Schreiber wird im same-origin Harness durch die Web-Sperre ausgeschlossen. SMB, mehrere Betriebssystemprofile und echte Windows-ACLs sind dadurch nicht nachgewiesen. |

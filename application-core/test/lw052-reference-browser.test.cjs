@@ -61,6 +61,13 @@ test('FirstSale-Revision auf bestehendem Fachstand ausdrücklich wählen und una
     assert.equal(source.provenance.referenceRevision,hash(current[1]));
     assert.equal(source.states[0].dims.status[0],'Synthetischer Neuestatus');
     await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
+    await prepare(admin,root,[current,['Prozess-Status_20261207_130000.csv','Kein gültiger Referenzheader\r\n']]);
+    await click(admin,'week-run','Systemreferenz gespeichert');
+    assert.match(await admin.locator('#week-notes').innerText(),/REF_001.*Kopfzeile/);
+    await click(admin,'lw-reference-open','Statusbibliothek geöffnet');
+    assert.match(await admin.locator('#reference-details').textContent(),/Aktiv: 2026-12-07T12:00:00/);
+    assert.equal(await admin.locator('#lw-reference-version option').count(),2);
+    assert.equal(validReleases(await saved(admin,root)).length,3);
     assert.deepEqual(env.errors,[]);
     assert.deepEqual(env.external,[]);
   } finally { await env.close(); }

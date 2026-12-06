@@ -170,6 +170,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
     unknown: 0, outside: 0, batch: null };
   const records=new Map(files.filter(s=>/\.csv$/i.test(s.file.name)).map(source=>[source.file,{name:source.file.name,path:source.relativePath??source.file.name,size:source.file.size,state:identity(source.file.name)?'In der Warteschlange':'Nicht unterstützt',archive:'Kein bestätigtes Archiv',publication:'Noch nicht bestätigt'}]));run.records=[...records.values()];
+  const verifiedSources = new Map<File, string>();
   const fileStatus=(file:File,state:string)=>{const record=records.get(file);if(record)record.state=state;api.fileStatus?.(file,state);};
   let mark = started, io = { ...ledger.io };
   const measure = (phase: string) => {
@@ -191,6 +192,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     await checkScope(api.results, api.scope);
     const old = await releases(api.results);
     run.previous = old.versions[0]?.generation ?? null;
+    if (old.readLimit) fail(old.readLimit);
     if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
     const known = files.flatMap(source => {
       const id = identity(source.file.name);
@@ -203,7 +205,6 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
     const sources = new Map(selected.map(item => [item.file, item]));
-    const verifiedSources = new Map<File, string>();
     if (sources.size) {
       const items = queue(selected.map(item => item.file));
       const confirmations = new Map<File, { hash: string; correction: boolean }>();
@@ -362,7 +363,23 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       error instanceof Error ? error.message : 'Der Importlauf wurde angehalten.');
     measure(run.phase);run.phase=signal.aborted?'Abbruch bestätigt · Teilresultate erhalten':'Import angehalten · letzte Freigabe erhalten';
   }
-  for(const record of records.values()){if(['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state))record.state=signal.aborted?'Abgebrochen':'Nicht verarbeitet';record.publication=accepted.has(record.state)&&run.released!==null?(record.state==='Dublette'?'Bereits gespeichert; aktuelle Freigabe '+run.released+' · aktive Revision prüfen':'Version '+run.released+' bestätigt'):'Für diese Datei nicht bestätigt';}
+  const publishedInputs = new Set(run.released === null ? [] : ledger.active().map(entry =>
+    entry.kind + '/' + entry.execution + '/' + entry.hash));
+  for (const [file, record] of records) {
+    if (['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state)) {
+      record.state = signal.aborted ? 'Abgebrochen' : 'Nicht verarbeitet';
+    }
+    const source = identity(file.name);
+    const hash = verifiedSources.get(file);
+    if (!source || !hash || !accepted.has(record.state)) continue;
+    if (publishedInputs.has(source.kind + '/' + source.execution + '/' + hash)) {
+      record.publication = 'Version ' + run.released + ' bestätigt';
+    } else if (run.released === null) {
+      record.publication = 'Gespeichert · Freigabe offen';
+    } else {
+      record.publication = 'Gespeichert · keine aktive Revision dieser Freigabe';
+    }
+  }
   run.ms = performance.now() - started;
   await saveWeeklyValue(api.workspace, 'run', run);
   return run;

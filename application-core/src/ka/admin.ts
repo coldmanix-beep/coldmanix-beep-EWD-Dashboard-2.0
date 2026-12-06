@@ -266,7 +266,7 @@ function action(id: string, label: string, fn: (track: (event: EventLog) => void
     if (busy) { if(weekAbort && ['batch-history','compare','week-report','batch-export','report','technical'].includes(id)) { try { status(await fn(()=>{})); } catch(error) { status(userError(error),true); } } return; }
     busy = true;
     const controls = [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input,select,button')]
-      .filter(control => !control.disabled && !( ['week-run','week-file-run','week-correction-run'].includes(id) && (control.closest('.nav-links') || control.id==='nav-toggle' || control.closest('#import-history-area') || control.closest('#import-performance') || ['compare','compare-kind','compare-from','compare-to'].includes(control.id)) ));
+      .filter(control => !control.disabled && !( ['week-run','week-resume','week-file-run','week-correction-run'].includes(id) && (control.closest('.nav-links') || control.id==='nav-toggle' || control.closest('#import-history-area') || control.closest('#import-performance') || ['compare','compare-kind','compare-from','compare-to'].includes(control.id)) ));
     for (const control of controls) control.disabled = true;
     const start = performance.now(), operation = newId();
     const initialLedger = ledger;
@@ -424,7 +424,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
   foundVersions = scan;
 }
 async function readTextHandle(folder: Directory, name: string) {
-  return readText(await (await folder.getFileHandle(name)).getFile(), 64 * 1024 * 1024);
+  return readText(await (await folder.getFileHandle(name)).getFile(), 64 * 1024 * 1024, 'Ergebnisordner', name);
 }
 
 async function loadDraft(folder: FileWriter) {
@@ -1414,12 +1414,12 @@ button('week-cancel').addEventListener('click', () => {
 });
 let windowResults: FileWriter | undefined;
 let chosenCorrection: { name: string; path?:string; kind: Kind; execution: string; hash: string; previous: string | null } | undefined;
-async function launchWeek() {
-  const exception = memory && !pilotScope && files.length > 0;
-  if (!exception && (!privateHandle || !sourceHandle || !releaseFolder)) {
+async function launchWeek(resume = false) {
+  const exception = !resume && memory && !pilotScope && files.length > 0;
+  if (!exception && (!privateHandle || (!resume && !sourceHandle) || !releaseFolder)) {
     await reconnect().catch(() => {});
   }
-  if (!exception && (!privateHandle || !sourceHandle || !releaseFolder)) return fail('Verbinden Sie zuerst Datenordner, Eingang und Ergebnisordner.');
+  if (!exception && (!privateHandle || (!resume && !sourceHandle) || !releaseFolder)) return fail(resume ? 'Verbinden Sie zuerst Datenordner und Ergebnisordner.' : 'Verbinden Sie zuerst Datenordner, Eingang und Ergebnisordner.');
   if (exception && !windowResults) {
     const data = new Map<string,string>(); windowResults = { names: async()=>[...data.keys()], read: async name=>data.get(name)??fail('Datei fehlt.'), create: async(name,text)=>{if(data.has(name))fail('Datei bereits vorhanden.');data.set(name,text);} };
   }
@@ -1450,7 +1450,7 @@ async function launchWeek() {
       }
       const target = archiveHandle && archiveTarget(archiveHandle);
       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
-      const incoming = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
+      const incoming = resume ? [] : exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
       weeklyRun=undefined;intakeStatus.clear();
       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
       displayIntake(incoming);
@@ -1498,7 +1498,8 @@ async function launchWeek() {
   return navigator.locks.request(writerLock(), { ifAvailable: true },
     lock => lock ? execution() : fail('Ein anderes Fenster bearbeitet diesen Arbeitsstand. Versuchen Sie es nach Abschluss erneut.'));
 }
-action('week-run', 'EWD-Import', launchWeek, 'click', false);
+action('week-run', 'EWD-Import', () => launchWeek(), 'click', false);
+action('week-resume', 'Gespeicherten Stand veröffentlichen', () => launchWeek(true), 'click', false);
 action('week-preview', 'Posteingang prüfen', async () => {
   if (!sourceHandle) return fail('Verbinden Sie zuerst den Dashboard-Stammordner.');
   displayIntake(await weekFiles(sourceHandle));

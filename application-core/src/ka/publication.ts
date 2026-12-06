@@ -1,3 +1,4 @@
+import { FileReadLimitError } from '../files';
 import { checkedFrozen, type FrozenForecast } from './freeze';
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
 import { checkedDesign, type Design } from './board-settings';
@@ -129,6 +130,7 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
 export async function releases(folder: FileReader) {
   const versions: Release[] = [];
   let rejected = 0, highest = 0;
+  let readLimit: string | undefined;
   const occupied = new Map<number, number>();
   for (const name of await folder.names()) {
     const match = markerPattern.exec(name);
@@ -140,10 +142,13 @@ export async function releases(folder: FileReader) {
       const current = await verify(JSON.parse(await folder.read(name)), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
       versions.push(current);
-    } catch { rejected++; }
+    } catch (error) {
+      rejected++;
+      if (error instanceof FileReadLimitError) readLimit ??= error.message;
+    }
   }
   return { versions: versions.sort((a, b) => b.generation - a.generation),
-    highest, rejected, conflict: [...occupied.values()].some(value => value > 1) };
+    highest, rejected, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
 }
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);

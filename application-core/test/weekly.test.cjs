@@ -144,7 +144,12 @@ test('Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederan
   assert.equal(failed.status, 'BLOCK');
   assert.equal((await releases(state.results)).versions[0].generation, 1);
   stop = false;
-  assert.equal((await state.run(groups[1])).released, 2);
+  assert.ok(failed.records.some(file => file.publication === 'Gespeichert · Freigabe offen'));
+  const reopened = await new KaLedger(state.workspace).open();
+  const resumed = await state.run([], { ledger: reopened });
+  assert.equal(resumed.released, 2, resumed.notes.join(' '));
+  assert.equal((await state.run([], { ledger: reopened })).released, 2);
+  assert.deepEqual((await releases(state.results)).versions.map(version => version.generation), [2, 1]);
 });
 
 test('Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe', async () => {

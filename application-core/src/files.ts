@@ -14,7 +14,7 @@ export function directoryPicker(mode: 'read' | 'readwrite') {
   return picker.call(window, { mode });
 }
 
-export function asReader(directory: Directory, maxBytes: number): FileReader {
+export function asReader(directory: Directory, maxBytes: number, role = directory.name): FileReader {
   return {
     async names() {
       const names:string[]=[];const iterator=directory.entries();for(;;){const next=await ioMeasure('Ordner-Eintrag lesen',directory.name,()=>iterator.next());if(next.done)break;const [name,handle]=next.value;if(handle.kind==='file')names.push(name);}return names;
@@ -22,13 +22,22 @@ export function asReader(directory: Directory, maxBytes: number): FileReader {
     async read(name) {
       const handle = await ioMeasure('Dateihandle öffnen', name, () => directory.getFileHandle(name));
       const file = tagFile(await ioMeasure('Dateimetadaten lesen', directory.name+'/'+name, () => handle.getFile()),directory.name+'/'+name);
-      return readText(file, maxBytes);
+      return readText(file, maxBytes, role, name);
     },
   };
 }
 
-export async function readText(file: File, maxBytes: number) {
-  if (file.size > maxBytes) fail('Die gewählte Datei ist zu groß.');
+export class FileReadLimitError extends Error {
+  constructor(role: string, name: string, actual: number, limit: number) {
+    const bytes = new Intl.NumberFormat('de-DE');
+    super('Lesen · ' + role + ' · „' + name + '“: ' + bytes.format(actual) +
+      ' Byte überschreiten die Lesegrenze von ' + bytes.format(limit) +
+      ' Byte. Der Dateiinhalt wurde nicht gelesen. Prüfen Sie unter Performance den letzten Lauf und verwenden Sie einen intakten Daten- oder Sicherungsstand. Bewahren Sie die Originaldatei auf.');
+  }
+}
+
+export async function readText(file: File, maxBytes: number, role = 'Dateiauswahl', name = file.name) {
+  if (file.size > maxBytes) throw new FileReadLimitError(role, name, file.size, maxBytes);
   try { return new TextDecoder('utf-8', { fatal: true }).decode(await readBuffer(file)); }
   catch { return fail('Die Datei kann nicht als UTF-8 gelesen werden.'); }
 }

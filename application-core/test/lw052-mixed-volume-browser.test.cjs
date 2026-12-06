@@ -18,7 +18,7 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
   const input = await fs.mkdtemp(join(tmpdir(), 'ewd052-mixed-input-'));
   const env = await environment();
   try {
-    const expected = await generateMixed(input, rows);
+    const expected = await generateMixed(input, rows, {heterogeneousLabels:true});
     const context = await env.launch('de-DE'), admin = context.pages()[0], root = 'SYN-052-MIXED';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     await prepare(admin, root, [...ka, ...Object.entries(fixtures()).filter(([name]) => name.startsWith('Prozess-Status'))]);
@@ -41,6 +41,35 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     await waitVersion(1);
     const first = Math.round(performance.now()-started);
     console.log(JSON.stringify({checkpoint:'Vier LW-Quellen erstmals gemeinsam veröffentlicht',initialReleaseMs:first,inputBytes}));
+    const output = await admin.evaluate(async root => {
+      const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+      const results = await base.getDirectoryHandle('04_RELEASE');
+      for await (const [name,handle] of results.entries()) {
+        if (!/^ka-view-[a-f0-9]{32}\.json$/.test(name)) continue;
+        const release=JSON.parse(await (await handle.getFile()).text());
+        const measured={};
+        for (const {source,slices} of release.slicedLw ?? []) {
+          const stats={rawBytes:0,storedBytes:0,cohorts:0};
+          for (const {hash,encoding} of slices) {
+            const file=await (await results.getFileHandle('ka-lw-slice-' + hash + '.json')).getFile();
+            const text=await file.text();
+            const raw=encoding ? await new Response(new Blob([Uint8Array.from(atob(text),character=>character.charCodeAt(0))])
+              .stream().pipeThrough(new DecompressionStream('gzip'))).text() : text;
+            stats.storedBytes+=file.size;
+            stats.rawBytes+=new TextEncoder().encode(raw).byteLength;
+            stats.cohorts+=JSON.parse(raw).cohorts.length;
+          }
+          measured[source]=stats;
+        }
+        return measured;
+      }
+    },root);
+    if (rows >= 66_000) {
+      assert.deepEqual(Object.keys(output).sort(),Object.keys(mainWidget));
+      assert.ok(Object.values(output).every(source=>source.cohorts >= 30_000));
+      assert.ok(Object.values(output).reduce((total,source)=>total+source.rawBytes,0) > 64*1024**2);
+    }
+    console.log(JSON.stringify({checkpoint:'Öffentliche Zustandsvielfalt geprüft',output}));
     const viewer = await context.newPage();
     const waitMetric = async (widget, value) => viewer.waitForFunction(({widget,value})=>
       document.querySelector(`[data-binding="${widget}"] .lw-kpi-value`)?.textContent === value,

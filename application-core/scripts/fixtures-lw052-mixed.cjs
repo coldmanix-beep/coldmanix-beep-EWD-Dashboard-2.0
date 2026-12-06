@@ -44,6 +44,14 @@ function mixedReference() {
   return Object.entries(workflows).flatMap(([kind, steps])=>steps.flatMap((_,index)=>[0,1].map(state=>referenceFor(kind,index,state))));
 }
 
+function variedLabels(item) {
+  const bits = Math.imul(item + 1, 0x9e3779b1) >>> 0;
+  const name = (prefix,number) => `Synthetischer ${prefix} ${String.fromCharCode(65 + Math.floor(number / 26),65 + number % 26)}`;
+  const supplier = name('Lieferant',bits % 149), operator = name('Netzbetreiber',(bits >>> 16) % 151);
+  return { SENDER:supplier, EMPFAENGER:operator, ABSENDER:supplier, LIEFERANT:operator, NETZBETREIBER:operator,
+    ALTLIEFERANT:supplier };
+}
+
 async function writeRows(directory, filename, columns, count, make) {
   const file = await open(join(directory, filename), 'wx');
   try {
@@ -58,7 +66,7 @@ async function writeRows(directory, filename, columns, count, make) {
   return filename;
 }
 
-async function generateMixed(directory, count = 66_000, { matchedReference = false } = {}) {
+async function generateMixed(directory, count = 66_000, { matchedReference = false, heterogeneousLabels = false } = {}) {
   assert.ok(Number.isInteger(count) && count >= 1 && count <= 3_000_000);
   const rows = {};
   const files = [];
@@ -71,6 +79,7 @@ async function generateMixed(directory, count = 66_000, { matchedReference = fal
       const local = day.slice(8) + '.' + day.slice(5,7) + '.' + day.slice(0,4);
       const id = parent(i), dated = { DATUM: local, ANGELEGTAM: local + ' 10:30:00', JAHR: '2026', MONAT: '11', TAG: day.slice(8) };
       const common = { ...example, ...dated, SPARTE: sector, GPKUWECHSELID: id, CRMAUFTRAGSID: id };
+      if (heterogeneousLabels) Object.assign(common,variedLabels(i));
       if (matchedReference) {
         for (const [index, [,status,display,process,processID]] of workflows[kind].entries()) {
           const definition = referenceFor(kind,index,next ? 1 : i % 2);
@@ -107,7 +116,7 @@ async function generateMixed(directory, count = 66_000, { matchedReference = fal
 }
 
 if (require.main === module) generateMixed(process.argv[2], Number(process.argv[3] ?? 66_000),
-  { matchedReference:process.env.EWD_LW052_MATCH_REFERENCE === '1' })
+  { matchedReference:process.env.EWD_LW052_MATCH_REFERENCE === '1', heterogeneousLabels:process.env.EWD_LW052_HETEROGENEOUS_LABELS === '1' })
   .then(result => console.log(JSON.stringify(result)))
   .catch(error => { console.error(error); process.exitCode = 1; });
 

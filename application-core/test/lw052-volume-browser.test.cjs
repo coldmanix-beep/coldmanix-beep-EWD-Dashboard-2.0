@@ -144,6 +144,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
       localized(expected.rows), { timeout: supplied ? 950_000 : 90_000 });
     const viewerMs = Math.round(performance.now() - start - releasedMs);
+    console.log(JSON.stringify({checkpoint:'Gesamtmenge im Viewer sichtbar',viewerMs,rows:expected.rows}));
     assert.equal(await viewer.locator('#board [data-widget]').count(), 14);
     await viewer.getByText('Fachfilter öffnen', { exact: true }).click();
     await viewer.locator('summary').filter({ hasText: /^Sparte ·/ }).click();
@@ -151,6 +152,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
       localized(expected.population.Gas), { timeout: supplied ? 950_000 : 90_000 });
     assert.equal(await metric.textContent(), localized(expected.population.Gas));
+    console.log(JSON.stringify({checkpoint:'Gasfilter im Viewer geprüft',gas:expected.population.Gas}));
     if (quarantine) {
       const damaged = `ka-lw-slice-${index.index.slices[0].hash}.json`;
       const edit = async (target, mutation) => target.evaluate(async ({root, damaged, mutation}) => {

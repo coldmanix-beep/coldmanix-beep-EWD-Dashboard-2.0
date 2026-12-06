@@ -29,7 +29,11 @@
     "test:p410:browser": "node --test test/stabilization-browser.test.cjs",
     "benchmark:p410:browser": "node --test test/import-performance-browser.test.cjs",
     "benchmark:instrumentation": "node scripts/benchmark-instrumentation.cjs",
-    "verify:p410:package": "node scripts/verify-ka-delivery.cjs"
+    "verify:p410:package": "node scripts/verify-ka-delivery.cjs",
+    "test:051": "node --test test/*core.test.cjs test/weekly.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/lw051-kpi.test.cjs",
+    "test:051:browser": "node --test test/lw051-browser.test.cjs",
+    "benchmark:051": "node scripts/benchmark-lw051.cjs",
+    "catalog:051": "node scripts/catalog-lw051.cjs"
   },
   "devDependencies": {
     "esbuild": "0.27.3",

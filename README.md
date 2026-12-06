@@ -1,3 +1,8 @@
+
+## 0.5.1 – Issue #35 / PR #37, 06.12.2026
+
+Endgültige LW-/REF-Exporte in gemeinsamer Engine, segmentierter Großimport, kenntniszeitgerechte Historie, versionierte Systemstatusbibliothek und78 bestehende KPI-/Widget-IDs. Geo-/Tarifmapping ausdrücklich zurückgestellt. Keine weiteren Exporte/SQLs vorausgesetzt. Neue CSVs nur synthetische Testdateien. Lieferung und aktuelle technische Nachweise: P5A_051_PRUEFBERICHT.md, P5A_051_ANFORDERUNGSMATRIX.md, P5A_051_KPI_ABDECKUNG.md und application-core/delivery/EWD-Dashboard-0.5.1-Verification.json. Voll-/Updatepaket0.5.1 werden zur geschützten lokalen Echtdatenabnahme bereitgestellt. Referenz0.5.0 und alle früheren Pakete bleiben erhalten. Keine Produktivfreigabe, kein Merge. P6/P5B/Designer STOP. Frühere offene Exportanforderungen in historischen0.5.0-Berichten sind durch Issue35 ersetzt; lokale Firmen-/SMB-Abnahme bleibt offen.
+
 # EWD Dashboard 2.0
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.

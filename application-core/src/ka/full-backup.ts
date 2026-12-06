@@ -54,7 +54,9 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
   if ((await target.names()).length) fail('Wählen Sie für die vollständige Sicherung einen neuen leeren Ordner.');
   const sources = [{ role: 'workspace' as const, folder: workspace }, ...(results ? [{ role: 'results' as const, folder: results }] : [])];
   const manifest: Member[] = [];
-  const members = await Promise.all(sources.map(async ({ role, folder }) => ({ role, folder, files: managed(role, await folder.names()) })));
+  const ledger=await verifiedHistory(workspace),reachable=new Set<string>();for(const entry of ledger.entries){reachable.add('ka-part-'+entry.payloadHash+'.json');for await(const p of ledger.encodedParts(entry))reachable.add('ka-part-'+p.entry.payloadHash+'.json');}
+
+  const members = await Promise.all(sources.map(async ({ role, folder }) => ({ role, folder, allFiles:managed(role,await folder.names()),files: managed(role, await folder.names()).filter(n=>role!=='workspace'||!n.startsWith('ka-part-')||reachable.has(n)) })));
   const total = members.reduce((count, item) => count + item.files.length, 0);
   if (total > memberLimit) fail('Der Sicherungsordner würde zu viele Dateien enthalten.');
   let count = 0;
@@ -77,8 +79,8 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
   });
   await verifiedHistory(view('workspace'));
   if (results) await verifiedResults(view('results'));
-  for (const { role, folder, files } of members) {
-    if (JSON.stringify(managed(role, await folder.names())) !== JSON.stringify(files)) {
+  for (const { role, folder, allFiles } of members) {
+    if (JSON.stringify(managed(role, await folder.names())) !== JSON.stringify(allFiles)) {
       fail('Der Arbeitsstand hat sich während der Sicherung geändert. Wiederholen Sie die Sicherung in einem neuen Ordner.');
     }
   }

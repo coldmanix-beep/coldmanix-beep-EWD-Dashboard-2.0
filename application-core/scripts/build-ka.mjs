@@ -17,6 +17,7 @@ async function bundle(name, define) {
 }
 const worker = await bundle('worker');
 const programs = [
+  ['08_DOKUMENTATION/051_ANWENDERANLEITUNG.html','051_ANWENDERANLEITUNG.html',''],
   ['01_ADMIN/Admin.html', 'Admin.html', await bundle('admin', { __KA_WORKER__: JSON.stringify(worker) })],
   ['04_RELEASE/Dashboard.html', 'Dashboard.html', await bundle('viewer')],
   ['START_HIER.html', 'START_HIER.html', ''],

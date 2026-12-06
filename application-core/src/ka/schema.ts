@@ -1,4 +1,4 @@
-import { storageColumns, permittedHeaders, toStorage, structureRevision } from '../lw/structures';
+import { temporalFields, storageColumns, permittedHeaders, toStorage, structureRevision } from '../lw/structures';
 import { normalizeRelations } from '../lw/relations';
 import type { LwKind } from '../lw/headers';
 import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
@@ -11,11 +11,11 @@ export const sourceTypes = [...kaTypes, 'LW_002', 'LW_003', 'LW_005', 'LW_006', 
 export type Kind = typeof sourceTypes[number];
 export type Cell = string | null;
 export type Row = Cell[];
-export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery; knownAt?:string; provenanceHash?:string };
+export type Partition = { kind: Kind; execution: string; rows: Row[]; source?: Delivery;knowledgePolicy?:'IMPORT_TIME'; knownAt?:string; provenanceHash?:string;provenanceId?:string };
 export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
-export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number; storedRows?:number;segments?:import('./ledger').Segment[] };
+export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number;knowledgePolicy?:'IMPORT_TIME';originalModified?:number; storedRows?:number;segments?:import('./ledger').Segment[] };
 const mib = 1024 * 1024;
-export const csvLimit = (kind: Kind | null) => kind?.startsWith('LW_')||kind==='REF_001'?Number.MAX_SAFE_INTEGER:kind ? exportContracts[kind].maxBytes : 64 * mib;
+export const csvLimit = (kind:Kind|null):number=>kind?(exportContracts[kind].maxBytes??Number.POSITIVE_INFINITY):64*mib;
 export type Progress = (phase: string, done: number, total: number) => void;
 
 export const adapters = exportContracts;
@@ -205,14 +205,18 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   if(id.kind.startsWith('LW_')){progress('CSV-Zeilen gezählt',readRows,0);progress('Typisierte Beziehungen prüfen',0,rows.length);normalizeRelations({kind:id.kind as LwKind,execution:id.execution,rows},(done,total)=>progress('Typisierte Beziehungen prüfen',done,total));}
   if(id.kind==='REF_001'){const {statusDefinitions}=await import('../lw/status-library');statusDefinitions(rows);}
   const source = describeDelivery(definition, id.execution, rows, name);
-  if(lw&&structureRevision(id.kind as LwKind,header)>1)source.structure={revision:structureRevision(id.kind as LwKind,header),header};
+  if(lw&&structureRevision(id.kind as LwKind,header)>1)source.structure={revision:structureRevision(id.kind as LwKind,header),header:header.map(h=>selected!.find(c=>c===h)!)};
   return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
 }
 
 function normalizeLw(name:string, value:string, line:number):Cell {
   const text=value.trim(); if(!text)return null;
+  if(temporalFields.includes(name as typeof temporalFields[number])&&!['DATUM','ANGELEGTAM','TAG'].includes(name)){const normalized=/^\d{4}-\d{2}-\d{2}(?:[ T].*)?$/.test(text)&&isoDate(text.slice(0,10))?text.replace(' ','T'):localDate(text);return normalized??text;}
+  if(/_(?:STD|STUNDEN|TAGE)$/.test(name)){return decimal(text)??text;}
   if(['DATUM','ANGELEGTAM'].includes(name) || name==='TAG' && !/^\d{1,2}$/.test(text)) {
-    const date=/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(text)&&isoDate(text.slice(0,10))?text:localDate(text); if(!date)fail('Zeile '+line+', Spalte '+name+': Ungültiges deutsches Datum.'); return date;
+    const date=/^\d{4}-\d{2}-\d{2}(?:[ T].*)?$/.test(text)&&isoDate(text.slice(0,10))?text.replace(' ','T'):localDate(text); if(!date)fail('Zeile '+line+', Spalte '+name+': Ungültiges deutsches Datum.'); return date;
   }
   return text;
 }
+
+export function availability(partition:Partition,row:Row,field:string,valid:(s:string)=>boolean=()=>true){const declared=partition.source?.structure?.header??adapters[partition.kind].columns;if(!declared.includes(field))return 'NOT_COLLECTED' as const;const value=cell(partition.kind,row,field);return !value?'EMPTY' as const:valid(value)?'VALID' as const:'INVALID' as const;}

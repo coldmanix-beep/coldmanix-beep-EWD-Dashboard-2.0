@@ -65,5 +65,3 @@ LW_007 historische BASE-Revision (93): exakt derselbe Header ohne EINGANG_PROZES
 ```text
 ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;Prozess-Definitionen_Kurzbezeichnung;Reihenfolge;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Beschreibung;Rechtebereich_ID;Bereich;Zuständiger notwendig;Archivtyp;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;DS-Mappentyp;Benutzer_Rolle_ID;Benutzer-Rolle;Dokumentvorlage_ID;Dokuvorlage_FS;Icon;Farbe_ID;Farbbezeichnung;Workflow-Aktions_ID;Aktions-FS;Tabelle_intern;Status_(Prozess);Typ;Fortschrittsindikator;Toolmanager-Konfiguration;Toolmanager-Konfiguration_ID;Info_1;Info_2;Info_3;Angelegt von;Angelegt am;Bearbeitet von;Bearbeitet am;Transaktions-ID;Import-ID;FX_ProzessDef:FXProzessID;FX_ProzessDef:FXProzessGruppenID;FX_ProzessDef:TabellenID;BenutzerBereichedef:BereichsID;ADFarbenDef:FarbID;FX_WfAktionsDef:WfAktionsID;BenutzerDef_Rolle:DSID;FX_SammlerKatDef:SammlerKategorieID;FX_ProzessDef:SammlerKategorieID;FX_DokuVorlagenDef:DokuID;FX_TMKonfigDef:TMKonfigID;DS_Zeitstempel;wird_bearbeitet
 ```
-
-

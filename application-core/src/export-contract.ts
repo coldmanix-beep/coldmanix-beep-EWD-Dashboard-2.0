@@ -24,13 +24,13 @@ const definitions = {
 
 
 export const exportContractVersion = 'ewd-export-1' as const;
-export const boardFamilies = ['KA', 'LW', 'MAKO', 'SDK', 'FM', 'NA', 'DA'] as const;
+export const boardFamilies = ['KA', 'LW', 'MAKO', 'SDK', 'FM', 'NA', 'DA', 'SYSTEM'] as const;
 export type ImportStrategy = 'DELTA_UPSERT' | 'SNAPSHOT' | 'WEIGHTED_SNAPSHOT' | 'EVENT_HISTORY' | 'MULTI_SNAPSHOT';
 export type ExportContract = {
   id: string; board: typeof boardFamilies[number]; revision: number; exportName: string;
   prefix: string; mode: ImportStrategy; key: string | null; keyColumns: readonly string[]; columns: readonly string[];
   dateRoles: Record<string, string>; exportTypeColumn: string | null; exportTypes: readonly string[];
-  maxBytes: number; maxRows: number; observationField: string | null; eventTimeField: string | null;
+  maxBytes: number|null; maxRows: number; observationField: string | null; eventTimeField: string | null;
   base: 'REGISTER_NO_DELETE' | 'ONE_OBSERVATION' | 'EXPLICIT_OBSERVATIONS' | 'EXPLICIT_EVENTS';
 };
 const roles = {
@@ -44,11 +44,11 @@ const roles = {
 // Future boards add only reviewed contracts here. No future business strategies
 // or schemas are inferred from a board name. The existing CSV engine is reused.
 export const exportContracts = Object.fromEntries(Object.entries(definitions).map(([id, definition]) => [id, {
-  ...definition, id, board: id.startsWith('LW_') ? 'LW' : 'KA', revision: 1, exportName: id + '_' + definition.prefix,
+  ...definition, id, board: id==='REF_001'?'SYSTEM':id.startsWith('LW_') ? 'LW' : 'KA', revision: 1, exportName: id + '_' + definition.prefix,
   keyColumns: definition.key ? [definition.key] : definition.columns.slice(1),
   dateRoles: roles[id as keyof typeof roles], exportTypeColumn: (definition.columns as readonly string[]).includes('EXPORT_TYP') ? 'EXPORT_TYP' : null,
   exportTypes: id === 'KA_001' ? ['BASE', 'DELTA'] : id === 'KA_006' ? ['SNAPSHOT'] : [],
-  maxBytes: (id === 'KA_001' ? 96 : 64) * 1024 * 1024, maxRows: 1_000_000,
+  maxBytes: id.startsWith('LW_')||id==='REF_001'?null:(id === 'KA_001' ? 96 : 64) * 1024 * 1024, maxRows: 1_000_000,
   observationField: null, eventTimeField: null, base: definition.mode === 'DELTA_UPSERT' ? 'REGISTER_NO_DELETE' : 'ONE_OBSERVATION',
 }])) as unknown as { [K in keyof typeof definitions]: typeof definitions[K] & ExportContract };
 
@@ -59,7 +59,7 @@ export function validateExportContract(contract: ExportContract) {
       !['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT', 'EVENT_HISTORY', 'MULTI_SNAPSHOT'].includes(contract.mode) ||
       !contract.columns.length || new Set(contract.columns).size !== contract.columns.length ||
       !contract.keyColumns.length || contract.keyColumns.some(key => !contract.columns.includes(key)) ||
-      !Number.isSafeInteger(contract.maxBytes) || contract.maxBytes < 1 || !Number.isSafeInteger(contract.maxRows) || contract.maxRows < 1 ||
+      !(contract.maxBytes===null&&(contract.board==='LW'||contract.board==='SYSTEM')||typeof contract.maxBytes==='number'&&Number.isSafeInteger(contract.maxBytes)&&contract.maxBytes>=1) || !Number.isSafeInteger(contract.maxRows) || contract.maxRows < 1 ||
       Object.values(contract.dateRoles).some(field => !contract.columns.includes(field)) ||
       contract.mode === 'MULTI_SNAPSHOT' && (!contract.observationField || !contract.columns.includes(contract.observationField) || !contract.keyColumns.includes(contract.observationField) || contract.base !== 'EXPLICIT_OBSERVATIONS') ||
       contract.mode === 'EVENT_HISTORY' && (!contract.eventTimeField || !contract.columns.includes(contract.eventTimeField) || contract.base !== 'EXPLICIT_EVENTS')) {
@@ -73,11 +73,13 @@ export function calendarDate(value: string) {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
 export function identifyExport(name: string, catalog: Record<string, ExportContract> = exportContracts) {
-  const ref=/^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(name);
+  const normalized=name.replace(/_\s+(?=(?:BASE_)?\d{4}-\d{2}-\d{2})/gi,'_').replace(/\s+(?=_(?:BASE_)?\d{4}-\d{2}-\d{2}|\.csv$)/gi,'').replace(/\s+(?=\(\d+\)\.csv$)/gi,' ');
+  if(catalog.REF_001){const alias=/^REF_001(?:_PROZESS_STATUS)?_(BASE_)?(\d{4}-\d{2}-\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);if(alias&&calendarDate(alias[2]))return {id:'REF_001',asOf:alias[2],filenameRole:alias[1]?'BASE' as const:'REGULAR' as const,contract:catalog.REF_001};}
+  const ref=/^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);
   if(ref&&catalog.REF_001){const day=ref[1]+'-'+ref[2]+'-'+ref[3];if(calendarDate(day)&&+ref[4]<24&&+ref[5]<60&&+ref[6]<60)return {id:'REF_001',asOf:day,filenameRole:'REGULAR' as const,contract:catalog.REF_001};}
   for (const contract of Object.values(catalog)) {
     validateExportContract(contract);
-    const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(name.replace(/\s+(?=_BASE_|_\d{4}-|\.csv$)/gi,''));
+    const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(normalized);
     if (match && calendarDate(match[2])) return { id: contract.id, asOf: match[2], filenameRole: match[1] ? 'BASE' as const : 'REGULAR' as const, contract };
   }
   return null;

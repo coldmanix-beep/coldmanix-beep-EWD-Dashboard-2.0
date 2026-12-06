@@ -1,3 +1,4 @@
+import { hashFile } from '../csv-stream';
 import { lwBoards } from '../lw/registry';
 import { mountPlatform } from '../lw/admin';
 import { readSettings as readPlatform } from '../lw/settings';
@@ -14,7 +15,7 @@ import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
-import { kpis, pointsFor } from './kpi';
+import { kpis, pointsFor, checkedReport } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
 import { rememberFolders, permittedFolders } from './handle-store';
 import { checkedPolicy, latestRun, runWeek, savedPolicy, saveWeeklyValue, defaultWeekPolicy,
@@ -27,15 +28,15 @@ import { renderCatalog, renderGrid } from './kpi-view';
 import { alphaOverview, title } from './widget-config';
 import type { Calculation } from './kpi';
 import type { Filter } from './snapshots';
-import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
+import { digest, fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
-import { byId, download, element, options, status, table, userError } from '../ui';
+import { byId, download, element, options, status, table, smartTable, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, releases, type Draft } from './publication';
 import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, sourceTypes, kaTypes, type Kind, type Parsed, type Partition } from './schema';
-import { week, weekGaps, type Audit } from './analysis';
+import { week, weekGaps, analysisSession, type Audit } from './analysis';
 import type { ModelOptions } from './business';
 import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
@@ -233,7 +234,7 @@ function render() {
     sourceTypes.map(kind => {
       const current = active.filter(entry => entry.kind === kind);
       const historical = all.filter(entry => entry.kind === kind);
-      const storage = [...new Map(historical.map(entry => [entry.payloadHash, entry.storedBytes])).values()].reduce((a, b) => a + b, 0);
+      const storage = [...new Map(historical.map(entry => [entry.payloadHash, entry.totalStoredBytes??entry.storedBytes])).values()].reduce((a, b) => a + b, 0);
       return [kind, number(new Set(current.map(entry => week(entry.execution))).size), number(weekGaps(current.map(entry => entry.execution)).length),
         historical.length ? time(historical.at(-1)?.importedAt) : '—', number(storage), number(current.reduce((sum, entry) => sum + entry.duplicates, 0))];
     }), '');
@@ -857,12 +858,28 @@ function viewAudit(current: Audit) {
         number(result.infiniteRows) + ' / ' + exactCount(result.infinite), number(result.openRows) + ' / ' + exactCount(result.open)];
     }), 'Noch kein Forecast-Export vorhanden.');
 }
+let kaAggregateCache:{key:string;audit:Audit;kpi:Calculation}|undefined;
+const lwAggregateCache=new Map<string,{key:string;source:import('../lw/model').Source}>();
+let pairAggregateCache:{key:string;overlap:import('../lw/model').LwCube['overlap']}|undefined;
+const verifiedPieces=new Set<string>();
+async function verifyEncodedPiece(entry:import('./ledger').Entry,text:string){
+ const key=await digest(json([entry.kind,entry.execution,entry.payloadHash,entry.rows,entry.source]));
+ if(verifiedPieces.has(key)){if(new TextEncoder().encode(text).length!==entry.storedBytes||await digest(text)!==entry.payloadHash)fail('Eine historische Partition ist verändert oder unvollständig.');return;}
+ await worker({verifyPart:{entry,text}},()=>{});if(verifiedPieces.size>=10000)verifiedPieces.clear();verifiedPieces.add(key);
+}
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
     model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void) {
   await store.assertUnchanged();
   const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
-  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf).sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure?a.importedAt:a.execution).localeCompare(b.source?.structure?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
+  const active = store.active().filter(entry => !model.asOf || entry.execution <= model.asOf).sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
+  const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
+  const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
+  const cachedKa=kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
+  const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
+  for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
+  const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
+
   const started = performance.now(), read = store.io.read;
   let readMs = 0, index = 0;
   const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
@@ -890,6 +907,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       while (active[index]?.execution === execution) {
         progress?.(index + 1, active.length);
         const entry = active[index++];
+        if(entry.kind.startsWith('KA_')&&cachedKa||sourceHits.has(entry.kind))continue;
         if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
         signal?.throwIfAborted();
         const first = firstPlan.get(execution);
@@ -899,6 +917,15 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       await send({encodedParts});
     }
     result = await send<typeof result>({ finish: true });
+    const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
+    for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
+    pairAggregateCache={key:pairKey,overlap};
+    const {lw:_lw,...kaReport}=result.kpi.report;
+    if(!cachedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+    const base=cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+    result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+    if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
+
   } finally {
     instance?.terminate();
     URL.revokeObjectURL(url);
@@ -1204,6 +1231,7 @@ action('review-source', 'Quellstand lokal prüfen', async () => {
   if (asOf === null) return fail('Geben Sie einen gültigen Kontrollstichtag ein.');
   const latest = store.active().findLast(entry => entry.kind === kind && (!asOf || entry.execution <= asOf));
   if (!latest) return fail('Für diesen Exporttyp gibt es bis zur Auswahl keinen gespeicherten Stand.');
+  if(kind.startsWith('LW_')){const ids=new Set<string>(),categories=new Map<string,number>();let rows=0;for await(const p of store.parts(latest)){for(const row of p.partition.rows){rows++;ids.add(cell(kind,row,adapters[kind].key!)!);for(const field of ['SPARTE','FXPROZESSSTATUSID','CRM_STATUS_ID','CRM_STATUSID','STATUSID_EINGEHEND','ANTWORT_PROZESSSTATUSID','IST_KUENDIGUNG']){const raw=cell(kind,row,field);if(raw===null)continue;const key=field+' · '+raw;if(categories.has(key)||categories.size<10000)categories.set(key,(categories.get(key)??0)+1);}}await new Promise(r=>setTimeout(r,0));}await store.assertUnchanged();table(byId('review-summary'),['Quellprüfung','Ergebnis'],[['Nominale Liefergrenze',date(latest.execution)],['Kenntnis im Dashboard',time(latest.importedAt)],['Eindeutige Hauptschlüssel dieser Lieferung',number(ids.size)],['Normalisierte Zeilen einschließlich Kindbeziehungen',number(rows)],['Identische Zeilen im Export',number(latest.duplicates)],['Quellgröße',bytes(latest.bytes)],['Gespeicherte Abschnitte',number(latest.segmentCount??1)]],'Keine Quelle.');smartTable(byId('review-fields'),['Belegtes Merkmal','Zeilen (keine additive Hauptobjektmenge)'],[...categories].map(([key,n])=>[key,number(n)]),'Keine entsprechenden Merkmale.');return 'Quelle abschnittsweise geprüft. Merkmalsanzeige auf 10.000 Kategorien begrenzt; Originalfelder und Historie unverändert erhalten.';}
   const { rows } = await store.load(latest);
   await store.assertUnchanged();
   const fields: Partial<Record<Kind, string[]>> = {
@@ -1433,7 +1461,7 @@ async function launchWeek() {
           trace.phase(phase);if(step===6){bar.max=trace.value.files||1;bar.value=bar.max;}else if(total&&done!==undefined){bar.max=total;bar.value=done;}else bar.removeAttribute('value');
           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
         },
-        verifyPartition:async(store,entry)=>{for await(const p of store.encodedParts(entry))await worker({verifyPart:{entry:p.entry,text:p.text}},()=>{});},
+        verifyPartition:async(store,entry)=>{for await(const p of store.encodedParts(entry))await verifyEncodedPiece(p.entry,p.text);},
         fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(s=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(s)).length;},
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
@@ -1443,6 +1471,9 @@ async function launchWeek() {
         },
         async parse(file, progress) {
           signal.throwIfAborted();
+          const identified=identity(file.name),old=store.entries.findLast(e=>e.kind===identified?.kind&&e.execution===identified.execution&&e.source?.originalName===file.name&&e.encoding&&e.originalModified===file.lastModified&&(e.source?.structure||e.kind==='REF_001'));
+          if(old&&old.bytes===file.size){const hash=await hashFile(file,progress,signal);if(hash===old.hash){progress('Identischer geprüfter Originalinhalt',file.size,file.size);return {parsed:{encoding:old.encoding!,hash,bytes:file.size,readRows:old.rows+old.duplicates,duplicates:old.duplicates,storedRows:old.rows,partition:{kind:old.kind,execution:old.execution,rows:[],source:old.source}},payload:await store.readEncoded(old)};}}
+
           const abort = () => cancel?.();
           signal.addEventListener('abort', abort, { once: true });
           try {

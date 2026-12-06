@@ -1,0 +1,222 @@
+{
+  "version": "0.5.1",
+  "issue": 35,
+  "rows": [
+    {
+      "id": "A00.01.1",
+      "requirement": "Referenz/Live/Branch/KA-Erhalt",
+      "status": "Geprüft",
+      "evidence": "PR34 SHA4d7484d; eigener Branch, PR37; 207 Kernprüfungen, zehn KA-Browserfälle"
+    },
+    {
+      "id": "A00.01.2",
+      "requirement": "Offline/Datenschutz/keine Folgephase",
+      "status": "Geprüft",
+      "evidence": "Gebündelte Offline-HTML, externe Requests gesperrt; Datenschutzbericht; P6/P5B/Designer STOP"
+    },
+    {
+      "id": "A00.02.1",
+      "requirement": "LW_002/003 neue20 Felder, Legacy19",
+      "status": "Geprüft",
+      "evidence": "Exakte Feldmengen/reorder; optionale alte Partitionen; getrennte Kurzbezeichnung/Schritt/Kommunikation"
+    },
+    {
+      "id": "A00.02.2",
+      "requirement": "LW_005175, Legacy66 nur Bestand",
+      "status": "Geprüft",
+      "evidence": "Neue175 angenommen, neue66 zurückgewiesen, historischer eingefrorener050-Lesetest"
+    },
+    {
+      "id": "A00.02.3",
+      "requirement": "LW_006133/optional42",
+      "status": "Geprüft",
+      "evidence": "Header-/Schlüsselvertrag, Auftrags- und Antworttrennung"
+    },
+    {
+      "id": "A00.02.4",
+      "requirement": "LW_00794 und erforderliche BASE93",
+      "status": "Geprüft",
+      "evidence": "93→94 gleicher Tag, Teilfenster verliert alte Hauptobjekte nicht"
+    },
+    {
+      "id": "A00.02.5",
+      "requirement": "REF65, Dateinamen, Typen",
+      "status": "Geprüft",
+      "evidence": "Dreiwertige Flags, FK-Prüfung, Alias-/Reihenfolgetests, CP1252/UTF8"
+    },
+    {
+      "id": "A00.03.1",
+      "requirement": "ISO21-Tage-Fenster und spätere Antworten",
+      "status": "Geprüft",
+      "evidence": "Nominale Grenzen separat, tatsächliche Kenntniszeit, overlap/late/base-Tests"
+    },
+    {
+      "id": "A00.03.2",
+      "requirement": "Keine Löschung durch Abwesenheit",
+      "status": "Geprüft",
+      "evidence": "Register-ID-Historie, Teilfenster und leere Kindfelder erhalten bekannte Kinder"
+    },
+    {
+      "id": "A00.03.3",
+      "requirement": "Ältere BASE überschreibt keine neueren Felder",
+      "status": "Geprüft",
+      "evidence": "Chronologische Regel und Kindidentitäten; alte/neue BASE-/Folgeläufe"
+    },
+    {
+      "id": "A00.03.4",
+      "requirement": "Snapshotbeobachtung/unklares Datum",
+      "status": "Geprüft",
+      "evidence": "Unbewiesener aktueller Bestand mit Warnung; kein fiktiver Trend; lokaler geprüfter Audit an Entry+Hash gebunden"
+    },
+    {
+      "id": "A00.03.5",
+      "requirement": "Änderung nach Fensterende unbekannt",
+      "status": "Geprüft",
+      "evidence": "Letzte Beobachtung/Alter sichtbar; keine Erledigung aus Abwesenheit abgeleitet"
+    },
+    {
+      "id": "A00.04.1",
+      "requirement": "BASE größer64MiB, mindestens1GiB",
+      "status": "Geprüft",
+      "evidence": "PERFORMANCE.json: vollständiger1.084.968.264-Byte-Pfad; kein manuelles Splitten"
+    },
+    {
+      "id": "A00.04.2",
+      "requirement": "Inkrementelles Lesen/Hashen/Abschnitte",
+      "status": "Geprüft",
+      "evidence": "2MiB, kontrollierte CSV-Recordgrenzen/Encoding, ACK mit einem Teil in Übertragung"
+    },
+    {
+      "id": "A00.04.3",
+      "requirement": "Atomare Aktivierung/Quellschutz",
+      "status": "Geprüft",
+      "evidence": "Gestagte SHA-/Readback-geprüfte Teile, Registry3 letzter Commit; unveränderte letzte Freigabe"
+    },
+    {
+      "id": "A00.04.4",
+      "requirement": "Abbruch/Crash/Wiederanlauf",
+      "status": "Geprüft",
+      "evidence": "Kernfehlerfälle, KA Worker-/Read/Write/Close/Archivgrenzen; zusätzlicher LW-Abschnittstest im Browserprotokoll"
+    },
+    {
+      "id": "A00.04.5",
+      "requirement": "Segmentbackup/Restore/source-free",
+      "status": "Geprüft",
+      "evidence": "Vollständiger>=1GiB-Lauf inkl.Neuberechnung ohne Original, gleiche Ergebnisse"
+    },
+    {
+      "id": "A00.04.6",
+      "requirement": "Differenzielle Wiederverwendung und Messwerte",
+      "status": "Geprüft",
+      "evidence": "KA-Aggregate beim reinenLW-Update unverändert, gleiche Freigabe bei Wiederholung; echte persistente Messwerte"
+    },
+    {
+      "id": "A00.05.1",
+      "requirement": "Status-ID-Join und kontrollierter Namenfallback",
+      "status": "Geprüft",
+      "evidence": "REF-ID/FK/Mehrdeutigkeit; alte93 nur exakter Name+Prozess"
+    },
+    {
+      "id": "A00.05.2",
+      "requirement": "Systemflags/Quelle/Widerspruch",
+      "status": "Geprüft",
+      "evidence": "True/False/-1/0/1/leer; Referenzkonflikte ohne willkürliche Auflösung"
+    },
+    {
+      "id": "A00.05.3",
+      "requirement": "System positiv nicht Marktzustimmung",
+      "status": "Geprüft",
+      "evidence": "Unabhängige abgelehnte Testantwort trotz technisch positiver Referenz"
+    },
+    {
+      "id": "A00.05.4",
+      "requirement": "Unbekannte Fachregeln",
+      "status": "Bewusst ungeklärt",
+      "evidence": "Keine Geschäftsregel erfunden; vorhandener Mappingvertrag plus lokale ausdrückliche Fachfreigabe"
+    },
+    {
+      "id": "A00.05.5",
+      "requirement": "Referenzversion/Admin/Privatheit",
+      "status": "Geprüft",
+      "evidence": "Private Bibliothek und Versionen; keine Akteur-/Roh-ID-Daten im Viewer"
+    },
+    {
+      "id": "A00.06.1",
+      "requirement": "LW_002 Snapshot/Alter/Bestandsbewegung",
+      "status": "Geprüft",
+      "evidence": "14 unabhängige KPI-Sollwerte; Beobachtungs- statt Nominaltage"
+    },
+    {
+      "id": "A00.06.2",
+      "requirement": "LW_003 Register/Aufkommen/Status",
+      "status": "Geprüft",
+      "evidence": "13 verfügbare unabhängige Sollwerte, TS-Kapazität ausdrücklich Folgephase"
+    },
+    {
+      "id": "A00.06.3",
+      "requirement": "LW_005 Hauptobjekt/Kindtypen/Funnel/Beginn",
+      "status": "Geprüft",
+      "evidence": "18 Definitionen,17 verfügbare Sollwerte; bestätigteAA IDs, erreichte/zukünftige gemeldete Beginne"
+    },
+    {
+      "id": "A00.06.4",
+      "requirement": "LW_006 E02/Mehrfachreferenz/Dauern",
+      "status": "Geprüft",
+      "evidence": "14 Definitionen,12 verfügbare Sollwerte; kein Lieferende; leere Versandzeit nicht0"
+    },
+    {
+      "id": "A00.06.5",
+      "requirement": "LW_007 Eingangstyp/Antwortpflicht/Ende",
+      "status": "Geprüft",
+      "evidence": "18 Definitionen,17 verfügbare Sollwerte; echteKündigung1/0, Zustimmung+endlichesDatum; Rollen nur bestätigt"
+    },
+    {
+      "id": "A00.06.6",
+      "requirement": "Geo-Fanout vs echter Kernkonflikt",
+      "status": "Geprüft",
+      "evidence": "Geo-Kandidaten geschützt erhalten ohne Hauptmengenfanout; Kernkonflikte zurückgewiesen"
+    },
+    {
+      "id": "A00.06.7",
+      "requirement": "78 IDs/Filter/Metadaten/deutscheUI",
+      "status": "Geprüft",
+      "evidence": "KPI_ABDECKUNG und Sollmatrix; zwölfAnsichten, vierBreiten,100/125%; begrenzte such-/sortierbare Tabellen"
+    },
+    {
+      "id": "A00.06.8",
+      "requirement": "Geomapping/Tarif-/Produktfamilienmapping",
+      "status": "Ausdrücklich zurückgestellt",
+      "evidence": "Originalfelder behalten, Originaltarif/Version als Filter; keine neue Mappingphase"
+    },
+    {
+      "id": "A00.07.1",
+      "requirement": "Voll-/UpdateZIP/Hashes/Quellcode/Anleitung",
+      "status": "Paketprüfung maßgeblich",
+      "evidence": "Verification.json und Auslieferungsprotokoll; private Ordner nicht im Update"
+    },
+    {
+      "id": "A00.07.2",
+      "requirement": "Lokaler großer echterBASE/alleWidgetreferenzen",
+      "status": "Offene betriebliche Abnahme",
+      "evidence": "Nur geschützt beim Produktverantwortlichen, keine Cloud-Echtdatenprüfung"
+    },
+    {
+      "id": "A00.07.3",
+      "requirement": "FirmenEdge/Chrome/file/SMB/Backup",
+      "status": "Offene betriebliche Abnahme",
+      "evidence": "Linux-Chromium/OPFS ist kein Nachweis realer Firmenbrowser-/Netzlaufwerksbedingungen"
+    },
+    {
+      "id": "A00.07.4",
+      "requirement": "Frühere Anwenderabnahmen getrennt",
+      "status": "Dokumentiert",
+      "evidence": "P2 Edge12/12, P3Chrome10/10 und weitere frühere Ergebnisse nur archivierte Anwender-Rückmeldung"
+    },
+    {
+      "id": "A00.07.5",
+      "requirement": "STOP/keinMerge/keineProduktivfreigabe",
+      "status": "Verbindlich",
+      "evidence": "Nach051Lieferung gemeinsame lokale Echtdatenabnahme; keine weiteren Phasen"
+    }
+  ]
+}

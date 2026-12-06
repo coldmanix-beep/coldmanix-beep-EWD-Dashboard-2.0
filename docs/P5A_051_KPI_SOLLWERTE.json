@@ -1,0 +1,828 @@
+{
+  "version": "0.5.1",
+  "syntheticOnly": true,
+  "mappingScope": "Diese technischen Testfreigaben sind keine produktiven Fachentscheidungen und werden nicht automatisch geladen.",
+  "mappings": [
+    {
+      "id": "MAP-SYN-1",
+      "revision": 1,
+      "source": "LW_003",
+      "field": "FXPROZESSSTATUSID",
+      "raw": "SYN-FX",
+      "context": "11000473",
+      "domain": "status",
+      "label": "Synthetisch fachlich offen",
+      "outcome": "offen",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-2",
+      "revision": 1,
+      "source": "LW_003",
+      "field": "FXPROZESSSTATUSID",
+      "raw": "SYN-FX-TECH",
+      "context": "11000457",
+      "domain": "status",
+      "label": "Synthetisch fachlich offen",
+      "outcome": "offen",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-3",
+      "revision": 1,
+      "source": "LW_005",
+      "field": "Status Anmeldung Antwort",
+      "raw": "SYN-ANS",
+      "context": "",
+      "domain": "status",
+      "label": "Synthetisch abgelehnt",
+      "outcome": "abgelehnt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-4",
+      "revision": 1,
+      "source": "LW_006",
+      "field": "STATUSID_EINGEHEND",
+      "raw": "SYN-ANS",
+      "context": "SYN-P6",
+      "domain": "status",
+      "label": "Synthetisch abgelehnt",
+      "outcome": "abgelehnt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-5",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "ANTWORT_PROZESSSTATUSID",
+      "raw": "SYN-ANS",
+      "context": "Synthetischer Eingang",
+      "domain": "status",
+      "label": "Synthetisch bestätigt",
+      "outcome": "bestätigt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-6",
+      "revision": 1,
+      "source": "LW_006",
+      "field": "ABSENDER",
+      "raw": "Synthetischer Absender",
+      "context": "[\"SYN-P6\",\"Eingang\",\"\",\"\",\"E02\"]",
+      "domain": "role",
+      "label": "Netzbetreiber",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-7",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "ABSENDER",
+      "raw": "Synthetischer Absender",
+      "context": "[\"Synthetischer Eingang\",\"\",\"\",\"SYN-PID-CANCEL\",\"Synthetische Kategorie\"]",
+      "domain": "role",
+      "label": "Neuer Lieferant",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-8",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "PRUEFIDENT_EINGANG",
+      "raw": "SYN-PID-REQUEST",
+      "context": "[\"Synthetischer Eingang\",\"Synthetische Kategorie\",\"Synthetischer Grund\",\"\"]",
+      "domain": "incomingType",
+      "label": "Abmeldungsanfrage",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-9",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "PRUEFIDENT_EINGANG",
+      "raw": "SYN-PID-REQUEST",
+      "context": "[\"Synthetischer Eingang\",\"Synthetische Kategorie\",\"Synthetischer Grund\",\"\"]",
+      "domain": "replyDuty",
+      "label": "Ja",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-10",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "ABSENDER",
+      "raw": "Synthetischer Absender",
+      "context": "[\"Synthetischer Eingang\",\"\",\"\",\"SYN-PID-REQUEST\",\"Synthetische Kategorie\"]",
+      "domain": "role",
+      "label": "Netzbetreiber",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-11",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "PRUEFIDENT_EINGANG",
+      "raw": "SYN-PID-INFO",
+      "context": "[\"Synthetischer Eingang\",\"Synthetische Kategorie\",\"Synthetischer Grund\",\"\"]",
+      "domain": "incomingType",
+      "label": "Information",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-12",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "PRUEFIDENT_EINGANG",
+      "raw": "SYN-PID-INFO",
+      "context": "[\"Synthetischer Eingang\",\"Synthetische Kategorie\",\"Synthetischer Grund\",\"\"]",
+      "domain": "replyDuty",
+      "label": "Ja",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    },
+    {
+      "id": "MAP-SYN-13",
+      "revision": 1,
+      "source": "LW_007",
+      "field": "PRUEFIDENT_EINGANG",
+      "raw": "SYN-PID-REVOCATION",
+      "context": "[\"Synthetischer Eingang\",\"Synthetische Kategorie\",\"Synthetischer Grund\",\"\"]",
+      "domain": "incomingType",
+      "label": "Stornierung",
+      "outcome": "ungeklärt",
+      "approved": true,
+      "validFrom": "0001-01-01",
+      "validTo": null,
+      "rank": null
+    }
+  ],
+  "proofs": [
+    {
+      "id": "LW2-K01",
+      "widget": "LW2-W01",
+      "source": "LW_002",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K02",
+      "widget": "LW2-W02",
+      "source": "LW_002",
+      "expected": 5,
+      "actual": 5,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K03",
+      "widget": "LW2-W03",
+      "source": "LW_002",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K04",
+      "widget": "LW2-W04",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K05",
+      "widget": "LW2-W05",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K06",
+      "widget": "LW2-W06",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K07",
+      "widget": "LW2-W07",
+      "source": "LW_002",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K08",
+      "widget": "LW2-W08",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K09",
+      "widget": "LW2-W09",
+      "source": "LW_002",
+      "expected": 29,
+      "actual": 29,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K10",
+      "widget": "LW2-W10",
+      "source": "LW_002",
+      "expected": 29,
+      "actual": 29,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K11",
+      "widget": "LW2-W11",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K12",
+      "widget": "LW2-W12",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K13",
+      "widget": "LW2-W13",
+      "source": "LW_002",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW2-K14",
+      "widget": "LW2-W14",
+      "source": "LW_002",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K01",
+      "widget": "LW3-W01",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K02",
+      "widget": "LW3-W02",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K03",
+      "widget": "LW3-W03",
+      "source": "LW_003",
+      "expected": -1,
+      "actual": -1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K04",
+      "widget": "LW3-W04",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K05",
+      "widget": "LW3-W05",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K06",
+      "widget": "LW3-W06",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K07",
+      "widget": "LW3-W07",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K08",
+      "widget": "LW3-W08",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K09",
+      "widget": "LW3-W09",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K10",
+      "widget": "LW3-W10",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K11",
+      "widget": "LW3-W11",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K12",
+      "widget": "LW3-W12",
+      "source": "LW_003",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K13",
+      "widget": "LW3-W13",
+      "source": "LW_003",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW3-K14",
+      "widget": "LW3-W14",
+      "source": "LW_003",
+      "expected": null,
+      "actual": null,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K01",
+      "widget": "LW5-W01",
+      "source": "LW_005",
+      "expected": 8,
+      "actual": 8,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K02",
+      "widget": "LW5-W02",
+      "source": "LW_005",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K03",
+      "widget": "LW5-W03",
+      "source": "LW_005",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K04",
+      "widget": "LW5-W04",
+      "source": "LW_005",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K05",
+      "widget": "LW5-W05",
+      "source": "LW_005",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K06",
+      "widget": "LW5-W06",
+      "source": "LW_005",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K07",
+      "widget": "LW5-W07",
+      "source": "LW_005",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K08",
+      "widget": "LW5-W08",
+      "source": "LW_005",
+      "expected": 4,
+      "actual": 4,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K09",
+      "widget": "LW5-W09",
+      "source": "LW_005",
+      "expected": 25,
+      "actual": 25,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K10",
+      "widget": "LW5-W10",
+      "source": "LW_005",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K11",
+      "widget": "LW5-W11",
+      "source": "LW_005",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K12",
+      "widget": "LW5-W12",
+      "source": "LW_005",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K13",
+      "widget": "LW5-W13",
+      "source": "LW_005",
+      "expected": 8,
+      "actual": 8,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K14",
+      "widget": "LW5-W14",
+      "source": "LW_005",
+      "expected": 8,
+      "actual": 8,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K15",
+      "widget": "LW5-W15",
+      "source": "LW_005",
+      "expected": 8,
+      "actual": 8,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K16",
+      "widget": "LW5-W16",
+      "source": "LW_005",
+      "expected": 8,
+      "actual": 8,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K17",
+      "widget": "LW5-W17",
+      "source": "LW_005",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW5-K18",
+      "widget": "LW5-W18",
+      "source": "LW_005",
+      "expected": null,
+      "actual": null,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K01",
+      "widget": "LW6-W01",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K02",
+      "widget": "LW6-W02",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K03",
+      "widget": "LW6-W03",
+      "source": "LW_006",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K04",
+      "widget": "LW6-W04",
+      "source": "LW_006",
+      "expected": 4,
+      "actual": 4,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K05",
+      "widget": "LW6-W05",
+      "source": "LW_006",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K06",
+      "widget": "LW6-W06",
+      "source": "LW_006",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K07",
+      "widget": "LW6-W07",
+      "source": "LW_006",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K08",
+      "widget": "LW6-W08",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K09",
+      "widget": "LW6-W09",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K10",
+      "widget": "LW6-W10",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K11",
+      "widget": "LW6-W11",
+      "source": "LW_006",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K12",
+      "widget": "LW6-W12",
+      "source": "LW_006",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K13",
+      "widget": "LW6-W13",
+      "source": "LW_006",
+      "expected": null,
+      "actual": null,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW6-K14",
+      "widget": "LW6-W14",
+      "source": "LW_006",
+      "expected": null,
+      "actual": null,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K01",
+      "widget": "LW7-W01",
+      "source": "LW_007",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K02",
+      "widget": "LW7-W02",
+      "source": "LW_007",
+      "expected": 3,
+      "actual": 3,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K03",
+      "widget": "LW7-W03",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K04",
+      "widget": "LW7-W04",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K05",
+      "widget": "LW7-W05",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K06",
+      "widget": "LW7-W06",
+      "source": "LW_007",
+      "expected": 4,
+      "actual": 4,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K07",
+      "widget": "LW7-W07",
+      "source": "LW_007",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K08",
+      "widget": "LW7-W08",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K09",
+      "widget": "LW7-W09",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K10",
+      "widget": "LW7-W10",
+      "source": "LW_007",
+      "expected": 2,
+      "actual": 2,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K11",
+      "widget": "LW7-W11",
+      "source": "LW_007",
+      "expected": 3,
+      "actual": 3,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K12",
+      "widget": "LW7-W12",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K13",
+      "widget": "LW7-W13",
+      "source": "LW_007",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K14",
+      "widget": "LW7-W14",
+      "source": "LW_007",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K15",
+      "widget": "LW7-W15",
+      "source": "LW_007",
+      "expected": 6,
+      "actual": 6,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K16",
+      "widget": "LW7-W16",
+      "source": "LW_007",
+      "expected": 0,
+      "actual": 0,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K17",
+      "widget": "LW7-W17",
+      "source": "LW_007",
+      "expected": null,
+      "actual": null,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    },
+    {
+      "id": "LW7-K18",
+      "widget": "LW7-W18",
+      "source": "LW_007",
+      "expected": 1,
+      "actual": 1,
+      "ruleScope": "Ausschließlich explizites synthetisches Prüfprofil; keine Betriebsstandardregel"
+    }
+  ]
+}

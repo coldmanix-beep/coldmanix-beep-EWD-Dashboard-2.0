@@ -7,6 +7,7 @@ import hashlib,json,sys,zipfile
 from pathlib import Path
 root=Path(sys.argv[1]);version=sys.argv[2];tested=Path(sys.argv[3])if sys.argv[3] else None
 programs=['08_DOKUMENTATION/050_ANWENDERANLEITUNG.html','START_HIER.html','01_ADMIN/Admin.html','01_ADMIN/P2-Admin.html','04_RELEASE/Dashboard.html','04_RELEASE/P2-Dashboard.html','08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/UPDATE.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html','08_DOKUMENTATION/P4_PRUEFUNG.html']
+if version=='0.5.1':programs.append('08_DOKUMENTATION/051_ANWENDERANLEITUNG.html')
 results=[]
 for suffix in ['', '-Update']:
  p=root/'application-core/dist/ka'/('EWD-Dashboard-'+version+suffix+'.zip');sha=hashlib.sha256(p.read_bytes()).hexdigest()
@@ -30,14 +31,24 @@ for suffix in ['', '-Update']:
    for n in ['01_ADMIN','02_IMPORT','03_DATA','04_RELEASE','05_UPDATE','06_ARCHIV','07_BACKUP','08_DOKUMENTATION']:assert n+'/'in z.namelist()
    required=['P410_PRUEFBERICHT.md','P410_ANFORDERUNGSMATRIX.md','P410_ENTWICKLUNG.md','P410_TESTPROTOKOLL.txt','P410_FEHLERKATALOG.json','P410_WIDGET_DEFINITIONEN.json','P410_GERENDERTE_DEFINITIONEN.json','P410_VERGLEICHSDEFINITIONEN.md','P410_IMPORT_PERFORMANCE.synthetic.json','P410_PERFORMANCE_DIAGNOSE.html','P410_WIEDERANLAUF.html','EXPORTVERTRAG.md','KA_FACHKONZEPT.md']
    for n in required:assert '08_DOKUMENTATION/'+n in z.namelist(),n
-   images=list((root/'docs/P410_SCREENSHOTS').glob('*.png'));assert len(images)>=51
-   for pimage in images:assert z.read('08_DOKUMENTATION/P410_SCREENSHOTS/'+pimage.name)==pimage.read_bytes()
+   if version!='0.5.1':
+    images=list((root/'docs/P410_SCREENSHOTS').glob('*.png'));assert len(images)>=51
+    for pimage in images:assert z.read('08_DOKUMENTATION/P410_SCREENSHOTS/'+pimage.name)==pimage.read_bytes()
    if version=='0.5.0':
     for required in ['P5A_FACHKONZEPT.md','P5A_ANFORDERUNGSMATRIX.md','P5A_ANFORDERUNGSMATRIX.json','P5A_PRUEFBERICHT.md','P5A_DATENANFORDERUNGEN.md','P5A_KPI_WIDGET_KATALOG.json','P5A_QUELLEN_FELDKATALOG.json','P5A_REPORT-001.json','P5A_THEMENSPEICHER.json','P5A_DATENSCHUTZ_INTEGRITAET.md','P5A_WIEDERHERSTELLUNG.md','P5A_PERFORMANCEBERICHT.md','P5A_GERENDERTE_REGISTRY.json']:
      assert '08_DOKUMENTATION/'+required in z.namelist(),required
     pictures=list((root/'docs/P5A_SCREENSHOTS').glob('*.jpg'));assert len(pictures)>=96
     for picture in pictures:assert z.read('08_DOKUMENTATION/P5A_SCREENSHOTS/'+picture.name)==picture.read_bytes()
     assert len([n for n in z.namelist()if n.startswith('08_DOKUMENTATION/Testdaten/Lieferantenwechsel/')and n.endswith('.csv')])==15
+   if version=='0.5.1':
+    for required in ['P5A_051_AUFTRAG.md','P5A_051_ANFORDERUNGSMATRIX.md','P5A_051_PRUEFBERICHT.md','P5A_051_KPI_WIDGET_KATALOG.json','P5A_051_KPI_ABDECKUNG.md','P5A_051_QUELLEN_FELDKATALOG.json','P5A_051_STATUSVERTRAG.md','P5A_051_DATENSCHUTZ_INTEGRITAET.md','P5A_051_WIEDERHERSTELLUNG.md','P5A_051_PERFORMANCE.json','P5A_051_DATENSTATUS.md','P5A_051_REPORT-001.json']:
+     assert '08_DOKUMENTATION/'+required in z.namelist(),required
+    pictures=list((root/'docs/P5A_051_SCREENSHOTS').glob('*.jpg'));assert len(pictures)>=96
+    for picture in pictures:assert z.read('08_DOKUMENTATION/P5A_051_SCREENSHOTS/'+picture.name)==picture.read_bytes()
+    assert len([n for n in z.namelist()if n.startswith('08_DOKUMENTATION/Testdaten/Lieferantenwechsel-051/')and n.endswith('.csv')])==16
+    catalog=json.loads(z.read('08_DOKUMENTATION/P5A_051_KPI_WIDGET_KATALOG.json'));assert len(catalog['definitions'])==78
+    assert all(x['proof']['actual']==x['proof']['expected']for x in catalog['definitions'])
+    assert '08_DOKUMENTATION/LIZENZEN/noble-hashes-LICENSE.txt'in z.namelist()
    for directory in ['src','scripts','templates','test','fixtures']:
     for source in (root/'application-core'/directory).rglob('*'):
      if source.is_file()and source.suffix in ['.ts','.mjs','.cjs','.js','.css','.html','.json','.csv']:

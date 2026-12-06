@@ -95,6 +95,7 @@ function companionSources() {
   const { finalHeaders } = require('../dist/ka/test/lw-structures.cjs');
   const { fixtures } = require('./fixtures-lw051.cjs');
   const { files: ka } = require('./fixtures-profile.cjs');
+  const { mixedReference } = require('./fixtures-lw052-mixed.cjs');
   const header = finalHeaders.REF_001;
   const rows = [];
   for (const [workflow, name] of workflows.entries()) {
@@ -112,6 +113,7 @@ function companionSources() {
       rows.push(header.map(column => csv(row[column] ?? '')).join(';'));
     }
   }
+  for (const row of mixedReference()) rows.push(header.map(column => csv(row[column] ?? '')).join(';'));
   return [...ka, ...Object.entries(fixtures()).filter(([name]) => !name.startsWith('LW_003') && !name.startsWith('Prozess-Status')),
     ['Prozess-Status_20261207_120000.csv', header.join(';') + '\r\n' + rows.join('\r\n') + '\r\n']];
 }

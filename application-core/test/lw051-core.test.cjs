@@ -140,3 +140,32 @@ test('REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CS
   assert.ok(file.size > 2 * 1024 * 1024);
   await assert.rejects(parseFile(file,async()=>{}), /Widersprüchliche Prozess-, Gruppen- oder Tabellenzuordnung/);
 });
+
+test('Kombinierte synthetische Fachquellen nutzen passende REF-Rollen und geprüfte EBD-Antworten', async () => {
+  const fs = require('node:fs/promises');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { generateMixed } = require('../scripts/fixtures-lw052-mixed.cjs');
+  const { companionSources } = require('../scripts/fixtures-lw052-volume.cjs');
+  const target = await fs.mkdtemp(join(tmpdir(),'ewd-linked-reference-'));
+  try {
+    const { files } = await generateMixed(target,18,{matchedReference:true});
+    const ref = companionSources().find(([name])=>name.startsWith('Prozess-Status_'));
+    const decode = async (name,text,day)=>known((await parseCSV(name,new TextEncoder().encode(text).buffer)).partition,day);
+    const parts = [await decode(...ref,'2026-12-07')];
+    for (const name of files) {
+      const readback=await fs.readFile(join(target,name),'utf8');
+      parts.push(await decode(name,readback,name.includes('_BASE_')?'2026-11-17':'2026-11-24'));
+    }
+    const report=cube(parts);
+    for (const source of ['LW_006','LW_007']) {
+      const values=query(report.sources[source],source);
+      assert.equal(values.count,18,source);
+      assert.equal(values.confirmed,6,source);
+      assert.equal(values.rejected,6,source);
+      assert.equal(values.unclear,6,source);
+      assert.equal(values.referenceMissing,0,source);
+    }
+    assert.ok(report.sources.LW_002.states.some(state=>state.dims.processGroup.includes('Synthetische Fachgruppe LW_002')));
+  } finally { await fs.rm(target,{recursive:true,force:true}); }
+});

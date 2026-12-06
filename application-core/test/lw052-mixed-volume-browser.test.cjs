@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { generateMixed } = require('../scripts/fixtures-lw052-mixed.cjs');
-const { fixtures } = require('../scripts/fixtures-lw051.cjs');
+const { csv, fixtures, name, row } = require('../scripts/fixtures-lw051.cjs');
 const { files: ka } = require('../scripts/fixtures-profile.cjs');
 const { environment, prepare, choose, click, panel, seedFromFiles } = require('./browser-harness.cjs');
 
@@ -32,30 +32,31 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
       await admin.locator('#week-run').click();
       await admin.waitForFunction(generation => {
         const status = document.querySelector('#status')?.textContent ?? '';
-        return status.includes('Version ' + generation + ' automatisch veröffentlicht.') ||
-          status.includes('Die aktuelle Freigabe ist bereits vorhanden.');
-      }, generation, { timeout: 420_000 }).catch(async error => {
+        return status.includes('Version ' + generation + ' automatisch veröffentlicht.');
+      }, generation, { timeout: 600_000 }).catch(async error => {
         console.error(await admin.locator('#status').textContent(), await admin.locator('#week-notes').textContent());
         throw error;
       });
     };
     await waitVersion(1);
     const first = Math.round(performance.now()-started);
+    console.log(JSON.stringify({checkpoint:'Vier LW-Quellen erstmals gemeinsam veröffentlicht',initialReleaseMs:first,inputBytes}));
     const viewer = await context.newPage();
     const waitMetric = async (widget, value) => viewer.waitForFunction(({widget,value})=>
       document.querySelector(`[data-binding="${widget}"] .lw-kpi-value`)?.textContent === value,
       {widget,value:localized(value)}, {timeout:110_000});
     const checkGeneration = async (generation, checkFilter) => {
+      const count = source=>expected.rows[source].population + (generation === 2 && source === 'LW_006' ? 1 : 0);
       await viewer.goto(env.url('04_RELEASE/Dashboard.html#wechsel'));
       await choose(viewer,root);
       await click(viewer,'dashboard-root-read','Freigaben geprüft');
       assert.match(await viewer.locator('#active').textContent(), new RegExp('Version ' + generation + '\\b'));
-      for (const [source,widget] of Object.entries(mainWidget)) await waitMetric(widget,expected.rows[source].population);
+      for (const [source,widget] of Object.entries(mainWidget)) await waitMetric(widget,count(source));
       for (const [source,widget] of Object.entries(mainWidget)) {
         const route = 'lw-' + source.slice(-3);
         await viewer.locator('#board nav a[href="#' + route + '"]').click();
         await viewer.locator('#board nav a[href="#' + route + '"][aria-current="page"]').waitFor();
-        await waitMetric(widget,expected.rows[source].population);
+        await waitMetric(widget,count(source));
         if (source !== 'LW_005' || !checkFilter) continue;
         await viewer.getByText('Fachfilter öffnen',{exact:true}).click();
         await viewer.locator('summary').filter({hasText:/^Sparte ·/}).click();
@@ -66,7 +67,10 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     await checkGeneration(1,true);
     await viewer.locator('#board nav a[href="#lw-003"]').click();
     await viewer.getByText('Für diesen Bereich fehlt noch eine freigegebene Quelle.', {exact:true}).waitFor();
-    await prepare(admin,root,[['LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv','Kein gültiger Header\r\n']]);
+    const newOrder = { ...row('LW_006',0), CRMAUFTRAGSID:'SYN-ZUSATZ-AUFTRAG',
+      DATUM:'29.11.2026', TAG:'29', MONAT:'11', JAHR:'2026', ANGELEGTAM:'29.11.2026 10:00:00' };
+    await prepare(admin,root,[['LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv','Kein gültiger Header\r\n'],
+      [name('LW_006','2026-11-30'),csv('LW_006',[newOrder])]]);
     await waitVersion(2);
     assert.match(await admin.locator('#week-notes').textContent(), /LW_003.*Kopfzeile/);
     await checkGeneration(2,false);

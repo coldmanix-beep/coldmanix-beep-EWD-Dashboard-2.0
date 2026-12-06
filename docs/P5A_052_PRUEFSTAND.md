@@ -42,39 +42,39 @@ Erzeugung aus `application-core` mit `node scripts/fixtures-lw052-volume.cjs <le
 
 | ID | Stand im Folgebranch |
 | --- | --- |
-| P052-01 | Offen. Der vorhandene Abschnittsparser hat weiterhin die kumulative Zeilengrenze und einen globalen Schlüsselindex. |
-| P052-02 | CSV-Diagnose umgesetzt. Dateiübergreifende BASE-Gruppen, Revisionen und Aktivierung fehlen. |
-| P052-03 | Offen. Der Befund zu globalen Historien- und Kohortenregistern bleibt bestehen. |
-| P052-04 | Sequentieller Altversionsscan mit Metadatenliste. Segmentiertes Entwurfs-, Freigabe- und Viewerformat fehlt. |
-| P052-05 | Keine neue Veröffentlichung privater Felder oder Umstellung veröffentlichten Bestands. Vollständiger Datenschutz-, Integritäts-, Migrations- und Restore-Nachweis für die Zielarchitektur offen. |
-| P052-06 | Explizite Neuberechnung ohne Eingang. Datei- und Releasezustand werden getrennt. Vollständige dauerhafte Zustandsmaschine und Fehlerprüfung fehlen. |
-| P052-07 | Gültige Kleineingänge können bereits gemeinsam freigeben. Isolierte Berechnungs- und Freigabegenerationen je Quelle fehlen. |
-| P052-08 | Größenfehler benennen Datei und Grenzwerte. Programmschema und privater Bericht getrennt vom bereinigten Zeitbericht. Vollständiges Ressourcenprofil offen. |
-| P052-09 | Separater REF-only-Ablauf im Import Center. Vollständige Intraday-Revisionsführung, aktive Versionswahl und Abdeckungsprüfung offen. |
-| P052-10 | Indizierte eindeutige Referenzprüfung. Vollständiger Nachweis zu Prozessgruppen und fachlichen Marktergebnissen offen. |
-| P052-11 | Bestehende Register und sichtbare Kleinfall-Ansichten geprüft. Vollständige neue KPI-/Widget-Abnahme offen. |
-| P052-12 | Gruppierte Navigation und Wege zu den vorhandenen Funktionen umgesetzt. Vollständige Desktop-, Zoom- und Tastaturabnahme offen. |
-| P052-13 | Kompakte Referenzprüfung ins Import Center verschoben. |
-| P052-14 | Eigene Tarif-/Produktoberfläche, vorhandene Fachregeln separat zugänglich. Fachregelbestand bleibt im bestehenden Speicher. |
-| P052-15 | Baseline-Reproduktionen und Teilregressionen liegen vor. Vollständige REDTEAM- und Browserabnahme fehlen. |
+| P052-01 | Privater, dateibasierter Schlüsselabgleich für den normalen LW-/REF-Ordnerimport, automatische Abschnitte und exakte native Nachweise für 1.000.001 und 3.000.000 Vorgänge. Der begrenzte synthetische Ausnahmeweg ohne Ordner bleibt bestehen. |
+| P052-02 | Dreiteilige BASE-Gruppen unter dem vereinbarten PART-Namensformat einschließlich dauerhaftem Journal, kontrollierter Korrektur und Deduplikation. Die optionale explizite Zuordnung anders benannter Originale steht aus. |
+| P052-03 | Große normalisierte LW-Quellen werden nach zusammengehörigen Hauptobjekthistorien berechnet. Kleine und ältere Daten behalten die ursprüngliche Berechnung. Große KA-Bestände verbleiben im bisherigen Pfad. |
+| P052-04 | Freigabevertrag mit manifestgebundenen LW-Blöcken, sequenzieller Viewer, Hashprüfung und Sicherung. Der ältere KA-/Altbestand nutzt weiterhin bestehende Dateiformate und Grenzen. |
+| P052-05 | Expliziter Block-, Rollen- und Hashvertrag. Wiederholte Haupt- und Kindkennungen werden auch in sichtbaren Originalfeldwerten zurückgehalten. Nachweis zur sehr feinen Kohortenrekonstruktion und produktiven ACL-Konstellation offen. |
+| P052-06 | Getrennte Belege für Eingänge, gruppiertes Staging, Archivierung, Veröffentlichungsstatus und Wiederanlauf. Abgebrochene leere Marker können ohne Dateilöschung übersprungen werden. |
+| P052-07 | Isolierter LW-Berechnungs- oder Blockfehler mit alter validierter Quelle oder ausgewiesenem Ausfall. Weitere Pflichtfälle einschließlich kombinierter maximaler Kardinalität offen. |
+| P052-08 | Größenfehler benennen Datei und Grenzwerte. Programmschema und privater Bericht getrennt vom bereinigten Zeitbericht. Ressourcenmessung im Großbrowserfall läuft als separater Nachweis. |
+| P052-09 | REF65 unabhängig auch auf bestehendem Fachbestand, Uhrzeit und ausdrückliche Aktivierung. Mehrdeutige Statusbezüge und widersprüchliche Prozess-/Gruppenbezüge werden erkannt. |
+| P052-10 | Indizierte Prozess-/Gruppen-/Statusreferenz. Fachlicher EBD-Entscheid nur bei eindeutig geprüfter expliziter Quelle und Antwort. Zusätzliche Datenkatalog- und Abdeckungsprüfung offen. |
+| P052-11 | Alle 78 Bindungen erhalten. Disjunkte Blockabfrage gegen dieselben unabhängigen Sollwerte geprüft. Browser-Sollmatrix als separater Test. |
+| P052-12 | Gruppierte Navigation und Wege zu den vorhandenen Funktionen, ein Test mit 125 % und Tastaturnavigation. |
+| P052-13 | Kompakte Referenzprüfung und Versionsaktivierung im Import Center. |
+| P052-14 | Eigene Tarif-/Produktoberfläche, vorhandene Fachregeln separat zugänglich. |
+| P052-15 | Prüfnachweise pro Paket/Umgebung, REDTEAM-Prüfstand und reproduzierbare Regressionen. Gesamtfreigabe offen. |
 
 ## Freigabegates
 
 | Gate | Stand |
 | --- | --- |
-| G01 | PASS für die gezielten Baseline-Reproduktionen. Die konkrete lokale auslösende Datei ist unbekannt. |
-| G02 | FAIL. Kumulative Zeilengrenze im Folgebranch weiterhin wirksam. |
-| G03 | BLOCKED. Atomare Multipart-BASE-Gruppen fehlen. |
-| G04 | BLOCKED für das volle Gate. REF-only und Referenzkontext im Kleinfall geprüft. |
-| G05 | BLOCKED für das volle Gate. Die geforderte hohe Kardinalität ohne LW_003 ist ungetestet. |
-| G06 | BLOCKED. Segmentierter Freigabevertrag und Mischlast fehlen. |
-| G07 | BLOCKED für das volle Gate. Teilnachweis für Schreibgrenzen, Markerausfall und leeren Wiederanlauf. |
-| G08 | BLOCKED für das volle Gate. Browser-Kleinlast und bestehende KPI-Kerntests ersetzen keine vollständige Browserprüfung aller fachlichen Interaktionen. |
-| G09 | BLOCKED für das volle Gate. Vollständige Zielmigration und passender Rollback fehlen. |
-| G10 | BLOCKED. Kein vollständiger Großlauf aus einem Liefer-ZIP. |
-| G11 | BLOCKED für das volle Gate. Kleinfall in Chromium mit OPFS, kein Windows-/SMB-/ACL- oder vollständiger Mehrlesernachweis. |
+| G01 | PASS für die gezielte Baseline-Reproduktion. Die konkrete lokale auslösende Datei ist unbekannt. |
+| G02 | BLOCKED für die vollständige Abnahme bis zum Nachweis aus dem entpackten Testpaket. Native Übernahme von 1.000.001 und 3.000.000 Vorgängen bestanden. Der frühere 1,45-GB-Browserlauf überschritt sein 15-Minuten-Testlimit in der Berechnung. |
+| G03 | BLOCKED für den gesamten Pflichtumfang. Atomare Dreiteilgruppe, Deduplikation, Korrektur, Neustart und sichtbares Browser-Widget im Kleinfall geprüft. |
+| G04 | REF-only auf Fachbestand, Zeitstempel, Konflikte und unabhängige Markt-/Systemstatusfälle geprüft. Paketbrowsertest bestätigt die freie Wahl einer älteren Revision mit eigener folgender Freigabe und geänderter technischer Klassifikation. Breiter kombinierter Abdeckungsnachweis ausstehend. |
+| G05 | Browsernachweis für vier Fachquellen mit je 66.000 Hauptobjekten, Antworten und Folgebeobachtungen, ohne und mit anschließend fehlerhaftem LW_003. Alle vier Fachboards, Gas-Sollwert 33.000 und das wiederhergestellte LW_007-Board geprüft. |
+| G06 | BLOCKED. Segmentierter LW-Freigabevertrag und kombinierter 66.000er-Fall laufen. Der kombinierte Pflichtfall mit hohen Kardinalitäten über die alten Privat- und Publikationsgrenzen ist separat nachzuweisen. |
+| G07 | BLOCKED für den gesamten Pflichtumfang. Leer-, Write-, Close-, Worker- und Markerausfall-Wiederanlauf geprüft. Explizite Kennzeichnung nachweislich fehlerhafter nichtleerer Marker ohne Löschung im Kern geprüft. Vollständige Fehler- und ACL-Matrix offen. |
+| G08 | BLOCKED für die vollständige kombinierte Browserabnahme. Die 78 unabhängigen Sollwerte bestehen im Kern für die disjunkte Blockabfrage. |
+| G09 | BLOCKED für den gesamten Pflichtumfang. Realer 0.5.1-Programmbestand mit gespeichertem Import ohne Marker wurde im Browser in 0.5.2 weiterverwendet, gesichert und separat wiederhergestellt. KA-Altbytes wurden verglichen. Zehn KA-Stabilisierungsfälle einschließlich entpacktem 0.4.9-Paket bestanden. |
+| G10 | BLOCKED für den gesamten End-to-End-Großnachweis. Aus entpackten 0.5.2-Testpaketen liefen Browser-, Update- und Filterfälle bis zum geprüften Viewer. |
+| G11 | BLOCKED für `file://` in dieser Cloud. Chromium meldet `ERR_BLOCKED_BY_ADMINISTRATOR`. Zehn Loopback-Leser, die Zugriffstrennung und der zweite durch eine Sperre ausgeschlossene Schreiber wurden simuliert. Firmen-Edge, SMB und ACL bleiben separat zu prüfen. |
 
-Dieser Zwischenstand ist kein technisches Lieferpaket. Es gibt keine Freigabe zur lokalen Echtdatenabnahme oder zum Produktiveinsatz.
+Der PR bleibt bis zu den vollständigen Nachweisen im Entwurf. Die Testpakete belegen die Paketierung, CRC-/Hashprüfung und byteidentische Programmdateien. Sie sind keine technische Abnahme oder Produktivfreigabe.
 
 ## Fortsetzung nach erneuter Agent-00-Prüfung
 
@@ -90,3 +90,8 @@ Belege stehen in `P5A_052_GRENZFALL_LEDGER.json` und `P5A_052_GROSSIMPORT_LEDGER
 Das segmentierte Browserergebnis für 66.000 Vorgänge hatte 256 Blöcke. Der größte Block war 532.701 Byte, das Manifest 25.029 Byte. Gesamtmenge 66.000 und Gas-Filterwert 21.901 wurden im Anwenderwidget geprüft. Messung aus der Entwicklungsversion vor Kompression und späterer Anpassung der Partitionsgröße. Der Browser-Großversuch mit diesem frühen Build erreichte die Berechnung und überschritt das 15-Minuten-Limit. Ein entpacktes Testpaket wird separat geprüft.
 
 G03 enthält jetzt getestete atomare Aktivierung von drei Teilen, Deduplikation, Korrektur, Neustart und Viewer-Kleinfall. Umfangreiche Fälle zu widersprüchlichem Stichtag, schlecht verteilten großen Gruppen und Korrektur auf dem Netzlaufwerk sind offen. G04 enthält jetzt unterscheidbare Uhrzeiten und einen eigenständigen REF-Ablauf in vorhandenen Datenständen. G07/G09 enthalten zusätzlich den realen 0.5.1-zu-0.5.2-Browser-Wiederanlauf mit leerem Marker und die getrennte Wiederherstellung. Die kombinierte Großlast und vollständige Pflichtabnahme bleiben separat auszuweisen. Siehe auch [REDTEAM-Prüfstand](P5A_052_REDTEAM.md).
+
+## Browser-Nachweise nach dem Wiederanlauf
+
+- `test/lw052-mixed-volume-browser.test.cjs` importierte 120.414.087 Byte mit viermal 66.000 synthetischen Hauptobjekten. LW_005, LW_006 und LW_007 enthielten je 8.250 zusätzliche Beobachtungen. Die erste Freigabe war nach 152,142 s verfügbar. Nach dem fehlerhaften LW_003 und einer Sicherung mit Wiederherstellung war der Testpfad nach 225,251 s abgeschlossen. Ein früher Versuch scheiterte beim unmittelbaren DOM-Zugriff nach der Navigation. Der Wiederholungstest wartet auf die tatsächliche Zielansicht.
+- `test/lw052-reference-browser.test.cjs` prüfte Import, Auswahl älterer Revision, geänderte Statusklassifikation und unabhängige erneute Freigabe in 7,357 s. `test/lw052-operating-boundaries-browser.test.cjs` bestätigte im Loopback zehn parallele Leser, Ablehnung eines zweiten Schreibers, private Ordnergrenzen und die bewusst ausgelöste Versionsübernahme. Der getrennte lokale Dateitest endete vor dem Laden des Programms mit `ERR_BLOCKED_BY_ADMINISTRATOR`. Siehe [lokale Wiederholung](P5A_052_ABNAHME_LOKAL.md).

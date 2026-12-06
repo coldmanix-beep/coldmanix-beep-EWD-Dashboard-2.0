@@ -167,6 +167,29 @@ const prepare=async(page,root,files)=>page.evaluate(async({root,files})=>{
  }
  const folder=await base.getDirectoryHandle('02_IMPORT');for(const[name,text]of files){const w=await(await folder.getFileHandle(name,{create:true})).createWritable();await w.write(text);await w.close();}
 },{root,files});
+async function seedFromFiles(page, root, paths) {
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.id = 'fixture-transfer';
+    document.body.append(input);
+  });
+  const control = page.locator('#fixture-transfer');
+  await control.setInputFiles(paths);
+  return control.evaluate(async (input, rootName) => {
+    const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(rootName);
+    const inbox = await base.getDirectoryHandle('02_IMPORT');
+    let bytes = 0;
+    for (const file of input.files) {
+      const sink = await (await inbox.getFileHandle(file.name, { create: true })).createWritable();
+      await file.stream().pipeTo(sink);
+      bytes += file.size;
+    }
+    input.remove();
+    return bytes;
+  }, root);
+}
 const saved=async(page,root)=>page.evaluate(async root=>{
  let base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root),data=await base.getDirectoryHandle('03_DATA'),results=await base.getDirectoryHandle('04_RELEASE');
  const dump=async dir=>{const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push([name,await(await entry.getFile()).text()]);return out.sort(([a],[b])=>a.localeCompare(b));};
@@ -175,4 +198,4 @@ const saved=async(page,root)=>page.evaluate(async root=>{
 const {files:profileFiles}=require('../scripts/fixtures-profile.cjs');
 const orderFiles=profileFiles.map(([n,s])=>[n,s]);
 
-module.exports={environment,prepare,choose,click,status,panel,seed,saved,details};
+module.exports={environment,prepare,choose,click,status,panel,seed,saved,details,seedFromFiles};

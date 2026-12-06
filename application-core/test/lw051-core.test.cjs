@@ -117,3 +117,22 @@ test('Nur bestätigte EBD-Antworten begründen eine Marktentscheidung ohne manue
   assert.equal(conflict.confirmed, 0);
   assert.equal(conflict.unclear, 1);
 });
+
+test('Ein in einem sichtbaren Originalfeld wiederholter privater Hauptschlüssel wird nicht offengelegt', async () => {
+  const id = 'SYN-VERTRAULICH-HAUPTOBJEKT';
+  const parsed = await parse('LW_003',[row('LW_003',id,{ SENDER:'Marktpartner ' + id, KURZBEZEICHNUNG:id })]);
+  const result = cube([known(parsed.partition,'2026-12-09')]);
+  assert.ok(!JSON.stringify(result).includes(id));
+  assert.equal(query(result.sources.LW_003,'LW_003').count,1);
+});
+
+test('REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CSV-Abschnitten', async () => {
+  const rows = Array.from({length:92}, (_, i) => row('REF_001','SYN-STATUS-' + i,{
+    Prozess_ID:'SYN-PROZESS', 'Prozess':'Synthetischer Prozess',
+    ProzessGruppen_ID:i===91?'SYN-GRUPPE-B':'SYN-GRUPPE-A',
+    'Kurzbezeichnung':'.'.repeat(26000),
+  }));
+  const file = new File([csv('REF_001',rows)],'Prozess-Status_20261207_120000.csv');
+  assert.ok(file.size > 2 * 1024 * 1024);
+  await assert.rejects(parseFile(file,async()=>{}), /Widersprüchliche Prozess-, Gruppen- oder Tabellenzuordnung/);
+});

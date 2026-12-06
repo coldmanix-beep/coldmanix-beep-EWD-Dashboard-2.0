@@ -19,10 +19,10 @@ const labels: Record<string, string> = {
 
 const groupLimit = 20_000;
 async function summarize(folder: FileReader, index: SlicedSource, q: Query, detailed: boolean,
-    dimensions: string[], alive: () => boolean) {
+    dimensions: string[], primaryDimensions: string[], alive: () => boolean) {
   const values = new Map<string, Set<string>>();
   const groups = new Map<string, Map<string, { before: number; now: number }>>();
-  const dimensionsForGroups = detailed ? [...new Set([...dimensions, 'week', 'month'])] : [];
+  const dimensionsForGroups = detailed ? [...new Set([...primaryDimensions, 'week', 'month'])] : [];
   const kind = index.source;
   const before = q.before ? { ...q, asOf: q.before, before: undefined } : undefined;
   const currentKpis = sliceKpis(kind,q);
@@ -84,10 +84,22 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
     status.textContent = 'Geprüfte Ergebnisabschnitte auswerten …';
     output.replaceChildren();
     try {
-      const result = await summarize(folder, index, { ...query, filters: { ...query.filters } }, !overview, fullDimensions, alive);
+      const result = await summarize(folder, index, { ...query, filters: { ...query.filters } }, !overview, fullDimensions, primaryDimensions, alive);
       if (!result || !alive()) return;
       status.textContent = '';
       if (!overview) {
+        const quality = element('details');
+        quality.append(element('summary', 'Systemstatus und Datenqualität'),
+          element('p', 'Systemtechnische Flags sind von der fachlichen Marktentscheidung getrennt.'),
+          element('p', 'Referenzrevision: ' + (source.provenance?.referenceRevision ?? 'Keine Referenz vorhanden')));
+        const checks = element('div');
+        table(checks, ['Prüfung','Menge'], [
+          ['Unbekannter Statusbezug', number(result.current.values.referenceMissing)],
+          ['Widerspruch zu einer Systemreferenz', number(result.current.values.flagConflicts)],
+          ['Fachlich ungeklärte Ergebnisse', number(result.current.values.unclear)],
+        ], 'Keine Qualitätsmerkmale verfügbar.');
+        quality.append(checks);
+        output.append(quality);
         const dates = element('label', 'Quellstand');
         const pick = element('select');
         options(pick, source.observed.map(day => [day, date(day)]), query.asOf);
@@ -126,30 +138,41 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         box.dataset.widget = lwWidgets.find(widget => widget.kpi === kpi.id)!.id;
         box.dataset.binding = kpi.id;
         box.dataset.source = kpi.source;
-        box.append(element('h3', kpi.label), element('p', kpi.definition));
+        const contents = element('div');
+        box.append(element('h3', kpi.label), element('p', kpi.definition), contents);
         const method = kpi.method, value = result.current.value(kpi), former = result.before?.value(kpi) ?? null;
         if (method === 'unavailable' || method.startsWith('group:') && value === null) {
-          box.append(element('p', 'Nicht verfügbar · ' + (kpi.dependency ?? 'Keine bestätigte Auswertungsgrundlage')));
+          contents.append(element('p', 'Nicht verfügbar', 'lw-kpi-value'),
+            element('p', kpi.dependency ?? 'Keine bestätigte Auswertungsgrundlage'));
         } else if (method.startsWith('group:')) {
+          contents.append(element('p', 'Gefilterte Hauptobjekte: ' + number(value), 'lw-kpi-value'));
           const dimension = method.slice(6);
           const data = [...result.groups.get(dimension) ?? []].sort(([a],[b]) => a.localeCompare(b, 'de', { numeric: true }));
           const rows = data.map(([label, amount]) => [label, query.before ? number(amount.before) : '—', number(amount.now)]);
           if (data.length && data.length <= 1_000) {
-            box.append(groupChart(data.map(([label, amount]) => ({ label, values: [query.before ? amount.before : null, amount.now] })),
+            contents.append(groupChart(data.map(([label, amount]) => ({ label, values: [query.before ? amount.before : null, amount.now] })),
               [['before','Vorher'],['now','Aktuell']], 'Anzahl'));
           }
-          table(box, [labels[dimension] ?? kpi.label, 'Vorher', 'Aktuell'], rows, 'Keine passenden Vorgänge.');
+          const distribution = element('div');
+          table(distribution, [labels[dimension] ?? kpi.label, 'Vorher', 'Aktuell'], rows, 'Keine passenden Vorgänge.');
+          contents.append(distribution);
           if (dimension === 'day' && primaryDimensions.includes(dimension)) for (const grain of ['week','month']) {
             const members = [...result.groups.get(grain) ?? []].sort(([a],[b]) => a.localeCompare(b));
             const detail = element('details');
-            detail.append(element('summary', labels[grain]));
-            table(detail, [labels[grain], 'Vorher', 'Aktuell'], members.map(([label, amount]) =>
+            const breakdown = element('div');
+            detail.append(element('summary', labels[grain]), breakdown);
+            table(breakdown, [labels[grain], 'Vorher', 'Aktuell'], members.map(([label, amount]) =>
               [label, query.before ? number(amount.before) : '—', number(amount.now)]), 'Keine passenden Vorgänge.');
-            box.append(detail);
+            contents.append(detail);
           }
         } else {
-          table(box, ['Vorher', 'Aktuell', 'Änderung'], [[number(former), number(value),
+          table(contents, ['Vorher', 'Aktuell', 'Änderung'], [[number(former), number(value),
             former !== null && value !== null ? number(value - former) : 'Nicht verfügbar']], 'Keine Auswertung verfügbar.');
+          const displayed = contents.querySelector('tbody td:nth-child(2)');
+          if (displayed) {
+            displayed.classList.add('lw-kpi-value');
+            if (value === null) displayed.textContent = 'Nicht verfügbar';
+          }
           if (kpi.method === 'confirmationRatio') box.append(element('p',
             'Alle gefilterten Aufträge: ' + number(result.current.values.count) + ' · Eindeutig entschieden: ' +
             number(result.current.values.decided) + ' · Quote unter Entschiedenen: ' + number(result.current.values.confirmationDecided) + ' %'));

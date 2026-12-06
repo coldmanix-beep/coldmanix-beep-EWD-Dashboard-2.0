@@ -8,7 +8,25 @@ export type StatusFlag=typeof flagFields[number];
 export type StatusDefinition={id:string;name:string;process:string|null;processName:string|null;group:string|null;groupName:string|null;table:string|null;flags:Record<StatusFlag,boolean|null>;rank:string|null};
 export type StatusLibrary={revision:string;importedAt:string;definitions:StatusDefinition[]};
 export function threeState(text:string|null):boolean|null{if(text===null||text.trim()==='')return null;const t=text.trim().toLowerCase();if(['1','-1','true','wahr'].includes(t))return true;if(['0','false','falsch'].includes(t))return false;return fail('Ein Systemflag muss leer, True/False, -1/0 oder 1/0 enthalten.');}
-export function statusDefinitions(rows:Row[]):StatusDefinition[]{const result:StatusDefinition[]=[],seen=new Set<string>();for(const row of rows){const at=(field:string)=>cell('REF_001',row,field),id=at('ProzessStatus_ID');if(!id||seen.has(id))fail('Die Systemreferenz benötigt eindeutige ProzessStatus_ID.');seen.add(id);for(const [field,fk]of [['Prozess_ID','FX_ProzessDef:FXProzessID'],['ProzessGruppen_ID','FX_ProzessDef:FXProzessGruppenID'],['Tabellen-ID','FX_ProzessDef:TabellenID'],['Rechtebereich_ID','BenutzerBereichedef:BereichsID'],['Farbe_ID','ADFarbenDef:FarbID'],['Workflow-Aktions_ID','FX_WfAktionsDef:WfAktionsID'],['Benutzer_Rolle_ID','BenutzerDef_Rolle:DSID'],['Dokumentvorlage_ID','FX_DokuVorlagenDef:DokuID'],['Toolmanager-Konfiguration_ID','FX_TMKonfigDef:TMKonfigID']])if(at(field)&&at(fk)&&at(field)!==at(fk))fail('Redundanter Fremdschlüssel widerspricht dem Systemreferenzfeld '+field+'.');result.push({id,name:at('Prozess-Status_FS')??'',process:at('Prozess_ID'),processName:at('Prozess'),group:at('ProzessGruppen_ID'),groupName:at('Prozess-Gruppe'),table:at('Tabellen-ID'),rank:at('Reihenfolge'),flags:Object.fromEntries(flagFields.map(f=>[f,threeState(at(f))])) as StatusDefinition['flags']});}return result;}
+export function statusDefinitions(rows:Row[]):StatusDefinition[]{const result:StatusDefinition[]=[],seen=new Set<string>(),confirm=trackReferenceRelations();for(const row of rows){const at=(field:string)=>cell('REF_001',row,field),id=at('ProzessStatus_ID');if(!id||seen.has(id))fail('Die Systemreferenz benötigt eindeutige ProzessStatus_ID.');seen.add(id);for(const [field,fk]of [['Prozess_ID','FX_ProzessDef:FXProzessID'],['ProzessGruppen_ID','FX_ProzessDef:FXProzessGruppenID'],['Tabellen-ID','FX_ProzessDef:TabellenID'],['Rechtebereich_ID','BenutzerBereichedef:BereichsID'],['Farbe_ID','ADFarbenDef:FarbID'],['Workflow-Aktions_ID','FX_WfAktionsDef:WfAktionsID'],['Benutzer_Rolle_ID','BenutzerDef_Rolle:DSID'],['Dokumentvorlage_ID','FX_DokuVorlagenDef:DokuID'],['Toolmanager-Konfiguration_ID','FX_TMKonfigDef:TMKonfigID']])if(at(field)&&at(fk)&&at(field)!==at(fk))fail('Redundanter Fremdschlüssel widerspricht dem Systemreferenzfeld '+field+'.');result.push({id,name:at('Prozess-Status_FS')??'',process:at('Prozess_ID'),processName:at('Prozess'),group:at('ProzessGruppen_ID'),groupName:at('Prozess-Gruppe'),table:at('Tabellen-ID'),rank:at('Reihenfolge'),flags:Object.fromEntries(flagFields.map(f=>[f,threeState(at(f))])) as StatusDefinition['flags']});confirm(result.at(-1)!);}return result;}
+export function trackReferenceRelations() {
+  const values = new Map<string, string>();
+  function confirm(role: string, id: string | null, attribute: string | null) {
+    if (!id || !attribute) return;
+    const key = role + '/' + id, previous = values.get(key);
+    if (previous !== undefined && previous !== attribute) {
+      fail('Widersprüchliche Prozess-, Gruppen- oder Tabellenzuordnung in der Systemreferenz. Original bleibt erhalten.');
+    }
+    if (!values.has(key) && values.size >= 300_000) fail('Die Systemreferenz überschreitet das begrenzte Fremdschlüsselbudget.');
+    values.set(key, attribute);
+  }
+  return (status: StatusDefinition) => {
+    confirm('process-name', status.process, status.processName);
+    confirm('process-group', status.process, status.group);
+    confirm('process-table', status.process, status.table);
+    confirm('group-name', status.group, status.groupName);
+  };
+}
 type StatusIndex = {
   ids: Map<string, StatusDefinition | null>;
   labels: Map<string, StatusDefinition | null>;

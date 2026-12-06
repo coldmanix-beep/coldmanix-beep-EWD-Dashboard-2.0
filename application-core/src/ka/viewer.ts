@@ -326,7 +326,7 @@ function fill(result: Awaited<ReturnType<typeof releaseIndex>>) {
   options(select, result.versions.map(release => [release.id, 'Version ' + release.generation]), current?.id ?? '');
 }
 function notices(scan: Awaited<ReturnType<typeof releaseIndex>>) {
-  return (scan.incomplete ? ' Eine unterbrochene Freigabe wurde übersprungen.' : '') + (scan.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
+  return (scan.quarantined ? ' Geprüfte fehlerhafte Marker wurden übersprungen.' : '') + (scan.incomplete ? ' Eine unterbrochene Freigabe wurde übersprungen.' : '') + (scan.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
     (scan.conflict ? ' Die Versionsnummern sind widersprüchlich.' : '');
 }
 function bind(id: string, operation: () => Promise<string>, event = 'click') {

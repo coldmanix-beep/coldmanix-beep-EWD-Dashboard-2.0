@@ -41,9 +41,19 @@ export function identity(name: string): { kind: Kind; execution: string; base?: 
 }
 export const columnsFor = (kind:Kind):readonly string[] => kind.startsWith('LW_')?storageColumns(kind as LwKind):adapters[kind].columns;
 export const cell = (kind: Kind, row: Row, name: string) => row[columnsFor(kind).indexOf(name)] ?? null;
+const keyPositions = new Map<Kind, number[]>();
 export function rowKey(kind: Kind, row: Row): string {
   const key = adapters[kind].key;
-  return key ? (kind.startsWith('LW_') ? JSON.stringify([cell(kind,row,key), ...columnsFor(kind).filter(c => c.endsWith('_ID') && /^(KUENDIGUNG|ANMELDUNG|ANTWORT)/.test(c)).map(c=>cell(kind,row,c))]) : cell(kind, row, key)!) : JSON.stringify(row.slice(1));
+  if (!key) return JSON.stringify(row.slice(1));
+  if (!kind.startsWith('LW_')) return cell(kind,row,key)!;
+  let positions = keyPositions.get(kind);
+  if (!positions) {
+    const columns = columnsFor(kind);
+    positions = [columns.indexOf(key), ...columns.flatMap((column,index) =>
+      column.endsWith('_ID') && /^(KUENDIGUNG|ANMELDUNG|ANTWORT)/.test(column) ? [index] : [])];
+    keyPositions.set(kind, positions);
+  }
+  return JSON.stringify(positions.map(index => row[index] ?? null));
 }
 
 function decimal(text: string) {
@@ -208,7 +218,13 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   }
   if (id.kind === 'KA_001' && input.byteLength > 64 * mib && !rows.length) fail('Ein großer KA_001 BASE benötigt gültige Datenzeilen.');
   progress('CSV-Zeilen prüfen', text.length, text.length);
-  if(id.kind.startsWith('LW_')){progress('CSV-Zeilen gezählt',readRows,0);progress('Typisierte Beziehungen prüfen',0,rows.length);normalizeRelations({kind:id.kind as LwKind,execution:id.execution,rows},(done,total)=>progress('Typisierte Beziehungen prüfen',done,total));}
+  if (lw) {
+    progress('CSV-Zeilen gezählt',readRows,0);
+    if (id.kind !== 'LW_002' && id.kind !== 'LW_003') {
+      progress('Typisierte Beziehungen prüfen',0,rows.length);
+      normalizeRelations({kind:id.kind as LwKind,execution:id.execution,rows},(done,total)=>progress('Typisierte Beziehungen prüfen',done,total));
+    }
+  }
   if(id.kind==='REF_001'){const {statusDefinitions}=await import('../lw/status-library');statusDefinitions(rows);}
   const source = describeDelivery(definition, id.execution, rows, name);
   if(lw&&structureRevision(id.kind as LwKind,header)>1)source.structure={revision:structureRevision(id.kind as LwKind,header),header:header.map(h=>selected!.find(c=>c===h)!)};

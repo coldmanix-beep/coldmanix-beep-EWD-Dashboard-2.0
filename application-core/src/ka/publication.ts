@@ -39,7 +39,7 @@ export type WeekRelease = ReleaseRun & (
 export function checkedWeekRelease(value: unknown): WeekRelease {
   const keys = ['rule', 'week', 'cutoff', 'sources', 'fingerprint', 'program', 'policyHash', 'mappingRevision'];
   if (!isRecord(value) || !hasKeys(value, value.rule === 3 ? [...keys, 'coverage', 'receipt'] : value.rule === 2 ? [...keys, 'coverage'] : keys) ||
-      (![1, 2, 3].includes(Number(value.rule))) || value.rule === 3 && !isHash(value.receipt) ||
+      (value.rule !== 1 && value.rule !== 2 && value.rule !== 3) || value.rule === 3 && !isHash(value.receipt) ||
       typeof value.week !== 'string' || !isoDate(value.week) || week(value.week) !== value.week ||
       typeof value.cutoff !== 'string' || !isoDate(value.cutoff) || !isHash(value.fingerprint) || !isHash(value.policyHash) || !count(value.mappingRevision) ||
       typeof value.program !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.program) || !isRecord(value.sources)) {
@@ -141,8 +141,26 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
   return value as Release;
 }
 
+export const quarantinePattern = /^ka-view-rejected-\d{7}-[a-f0-9]{32}-[a-f0-9]{64}\.json$/;
+const quarantineName = (marker: string, hash: string) => marker.replace('ka-view-', 'ka-view-rejected-').replace('.ok.json', '-' + hash + '.json');
+type RejectedRelease = { marker: string; generation: number; hash: string };
+
+export async function quarantineRelease(folder: FileWriter, candidate: RejectedRelease) {
+  const match = markerPattern.exec(candidate.marker);
+  if (!match || Number(match[1]) !== candidate.generation || !isHash(candidate.hash)) fail('Der Prüfbeleg der Freigabe ist ungültig.');
+  const current = await releaseIndex(folder);
+  if (!current.invalidMarkers.some(item => item.marker === candidate.marker && item.hash === candidate.hash)) {
+    fail('Die fehlerhafte Freigabe hat sich geändert. Prüfen Sie die Versionsliste erneut.');
+  }
+  const name = quarantineName(candidate.marker, candidate.hash);
+  const proof = json({ format: 'ewd-release-quarantine-1', marker: candidate.marker, hash: candidate.hash });
+  await folder.create(name, proof);
+  if (await folder.read(name, 4096) !== proof) fail('Die Kennzeichnung der Freigabe konnte nicht bestätigt werden.');
+}
+
 async function inspectReleases(folder: FileReader, keep: (release: Release) => void, checkSlices = false) {
-  let rejected = 0, incomplete = 0, highest = 0;
+  let rejected = 0, incomplete = 0, quarantined = 0, highest = 0;
+  const invalidMarkers: RejectedRelease[] = [];
   let readLimit: string | undefined;
   const occupied = new Map<number, number>();
   // Fixed-width marker numbers sort by generation before the release ID.
@@ -152,25 +170,38 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
     if (!match) continue;
     const generation = Number(match[1]);
     highest = Math.max(highest, generation);
+    let marker: string | undefined;
     try {
-      const marker = await folder.read(name, 16 * 1024);
+      marker = await folder.read(name, 16 * 1024);
       // createWritable can fail after creation of the marker handle. An empty
       // file has no checksum and never represented a release.
       if (marker === '') { incomplete++; continue; }
-      occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
       const current = await verify(JSON.parse(marker), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
       for (const source of current.slicedLw ?? []) {
         if (source.slices.some(block => !names.has(sliceName(block.hash)))) fail('Ein freigegebener LW-Ergebnisabschnitt fehlt.');
         if (checkSlices) for await (const _ of readSlices(folder, source)) { /* Verify each bounded block. */ }
       }
+      occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
       keep(current);
     } catch (error) {
+      if (marker) {
+        const hash = await digest(marker), candidate = quarantineName(name, hash);
+        if (names.has(candidate)) {
+          const proof = json({ format: 'ewd-release-quarantine-1', marker: name, hash });
+          if (await folder.read(candidate, 4096).catch(() => undefined) === proof) {
+            quarantined++;
+            continue;
+          }
+        }
+        invalidMarkers.push({ marker: name, generation, hash });
+      }
+      occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
       rejected++;
       if (error instanceof FileReadLimitError) readLimit ??= error.message;
     }
   }
-  return { highest, rejected, incomplete, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
+  return { highest, rejected, incomplete, quarantined, invalidMarkers, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
 }
 
 export async function releases(folder: FileReader) {

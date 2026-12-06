@@ -1,6 +1,6 @@
 import { activeReference } from '../lw/status-library';
 import { lwTypes } from '../lw/headers';
-import { calculateSlices, type SlicedSource } from '../lw/sliced-history';
+import { calculateOrReuseSlices, type SlicedSource } from '../lw/sliced-history';
 import { basePartIdentity, sameReferenceVersion } from '../export-contract';
 import { hashFile } from '../csv-stream';
 import { lwBoards } from '../lw/registry';
@@ -38,7 +38,7 @@ import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
 import { byId, download, element, options, status, table, smartTable, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
-import { checkedDraft, makeDraft, prepare, publish, releaseIndex, type Draft } from './publication';
+import { checkedDraft, makeDraft, prepare, publish, quarantineRelease, releaseIndex, type Draft } from './publication';
 import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, sourceTypes, kaTypes, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, analysisSession, type Audit } from './analysis';
 import type { ModelOptions } from './business';
@@ -253,6 +253,9 @@ function render() {
     entry.kind + ' · ' + date(entry.execution) + ' · ' + (activeIds.has(entry.id) ? entry.previous ? 'Korrektur · ' : 'Aktiv · ' : 'Historisch · ') +
     entry.id.slice(0, 6)]));
   options(select('versions'), (foundVersions?.versions ?? []).map(item => [item.id, 'Version ' + item.generation]));
+  options(select('rejected-version'), (foundVersions?.invalidMarkers ?? []).map(item => [item.marker, 'Version ' + item.generation + ' · ' + item.marker.slice(16, 24)]));
+  button('release-quarantine').disabled = !(foundVersions?.invalidMarkers.length);
+
   table(byId('release-history'), ['Version', 'Erstellt', 'Stände', 'Herkunft'],
     (foundVersions?.versions ?? []).map(item => [item.generation, time(item.at),
       number(item.rowCount), item.rollbackOf ? 'Rückfall' : 'Freigabe']), 'Keine geprüfte Version gefunden.');
@@ -265,7 +268,7 @@ function render() {
 
 type EventLog = Omit<Log, 'id' | 'time'>;
 const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
-  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup', 'lw-reference-activate', 'lw-reference-auto']);
+  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup', 'release-quarantine', 'lw-reference-activate', 'lw-reference-auto']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
 function action(id: string, label: string, fn: (track: (event: EventLog) => void) => Promise<string> | string, event = 'click', log = true) {
@@ -896,7 +899,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       slicedKinds.add(kind);
       try {
         activeTrace?.phase(kind + ' · Historie und Ergebnisse abschnittsweise berechnen');
-        const index = await calculateSlices(kind, deliveries, active.findLast(entry => entry.kind === 'REF_001'),
+        const index = await calculateOrReuseSlices(kind, deliveries, active.findLast(entry => entry.kind === 'REF_001'),
           store, privateHandle, privateFolder!, {
             mappings: platform.value.mappings,
             mappingRevision: model.lwMappingRevision ?? 0,
@@ -1153,6 +1156,20 @@ action('manual', 'Ergebnispaket erstellen', async () => {
   download('EWD-KA-Ergebnisse-V' + marker.generation + '-' + marker.id.slice(0, 8) + '.json',
     json({ format: 'ewd-ka-view-package-1', marker, payload }));
   return 'Ergebnispaket Version ' + marker.generation + ' steht zum Herunterladen bereit.';
+});
+action('release-quarantine', 'Fehlerhafte Freigabe kennzeichnen', async () => {
+  const folder = resultFolder();
+  await checkScope(folder, pilotScope);
+  const candidate = foundVersions?.invalidMarkers.find(item => item.marker === select('rejected-version').value);
+  const reason = input('quarantine-reason').value.trim();
+  if (!candidate || !reason || !input('quarantine-confirm').checked || !privateFolder) {
+    return fail('Wählen Sie den zuvor geprüften fehlerhaften Marker, begründen und bestätigen Sie die Kennzeichnung.');
+  }
+  await saveWeeklyValue(privateFolder, 'review', { quarantine: candidate, reason, at: new Date().toISOString() });
+  await quarantineRelease(folder, candidate);
+  foundVersions = await releaseIndex(folder);
+  input('quarantine-confirm').checked = false;
+  return 'Fehlerhafte Freigabe gekennzeichnet. Die Dateien bleiben erhalten. Sie können den Importlauf erneut starten.';
 });
 action('rollback', 'Rückfall', async () => {
   if (!input('rollback-confirm').checked || !input('rollback-reason').value.trim()) return fail('Prüfen Sie die frühere Version, nennen Sie den Grund und bestätigen Sie den Rückfall.');

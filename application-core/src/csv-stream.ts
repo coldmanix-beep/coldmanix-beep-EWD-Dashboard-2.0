@@ -61,6 +61,8 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   let header = '', body = '', readRows = 0, duplicates = 0;
   let example: Parsed['partition'] | undefined, skippedLines = 0, bodyLines = 0;
 
+  const referenceValidator = identity(file.name)?.kind === 'REF_001' ? await import('./lw/status-library') : undefined;
+  const verifyReference = referenceValidator?.trackReferenceRelations();
   const sink = segmentSink(file.name, onSegment, progress);
   async function flush() {
     const parseStarted = performance.now();
@@ -76,6 +78,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     duplicates += parsed.duplicates;
     parseMs += performance.now() - parseStarted;
     const { kind, rows } = parsed.partition;
+    if (referenceValidator && verifyReference) referenceValidator.statusDefinitions(rows).forEach(verifyReference);
     if (spill) {
       for (const row of rows) await spill.add(rowKey(kind, row), row);
       return;

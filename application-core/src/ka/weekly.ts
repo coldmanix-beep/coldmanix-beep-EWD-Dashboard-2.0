@@ -318,7 +318,8 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
-        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');api.progress(item.phase, 2, index, selected.length);},
+        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = item.phase === 'CSV-Abschnitte bestätigt' ? item.phase + ' (' + numberText(item.done) + ')' : item.phase;
+          api.progress(label, 2, index, selected.length);},
         result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);api.progress(run.phase, 2, index + 1, selected.length);}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);

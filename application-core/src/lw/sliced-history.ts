@@ -2,7 +2,7 @@ import { boundedCompression } from '../bounded-compression';
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
 import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { cell, type Partition, type Row } from '../ka/schema';
-import type { Entry, KaLedger } from '../ka/ledger';
+import { seal, unseal, type Entry, type KaLedger } from '../ka/ledger';
 import { lwTypes, type LwKind } from './headers';
 import { checkedLwCube, lwSession, type Mapping, type Source } from './model';
 import { relationships } from './relations';
@@ -139,6 +139,38 @@ function* splitSource(source: Source): Generator<Source> {
 }
 
 type Settings = { mappings: Mapping[]; mappingRevision: number; observations?: Observation[] };
+export async function calculateOrReuseSlices(source: LwKind, entries: Entry[], reference: Entry | undefined,
+    ledger: KaLedger, parent: ScratchFolder, target: FileWriter, settings: Settings,
+    signal: AbortSignal, progress?: (done: number, total: number) => void) {
+  const relevant: Settings = { ...settings, mappings: settings.mappings.filter(rule => rule.source === source),
+    observations: source === 'LW_002' ? settings.observations : undefined };
+  const entryKeys = entries.map(entry => [entry.id, entry.payloadHash, entry.importedAt, entry.knowledgePolicy]);
+  const key = await digest(json(['lw-slice-cache-1', source, entryKeys, reference?.payloadHash, reference?.id,
+    relevant.mappings, relevant.observations]));
+  const name = 'ka-lw-cache-' + key + '.json';
+  const names = new Set(await target.names());
+  if (names.has(name)) {
+    try {
+      const value = await unseal(await target.read(name, 2 * 1024 * 1024));
+      if (!isRecord(value) || !hasKeys(value, ['key','index']) || value.key !== key) fail('Ein abgeleiteter Abschnittsindex ist ungültig.');
+      const cached = checkedSlicedSource(value.index);
+      if (cached.source !== source) fail('Ein abgeleiteter Abschnittsindex gehört zu einer anderen Quelle.');
+      await verifySliceHashes(target,cached);
+      signal.throwIfAborted();
+      return cached;
+    } catch { signal.throwIfAborted(); }
+  }
+  const index = await calculateSlices(source, entries, reference, ledger, parent, target, relevant, signal, progress);
+  if (!names.has(name)) {
+    try {
+      const text = await seal({ key, index });
+      await target.create(name, text);
+      if (await target.read(name, 2 * 1024 * 1024) !== text) fail('Der abgeleitete Abschnittsindex konnte nicht bestätigt werden.');
+    } catch { signal.throwIfAborted(); }
+  }
+  return index;
+}
+
 export async function calculateSlices(source: LwKind, entries: Entry[], reference: Entry | undefined, ledger: KaLedger,
     parent: ScratchFolder, target: FileWriter, settings: Settings, signal: AbortSignal, progress?: (done: number, total: number) => void) {
   const history = await createHistorySpill(parent);

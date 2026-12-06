@@ -191,7 +191,14 @@ export async function createHistorySpill(parent: ScratchFolder, leafBytes = 6 * 
     const child = new BucketWriter(scratch, bucket.name + '-', depth);
     let next: Bucket[];
     try {
-      for await (const line of lines(file, bucket)) await child.write(line.slice(2, 66), line);
+      let firstHash: string | undefined, multiple = false;
+      for await (const line of lines(file, bucket)) {
+        const hash = line.slice(2, 66);
+        firstHash ??= hash;
+        multiple ||= firstHash !== hash;
+        await child.write(hash,line);
+      }
+      if (!multiple) fail('Die Historie eines Schlüssels überschreitet das Speicherbudget eines Analyseabschnitts.');
       next = await child.finish();
     } finally { await child.abort(); }
     await scratch.removeEntry(bucket.name);

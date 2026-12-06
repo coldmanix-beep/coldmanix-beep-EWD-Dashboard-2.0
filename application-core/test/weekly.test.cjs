@@ -526,3 +526,53 @@ test('Ein Quellausfall in der Berechnung hält die frühere Quelle und bestätig
   assert.deepEqual(scan.versions[0].kpi.lw.sources.LW_003, scan.versions[1].kpi.lw.sources.LW_003);
   assert.ok(scan.versions[0].kpi.lw.sources.LW_002);
 });
+
+test('Eine ausdrücklich geprüfte Quarantäne hält alle Dateien und bindet sich an den exakten Marker', async () => {
+  const state = await setup();
+  const { quarantineRelease, releaseIndex } = out('publication');
+  assert.equal((await state.run(groups[0])).released, 1);
+  const invalid = 'ka-view-0000002-' + 'a'.repeat(32) + '.ok.json';
+  await state.results.create(invalid, 'synthetisch beschädigt');
+  const inspection = await releaseIndex(state.results);
+  assert.equal(inspection.rejected, 1);
+  assert.equal((await state.run(groups[1])).status, 'BLOCK');
+  await quarantineRelease(state.results, inspection.invalidMarkers[0]);
+  assert.equal(state.results.files.get(invalid), 'synthetisch beschädigt');
+  assert.equal((await releaseIndex(state.results)).quarantined, 1);
+  assert.equal((await state.run(groups[1])).released, 3);
+  state.results.files.set(invalid, 'geändert');
+  const changed = await releaseIndex(state.results);
+  assert.equal(changed.quarantined, 0);
+  assert.equal(changed.rejected, 1);
+  await assert.rejects(quarantineRelease(state.results, inspection.invalidMarkers[0]), /hat sich geändert/);
+});
+
+test('Falscher Stichtag und fehlerhafte Struktur verhindern die BASE-Aktivierung bis zum geprüften Ersatz', async () => {
+  const fs = require('node:fs/promises');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { scratch } = require('./fs-scratch.cjs');
+  const { parseFile } = out('csv-stream');
+  const { csv, row } = require('../scripts/fixtures-lw051.cjs');
+  const dir = await fs.mkdtemp(join(tmpdir(),'ewd-base-date-'));
+  const state = await setup();
+  const partName = (day,index) => 'LW_003_VERSORGERWECHSEL_BASE_' + day + '_PART0' + index + '_OF03.csv';
+  const content = value => csv('LW_003',[row('LW_003',value)]);
+  const run = files => state.run(files, { scratch:scratch(dir),
+    parse:(file,progress) => parseFile(file,(text,segment)=>state.ledger.stage(text,segment),progress,undefined,scratch(dir)) });
+  try {
+    const invalid = await run([
+      [partName('2026-12-07',1),content(0)],
+      [partName('2026-12-07',2),'Kein gültiger Header\n'],
+      [partName('2026-12-08',3),content(2)],
+    ]);
+    assert.ok(invalid.notes.some(note=>note.includes('Kopfzeile')));
+    assert.equal(state.ledger.active().length,0);
+    await run([[partName('2026-12-07',3),content(2)]]);
+    assert.equal(state.ledger.active().length,0);
+    const complete = await run([[partName('2026-12-07',2),content(1)]]);
+    assert.equal(complete.released,1,complete.notes.join(' '));
+    assert.deepEqual(state.ledger.active().map(entry=>[entry.execution,entry.rows]),[['2026-12-07',3]]);
+    assert.ok(complete.notes.some(note=>note.includes('2026-12-08') && note.includes('Fehlende')));
+  } finally { await fs.rm(dir,{recursive:true,force:true}); }
+});

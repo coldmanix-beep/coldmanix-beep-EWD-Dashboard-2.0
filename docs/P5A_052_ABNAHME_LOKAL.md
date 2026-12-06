@@ -1,0 +1,14 @@
+# Wiederanlauf und lokale Abnahme · 0.5.2
+
+Die Cloud kann Chromium mit aktivem Sandbox-Schutz im automatisierten OPFS-/Loopback-Harness prüfen. Der dort ausgewählte Chromium blockiert bereits den Aufruf von `file:///…/START_HIER.html` mit `ERR_BLOCKED_BY_ADMINISTRATOR`. Dieser Weg muss auf einem freigegebenen Firmenrechner mit der regulären IT-Richtlinie nachgewiesen werden. Für den Test gelten die vorgesehenen Rollen und Firmenrechte.
+
+1. Vollständige getrennte Sicherung aus dem vorhandenen 0.5.1-Bestand erstellen. Programmdateien, privates Datenverzeichnis, Ergebnisordner und Roharchiv geschützt aufbewahren. Alte Programm- und Datenversion für einen Rückfall zusammenhalten.
+2. Programm-ZIP in einen leeren Testordner entpacken und Prüfsumme kontrollieren. Für den Bestandswechsel ausschließlich die im Update aufgelisteten Programmdateien ersetzen.
+3. `START_HIER.html` aus dem Dateisystem in Firmen-Edge oder Chrome öffnen. Administration und Anwenderdashboard ohne Server öffnen. Bei einem Netzwerkpfad denselben Vorgang im genehmigten freigegebenen Ordner wiederholen.
+4. Über „Dashboard-Stammordner auswählen“ auf den geprüften Teststand verbinden. Im Import Center zuerst REF_001 einlesen, die aktive Zeitstempelrevision prüfen und bei Bedarf mit „Aus gespeicherten Daten neu berechnen und veröffentlichen“ freigeben. Wiederholung desselben Stands ergibt dieselbe Freigabe.
+5. Vier LW-Fachquellen ohne LW_003 importieren, anschließend den ungeteilten großen LW_003-BASE und einen Wochenimport. Im Laufbericht aktive Quelle, Original-/Archivbeleg, Stand und Freigabe kontrollieren. Mengen und Null/n/a gegen die vorab definierten Sollwerte abgleichen.
+6. In einem zweiten Test den unterbrochenen Stand nach erfolgreicher Speicherung vor dem Marker wieder öffnen. Im Import Center die Neuberechnung aus gespeicherten Daten wählen. Unvollständige BASE-Teile bleiben inaktiv. Eine frühere gültige Freigabe bleibt beim Abbruch sichtbar. Originale, Archiv- und Ergebnisdateien bleiben erhalten.
+7. Alle sechs KA- und sechs LW-Ansichten bei 100 % und 125 % Zoom, Quellenwechsel, Zeitraum und Fachfilter prüfen. Zehn Leser können denselben freigegebenen Ergebnisordner öffnen. Nur die autorisierte Person arbeitet im privaten Daten- oder Archivordner. Die IT prüft tatsächliche SMB-/ACL- und Rechnergrenzen getrennt.
+8. „Vollständige Sicherung wählen“ ausführen und in leeren getrennten Zielordnern wiederherstellen. Ohne erneutes CSV-Einlesen den wiederhergestellten Viewerstand und die Neuberechnung prüfen. Für einen Rückfall das alte Programm mit seiner zuvor geprüften vollständigen Sicherung in separaten Ordnern öffnen.
+
+Vertrauliche Prüfdaten und Befunde verbleiben im geschützten Unternehmensbereich. Das GitHub-Protokoll kann die anonymisierten Ergebnisse, Versionskennung und Gate-Entscheidung aufnehmen.

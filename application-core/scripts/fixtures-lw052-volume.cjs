@@ -115,7 +115,8 @@ function companionSources() {
 }
 
 if (require.main === module) {
-  generate(process.argv[2] ?? '', Number(process.argv[3] ?? 3_000_000), Number(process.argv[4] ?? 385052))
+  generate(process.argv[2] ?? '', Number(process.argv[3] ?? 3_000_000), Number(process.argv[4] ?? 385052),
+    { matchedReference: process.env.EWD_LW052_MATCH_REFERENCE === '1' })
     .then(value => console.log(JSON.stringify(value)))
     .catch(error => {
       console.error(error);

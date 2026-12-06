@@ -154,17 +154,29 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
       }
       return '';
     };
+    const identifiers = [relationships[kind].parent, ...relationships[kind].children.map(child => child.key)];
+    const privateKeys = new WeakMap<Row, string[]>();
+    const publicLabel = (label: unknown, row: Row): label is string => {
+      if (!safeLabel(label)) return false;
+      let keys = privateKeys.get(row);
+      if (!keys) {
+        keys = identifiers.map(id => at(kind,row,id)).filter(value => value.length >= 5).map(value => value.toLowerCase());
+        privateKeys.set(row, keys);
+      }
+      const normalized = label.toLowerCase();
+      return !keys.some(key => normalized.includes(key));
+    };
     const labelFor = (dim:string,field:string,raw:string,row:Row) => {
       const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;
       if(part.source?.structure&&!part.source.structure.header.includes(actual))return unknown;
       const m=mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim));
       if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))return raw;
-      if (m) return m.label;
+      if (m && publicLabel(m.label,row)) return m.label;
       if (part.source?.structure) {
         const label = referenceLabels(dim,row);
-        if (safeLabel(label)) return label;
+        if (publicLabel(label,row)) return label;
         if (['shortLabel','step','communication','tariff','version','company','operator','oldSupplier','format','reply','category',
-          'reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim) && safeLabel(raw)) return raw;
+          'reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim) && publicLabel(raw,row)) return raw;
       }
       return dim==='process'&&processLabels[raw] ? processLabels[raw] : unknown;
     };

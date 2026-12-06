@@ -70,6 +70,20 @@ test('Alle 78 gebundenen Widgets im echten Viewer zeigen unabhängige Sollwerte 
     }
     assert.equal(ready,73);
     assert.equal(unavailable,5);
+    await viewer.locator('#board nav a[href="#lw-003"]').click();
+    const population = viewer.locator('[data-binding="LW3-K01"] .lw-kpi-value');
+    await population.waitFor();
+    await viewer.getByText('Fachfilter öffnen', { exact:true }).click();
+    await viewer.locator('summary').filter({ hasText:/^Sparte ·/ }).click();
+    await viewer.getByLabel('Gas', { exact:true }).check();
+    await viewer.waitForFunction(()=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent==='3');
+    assert.ok(await viewer.getByLabel('Gas', { exact:true }).isChecked());
+    assert.ok(await viewer.getByLabel('Strom', { exact:true }).isVisible());
+    await viewer.getByRole('button',{name:'Filter zurücksetzen',exact:true}).click();
+    await viewer.waitForFunction(()=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent==='6');
+    await viewer.getByLabel('Vergleichsstand',{exact:true}).selectOption('');
+    await viewer.waitForFunction(()=>document.querySelector('[data-binding="LW3-K12"] .lw-kpi-value')?.textContent==='Nicht verfügbar');
+    assert.equal(await population.innerText(),'6');
     assert.deepEqual(env.errors,[]);
     assert.deepEqual(env.external,[]);
   } finally { await env.close(); }

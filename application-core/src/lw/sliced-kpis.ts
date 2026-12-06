@@ -11,7 +11,8 @@ const countLimit = 200_000;
 export function sliceKpis(kind: LwKind, q: Query) {
   const values: MetricRecord = {}, trends: MetricRecord = {};
   const histogram = new Map<number, number>();
-  let period: number | null = null, classified = false, structural = false, input = false, duty = false, partner = false;
+  let period: ReturnType<typeof registerPeriods> = null;
+  let classified = false, structural = false, input = false, duty = false, partner = false;
   const eligible: Record<string, number> = { requestOutcome: 0, cancellationSupplier: 0, requestOperator: 0, operatorRole: 0 };
   return {
     add(source: Source) {
@@ -23,8 +24,17 @@ export function sliceKpis(kind: LwKind, q: Query) {
       if (movement) for (const [field, value] of Object.entries(movement)) {
         if (field !== 'percent' && value !== null) trends[field] = (trends[field] ?? 0) + value;
       }
-      const week = registerPeriods(source, kind, q, 'week');
-      if (week) period = (period ?? 0) + week.net;
+      if (kind === 'LW_003') {
+        const week = registerPeriods(source, kind, q, 'week');
+        if (week) {
+          if (!period) period = { ...week };
+          else {
+            period.current += week.current;
+            period.before += week.before;
+            period.net += week.net;
+          }
+        }
+      }
       const day = q.asOf ?? source.observed.at(-1)!;
       for (const { state, count } of population(source, kind, q)) {
         const elapsed = age(state, day);
@@ -56,7 +66,8 @@ export function sliceKpis(kind: LwKind, q: Query) {
       values.confirmationDecided = ratio(values.confirmed ?? 0, values.decided ?? 0);
       trends.percent = ratio(trends.net ?? 0, trends.before ?? 0);
       return {
-        values,
+        values, trends,
+        period: period && { ...period, percent: ratio(period.net, period.before) },
         value(definition: KpiDefinition): number | null {
           const method = definition.method;
           const ready = ['requests','information','otherInputs','group:requestOutcome'].includes(method) ? input :
@@ -67,7 +78,7 @@ export function sliceKpis(kind: LwKind, q: Query) {
           if (['beginReached','beginFuture','group:reportedBeginMonth'].includes(method) &&
               (values.confirmed ?? 0) > 0 && values.beginMissing === values.confirmed) return null;
           if (method === 'endEligible' && (values.cancellations ?? 0) > 0 && !values.endEligible) return null;
-          if (method === 'period') return period;
+          if (method === 'period') return period?.net ?? null;
           if (method === 'confirmationRatio') return values.confirmationAll;
           if (method === 'group:reportedBeginMonth') return values.confirmed;
           if (method.startsWith('group:')) return eligible[method.slice(6)] ?? values.count;

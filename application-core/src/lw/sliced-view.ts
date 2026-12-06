@@ -1,4 +1,4 @@
-import { fail, type FileReader } from '../contracts';
+import type { FileReader } from '../contracts';
 import { date, number, time } from '../locale';
 import { element, options, smartTable as table } from '../ui';
 import { groupChart } from '../ka/charts';
@@ -22,6 +22,7 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
     dimensions: string[], primaryDimensions: string[], alive: () => boolean) {
   const values = new Map<string, Set<string>>();
   const groups = new Map<string, Map<string, { before: number; now: number }>>();
+  const unavailableFilters = new Set<string>(), unavailableGroups = new Set<string>();
   const dimensionsForGroups = detailed ? [...new Set([...primaryDimensions, 'week', 'month'])] : [];
   const kind = index.source;
   const before = q.before ? { ...q, asOf: q.before, before: undefined } : undefined;
@@ -33,13 +34,15 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
     formerKpis?.add(source);
     if (detailed) for (const { state } of population(source, kind, { asOf: q.asOf })) {
       for (const dimension of dimensions) {
+        if (unavailableFilters.has(dimension)) continue;
         let options = values.get(dimension);
         if (!options) { options = new Set(); values.set(dimension, options); }
         for (const option of dimensionValues(state, dimension)) options.add(option);
-        if (options.size > groupLimit) fail('Ein Fachfilter überschreitet das Anzeige-Budget. Grenzen Sie den Quellstand fachlich ein.');
+        if (options.size > groupLimit) { values.delete(dimension); unavailableFilters.add(dimension); }
       }
     }
     for (const dimension of dimensionsForGroups) {
+      if (unavailableGroups.has(dimension)) continue;
       let buckets = groups.get(dimension);
       if (!buckets) { buckets = new Map(); groups.set(dimension, buckets); }
       const totals = (filter: Query, column: 'now' | 'before') => {
@@ -48,16 +51,16 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
           let amount = buckets.get(key);
           if (!amount) { amount = { now: 0, before: 0 }; buckets.set(key, amount); }
           amount[column] += item.count;
-          if (buckets.size > groupLimit) fail('Eine Gruppierung überschreitet das Anzeige-Budget. Grenzen Sie die Auswahl ein.');
+          if (buckets.size > groupLimit) { groups.delete(dimension); unavailableGroups.add(dimension); return; }
         }
       };
       totals(q, 'now');
-      if (before) totals(before, 'before');
+      if (before && !unavailableGroups.has(dimension)) totals(before, 'before');
     }
     // Yield to navigation even when the file reader resolves immediately.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
-  return { current: currentKpis.finish(), before: formerKpis?.finish(), groups, values };
+  return { current: currentKpis.finish(), before: formerKpis?.finish(), groups, values, unavailableFilters, unavailableGroups };
 }
 
 export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HTMLElement, overview: boolean) {
@@ -81,6 +84,8 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
   async function draw() {
     const currentGeneration = ++generation;
     const alive = () => currentGeneration === generation && host.isConnected;
+    const expanded = new Set([...controls.querySelectorAll<HTMLDetailsElement>('details[open]')].map(node => node.dataset.dimension));
+    const focus = controls.contains(document.activeElement) ? document.activeElement?.id : '';
     status.textContent = 'Geprüfte Ergebnisabschnitte auswerten …';
     output.replaceChildren();
     try {
@@ -111,7 +116,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         dates.append(pick);
         const comparison = element('label', 'Vergleichsstand'), previous = element('select');
         options(previous, [['', 'Kein Vergleich'], ...source.observed.filter(day => day < query.asOf!).map(day => [day, date(day)] as [string,string])], query.before);
-        previous.addEventListener('change', () => { query.before = previous.value || undefined; void draw(); });
+        previous.addEventListener('change', () => { query.before = previous.value; void draw(); });
         comparison.append(previous);
         controls.replaceChildren(dates, comparison);
         for (const bound of ['from', 'to'] as const) {
@@ -124,12 +129,22 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
           controls.append(label);
         }
         const filter = element('details');
+        filter.dataset.dimension = 'filters';
         filter.append(element('summary', 'Fachfilter öffnen'));
         for (const dimension of fullDimensions) {
-          filter.append(multiSelect('lw-slice-' + dimension, labels[dimension] ?? dimension, [...result.values.get(dimension) ?? []].sort(),
+          const label = labels[dimension] ?? dimension;
+          if (result.unavailableFilters.has(dimension)) {
+            filter.append(element('p', label + ' · Die Zahl der verfügbaren Filterwerte überschreitet das Anzeigebudget.'));
+            continue;
+          }
+          filter.append(multiSelect('lw-slice-' + dimension, label, [...result.values.get(dimension) ?? []].sort(),
             query.filters?.[dimension] ?? [], selected => { query.filters = { ...query.filters, [dimension]: selected }; void draw(); }));
         }
-        controls.append(filter);
+        const reset = element('button', 'Filter zurücksetzen');
+        reset.onclick = () => { query.filters = {}; query.from = undefined; query.to = undefined; void draw(); };
+        controls.append(filter, reset);
+        controls.querySelectorAll<HTMLDetailsElement>('details').forEach(node => { node.open = expanded.has(node.dataset.dimension); });
+        if (focus) document.getElementById(focus)?.focus();
       }
 
       const definitions = lwKpis.filter(kpi => kpi.source === kind && (!overview || overviewBindings[kind].includes(kpi.id)));
@@ -147,6 +162,11 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         } else if (method.startsWith('group:')) {
           contents.append(element('p', 'Gefilterte Hauptobjekte: ' + number(value), 'lw-kpi-value'));
           const dimension = method.slice(6);
+          if (result.unavailableGroups.has(dimension)) {
+            contents.append(element('p', 'Die vollständige Verteilung überschreitet das Anzeigebudget. Grenzen Sie den Zeitraum oder die Fachfilter ein.'));
+            output.append(box);
+            continue;
+          }
           const data = [...result.groups.get(dimension) ?? []].sort(([a],[b]) => a.localeCompare(b, 'de', { numeric: true }));
           const rows = data.map(([label, amount]) => [label, query.before ? number(amount.before) : '—', number(amount.now)]);
           if (data.length && data.length <= 1_000) {
@@ -176,7 +196,19 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
           if (kpi.method === 'confirmationRatio') box.append(element('p',
             'Alle gefilterten Aufträge: ' + number(result.current.values.count) + ' · Eindeutig entschieden: ' +
             number(result.current.values.decided) + ' · Quote unter Entschiedenen: ' + number(result.current.values.confirmationDecided) + ' %'));
-
+          const extra: Record<string, [string, number | null]> = {
+            max: ['Maximum in Tagen',result.current.values.max],
+            olderShare: ['Anteil über 90 Tage in Prozent',result.current.values.olderShare],
+            percent: ['Nettobewegung in Prozent',result.current.trends.percent],
+            group: ['Beobachtete Gruppenwechsel',result.current.trends.group],
+          };
+          for (const field of kpi.details ?? []) {
+            const detail = extra[field];
+            if (detail) box.append(element('p', detail[0] + ' · ' + number(detail[1])));
+          }
+          const period = method === 'period' && result.current.period;
+          if (period) box.append(element('p', date(period.beforeFrom) + ' bis ' + date(period.beforeTo) + ' · ' + number(period.before) +
+            ' Hauptobjekte. ' + date(period.from) + ' bis ' + date(period.to) + ' · ' + number(period.current) + ' Hauptobjekte.'));
         }
         output.append(box);
       }

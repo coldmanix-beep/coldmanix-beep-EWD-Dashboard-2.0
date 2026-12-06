@@ -75,3 +75,18 @@ Erzeugung aus `application-core` mit `node scripts/fixtures-lw052-volume.cjs <le
 | G11 | BLOCKED für das volle Gate. Kleinfall in Chromium mit OPFS, kein Windows-/SMB-/ACL- oder vollständiger Mehrlesernachweis. |
 
 Dieser Zwischenstand ist kein technisches Lieferpaket. Es gibt keine Freigabe zur lokalen Echtdatenabnahme oder zum Produktiveinsatz.
+
+## Fortsetzung nach erneuter Agent-00-Prüfung
+
+Der Folgebranch ersetzt beim LW-/REF-Ordnerimport den globalen Parserindex durch SHA-geprüfte temporäre Dateien. Die native Prüfung der beiden Eingangsgrößen wurde erfolgreich mit aktivierter Ledger-Revision nach erneutem Öffnen ausgeführt.
+
+| Fixture | Eingangsgröße | Persistierte Abschnitte | Native Laufzeit inklusive Ledger und Wiederöffnung | Node-Spitzen-RSS |
+| --- | ---: | ---: | ---: | ---: |
+| 1.000.001 Zeilen | 482.858.489 Byte | 254 | 91,378 s | 376.291.328 Byte |
+| 3.000.000 Zeilen | 1.448.584.050 Byte | 762 | 306,820 s | 390.844.416 Byte |
+
+Belege stehen in `P5A_052_GRENZFALL_LEDGER.json` und `P5A_052_GROSSIMPORT_LEDGER.json`. Befehl aus `application-core`: `node scripts/verify-lw052-intake.cjs <synthetische-Datei> <erwartete-Zeilen> [<erwarteter-Originalhash>]`. Der 1.000.001-Fall verwendet die Kopfzeile und die ersten 1.000.001 Zeilen der reproduzierbaren synthetischen Datei.
+
+Das segmentierte Browserergebnis für 66.000 Vorgänge hatte 256 Blöcke. Der größte Block war 532.701 Byte, das Manifest 25.029 Byte. Gesamtmenge 66.000 und Gas-Filterwert 21.901 wurden im Anwenderwidget geprüft. Messung aus der Entwicklungsversion vor Kompression und späterer Anpassung der Partitionsgröße. Der Browser-Großversuch mit diesem frühen Build erreichte die Berechnung und überschritt das 15-Minuten-Limit. Ein entpacktes Testpaket wird separat geprüft.
+
+G03 enthält jetzt getestete atomare Aktivierung von drei Teilen, Deduplikation, Korrektur, Neustart und Viewer-Kleinfall. Umfangreiche Fälle zu widersprüchlichem Stichtag, schlecht verteilten großen Gruppen und Korrektur auf dem Netzlaufwerk sind offen. G04 enthält jetzt unterscheidbare Uhrzeiten und einen eigenständigen REF-Ablauf in vorhandenen Datenständen. G07/G09 enthalten zusätzlich den realen 0.5.1-zu-0.5.2-Browser-Wiederanlauf mit leerem Marker und die getrennte Wiederherstellung. Die kombinierte Großlast und vollständige Pflichtabnahme bleiben separat auszuweisen. Siehe auch [REDTEAM-Prüfstand](P5A_052_REDTEAM.md).

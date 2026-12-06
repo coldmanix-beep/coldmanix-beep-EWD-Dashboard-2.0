@@ -106,6 +106,7 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
           await saveReceipt(workspace, selected);
           receipts.push(selected);
         }
+        received = true;
         originals.set(file, { source, entry: duplicate.entry });
         statuses.set(file, 'BASE-Teil bereits gespeichert');
         continue;

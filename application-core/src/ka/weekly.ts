@@ -205,6 +205,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
   const verifiedSources = new Map<File, string>();
   const unpublishedKinds = new Set<Kind>();
   let publishedInputs = new Set<string>();
+  let publishedReceipt = false;
   const fileStatus=(file:File,state:string)=>{const record=records.get(file);if(record)record.state=state;api.fileStatus?.(file,state);};
   const complete = async () => {
     for (const [file, record] of records) {
@@ -221,7 +222,8 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       } else if (run.released === null || unpublishedKinds.has(source.kind)) {
         record.publication = 'Gespeichert · Freigabe offen';
       } else {
-        record.publication = 'Gespeichert · keine aktive Revision dieser Freigabe';
+        record.publication = publishedReceipt ? 'Gespeichert · keine aktive Revision dieser Freigabe' :
+          'Gespeichert · Altfreigabe ohne dateibezogenen Eingangsbeleg';
       }
     }
     run.ms = performance.now() - started;
@@ -249,6 +251,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const old = await releaseIndex(api.results, 'latest');
     run.previous = old.versions[0]?.generation ?? null;
     if (old.readLimit) fail(old.readLimit);
+    if (old.incomplete) run.notes.push('Leere Freigabedateien aus früheren Unterbrechungen bleiben erhalten. Nur vollständige geprüfte Marker gelten als veröffentlicht.');
     if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
     const multipart = files.filter(source => basePartIdentity(source.file.name));
     const known = files.flatMap(source => {
@@ -430,7 +433,6 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       signal.throwIfAborted();
       try {
         await copySlices(api.workspace, api.results, source);
-        for await (const _ of readSlices(api.results, source)) signal.throwIfAborted();
         slicedLw.push(source);
       } catch {
         signal.throwIfAborted();
@@ -517,10 +519,12 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       phase('Freigabe schreiben und prüfen', 5);
       const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });
       run.released = released!.generation;
+      publishedReceipt = released?.weekly?.rule === 3;
       publishedInputs = new Set((await verifiedInputs(api.workspace, released?.weekly)).map(input => inputKey(input.kind, input.day, input.hash)));
       measure('Freigabe');
     } else {
       run.released = run.previous;
+      publishedReceipt = previous?.weekly?.rule === 3;
       publishedInputs = new Set((await verifiedInputs(api.workspace, previous?.weekly)).map(input => inputKey(input.kind, input.day, input.hash)));
       run.notes.push('Unveränderter fachlicher Inhalt. Die bisherige Freigabe wurde beibehalten.');
       measure('Unveränderten Stand prüfen');

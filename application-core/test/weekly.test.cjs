@@ -352,7 +352,7 @@ test('Freigaben mit vollständigem altem Quellvertrag bleiben lesbar und die unv
   const outcome = await state.run(groups[0]);
   assert.equal(outcome.released, 1, outcome.notes.join(' '));
   const [fromNew] = (await releases(state.results)).versions;
-  const { coverage, ...oldFields } = fromNew.weekly;
+  const { coverage, receipt, ...oldFields } = fromNew.weekly;
   const { month, rows, layout, design, kpi } = fromNew;
   const previous = memory();
   const legacy = checkedDraft({ month, rows, layout, design, kpi, weekly: { ...oldFields, rule: 1, program: '0.4.5' } });
@@ -477,4 +477,52 @@ test('REF65 mit Uhrzeit wird eigenständig auf vorhandenen Fachständen importie
   assert.equal(conflict.batch.results[0].state, 'Konflikt');
   assert.equal(activeReference(state.ledger.entries).source.originalName, newest[0]);
   assert.equal((await releases(state.results)).versions.length, 1);
+});
+
+test('Leerer Marker aus abgebrochenem Create/Write bleibt erhalten und sperrt den Wiederanlauf nicht', async () => {
+  let interrupt = false;
+  const state = await setup({ beforeWrite(name, _text, files) {
+    if (interrupt && name.endsWith('.ok.json')) {
+      files.set(name, '');
+      throw new DOMException('Simulierter Abbruch nach Create','NotAllowedError');
+    }
+  } });
+  assert.equal((await state.run(groups[0])).released, 1);
+  interrupt = true;
+  const failed = await state.run(groups[1]);
+  assert.equal(failed.status, 'BLOCK');
+  assert.equal((await releases(state.results)).incomplete, 1);
+  const oldMarker = [...state.results.files].find(([name, text]) => name.endsWith('.ok.json') && text === '')[0];
+  const ledger = await new KaLedger(state.workspace).open();
+  interrupt = false;
+  const resumed = await state.run([], { ledger });
+  assert.equal(resumed.released, 3, resumed.notes.join(' '));
+  assert.equal(state.results.files.get(oldMarker), '');
+  assert.equal((await state.run([], { ledger })).released, 3);
+  assert.deepEqual((await releases(state.results)).versions.map(version => version.generation), [3, 1]);
+});
+
+test('Ein Quellausfall in der Berechnung hält die frühere Quelle und bestätigt neue andere Eingänge', async () => {
+  const state = await setup();
+  const { csv, name, row } = require('../scripts/fixtures-lw051.cjs');
+  const get = (kind, day, id) => [name(kind, day), csv(kind, [{ ...row(kind, 0), GPKUWECHSELID: id }])];
+  const base = await state.run([get('LW_003','2026-11-16','SYN-OLD')]);
+  assert.equal(base.released, 1, base.notes.join(' '));
+  const result = await state.run([
+    get('LW_003','2026-11-23','SYN-NEW'),
+    get('LW_002','2026-11-23','SYN-VALID'),
+  ], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      delete current.kpi.report.lw.sources.LW_003;
+      return { ...current, failedLw: ['LW_003'] };
+    },
+  });
+  assert.equal(result.released, 2, result.notes.join(' '));
+  assert.equal(result.records.find(file => file.name.startsWith('LW_003')).publication, 'Gespeichert · Freigabe offen');
+  assert.equal(result.records.find(file => file.name.startsWith('LW_002')).publication, 'Version 2 bestätigt');
+  const scan = await releases(state.results);
+  assert.equal(scan.versions[0].lwStatus.LW_003,'stale');
+  assert.deepEqual(scan.versions[0].kpi.lw.sources.LW_003, scan.versions[1].kpi.lw.sources.LW_003);
+  assert.ok(scan.versions[0].kpi.lw.sources.LW_002);
 });

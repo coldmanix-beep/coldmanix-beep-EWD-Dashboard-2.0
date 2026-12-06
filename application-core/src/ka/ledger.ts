@@ -1,3 +1,4 @@
+import { boundedCompression } from '../bounded-compression';
 import type { BaseGroup } from './base-parts';
 import { basePartIdentity, referenceTimestamp, sameReferenceVersion, checkedDelivery, describeDelivery, type Delivery } from '../export-contract';
 import { digest, fail, hasKeys, isHash, isId, isRecord, json, newId, type FileWriter } from '../contracts';
@@ -33,29 +34,10 @@ export async function unseal(text: string): Promise<unknown> {
 export class PartitionCapacityError extends Error {}
 const partitionLimit = 192 * 1024 * 1024;
 
-async function transform(data: Uint8Array<ArrayBuffer>, mode: 'compress' | 'decompress', limit = partitionLimit) {
-  const source = new Blob([data]).stream().pipeThrough(mode === 'compress' ? new CompressionStream('gzip') : new DecompressionStream('gzip'));
-  const reader = source.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const current = await reader.read();
-      if (current.done) break;
-      size += current.value.byteLength;
-      if (size > limit) { await reader.cancel(); fail('Die Partition überschreitet die sichere Größenbegrenzung.'); }
-      chunks.push(current.value);
-    }
-  } finally { reader.releaseLock(); }
-  const combined = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { combined.set(chunk, offset); offset += chunk.length; }
-  return combined;
-}
 export async function encodePartition(partition: Partition) {
   const normalized = new TextEncoder().encode(json(partition));
   if (normalized.length > partitionLimit) throw new PartitionCapacityError('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden. Die Quelle bleibt erhalten. Verwenden Sie einen fachlich vereinbarten kleineren Exportumfang.');
-  const compressed = await transform(normalized, 'compress');
+  const compressed = await boundedCompression(normalized, 'compress', partitionLimit);
   let binary = '';
   for (let i = 0; i < compressed.length; i += 32768) binary += String.fromCharCode(...compressed.subarray(i, i + 32768));
   return json({ format: 'ka-columns-gzip-1', data: btoa(binary) });
@@ -67,7 +49,7 @@ export async function decodePartition(text: string, entry: Entry): Promise<Parti
     return fail('Das gespeicherte Partitionsformat wird nicht unterstützt.');
   }
   const raw = Uint8Array.from(atob(value.data), char => char.charCodeAt(0));
-  const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(raw, 'decompress')));
+  const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedCompression(raw, 'decompress', partitionLimit)));
   if (!isRecord(decoded) || !hasKeys(decoded, ['kind', 'execution', 'rows', ...(Object.hasOwn(decoded, 'source') ? ['source'] : [])]) || decoded.kind !== entry.kind ||
       decoded.execution !== entry.execution || !Array.isArray(decoded.rows) || decoded.rows.length !== entry.rows ||
       !decoded.rows.every(row => Array.isArray(row) && (row.length === adapters[entry.kind].columns.length||row.length===columnsFor(entry.kind).length) &&

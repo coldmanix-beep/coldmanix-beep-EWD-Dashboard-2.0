@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.5.1';
+export const version = '0.5.2';
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');
@@ -17,6 +17,7 @@ async function bundle(name, define) {
 }
 const worker = await bundle('worker');
 const programs = [
+  ['08_DOKUMENTATION/052_ANWENDERANLEITUNG.html','052_ANWENDERANLEITUNG.html',''],
   ['08_DOKUMENTATION/051_ANWENDERANLEITUNG.html','051_ANWENDERANLEITUNG.html',''],
   ['01_ADMIN/Admin.html', 'Admin.html', await bundle('admin', { __KA_WORKER__: JSON.stringify(worker) })],
   ['04_RELEASE/Dashboard.html', 'Dashboard.html', await bundle('viewer')],
@@ -44,6 +45,6 @@ await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('d
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
   absWorkingDir: root, entryPoints: Object.fromEntries([...['performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
-    .map(file => [file, 'src/ka/' + file + '.ts']), ...['model','query','registry','settings','geo','report','relations','structures','status-library'].map(file=>['lw-'+file,'src/lw/'+file+'.ts']), ['csv-stream','src/csv-stream.ts'], ['platform-registry','src/platform-registry.ts'], ['kpi-operators','src/kpi-operators.ts'], ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
+    .map(file => [file, 'src/ka/' + file + '.ts']), ...['model','query','registry','settings','geo','report','relations','structures','status-library','sliced-kpis','sliced-history'].map(file=>['lw-'+file,'src/lw/'+file+'.ts']), ['csv-stream','src/csv-stream.ts'], ['platform-registry','src/platform-registry.ts'], ['kpi-operators','src/kpi-operators.ts'], ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

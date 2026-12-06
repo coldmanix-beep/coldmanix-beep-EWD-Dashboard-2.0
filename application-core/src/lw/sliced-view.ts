@@ -1,10 +1,12 @@
 import { fail, type FileReader } from '../contracts';
 import { date, number, time } from '../locale';
 import { element, options, smartTable as table } from '../ui';
+import { groupChart } from '../ka/charts';
 import { multiSelect } from '../ka/multi-select';
-import { comparisonDay, dimensionValues, group, movements, population, registerPeriods, type Query } from './query';
+import { comparisonDay, dimensionValues, group, population, type Query } from './query';
 import { compatibleDimensions, type Source } from './model';
 import { lwBoards, lwKpis, lwWidgets, overviewBindings } from './registry';
+import { sliceKpis } from './sliced-kpis';
 import { readSlices, type SlicedSource } from './sliced-history';
 
 const labels: Record<string, string> = {
@@ -16,38 +18,20 @@ const labels: Record<string, string> = {
 };
 
 const groupLimit = 20_000;
-const countPopulation = (source: Source, q: Query) => population(source, 'LW_003', q)
-  .reduce((sum, item) => sum + item.count, 0);
-
-type Period = ReturnType<typeof registerPeriods>;
-function mergePeriod(prior: Period, piece: Period): Period {
-  if (!prior || !piece) return prior ?? piece;
-  const before = prior.before + piece.before, current = prior.current + piece.current;
-  return { ...prior, before, current, net: current - before, percent: before ? (current - before) / before * 100 : null };
-}
-
 async function summarize(folder: FileReader, index: SlicedSource, q: Query, detailed: boolean,
     dimensions: string[], alive: () => boolean) {
   const values = new Map<string, Set<string>>();
   const groups = new Map<string, Map<string, { before: number; now: number }>>();
   const dimensionsForGroups = detailed ? [...new Set([...dimensions, 'week', 'month'])] : [];
-  let count = 0, prior = 0, statusChanges = 0, priorStatusChanges = 0, compared = false, comparedPrior = false;
-  let classified = false;
-  let period: ReturnType<typeof registerPeriods> = null, previousWeek: ReturnType<typeof registerPeriods> = null;
+  const kind = index.source;
+  const before = q.before ? { ...q, asOf: q.before, before: undefined } : undefined;
+  const currentKpis = sliceKpis(kind,q);
+  const formerKpis = before && sliceKpis(kind,before);
   for await (const source of readSlices(folder, index)) {
     if (!alive()) return;
-    const before = q.before ? { ...q, asOf: q.before, before: undefined } : undefined;
-    const current = population(source, 'LW_003', q);
-    count += current.reduce((sum, item) => sum + item.count, 0);
-    if (!classified) classified = current.some(item => item.state.dims.outcome?.some(value => value !== 'ungeklärt'));
-    if (before) prior += countPopulation(source, before);
-    const changes = movements(source, 'LW_003', q);
-    if (changes) { compared = true; statusChanges += changes.status; }
-    const earlierChanges = before && movements(source, 'LW_003', before);
-    if (earlierChanges) { comparedPrior = true; priorStatusChanges += earlierChanges.status; }
-    period = mergePeriod(period, registerPeriods(source, 'LW_003', q, 'week'));
-    if (before) previousWeek = mergePeriod(previousWeek, registerPeriods(source, 'LW_003', before, 'week'));
-    if (detailed) for (const { state } of population(source, 'LW_003', { asOf: q.asOf })) {
+    currentKpis.add(source);
+    formerKpis?.add(source);
+    if (detailed) for (const { state } of population(source, kind, { asOf: q.asOf })) {
       for (const dimension of dimensions) {
         let options = values.get(dimension);
         if (!options) { options = new Set(); values.set(dimension, options); }
@@ -59,7 +43,7 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
       let buckets = groups.get(dimension);
       if (!buckets) { buckets = new Map(); groups.set(dimension, buckets); }
       const totals = (filter: Query, column: 'now' | 'before') => {
-        for (const item of group(source, 'LW_003', filter, dimension)) {
+        for (const item of group(source, kind, filter, dimension)) {
           const key = item.labels[0];
           let amount = buckets.get(key);
           if (!amount) { amount = { now: 0, before: 0 }; buckets.set(key, amount); }
@@ -73,23 +57,22 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
     // Yield to navigation even when the file reader resolves immediately.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
-  return { count, prior, statusChanges: compared ? statusChanges : null, priorStatusChanges: comparedPrior ? priorStatusChanges : null,
-    classified, period, previousWeek, groups, values };
+  return { current: currentKpis.finish(), before: formerKpis?.finish(), groups, values };
 }
 
 export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HTMLElement, overview: boolean) {
-  if (index.source !== 'LW_003') return;
+  const kind = index.source;
   const source = index.metadata;
   const latest = source.observed.at(-1)!;
   const query: Query = { asOf: latest, before: comparisonDay(source as Source, latest), filters: {} };
-  const fullDimensions = compatibleDimensions('LW_003').filter(dimension => labels[dimension] !== undefined);
-  const primaryDimensions = lwKpis.filter(kpi => kpi.source === 'LW_003' && kpi.method.startsWith('group:'))
+  const fullDimensions = compatibleDimensions(kind);
+  const primaryDimensions = lwKpis.filter(kpi => kpi.source === kind && kpi.method.startsWith('group:'))
     .map(kpi => kpi.method.slice(6));
   const controls = element('div', '', 'filters');
   const status = element('p');
   status.setAttribute('role', 'status');
   const output = element('div');
-  host.replaceChildren(element('h2', lwBoards.find(board => board.source === 'LW_003')!.label),
+  host.replaceChildren(element('h2', lwBoards.find(board => board.source === kind)!.label),
     element('p', 'Letzter belegter Kenntnisstand: ' + time(source.provenance?.knownAt) + ' · Quelle ' +
       date(source.provenance?.nominalDates.at(-1)) + ' · Vollständigkeit des Registers nicht bestätigt.'),
     controls, status, output);
@@ -131,27 +114,31 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         const filter = element('details');
         filter.append(element('summary', 'Fachfilter öffnen'));
         for (const dimension of fullDimensions) {
-          filter.append(multiSelect('lw-slice-' + dimension, labels[dimension], [...result.values.get(dimension) ?? []].sort(),
+          filter.append(multiSelect('lw-slice-' + dimension, labels[dimension] ?? dimension, [...result.values.get(dimension) ?? []].sort(),
             query.filters?.[dimension] ?? [], selected => { query.filters = { ...query.filters, [dimension]: selected }; void draw(); }));
         }
         controls.append(filter);
       }
 
-      const definitions = lwKpis.filter(kpi => kpi.source === 'LW_003' && (!overview || overviewBindings.LW_003.includes(kpi.id)));
+      const definitions = lwKpis.filter(kpi => kpi.source === kind && (!overview || overviewBindings[kind].includes(kpi.id)));
       for (const kpi of definitions) {
         const box = element('section', '', 'card');
         box.dataset.widget = lwWidgets.find(widget => widget.kpi === kpi.id)!.id;
         box.dataset.binding = kpi.id;
         box.dataset.source = kpi.source;
         box.append(element('h3', kpi.label), element('p', kpi.definition));
-        const method = kpi.method;
-        if (method === 'unavailable' || method === 'group:outcome' && !result.classified) {
-          box.append(element('p', 'Nicht verfügbar · ' + (method === 'unavailable' ? 'Kapazitätsrechnung zurückgestellt' : 'Fachliche Zuordnung nicht bestätigt')));
+        const method = kpi.method, value = result.current.value(kpi), former = result.before?.value(kpi) ?? null;
+        if (method === 'unavailable' || method.startsWith('group:') && value === null) {
+          box.append(element('p', 'Nicht verfügbar · ' + (kpi.dependency ?? 'Keine bestätigte Auswertungsgrundlage')));
         } else if (method.startsWith('group:')) {
           const dimension = method.slice(6);
           const data = [...result.groups.get(dimension) ?? []].sort(([a],[b]) => a.localeCompare(b, 'de', { numeric: true }));
           const rows = data.map(([label, amount]) => [label, query.before ? number(amount.before) : '—', number(amount.now)]);
-          table(box, [labels[dimension], 'Vorher', 'Aktuell'], rows, 'Keine passenden Vorgänge.');
+          if (data.length && data.length <= 1_000) {
+            box.append(groupChart(data.map(([label, amount]) => ({ label, values: [query.before ? amount.before : null, amount.now] })),
+              [['before','Vorher'],['now','Aktuell']], 'Anzahl'));
+          }
+          table(box, [labels[dimension] ?? kpi.label, 'Vorher', 'Aktuell'], rows, 'Keine passenden Vorgänge.');
           if (dimension === 'day' && primaryDimensions.includes(dimension)) for (const grain of ['week','month']) {
             const members = [...result.groups.get(grain) ?? []].sort(([a],[b]) => a.localeCompare(b));
             const detail = element('details');
@@ -161,17 +148,18 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
             box.append(detail);
           }
         } else {
-          const value = method === 'count' ? result.count : method === 'status' ? result.statusChanges : result.period?.net ?? null;
-          const previous = !query.before ? null : method === 'count' ? result.prior : method === 'status' ?
-            result.priorStatusChanges : result.previousWeek?.net ?? null;
-          table(box, ['Vorher', 'Aktuell', 'Änderung'], [[number(previous), number(value),
-            previous !== null && value !== null ? number(value - previous) : 'Nicht verfügbar']], 'Keine Auswertung verfügbar.');
+          table(box, ['Vorher', 'Aktuell', 'Änderung'], [[number(former), number(value),
+            former !== null && value !== null ? number(value - former) : 'Nicht verfügbar']], 'Keine Auswertung verfügbar.');
+          if (kpi.method === 'confirmationRatio') box.append(element('p',
+            'Alle gefilterten Aufträge: ' + number(result.current.values.count) + ' · Eindeutig entschieden: ' +
+            number(result.current.values.decided) + ' · Quote unter Entschiedenen: ' + number(result.current.values.confirmationDecided) + ' %'));
+
         }
         output.append(box);
       }
       if (overview) {
         const link = element('a', 'Bereich öffnen');
-        link.href = '#lw-003';
+        link.href = '#lw-' + kind.slice(-3);
         output.append(link);
       }
     } catch (error) {

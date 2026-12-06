@@ -95,3 +95,25 @@ test('Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und 
     assert.deepEqual(await fs.readdir(target), []);
   } finally { await fs.rm(target, { recursive: true, force: true }); }
 });
+
+test('Nur bestätigte EBD-Antworten begründen eine Marktentscheidung ohne manuelles Mapping', async () => {
+  const values = {
+    IST_KUENDIGUNG: '1', ANTWORT_ID: 'SYN-A1', ANTWORT_ENDE: '01.02.2027',
+    EBD_TEXTQUELLE: 'Synthetische Prüfquelle', EBD_FACHLICHES_ERGEBNIS: 'ZUSTIMMUNG',
+    EBD_QUELLENPRUEFUNG: 'BESTÄTIGT', EBD_CODE_PRUEFUNG: 'BESTÄTIGT',
+  };
+  const make = async rows => {
+    const input = known((await parse('LW_007', rows)).partition, '2026-12-09');
+    return query(cube([input]).sources.LW_007,'LW_007');
+  };
+  const agreed = await make([row('LW_007','SYN-ORDER',values)]);
+  assert.equal(agreed.confirmed, 1);
+  assert.equal(agreed.endEligible, 1);
+  const unsure = await make([row('LW_007','SYN-ORDER',{...values, EBD_CODE_PRUEFUNG:'offen'})]);
+  assert.equal(unsure.confirmed, 0);
+  assert.equal(unsure.endEligible, 0);
+  const conflict = await make([row('LW_007','SYN-ORDER',values),
+    row('LW_007','SYN-ORDER',{...values, ANTWORT_ID:'SYN-A2', EBD_FACHLICHES_ERGEBNIS:'ABLEHNUNG'})]);
+  assert.equal(conflict.confirmed, 0);
+  assert.equal(conflict.unclear, 1);
+});

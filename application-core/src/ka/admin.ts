@@ -1,4 +1,5 @@
 import { activeReference } from '../lw/status-library';
+import { lwTypes } from '../lw/headers';
 import { calculateSlices, type SlicedSource } from '../lw/sliced-history';
 import { basePartIdentity, sameReferenceVersion } from '../export-contract';
 import { hashFile } from '../csv-stream';
@@ -264,7 +265,7 @@ function render() {
 
 type EventLog = Omit<Log, 'id' | 'time'>;
 const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
-  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
+  'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup', 'lw-reference-activate', 'lw-reference-auto']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
 function action(id: string, label: string, fn: (track: (event: EventLog) => void) => Promise<string> | string, event = 'click', log = true) {
@@ -417,7 +418,7 @@ async function openWorkspace(folder: FolderWriter, provision: boolean) {
 async function openResults(folder: FolderWriter, provision: boolean) {
   await compatibleDirectories(folder.directory, sourceHandle);
   await compatibleDirectories(folder.directory, privateHandle);
-  const selected: FolderWriter = { ...folder, read: name => readTextHandle(folder.directory, name) };
+  const selected: FolderWriter = { ...folder, read: (name, limitBytes) => readTextHandle(folder.directory, name, limitBytes) };
   if (profile() === 'pilot' && !pilotScope) return fail('Wählen Sie zuerst den geschützten Pilot-Datenordner.');
   if (pilotScope && provision) await initPilot(selected, pilotScope.id);
   await checkScope(selected, pilotScope);
@@ -429,8 +430,8 @@ async function openResults(folder: FolderWriter, provision: boolean) {
   rootHandle = archiveHandle = undefined;
   foundVersions = scan;
 }
-async function readTextHandle(folder: Directory, name: string) {
-  return readText(await (await folder.getFileHandle(name)).getFile(), 64 * 1024 * 1024, 'Ergebnisordner', name);
+async function readTextHandle(folder: Directory, name: string, limitBytes = 64 * 1024 * 1024) {
+  return readText(await (await folder.getFileHandle(name)).getFile(), Math.min(64 * 1024 * 1024, limitBytes), 'Ergebnisordner', name);
 }
 
 async function loadDraft(folder: FileWriter) {
@@ -875,6 +876,7 @@ async function verifyEncodedPiece(entry:import('./ledger').Entry,text:string){
 }
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
     model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void, publishSlices = false) {
+  const started = performance.now(), read = store.io.read;
   await store.assertUnchanged();
   const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
   const referenceChoices = store.entries.filter(entry => !model.asOf || entry.execution <= model.asOf);
@@ -888,18 +890,18 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const failedLw: import('../lw/headers').LwKind[] = [];
   const slicedKinds = new Set<string>();
   if (publishSlices && privateHandle && signal) {
-    for (const kind of ['LW_003'] as const) {
+    for (const kind of lwTypes) {
       const deliveries = active.filter(entry => entry.kind === kind);
       if (!deliveries.every(entry => entry.source?.structure) || deliveries.reduce((sum, entry) => sum + entry.rows, 0) <= 65_536) continue;
       slicedKinds.add(kind);
       try {
-        activeTrace?.phase('LW_003 · Historie und Ergebnisse abschnittsweise berechnen');
+        activeTrace?.phase(kind + ' · Historie und Ergebnisse abschnittsweise berechnen');
         const index = await calculateSlices(kind, deliveries, active.findLast(entry => entry.kind === 'REF_001'),
           store, privateHandle, privateFolder!, {
             mappings: platform.value.mappings,
             mappingRevision: model.lwMappingRevision ?? 0,
             observations: platform.value.observations,
-          }, signal);
+          }, signal, progress);
         slicedLw.push(index);
       } catch {
         signal.throwIfAborted();
@@ -914,56 +916,83 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
 
-  const started = performance.now(), read = store.io.read;
-  let readMs = 0, index = 0;
-  const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
-  let instance: Worker | undefined;
-  let result: { audit: Audit; kpi: Calculation };
-  try {
-    instance = new Worker(url);
-    const send = <T>(task: unknown) => new Promise<T>((resolve, reject) => {
-      if (signal?.aborted) { reject(signal.reason); return; }
-      const interrupt = () => reject(signal!.reason);
-      signal?.addEventListener('abort', interrupt, { once: true });
-      const cleanup = () => signal?.removeEventListener('abort', interrupt);
-      instance!.onmessage = ({ data }) => {if(data.taskPhase){if(activeTrace){if(data.stage==='start')activeTrace.phase(data.taskPhase);else {activeTrace.current.workerMs=data.ms;activeTrace.phase('Berechnungsergebnis validieren und übergeben');}}return;} if(data.workerMs!==undefined&&activeTrace)activeTrace.current.workerMs=(activeTrace.current.workerMs??0)+data.workerMs; cleanup(); data.error ? reject(new Error(data.error)) : resolve(data.result); };
-      instance!.onerror = () => { cleanup(); reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.')); };
-      instance!.postMessage(task);
-    });
-    const firstPlan = new Map(store.entries.filter(entry => entry.kind === 'KA_005' && entry.previous === null)
-      .map(entry => [entry.execution, entry]));
-    await send({ month: period, filter, referenceFilter, model });
-    while (index < active.length) {
-      signal?.throwIfAborted();
-      const execution = active[index].execution;
-      const encodedParts: {entry: import('./ledger').Entry;text:string;original?:boolean}[]=[];
-      const readStarted = performance.now();let workerWait=0;
-      while (active[index]?.execution === execution) {
-        progress?.(index + 1, active.length);
-        const entry = active[index++];
-        if(entry.kind.startsWith('KA_')&&cachedKa||sourceHits.has(entry.kind)||slicedKinds.has(entry.kind))continue;
-        if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
+  let readMs = 0;
+  type Computed = { audit: Audit; kpi: Calculation };
+  async function runWorker(entries: typeof active) {
+    let index = 0;
+    const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
+    let instance: Worker | undefined;
+    try {
+      instance = new Worker(url);
+      const send = <T>(task: unknown) => new Promise<T>((resolve, reject) => {
+        if (signal?.aborted) { reject(signal.reason); return; }
+        const interrupt = () => reject(signal!.reason);
+        signal?.addEventListener('abort', interrupt, { once: true });
+        const cleanup = () => signal?.removeEventListener('abort', interrupt);
+        instance!.onmessage = ({ data }) => {if(data.taskPhase){if(activeTrace){if(data.stage==='start')activeTrace.phase(data.taskPhase);else {activeTrace.current.workerMs=data.ms;activeTrace.phase('Berechnungsergebnis validieren und übergeben');}}return;} if(data.workerMs!==undefined&&activeTrace)activeTrace.current.workerMs=(activeTrace.current.workerMs??0)+data.workerMs; cleanup(); data.error ? reject(new Error(data.error)) : resolve(data.result); };
+        instance!.onerror = () => { cleanup(); reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.')); };
+        instance!.postMessage(task);
+      });
+      const firstPlan = new Map(store.entries.filter(entry => entry.kind === 'KA_005' && entry.previous === null)
+        .map(entry => [entry.execution, entry]));
+      await send({ month: period, filter, referenceFilter, model });
+      while (index < entries.length) {
         signal?.throwIfAborted();
-        const first = firstPlan.get(execution);
-        if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});
+        const execution = entries[index].execution;
+        const encodedParts: {entry: import('./ledger').Entry;text:string;original?:boolean}[]=[];
+        const readStarted = performance.now();let workerWait=0;
+        while (entries[index]?.execution === execution) {
+          progress?.(index + 1, entries.length);
+          const entry = entries[index++];
+          if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
+          signal?.throwIfAborted();
+          const first = firstPlan.get(execution);
+          if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});
+        }
+        readMs += performance.now() - readStarted-workerWait;
+        await send({encodedParts});
       }
-      readMs += performance.now() - readStarted-workerWait;
-      await send({encodedParts});
+      return await send<Computed>({ finish: true });
+    } finally {
+      instance?.terminate();
+      URL.revokeObjectURL(url);
     }
-    result = await send<typeof result>({ finish: true });
-    const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
-    for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
-    pairAggregateCache={key:pairKey,overlap};
-    const {lw:_lw,...kaReport}=result.kpi.report;
-    if(!cachedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
-    const base=cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
-    result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
-    if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
-
-  } finally {
-    instance?.terminate();
-    URL.revokeObjectURL(url);
   }
+
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && cachedKa) &&
+    !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
+  let result: Computed;
+  try {
+    result = await runWorker(work);
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (!publishSlices) throw error;
+    result = await runWorker(work.filter(entry => entry.kind.startsWith('KA_')));
+    const sources: import('../lw/model').LwCube['sources'] = {};
+    for (const kind of lwTypes) {
+      const deliveries = work.filter(entry => entry.kind === kind);
+      if (!deliveries.length) continue;
+      try {
+        const one = await runWorker(reference ? [reference, ...deliveries] : deliveries);
+        const source = one.kpi.report.lw?.sources[kind];
+        if (!source) fail('Die Quelle hat kein überprüfbares Berechnungsergebnis.');
+        sources[kind] = source;
+      } catch {
+        signal?.throwIfAborted();
+        failedLw.push(kind);
+      }
+    }
+    if (Object.keys(sources).length) result.kpi.report.lw = { version: 1, calculation: 'lw-051.1', sources, overlap: [] };
+  }
+  const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
+  for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
+  pairAggregateCache={key:pairKey,overlap};
+  const {lw:_lw,...kaReport}=result.kpi.report;
+  if(!cachedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+  const base=cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+  result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+  if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
+
   await store.assertUnchanged();
   return { ...result, slicedLw, failedLw, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };

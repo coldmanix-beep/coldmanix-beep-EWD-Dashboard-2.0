@@ -51,6 +51,20 @@ export function resolvedOutcome(groups:Map<string,(Mapping|undefined)[]>){
   const winners=new Set(known.filter(m=>m.rank===rank).map(m=>m.outcome));results.add(winners.size===1?[...winners][0]:'ungeklärt');
  }return results.size===1?[...results][0]:'ungeklärt';
 }
+type MarketDecision = 'bestätigt' | 'abgelehnt';
+function reportedMarketDecision(kind: LwKind, child: PrivateChild): MarketDecision | null {
+  if ((kind !== 'LW_006' && kind !== 'LW_007') || !child.id || !child.role.endsWith('antwort')) return null;
+  const row = child.row;
+  const origin = at(kind,row,kind === 'LW_006' ? 'EBD_QUELLE' : 'EBD_TEXTQUELLE');
+  const checked = at(kind,row,'EBD_QUELLENPRUEFUNG').toLocaleUpperCase('de-DE');
+  const checkedCode = at(kind,row,'EBD_CODE_PRUEFUNG').toLocaleUpperCase('de-DE');
+  // Consume an expressly confirmed result supplied by the export. System flags,
+  // descriptions, provisional results and unverified code checks are independent.
+  if (!origin || checked !== 'BESTÄTIGT' || checkedCode !== 'BESTÄTIGT') return null;
+  const result = at(kind,row,'EBD_FACHLICHES_ERGEBNIS').toLocaleUpperCase('de-DE');
+  return result === 'ZUSTIMMUNG' ? 'bestätigt' : result === 'ABLEHNUNG' ? 'abgelehnt' : null;
+}
+
 export const dimensionFields:Record<LwKind,Record<string,string>>={
   LW_002:{shortLabel:'KURZBEZEICHNUNG',step:'PROZESSSCHRITT',communication:'KOMMUNIKATION',sector:'SPARTE',process:'FXPROZESSID',processGroup:'FXPROZESSGRUPPENID',status:'FXPROZESSSTATUSID',category:'NAKATEGORIE',reason:'NATRANSAKTIONSGRUND',reply:'NAANTWORTSTATUS',format:'PRUEFIDENT',formatVersion:'PID_VERSION',messageType:'UTILMD_TYP',sender:'SENDER',recipient:'EMPFAENGER',senderRole:'SENDER_ROLLE',recipientRole:'EMPFAENGER_ROLLE'},
   LW_003:{shortLabel:'KURZBEZEICHNUNG',step:'PROZESSSCHRITT',communication:'KOMMUNIKATION',sector:'SPARTE',process:'FXPROZESSID',processGroup:'FXPROZESSGRUPPENID',status:'FXPROZESSSTATUSID',category:'NAKATEGORIE',reason:'NATRANSAKTIONSGRUND',reply:'NAANTWORTSTATUS',format:'PRUEFIDENT',formatVersion:'PID_VERSION',messageType:'UTILMD_TYP',sender:'SENDER',recipient:'EMPFAENGER',senderRole:'SENDER_ROLLE',recipientRole:'EMPFAENGER_ROLLE'},
@@ -84,7 +98,7 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
   checkedMappings(mappings);
   const mappingIndex:MappingIndex=new Map();for(const m of mappings.filter(m=>m.approved)){let source=mappingIndex.get(m.source);if(!source)mappingIndex.set(m.source,source=new Map());const key=m.field+'\0'+m.domain;let field=source.get(key);if(!field)source.set(key,field=new Map());const rows=field.get(m.raw)??[];rows.push(m);field.set(m.raw,rows);}
   const strings=new Map<string,string>();const intern=(value:string)=>{const known=strings.get(value);if(known!==undefined)return known;if(strings.size>=50000)strings.delete(strings.keys().next().value!);strings.set(value,value);return value;};
-  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','STATUS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','STATUS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','PROZESSGRUPPE','PROZESS_AUSGEHEND','PROZESSSTATUS_AUSGEHEND','PROZESSSTATUS_EINGEHEND','STATUS_ANTWORT','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
+  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','STATUS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','STATUS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','PROZESSGRUPPE','PROZESS_AUSGEHEND','PROZESSSTATUS_AUSGEHEND','PROZESSSTATUS_EINGEHEND','STATUS_ANTWORT','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EBD_QUELLE','EBD_TEXTQUELLE','EBD_QUELLENPRUEFUNG','EBD_CODE_PRUEFUNG','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
 
   type Context={entities:Map<string,Entity>;snapshotMembers:Map<string,{token:string;ids:Set<string>}>;original:Partition[];rowCount:number;excluded:number;last:string;statePool:Map<string,State>};
   const contexts=new Map<LwKind,Context>(),pending:Partition[]=[],proofParts:Partition[]=[];let reference:StatusLibrary|undefined,referenceToken='';
@@ -188,7 +202,21 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
           }
           const processField=dimensionFields[kind].process;for(const row of roleRows(processField??'')){const context=at(kind,row,'FXPROZESSID')||at(kind,row,'PROZESSID_AUSGEHEND')||at(kind,row,'Prozess Anmeldung Ausgang')||at(kind,row,'PROZESS');for(const domain of ['processFamily','team']){const classification=processField?mapped(mappingIndex,kind,processField,at(kind,row,processField),part.execution,context,domain):undefined;add(domain,classification?.label??unknown);}}for(const domain of ['processFamily','team'])if(!dims[domain])add(domain,unknown);
           for(const dimension of Object.keys(dimensionFields[kind]))if(!dims[dimension])add(dimension,unknown);
-          add('outcome',kind==='LW_005'&&childRecords.some(c=>c.role==='Anmeldeantwort')&&childRecords.filter(c=>c.role==='Anmeldeantwort').every(c=>['11003237','11000480'].includes(at(kind,c.row,'AA_STATUS_ID')))?'bestätigt':resolvedOutcome(outcomes));
+          const mappedOutcome = resolvedOutcome(outcomes);
+          const isApplication = kind === 'LW_005' && childRecords.some(child => child.role === 'Anmeldeantwort') &&
+            childRecords.filter(child => child.role === 'Anmeldeantwort').every(child => ['11003237','11000480'].includes(at(kind,child.row,'AA_STATUS_ID')));
+          let outcome = isApplication ? 'bestätigt' : mappedOutcome;
+          if (kind === 'LW_006' || kind === 'LW_007') {
+            const answers = childRecords.filter(child => child.role.endsWith('antwort') && (kind === 'LW_007' || Boolean(child.process)));
+            const evidence = answers.map(child => reportedMarketDecision(kind, child));
+            const explicit = new Set(evidence.filter(value => value !== null));
+            if (explicit.size) {
+              const value = [...explicit][0];
+              const mappingConflict = ['bestätigt','abgelehnt'].includes(mappedOutcome) && mappedOutcome !== value;
+              outcome = explicit.size === 1 && evidence.every(item => item === value) && !mappingConflict ? value : 'ungeklärt';
+            }
+          }
+          add('outcome',outcome);
 
           const products=rows.flatMap(row=>{const raw=JSON.stringify(['TARIF','VERTRAGSVERSION','LIEFERANT','SPARTE'].map(f=>cell(kind,row,f)));const m=mapped(mappingIndex,kind,'$product',raw,part.execution,'','product');return m?[m]:[];});
           if(kind==='LW_005')for(const label of products.length?products.map(m=>m.label):[unknown])add('product',label);

@@ -1,3 +1,4 @@
+import { boundedCompression } from '../bounded-compression';
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
 import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { cell, type Partition, type Row } from '../ka/schema';
@@ -7,9 +8,17 @@ import { checkedLwCube, lwSession, type Mapping, type Source } from './model';
 import { relationships } from './relations';
 import type { Observation } from './settings';
 
+function toBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 32_768) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 32_768));
+  }
+  return btoa(binary);
+}
+
 export const sliceBytes = 8 * 1024 * 1024;
 const maximumSlices = 8192;
-export type SliceDescriptor = { hash: string; bytes: number };
+export type SliceDescriptor = { hash: string; bytes: number; encoding?: 'gzip' };
 export type SlicedSource = {
   source: LwKind;
   metadata: Omit<Source, 'states' | 'cohorts'>;
@@ -32,49 +41,111 @@ export function checkedSlicedSource(value: unknown): SlicedSource {
   if (!isRecord(value) || !hasKeys(value, ['source', 'metadata', 'slices']) || !lwTypes.includes(value.source as LwKind) ||
       !isRecord(value.metadata) || Object.hasOwn(value.metadata, 'states') || Object.hasOwn(value.metadata, 'cohorts') ||
       !Array.isArray(value.slices) || !value.slices.length || value.slices.length > maximumSlices ||
-      !value.slices.every(slice => isRecord(slice) && hasKeys(slice, ['hash', 'bytes']) && isHash(slice.hash) &&
-        Number.isSafeInteger(slice.bytes) && Number(slice.bytes) > 0 && Number(slice.bytes) <= sliceBytes)) {
+      !value.slices.every(slice => isRecord(slice) && hasKeys(slice, ['hash', 'bytes', ...(Object.hasOwn(slice,'encoding') ? ['encoding'] : [])]) && isHash(slice.hash) &&
+        Number.isSafeInteger(slice.bytes) && Number(slice.bytes) > 0 && Number(slice.bytes) <= sliceBytes && (!Object.hasOwn(slice,'encoding') || slice.encoding === 'gzip'))) {
     return fail('Das Verzeichnis der LW-Ergebnisabschnitte ist ungültig.');
   }
   checkedSource(value.source as LwKind, { ...value.metadata, states: [], cohorts: [] });
   return value as SlicedSource;
 }
 
+async function decodeSlice(text: string, index: SlicedSource, descriptor: SliceDescriptor) {
+  const serialized = descriptor.encoding === 'gzip' ?
+    new TextDecoder('utf-8', { fatal: true }).decode(await boundedCompression(
+      Uint8Array.from(atob(text), char => char.charCodeAt(0)), 'decompress', sliceBytes)) : text;
+  const source = checkedSource(index.source, JSON.parse(serialized));
+  if (json(source.provenance) !== json(index.metadata.provenance) || json(source.observed) !== json(index.metadata.observed) ||
+      source.mappingRevision !== index.metadata.mappingRevision) fail('Ein LW-Ergebnisabschnitt gehört zu einer abweichenden Freigabe.');
+  return source;
+}
+async function verifiedText(reader: FileReader, piece: SliceDescriptor) {
+  const text = await reader.read(sliceName(piece.hash), sliceBytes);
+  if (new TextEncoder().encode(text).byteLength !== piece.bytes || await digest(text) !== piece.hash) {
+    fail('Ein LW-Ergebnisabschnitt fehlt oder wurde verändert.');
+  }
+  return text;
+}
+
 export async function* readSlices(reader: FileReader, index: SlicedSource) {
+  let rows = 0, excluded = 0;
   for (const piece of checkedSlicedSource(index).slices) {
-    const text = await reader.read(sliceName(piece.hash));
-    if (new TextEncoder().encode(text).byteLength !== piece.bytes || await digest(text) !== piece.hash) {
-      fail('Ein LW-Ergebnisabschnitt fehlt oder wurde verändert.');
-    }
-    const source = checkedSource(index.source, JSON.parse(text));
-    if (json(source.provenance) !== json(index.metadata.provenance) || json(source.observed) !== json(index.metadata.observed) ||
-        source.mappingRevision !== index.metadata.mappingRevision) fail('Ein LW-Ergebnisabschnitt gehört zu einer abweichenden Freigabe.');
+    const source = await decodeSlice(await verifiedText(reader, piece), index, piece);
+    rows += source.rows;
+    excluded += source.excluded;
     yield source;
+  }
+  if (rows !== index.metadata.rows || excluded !== index.metadata.excluded) {
+    fail('Die geprüften Abschnitte stimmen nicht mit den Quellmengen des Manifests überein.');
   }
 }
 
 export async function copySlices(reader: FileReader, target: FileWriter, index: SlicedSource) {
   const names = new Set(await target.names());
-  for (const descriptor of checkedSlicedSource(index).slices) {
-    const name = sliceName(descriptor.hash), text = await reader.read(name);
-    if (new TextEncoder().encode(text).byteLength !== descriptor.bytes || await digest(text) !== descriptor.hash) {
-      fail('Ein vorbereiteter LW-Ergebnisabschnitt ist verändert.');
-    }
-    checkedSource(index.source, JSON.parse(text));
+  let rows = 0, excluded = 0;
+  for (const piece of checkedSlicedSource(index).slices) {
+    const name = sliceName(piece.hash), text = await verifiedText(reader, piece);
+    const source = await decodeSlice(text, index, piece);
+    rows += source.rows;
+    excluded += source.excluded;
     if (!names.has(name)) {
       await target.create(name, text);
       names.add(name);
     }
-    if (await target.read(name) !== text) fail('Der LW-Ergebnisabschnitt konnte nicht bestätigt werden.');
+    await verifiedText(target, piece);
   }
+  if (rows !== index.metadata.rows || excluded !== index.metadata.excluded) fail('Die geprüften Quellmengen stimmen nicht überein.');
+}
+
+export async function verifySliceHashes(folder: FileReader, index: SlicedSource) {
+  for (const piece of index.slices) await verifiedText(folder, piece);
+}
+
+function* splitSource(source: Source): Generator<Source> {
+  const byteSize = (data: unknown) => new TextEncoder().encode(json(data)).byteLength;
+  const { states, cohorts, ...summary } = source;
+  const reserved = byteSize(summary) + 128;
+  const sizes: number[] = [];
+  let size = reserved, pieceStates: Source['states'] = [], pieceCohorts: Source['cohorts'] = [];
+  let countedRows = summary.rows, excludedRows = summary.excluded;
+  let index = new Map<number, number>();
+  const current = () => ({ ...summary, rows: countedRows, excluded: excludedRows, states: pieceStates, cohorts: pieceCohorts });
+  for (const cohort of cohorts) {
+    for (;;) {
+      const missing = cohort.states.filter(item => !index.has(item));
+      const stateBytes = missing.reduce((sum, item) => {
+        sizes[item] ??= byteSize(states[item]) + 1;
+        return sum + sizes[item];
+      }, 0);
+      const estimated = size + stateBytes + 6 * cohort.states.length + 96;
+      if (estimated > sliceBytes && pieceCohorts.length) {
+        yield current();
+        size = reserved;
+        pieceStates = [];
+        pieceCohorts = [];
+        index = new Map();
+        countedRows = excludedRows = 0;
+      } else {
+        for (const item of missing) {
+          index.set(item, pieceStates.length);
+          pieceStates.push(states[item]);
+        }
+        pieceCohorts.push({ count: cohort.count, states: cohort.states.map(item => index.get(item)!) });
+        size = estimated;
+        break;
+      }
+    }
+  }
+  yield current();
 }
 
 type Settings = { mappings: Mapping[]; mappingRevision: number; observations?: Observation[] };
 export async function calculateSlices(source: LwKind, entries: Entry[], reference: Entry | undefined, ledger: KaLedger,
-    parent: ScratchFolder, target: FileWriter, settings: Settings, signal: AbortSignal) {
+    parent: ScratchFolder, target: FileWriter, settings: Settings, signal: AbortSignal, progress?: (done: number, total: number) => void) {
   const history = await createHistorySpill(parent);
   const deliveries = entries.map(template);
   const referenceData: Partition[] = [], slices: SliceDescriptor[] = [];
+  const totalRows = entries.reduce((sum, entry) => sum + entry.rows, 0);
+  let routedRows = 0;
   let metadata: SlicedSource['metadata'] | undefined, referenceBytes = 0;
   try {
     if (reference) {
@@ -93,6 +164,8 @@ export async function calculateSlices(source: LwKind, entries: Entry[], referenc
           if (!key) fail('Ein normalisierter LW-Hauptschlüssel fehlt.');
           await history.add(key, [ordinal, row]);
         }
+        routedRows += partition.rows.length;
+        progress?.(routedRows, totalRows * 2);
       }
     }
     const existing = new Set(await target.names());
@@ -120,16 +193,22 @@ export async function calculateSlices(source: LwKind, entries: Entry[], referenc
       metadata ??= { ...summary, rows: 0, excluded: 0 };
       metadata.rows += summary.rows;
       metadata.excluded += summary.excluded;
-      if (slices.length >= maximumSlices) fail('Die Quellhistorie überschreitet das Budget der Freigabeabschnitte.');
-      const text = json(result), bytes = new TextEncoder().encode(text).byteLength;
-      if (bytes > sliceBytes) fail('Ein Quellergebnis überschreitet die sichere Blockgröße. Die vorige Freigabe bleibt erhalten.');
-      const hash = await digest(text), name = sliceName(hash);
-      if (!existing.has(name)) {
-        await target.create(name, text);
-        existing.add(name);
+      for (const piece of splitSource(result)) {
+        if (slices.length >= maximumSlices) fail('Die Quellhistorie überschreitet das Budget der Freigabeabschnitte.');
+        const raw = new TextEncoder().encode(json(piece));
+        if (raw.byteLength > sliceBytes) fail('Ein Quellergebnis überschreitet die sichere Blockgröße. Die vorige Freigabe bleibt erhalten.');
+        const text = toBase64(await boundedCompression(raw, 'compress', sliceBytes));
+        const bytes = text.length;
+        if (bytes > sliceBytes) fail('Ein komprimierter Quellabschnitt überschreitet die sichere Blockgröße.');
+        const hash = await digest(text), name = sliceName(hash);
+        if (!existing.has(name)) {
+          await target.create(name, text);
+          existing.add(name);
+        }
+        if (await target.read(name, sliceBytes) !== text) fail('Ein berechneter LW-Ergebnisabschnitt konnte nicht bestätigt werden.');
+        slices.push({ hash, bytes, encoding: 'gzip' });
       }
-      if (await target.read(name) !== text) fail('Ein berechneter LW-Ergebnisabschnitt konnte nicht bestätigt werden.');
-      slices.push({ hash, bytes });
+      progress?.(totalRows + metadata.rows, totalRows * 2);
     }
     for await (const bucket of history.leaves()) {
       signal.throwIfAborted();

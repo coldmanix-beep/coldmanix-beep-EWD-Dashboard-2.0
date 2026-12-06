@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EWD Dashboard · Anwenderanleitung {{VERSION}}</title><!-- STYLE --></head>
+<body><header><strong>EWD Dashboard · Version {{VERSION}}</strong></header>
+<main><h1>Import, Freigabe und Wiederanlauf</h1>
+<section class="card"><h2>Vor einem Update</h2>
+<p>Schließen Sie die Anwendung und sichern Sie das bisherige Programm, den vollständigen Daten- und Ergebnisstand und das Roharchiv getrennt. Prüfen Sie die Wiederherstellung in getrennten leeren Ordnern. Ersetzen Sie entsprechend der <a href="UPDATE.html">Updateanleitung</a> nur die aufgelisteten Programmdateien. Frühere Programme benötigen für einen Rückfall ihre passende Sicherung.</p></section>
+<section class="card"><h2>Quellen übernehmen</h2><ol>
+<li>Öffnen Sie „Administration“ und verbinden Sie den Dashboard-Stammordner im Cockpit. Starten Sie Schreibvorgänge nur bei exklusivem Zugriff.</li>
+<li>Legen Sie die CSV-Dateien in „02_IMPORT“ ab. Wählen Sie im „Import Center“ „Import starten – prüfen und veröffentlichen“. REF_001 wird an „Prozess-Status_JJJJMMTT_HHMMSS.csv“ erkannt. Prüfen Sie die aktive Version unter „FirstSale-Prozessstatusbibliothek“.</li>
+<li>Importieren Sie eine vollständige LW_003-BASE-Datei ohne manuelle Aufteilung. Eine ausdrücklich vereinbarte mehrteilige Lieferung verwendet denselben Stichtag und Namen wie „LW_003_VERSORGERWECHSEL_BASE_JJJJ-MM-TT_PART01_OF03.csv“. Teile beliebiger Reihenfolge bleiben bis zur vollständigen geprüften Gruppe inaktiv.</li>
+<li>Prüfen Sie Phasen und Hinweise im Laufbericht. Im Anwenderdashboard wählen Sie anschließend den Ergebnisordner und die gewünschte geprüfte Version.</li>
+</ol></section>
+<section class="card"><h2>Nach einer Unterbrechung</h2>
+<p>Verbinden Sie die Ordner erneut und prüfen Sie „Performance“ sowie die letzte bestätigte Freigabe. Wenn die Eingänge bereits gespeichert sind, wählen Sie „Aus gespeicherten Daten neu berechnen und veröffentlichen“. Ein bestätigter Import und eine bestätigte Freigabe haben getrennte Zustände. Bewahren Sie Eingang, Archiv und Ergebnisdateien auf.</p>
+<p>Für eine Wiederherstellung wählen Sie unter „Sicherung“ die vollständige Sicherung und getrennte, leere Daten- und Ergebnisordner. Öffnen und prüfen Sie die wiederhergestellte Version, bevor Sie mit dem Stand weiterarbeiten.</p></section>
+</main></body></html>

@@ -50,7 +50,7 @@ async function environment() {
   let context;
   const external = [], errors = [];
   return {
-    url: file => new URL(file, base).href, external, errors,
+    url: file => new URL(file, base).href, external, errors, profile,
     async launch(locale = 'en-US') {
       context = await chromium.launchPersistentContext(profile, {
         executablePath: process.env.EWD_CHROMIUM ?? '/usr/bin/chromium',

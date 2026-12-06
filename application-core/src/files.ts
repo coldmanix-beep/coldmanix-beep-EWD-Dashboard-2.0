@@ -19,10 +19,10 @@ export function asReader(directory: Directory, maxBytes: number, role = director
     async names() {
       const names:string[]=[];const iterator=directory.entries();for(;;){const next=await ioMeasure('Ordner-Eintrag lesen',directory.name,()=>iterator.next());if(next.done)break;const [name,handle]=next.value;if(handle.kind==='file')names.push(name);}return names;
     },
-    async read(name) {
+    async read(name, limitBytes) {
       const handle = await ioMeasure('Dateihandle öffnen', name, () => directory.getFileHandle(name));
       const file = tagFile(await ioMeasure('Dateimetadaten lesen', directory.name+'/'+name, () => handle.getFile()),directory.name+'/'+name);
-      return readText(file, maxBytes, role, name);
+      return readText(file, Math.min(maxBytes, limitBytes ?? maxBytes), role, name);
     },
   };
 }

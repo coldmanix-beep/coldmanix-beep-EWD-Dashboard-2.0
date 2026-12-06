@@ -31,7 +31,7 @@ export type ReleaseManifest = {
 export type VerifiedRelease = { manifest: ReleaseManifest; partitions: Partition[] };
 export type FileReader = {
   names(): Promise<string[]>;
-  read(name: string): Promise<string>;
+  read(name: string, limitBytes?: number): Promise<string>;
 };
 export type FileWriter = FileReader & { create(name: string, value: string): Promise<void> };
 export function fail(message: string): never { throw new Error(message); }

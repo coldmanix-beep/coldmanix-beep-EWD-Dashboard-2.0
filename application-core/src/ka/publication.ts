@@ -1,4 +1,4 @@
-import { checkedSlicedSource, readSlices, sliceName, type SlicedSource } from '../lw/sliced-history';
+import { checkedSlicedSource, readSlices, sliceName, verifySliceHashes, type SlicedSource } from '../lw/sliced-history';
 import { FileReadLimitError } from '../files';
 import { checkedFrozen, type FrozenForecast } from './freeze';
 import { digest, fail, hasKeys, isHash, isId, isLayout, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
@@ -142,7 +142,7 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
 }
 
 async function inspectReleases(folder: FileReader, keep: (release: Release) => void, checkSlices = false) {
-  let rejected = 0, highest = 0;
+  let rejected = 0, incomplete = 0, highest = 0;
   let readLimit: string | undefined;
   const occupied = new Map<number, number>();
   // Fixed-width marker numbers sort by generation before the release ID.
@@ -152,9 +152,13 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
     if (!match) continue;
     const generation = Number(match[1]);
     highest = Math.max(highest, generation);
-    occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
     try {
-      const current = await verify(JSON.parse(await folder.read(name)), await folder.read(fileName(match[2])));
+      const marker = await folder.read(name, 16 * 1024);
+      // createWritable can fail after creation of the marker handle. An empty
+      // file has no checksum and never represented a release.
+      if (marker === '') { incomplete++; continue; }
+      occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
+      const current = await verify(JSON.parse(marker), await folder.read(fileName(match[2])));
       if (current.id !== match[2] || current.generation !== generation) fail('Versionsname stimmt nicht.');
       for (const source of current.slicedLw ?? []) {
         if (source.slices.some(block => !names.has(sliceName(block.hash)))) fail('Ein freigegebener LW-Ergebnisabschnitt fehlt.');
@@ -166,7 +170,7 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
       if (error instanceof FileReadLimitError) readLimit ??= error.message;
     }
   }
-  return { highest, rejected, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
+  return { highest, rejected, incomplete, readLimit, conflict: [...occupied.values()].some(value => value > 1) };
 }
 
 export async function releases(folder: FileReader) {
@@ -209,10 +213,13 @@ export async function publish(folder: FileWriter, draft: Draft, simulate = false
   await folder.create(name, built.payload);
   await verify(built.marker, await folder.read(name));
   if (simulate) return null;
+  for (const source of built.release.slicedLw ?? []) {
+    if (check?.strict) await verifySliceHashes(folder, source);
+    else for await (const _ of readSlices(folder, source)) { /* Verify standalone publication and rollback. */ }
+  }
   const current = await releaseIndex(folder);
   if (current.conflict || current.highest !== scan.highest || check?.strict && current.rejected) fail('Der Ergebnisordner wurde geändert. Prüfen Sie die Versionsliste erneut.');
   await check?.beforeCommit();
-  for (const source of built.release.slicedLw ?? []) for await (const _ of readSlices(folder, source)) { /* Confirm before publishing the marker. */ }
   await folder.create(markerName(built.release), json(built.marker));
   return verify(JSON.parse(await folder.read(markerName(built.release))), await folder.read(name));
 }

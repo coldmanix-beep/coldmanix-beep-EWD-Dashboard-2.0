@@ -16,6 +16,13 @@ function toBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
+function fromBase64(text: string) {
+  const decoded = atob(text);
+  const bytes = new Uint8Array(decoded.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = decoded.charCodeAt(i);
+  return bytes;
+}
+
 export const sliceBytes = 8 * 1024 * 1024;
 const maximumSlices = 8192;
 export type SliceDescriptor = { hash: string; bytes: number; encoding?: 'gzip' };
@@ -52,7 +59,7 @@ export function checkedSlicedSource(value: unknown): SlicedSource {
 async function decodeSlice(text: string, index: SlicedSource, descriptor: SliceDescriptor) {
   const serialized = descriptor.encoding === 'gzip' ?
     new TextDecoder('utf-8', { fatal: true }).decode(await boundedCompression(
-      Uint8Array.from(atob(text), char => char.charCodeAt(0)), 'decompress', sliceBytes)) : text;
+      fromBase64(text), 'decompress', sliceBytes)) : text;
   const source = checkedSource(index.source, JSON.parse(serialized));
   if (json(source.provenance) !== json(index.metadata.provenance) || json(source.observed) !== json(index.metadata.observed) ||
       source.mappingRevision !== index.metadata.mappingRevision) fail('Ein LW-Ergebnisabschnitt gehört zu einer abweichenden Freigabe.');

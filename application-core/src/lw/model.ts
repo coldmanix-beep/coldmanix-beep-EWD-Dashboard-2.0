@@ -102,19 +102,44 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
 
   type Context={entities:Map<string,Entity>;snapshotMembers:Map<string,{token:string;ids:Set<string>}>;original:Partition[];rowCount:number;excluded:number;last:string;statePool:Map<string,State>};
   const contexts=new Map<LwKind,Context>(),pending:Partition[]=[],proofParts:Partition[]=[];let reference:StatusLibrary|undefined,referenceToken='';
-  const project=(part:Partition):Partition=>part.kind==='REF_001'?part:{...part,rows:part.rows.map(row=>row.map((v,i)=>keep.has(storageColumns(part.kind as LwKind)[i])||/(WARTET|BEENDET|KLAERFALL|KRITISCH|VERWORFEN)/.test(storageColumns(part.kind as LwKind)[i])?v&&v.length>512?null:v&&storageColumns(part.kind as LwKind)[i]!==relationships[part.kind as LwKind].parent&&!relationships[part.kind as LwKind].children.some(c=>c.key===storageColumns(part.kind as LwKind)[i])?intern(v):v:null))};
+  const projection = new Map<LwKind, ('omit' | 'key' | 'label')[]>();
+  function project(part: Partition, kind: LwKind): Partition {
+    let columns = projection.get(kind);
+    if (!columns) {
+      const { parent, children } = relationships[kind];
+      const keys = new Set([parent, ...children.map(child => child.key)]);
+      columns = storageColumns(kind).map(field => {
+        if (keys.has(field)) return 'key';
+        if (keep.has(field) || /(WARTET|BEENDET|KLAERFALL|KRITISCH|VERWORFEN)/.test(field)) return 'label';
+        return 'omit';
+      });
+      projection.set(kind, columns);
+    }
+    return { ...part, rows: part.rows.map(row => row.map((value, i) => {
+      const field = columns[i];
+      if (!field || field === 'omit' || value && value.length > 512) return null;
+      return field === 'label' && value ? intern(value) : value;
+    })) };
+  }
   const knowledge=(part:Partition)=>!!part.source?.structure||part.knowledgePolicy==='IMPORT_TIME'||part.kind==='LW_002'&&!!part.knownAt&&(part.source?.dates.caseCreated?.future??0)>0;
   const knowledgeKey=(part:Partition)=>knowledge(part)?part.knownAt??part.execution:part.execution;
   const observation=(part:Partition)=>observations.findLast(o=>o.hash===part.provenanceHash&&(o.entry?o.entry===part.provenanceId:o.sourceAsOf?o.sourceAsOf===(part.source?.sourceAsOf??part.execution):false));
   const observed=(part:Partition)=>part.kind==='LW_002'&&observation(part)?.date|| (knowledge(part)&&part.knownAt?dayInBerlin(part.knownAt):part.execution);
   function consume(input:Partition){
-    const kind=input.kind as LwKind,part={...project(input),execution:observed(input)},key=knowledgeKey(input);
+    const kind=input.kind as LwKind,part={...project(input,kind),execution:observed(input)},key=knowledgeKey(input);
     let ctx=contexts.get(kind);if(!ctx){ctx={entities:new Map(),snapshotMembers:new Map(),original:[],rowCount:0,excluded:0,last:'',statePool:new Map()};contexts.set(kind,ctx);}if(ctx.last>key)fail('LW-Historie muss nach belegter Kenntnis sortiert verarbeitet werden.');ctx.last=key;ctx.original.push({...input,rows:[]});
     const {entities,snapshotMembers}=ctx;
+    const originalColumns = part.source?.structure && new Set(part.source.structure.header);
+    const sourceMappings = mappingIndex.has(kind);
+    const primaryReference = new WeakMap<Row, ReturnType<typeof lookupStatus>>();
     const referenceLabels = (dimension: string, row: Row) => {
       if (kind === 'LW_002' || kind === 'LW_003') {
-        const process = at(kind,row,'FXPROZESSID');
-        const status = lookupStatus(reference,at(kind,row,'FXPROZESSSTATUSID'),at(kind,row,'PROZESS_STATUS'),process);
+        if (dimension !== 'status' && dimension !== 'process' && dimension !== 'processGroup') return '';
+        let status = primaryReference.get(row);
+        if (reference && status === undefined) {
+          status = lookupStatus(reference,at(kind,row,'FXPROZESSSTATUSID'),at(kind,row,'PROZESS_STATUS'),at(kind,row,'FXPROZESSID'));
+          primaryReference.set(row,status);
+        }
         if (dimension === 'status') return status?.name || at(kind,row,'PROZESS_STATUS');
         if (dimension === 'process') return status?.processName || at(kind,row,'PROZESS');
         if (dimension === 'processGroup') {
@@ -168,8 +193,8 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
     };
     const labelFor = (dim:string,field:string,raw:string,row:Row) => {
       const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;
-      if(part.source?.structure&&!part.source.structure.header.includes(actual))return unknown;
-      const m=mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim));
+      if(originalColumns&&!originalColumns.has(actual))return unknown;
+      const m=sourceMappings ? mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim)) : undefined;
       if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))return raw;
       if (m && publicLabel(m.label,row)) return m.label;
       if (part.source?.structure) {

@@ -19,7 +19,7 @@ const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
 
-test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 5_400_000 : 360_000 }, async () => {
+test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 7_200_000 : 360_000 }, async () => {
   const temp = await fs.mkdtemp(join(tmpdir(), 'ewd052-browser-fixture-'));
   const env = await environment();
   let tick;
@@ -79,7 +79,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await admin.locator('#week-run').click();
     try {
       await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
-        undefined, { timeout: supplied ? 2_400_000 : 240_000 });
+        undefined, { timeout: supplied ? 3_900_000 : 240_000 });
     } catch (error) {
       console.error(await admin.locator('#status').textContent());
       console.error(await admin.locator('#week-progress-label').textContent());

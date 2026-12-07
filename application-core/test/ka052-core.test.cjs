@@ -2,14 +2,14 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),{join}=require('node:path'),{tmpdir}=require('node:os');
 const out=n=>require('../dist/ka/test/'+n+'.cjs'),{parseCSV}=out('schema'),{parseFile}=out('csv-stream'),{KaLedger}=out('ledger'),{scratch}=require('./fs-scratch.cjs'),{csv,name,values}=require('../scripts/fixtures-ka.cjs');
 const memory=()=>{const files=new Map();return{files,names:async()=>[...files.keys()],read:async n=>{assert.ok(files.has(n),n);return files.get(n);},create:async(n,t)=>{assert.ok(!files.has(n),n);files.set(n,t);},completeEmpty:async(n,t)=>{assert.equal(files.get(n),'');files.set(n,t);}};};
-async function cubeSource(n=6){const rows=Array.from({length:n},(_,i)=>values.invoice('SYN-KA-'+i,'SYN-A-'+i,'SYN-V-'+i,'03.01.2028',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',LIEFERANT:'Synthetische Energiegesellschaft Nord '+(i%3),VERTRAGSVERSION:'Synthetische Vertragsversion '+(i%2),VERTRAGSART:i%2?'Belief_G':'Belief_S'}));const p=await parseCSV(name('KA_001','2028-01-10'),new TextEncoder().encode(csv('KA_001',rows)).buffer),s=out('cube').cubeSession();s.add([p.partition]);return {source:s.finish().sources.KA_001,parsed:p};}
+async function cubeSource(n=6,shared=false){const rows=Array.from({length:n},(_,i)=>values.invoice('SYN-KA-'+i,'SYN-A-'+i,'SYN-V-'+(shared?i%2:i),'03.01.2028',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',LIEFERANT:'Synthetische Energiegesellschaft Nord '+(i%3),VERTRAGSVERSION:'Synthetische Vertragsversion '+(i%2),VERTRAGSART:i%2?'Belief_G':'Belief_S'}));const p=await parseCSV(name('KA_001','2028-01-10'),new TextEncoder().encode(csv('KA_001',rows)).buffer),s=out('cube').cubeSession();s.add([p.partition]);return {source:s.finish().sources.KA_001,parsed:p};}
 
 test('KA052: paginierte KA-Cubes erhalten alle Zell-/Vertrags-/Historienbezüge exakt und prüfen jede Datei',async()=>{const {source,parsed}=await cubeSource(),{stageCubeSource,copyCubeBlocks,hydrateCube,cubeBlockName,cubeBlocks}=out('cube-blocks'),a=memory(),b=memory(),index=await stageCubeSource('KA_001',source,a);assert.deepEqual(await hydrateCube(a,index),source);const copied=await copyCubeBlocks(a,b,index);assert.deepEqual(await hydrateCube(b,copied),source);const first=[...cubeBlocks(index)][0],file=cubeBlockName(first.hash),original=b.files.get(file);b.files.set(file,'synthetisch beschädigt');await assert.rejects(hydrateCube(b,copied),/verändert/);const replacement=await copyCubeBlocks(a,b,index);assert.notDeepEqual(replacement,index);assert.equal(b.files.get(file),'synthetisch beschädigt');assert.deepEqual(await hydrateCube(b,replacement),source);assert.deepEqual(await copyCubeBlocks(a,b,index),replacement);b.files.set(file,'');assert.deepEqual(await copyCubeBlocks(a,b,index),index);assert.equal(b.files.get(file),original);
 const data=memory(),ledger=await new KaLedger(data).open();await ledger.import(parsed);const audit=out('analysis').analysisSession('2028-01');audit.add([parsed.partition]);const report={version:2,profile:out('cube').profile,series:{},cube:{version:4,profile:out('cube').profile,sources:{}},cubeBlocks:{KA_001:index}};await out('publication').publish(a,{...out('publication').makeDraft(audit.finish(),'wide',report)});const backup=memory(),restored=memory(),results=memory();await out('full-backup').fullBackup(data,a,backup,'0.5.2');await out('full-backup').fullRestore(backup,restored,results);assert.deepEqual(await hydrateCube(results,index),source);});
 
 test('KA052: manipulierte Indizes und übergroße einzelne Ansichten werden vor Materialisierung kontrolliert abgewiesen',async()=>{const {source}=await cubeSource(),{stageCubeSource,hydrateCube,checkedCubeIndex,cubeBlockBytes}=out('cube-blocks'),folder=memory(),index=await stageCubeSource('KA_001',source,folder);assert.throws(()=>checkedCubeIndex({...index,totalBytes:index.totalBytes+1}));assert.throws(()=>checkedCubeIndex({...index,root:{...index.root,meta:{...index.root.meta,cells:[]}}}));const large=structuredClone(index);large.root.arrays.cells=Array.from({length:17},()=>({hash:'a'.repeat(64),bytes:cubeBlockBytes,count:1}));let bytes=0;function sum(n){for(const a of Object.values(n.arrays))for(const b of a)bytes+=b.bytes;if(n.history)sum(n.history);if(n.changes)sum(n.changes);}sum(large.root);large.totalBytes=bytes;let reads=0;await assert.rejects(hydrateCube({names:async()=>[],read:async()=>{reads++;throw new Error('Darf nicht gelesen werden');}},large),/Arbeitsbudget/);assert.equal(reads,0);});
 
-test('KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten Rohdaten und Änderungskennzahlen',async()=>{const dir=await fs.mkdtemp(join(tmpdir(),'ewd-ka-stream-'));try{const data=memory(),ledger=await new KaLedger(data).open(),rows=Array.from({length:90},(_,i)=>values.invoice('SYN-WIDE-'+i,'SYN-A-'+i,'SYN-V-'+i,'03.01.2028',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',RECHNUNG:'€'.repeat(60000)})),text=csv('KA_001',rows),file=new File([text],name('KA_001','2028-01-10')),p=await parseFile(file,(t,s)=>ledger.stage(t,s),()=>{},undefined,scratch(dir));assert.ok(p.parsed.segments.length>1);await ledger.import(p.parsed,false,p.payload);const normalized=await ledger.load(ledger.entries[0]);assert.equal(out('schema').cell('KA_001',normalized.rows[0],'RECHNUNG'),'€'.repeat(60000));const raw=out('kpi').kpiSession(),narrow=out('kpi').kpiSession();raw.add([normalized]);narrow.add([out('analytical-input').analyticalInput(normalized)]);assert.deepEqual(narrow.finish(),raw.finish());assert.ok(out('analytical-input').analyticalBytes(out('analytical-input').analyticalInput(normalized))<out('analytical-input').analyticalBytes(normalized)/10);assert.equal(p.parsed.storedRows,90);}finally{await fs.rm(dir,{recursive:true,force:true});}});
+test('KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten Rohdaten und Änderungskennzahlen',async()=>{const dir=await fs.mkdtemp(join(tmpdir(),'ewd-ka-stream-'));try{const data=memory(),ledger=await new KaLedger(data).open(),rows=Array.from({length:90},(_,i)=>values.invoice('SYN-WIDE-'+i,'SYN-A-'+i,'SYN-V-'+(shared?i%2:i),'03.01.2028',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',RECHNUNG:'€'.repeat(60000)})),text=csv('KA_001',rows),file=new File([text],name('KA_001','2028-01-10')),p=await parseFile(file,(t,s)=>ledger.stage(t,s),()=>{},undefined,scratch(dir));assert.ok(p.parsed.segments.length>1);await ledger.import(p.parsed,false,p.payload);const normalized=await ledger.load(ledger.entries[0]);assert.equal(out('schema').cell('KA_001',normalized.rows[0],'RECHNUNG'),'€'.repeat(60000));const raw=out('kpi').kpiSession(),narrow=out('kpi').kpiSession();raw.add([normalized]);narrow.add([out('analytical-input').analyticalInput(normalized)]);assert.deepEqual(narrow.finish(),raw.finish());assert.ok(out('analytical-input').analyticalBytes(out('analytical-input').analyticalInput(normalized))<out('analytical-input').analyticalBytes(normalized)/10);assert.equal(p.parsed.storedRows,90);}finally{await fs.rm(dir,{recursive:true,force:true});}});
 
 test('KA052: identische gewichtete KA005-SQL-Aggregate bleiben über CSV-Abschnitte exakt einmal erhalten',async()=>{const dir=await fs.mkdtemp(join(tmpdir(),'ewd-ka-weight-'));try{const rows=Array.from({length:2400},()=>values.forecast(2,'zum Monatsende',{VERTRAGSVERSION:'Synthetische Version '+'.'.repeat(1100)})),text=csv('KA_005',rows),file=new File([text],name('KA_005','2028-01-10')),data=memory(),ledger=await new KaLedger(data).open(),p=await parseFile(file,(t,s)=>ledger.stage(t,s),()=>{},undefined,scratch(dir));assert.ok(file.size>2*1024*1024);assert.equal(p.parsed.storedRows,1);assert.equal(p.parsed.duplicates,2399);await ledger.import(p.parsed,false,p.payload);assert.equal(out('schema').cell('KA_005',(await ledger.load(ledger.entries[0])).rows[0],'ANZAHL_VERTRAEGE'),'2');}finally{await fs.rm(dir,{recursive:true,force:true});}});
 module.exports={cubeSource};
@@ -60,4 +60,39 @@ test('KA001 externe Vertragsreduktion entspricht allen bestehenden Perioden-, Fa
    assert.deepEqual(await streamedOutputPeriods(invoices(),'2028-01-10',scratch(directory),true),expected);
    assert.deepEqual(await fs.readdir(directory),[]);
  }finally{await fs.rm(directory,{recursive:true,force:true});}
+});
+
+test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinct über Zellblöcke',async()=>{
+  const {source}=await cubeSource(12,true);
+  assert.ok(source.contracts.some(cohort=>cohort.cells.length>1));
+  const {stageCubeSource,queryCubeBlocks,cubeBlockName}=out('cube-blocks');
+  const {queryCube}=out('cube');
+  const folder=memory();
+  const index=await stageCubeSource('KA_001',source,folder);
+  async function split(node){
+    if(node.arrays.cells.length){
+      const original=JSON.parse(folder.files.get(cubeBlockName(node.arrays.cells[0].hash)));
+      assert.ok(original.items.length>1);
+      node.arrays.cells=[];
+      for(const item of original.items){
+        const body=JSON.stringify({format:'ka-cube-block-1',items:[item]});
+        const hash=require('node:crypto').createHash('sha256').update(body).digest('hex');
+        folder.files.set(cubeBlockName(hash),body);
+        node.arrays.cells.push({hash,count:1,bytes:Buffer.byteLength(body)});
+      }
+    }
+    if(node.history)await split(node.history);
+  }
+  await split(index.root);
+  function bytes(node){return Object.values(node.arrays).flat().reduce((sum,b)=>sum+b.bytes,0)+(node.history?bytes(node.history):0)+(node.changes?bytes(node.changes):0);}
+  index.totalBytes=bytes(index.root);
+  const sample=source.cells[0];
+  const filters=Object.fromEntries(Object.entries(sample.dims).slice(0,2).map(([key,value])=>[key,[value]]));
+  for(const view of ['current','history','changes']){
+    const reference=view==='current'?source:source[view];
+    if(!reference)continue;
+    for(const query of [{},{filters},{filters,origin:sample.origin},{from:'2030-01-01'}]){
+      assert.deepEqual(await queryCubeBlocks(folder,index,query,view),queryCube(reference,query));
+    }
+  }
 });

@@ -267,10 +267,7 @@ function indexes(source: SourceCube, query: Query) {
   if (!dates) { const byDay=new Map<string,number[]>(),quality:number[]=[],all:number[]=[];source.cells.forEach((cell,index)=>{const list=byDay.get(cell.date)??[];list.push(index);byDay.set(cell.date,list);all.push(index);if((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)quality.push(index);});dates={days:[...byDay.keys()].sort(),byDay,quality,all};datesIndex.set(source,dates); }
   let candidates = query.from || query.to ? dates.days.filter(day=>(!query.from||day>=query.from)&&(!query.to||day<=query.to)).flatMap(day=>dates!.byDay.get(day)!) : dates.all;
   if (query.origin && dates.quality.length) candidates=[...new Set([...candidates,...dates.quality])];
-  const filters=Object.entries(query.filters??{}).filter(([,values])=>values.length);
-  const result=candidates.filter(index=>{const cell=source.cells[index];return ((( query.origin && ((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)) || ((!query.from||cell.date>=query.from)&&(!query.to||cell.date<=query.to))) &&
-    (!query.origin || (source.mode==='register-history'?cell.origin<=query.origin&&cell.date<=query.origin&&(!cell.until||cell.until>query.origin):cell.origin===query.origin)) &&
-    filters.every(([dimension,values])=>dimensionValues(cell,dimension).some(value=>values.includes(value))));});
+  const result=candidates.filter(index=>matchesCubeCell(source.cells[index],source.mode,query));
 
   if (cache.size >= 512) cache.clear(); cache.set(key, result); return result;
 }
@@ -294,6 +291,49 @@ function statistics(hist: number[][]) {
   const median = count ? (rank(Math.floor((count - 1) / 2))! + rank(Math.floor(count / 2))!) / 2 : null;
   return { samples: count, mean: count ? total / count : null, median, p90: count ? rank(Math.ceil(.9 * count) - 1) : null };
 }
+export function matchesCubeCell(cell: CubeCell, mode: SourceCube['mode'], query: Query) {
+  const quality = (cell.sums.invalidRule ?? 0) > 0 || (cell.sums.openRule ?? 0) > 0;
+  if (!(query.origin && quality) && ((query.from && cell.date < query.from) || (query.to && cell.date > query.to))) return false;
+  if (query.origin && (mode === 'register-history'
+    ? cell.origin > query.origin || cell.date > query.origin || Boolean(cell.until && cell.until <= query.origin)
+    : cell.origin !== query.origin)) return false;
+  return Object.entries(query.filters ?? {}).every(([dimension,values]) =>
+    !values.length || dimensionValues(cell,dimension).some(value=>values.includes(value)));
+}
+
+export function cubeQueryAccumulator(source: Pick<SourceCube,'observed'|'horizons'|'planning'|'mode'>, query: Query) {
+  const sums: Record<string,number> = Object.fromEntries(numericFields.map(field=>[field,0]));
+  const histograms = {lag:new Map<number,number>(),age:new Map<number,number>(),overdue:new Map<number,number>()};
+  let activeWeight = 0, selected = false;
+  return {
+    add(cell: CubeCell) {
+      if (source.planning === 1 && matchesCubeCell(cell,source.mode,{origin:query.origin??source.observed.at(-1),filters:query.filters})) {
+        activeWeight += cell.sums.activeWeight ?? 0;
+      }
+      if (!matchesCubeCell(cell,source.mode,query)) return false;
+      selected = true;
+      for (const [field,amount] of Object.entries(cell.sums)) plus(sums,field,amount);
+      for (const [field,hist] of Object.entries(histograms)) for (const [value,count] of cell.hist[field] ?? []) {
+        if(field==='lag'||value>=0) hist.set(value,(hist.get(value)??0)+count);
+      }
+      return true;
+    },
+    finish(contracts: number, weight: number) {
+      const stats = (hist: Map<number,number>) => statistics([...hist].sort(([a],[b])=>a-b));
+      const lag=stats(histograms.lag);
+      const bounds=query.origin ? source.horizons[query.origin] : undefined;
+      const present=selected || Boolean(bounds && (!query.from||query.from>=bounds[0]) && (!query.to||query.to<=bounds[1])) ||
+        source.observed.some(date=>(!query.from||date>=query.from)&&(!query.to||date<=query.to));
+      return {...sums,termination:source.planning===1?sums.termination:null,activeWeight:source.planning===1?activeWeight:null,
+        count:sums.count,present,contracts,weight,mean:lag.mean,median:lag.median,p90:lag.p90,validLag:lag.samples,
+        age:stats(histograms.age).mean,overdue:stats(histograms.overdue).mean,
+        volume:sums.volumeCount?sums.volume:null,average:sums.volumeCount?sums.volume/sums.volumeCount:null,
+        receivable:sums.receivableValid||!sums.receivableCount?sums.receivable:null,
+        credit:sums.creditValid||!sums.creditCount?sums.credit:null};
+    },
+  };
+}
+
 export function queryCube(source: SourceCube, query: Query = {}, selection?: number[]) {
   const subset = selection ? new Set(selection) : undefined;
   const selected = new Set(indexes(source, query).filter(i => !subset || subset.has(i)));

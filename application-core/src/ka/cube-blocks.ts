@@ -1,5 +1,5 @@
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
-import { checkedCube, profile, type SourceCube } from './cube';
+import { checkedCube, cubeQueryAccumulator, profile, type Query, type SourceCube } from './cube';
 import type { Report } from './kpi';
 import type { KaKind } from './schema';
 const fields=['cells','contracts','entities','weights'] as const;
@@ -22,10 +22,93 @@ async function readBlock(reader:FileReader,b:Block){const text=await reader.read
 export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){for(const b of cubeBlocks(index))await readBlock(reader,b);}
 async function storeBlock(target:FileWriter,names:Set<string>,body:string,count:number):Promise<Block>{let text=body;for(let attempt=0;attempt<32;attempt++){const hash=await digest(text),bytes=new TextEncoder().encode(text).length,name=cubeBlockName(hash);if(bytes>cubeBlockBytes)fail('Kein Platz für eine sichere KA-Ersatzadresse.');if(!names.has(name)){await target.create(name,text);names.add(name);}else{const previous=await target.read(name,cubeBlockBytes);if(previous===''&&target.completeEmpty)await target.completeEmpty(name,text);else if(previous!==text){text+='\n';continue;}}const b={hash,bytes,count};await readBlock(target,b);return b;}return fail('Abweichende KA-Ergebnisblöcke bleiben erhalten. Bitte Freigaben prüfen.');}
 export async function copyCubeBlocks(reader:FileReader,target:FileWriter,index:CubeSourceIndex){const names=new Set(await target.names());let totalBytes=0;async function copy(n:Node):Promise<Node>{const arrays={} as Node['arrays'];for(const f of fields){arrays[f]=[];for(const b of n.arrays[f]){const{text}=await readBlock(reader,b),next=await storeBlock(target,names,text,b.count);arrays[f].push(next);totalBytes+=next.bytes;}}return{meta:n.meta,arrays,...(n.history?{history:await copy(n.history)}:{}),...(n.changes?{changes:await copy(n.changes)}:{})};}const root=await copy(checkedCubeIndex(index).root);return checkedCubeIndex({...index,root,totalBytes});}
-export async function stageCubeSource(kind:KaKind,source:SourceCube,target:FileWriter):Promise<CubeSourceIndex>{const names=new Set(await target.names());let totalBytes=0;
- async function stageNode(source:SourceCube):Promise<Node>{const{cells,contracts,entities,weights,history,changes,...meta}=source;const arrays={} as Node['arrays'];for(const field of fields){const list=source[field],blocks:Block[]=[];let items:string[]=[],size=64;async function flush(){if(!items.length)return;const text='{"format":"ka-cube-block-1","items":['+items.join(',')+']}',b=await storeBlock(target,names,text,items.length);blocks.push(b);totalBytes+=b.bytes;items=[];size=64;}
- for(const item of list){const text=json(item),bytes=new TextEncoder().encode(text).length;if(items.length&&size+bytes+1>cubeBlockBytes)await flush();if(bytes+64>cubeBlockBytes)fail('Ein KA-Einzelaggregat überschreitet das sichere Blockbudget.');items.push(text);size+=bytes+1;}await flush();arrays[field]=blocks;}return{meta,arrays,...(history?{history:await stageNode(history)}:{}),...(changes?{changes:await stageNode(changes)}:{})};}
- const root=await stageNode(source);return checkedCubeIndex({format:'ka-cube-segments-1',kind,root,totalBytes});}
+type CubeStreams = {
+  meta: Node['meta'];
+  arrays: {[Field in typeof fields[number]]: Iterable<SourceCube[Field][number]> | AsyncIterable<SourceCube[Field][number]>};
+  history?: CubeStreams;
+  changes?: CubeStreams;
+};
+
+export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target: FileWriter): Promise<CubeSourceIndex> {
+  const names = new Set(await target.names());
+  const encoder = new TextEncoder();
+  let totalBytes = 0;
+  async function stageNode(streams: CubeStreams): Promise<Node> {
+    const arrays = {} as Node['arrays'];
+    for (const field of fields) {
+      const blocks: Block[] = [];
+      let items: string[] = [], size = 64;
+      async function flush() {
+        if (!items.length) return;
+        const text = '{"format":"ka-cube-block-1","items":['+items.join(',')+']}';
+        const block = await storeBlock(target,names,text,items.length);
+        blocks.push(block);
+        totalBytes += block.bytes;
+        items = [];
+        size = 64;
+      }
+      for await (const item of streams.arrays[field]) {
+        const text = json(item), bytes = encoder.encode(text).length;
+        if (bytes+64 > cubeBlockBytes) fail('Ein KA-Einzelaggregat überschreitet das sichere Blockbudget.');
+        if (items.length && size+bytes+1 > cubeBlockBytes) await flush();
+        items.push(text);
+        size += bytes+1;
+      }
+      await flush();
+      arrays[field] = blocks;
+    }
+    return {meta:streams.meta,arrays,
+      ...(streams.history?{history:await stageNode(streams.history)}:{}),
+      ...(streams.changes?{changes:await stageNode(streams.changes)}:{})};
+  }
+  const root = await stageNode(source);
+  return checkedCubeIndex({format:'ka-cube-segments-1',kind,root,totalBytes});
+}
+
+export function stageCubeSource(kind: KaKind, source: SourceCube, target: FileWriter) {
+  function streams({cells,contracts,entities,weights,history,changes,...meta}: SourceCube): CubeStreams {
+    return {meta,arrays:{cells,contracts,entities,weights},
+      ...(history?{history:streams(history)}:{}),...(changes?{changes:streams(changes)}:{})};
+  }
+  return stageCubeStreams(kind,streams(source),target);
+}
 export async function hydrateCube(reader:FileReader,index:CubeSourceIndex):Promise<SourceCube>{checkedCubeIndex(index);if(index.totalBytes>cubeHydrationBudget)fail('KA-Detailansicht überschreitet das geprüfte Arbeitsbudget von128MiB. Exakte KPI-Gesamtwerte und vorige Version bleiben verfügbar; keine Teilmenge wird als vollständig gezeigt.');async function node(n:Node):Promise<SourceCube>{const result={...n.meta,cells:[],contracts:[],entities:[],weights:[]} as SourceCube;for(const f of fields)for(const b of n.arrays[f]){const{items}=await readBlock(reader,b);for(const item of items)(result[f] as unknown[]).push(item);}if(n.history)result.history=await node(n.history);if(n.changes)result.changes=await node(n.changes);return result;}const result=await node(index.root);return checkedCube({version:4,profile,sources:{[index.kind]:result}}).sources[index.kind]!;}
 export function largeCube(source:SourceCube){let bytes=0;function test(s:SourceCube):boolean{for(const f of fields)for(const item of s[f]){bytes+=new TextEncoder().encode(json(item)).length;if(bytes>8*1024*1024)return true;}return Boolean(s.history&&test(s.history)||s.changes&&test(s.changes));}return test(source);}
 export async function stageReportCubes(report:Report,target:FileWriter):Promise<Report>{if(!report.cube||report.cube.version!==4)return report;const sources={...report.cube.sources},cubeBlocks={...report.cubeBlocks};for(const kind of Object.keys(sources) as KaKind[]){if(largeCube(sources[kind]!)){cubeBlocks[kind]=await stageCubeSource(kind,sources[kind]!,target);delete sources[kind];}}return{...report,cube:{...report.cube,sources},...(Object.keys(cubeBlocks).length?{cubeBlocks}:{})};}
+
+/** Global cell ordinals remain unchanged across blocks. Each cohort contributes once. */
+export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex, query: Query = {},
+    view: 'current'|'history'|'changes' = 'current', signal?: AbortSignal) {
+  const {root,kind} = checkedCubeIndex(index);
+  const node = view === 'current' ? root : root[view];
+  if (!node) return null;
+  const cellCount=node.arrays.cells.reduce((sum,block)=>sum+block.count,0);
+  if (!Number.isSafeInteger(cellCount)||cellCount>250000) fail('KA-Ergebnis überschreitet die zulässige Zellzahl.');
+  const selected=new Uint8Array(Math.ceil(cellCount/8));
+  const aggregate=cubeQueryAccumulator(node.meta,query);
+  let ordinal=0;
+  for (const block of node.arrays.cells) {
+    signal?.throwIfAborted();
+    const {items}=await readBlock(reader,block);
+    checkedCube({version:4,profile,sources:{[kind]:{...node.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    for (const item of items as SourceCube['cells']) {
+      if (aggregate.add(item)) selected[ordinal>>3]|=1<<(ordinal&7);
+      ordinal++;
+    }
+  }
+  async function count(field: 'contracts'|'weights') {
+    let count=0;
+    for (const block of node!.arrays[field]) {
+      signal?.throwIfAborted();
+      const {items}=await readBlock(reader,block);
+      for (const item of items) {
+        if (!isRecord(item)||!hasKeys(item,['cells','count'])||!Array.isArray(item.cells)||!item.cells.length||
+            !Number.isSafeInteger(item.count)||Number(item.count)<1||
+            item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=cellCount||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
+        if (item.cells.some(id=>selected[id>>3]&(1<<(id&7)))) count+=Number(item.count);
+      }
+    }
+    return count;
+  }
+  return aggregate.finish(await count('contracts'),await count('weights'));
+}

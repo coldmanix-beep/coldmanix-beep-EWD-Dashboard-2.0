@@ -901,33 +901,45 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     new URLSearchParams(location.search).get('synthetic-ka001-spill') === '1';
   if (experimental) {
     if (profile() !== 'synthetic' || pilotScope || !publishSlices || !privateHandle ||
-        active.length !== 1 || active[0].kind !== 'KA_001' || active[0].source?.content !== 'BASE') {
-      return fail('Der synthetische Entwicklungsweg unterstützt genau eine KA_001-BASE im Testordner.');
+        !active.length || active.some(entry=>entry.kind !== 'KA_001' || !['BASE','DELTA'].includes(entry.source?.content ?? ''))) {
+      return fail('Der synthetische Entwicklungsweg unterstützt ausschließlich KA_001-BASE und Delta im Testordner.');
     }
-    const entry = active[0], output = new Map<string,number>();
+    const entry = active.at(-1)!, output = new Map<string,number>();
+    const newByOrdinal = new Map<number,number>();
     let rows = 0, confirmedOutput = 0, maxKeys = 0, leaves = 0;
-    for await (const {current,previous} of invoiceVersions([entry],store,privateHandle,signal,undefined,event=>{
+    for await (const {current,previous} of invoiceVersions(active,store,privateHandle,signal,undefined,event=>{
       maxKeys=Math.max(maxKeys,event.keys);leaves=Math.max(leaves,event.leaf);
       progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
     })) {
-      if (previous || !cell('KA_001',current.row,'RECHNUNGSID')?.startsWith('SYN-')) {
+      if (!cell('KA_001',current.row,'RECHNUNGSID')?.startsWith('SYN-')) {
         return fail('Der Entwicklungsweg benötigt eindeutige synthetische Rechnungen mit SYN-Präfix.');
       }
-      const day = dateOnly(cell('KA_001',current.row,'RECHNUNGSDATUM'));
-      if (day && day <= entry.execution && cell('KA_001',current.row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht') {
-        confirmedOutput++;
-        output.set(day,(output.get(day) ?? 0)+1);
+      function contribution(row: typeof current.row, sign: number) {
+        const day = dateOnly(cell('KA_001',row,'RECHNUNGSDATUM'));
+        if(day && day <= entry.execution && cell('KA_001',row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht'){
+          confirmedOutput+=sign;
+          const count=(output.get(day)??0)+sign;
+          if(count)output.set(day,count);else output.delete(day);
+        }
       }
-      rows++;
+      if(previous) contribution(previous.row,-1);
+      contribution(current.row,1);
+      /* Contributions replace the previous version within the same private key leaf. */
+
+      if(!previous) { rows++; newByOrdinal.set(current.ordinal,(newByOrdinal.get(current.ordinal)??0)+1); }
       if (rows % 2048 === 0) progress?.(rows,entry.rows,'KA_001 · Synthetischer Rechnungsindex');
     }
-    if (rows !== entry.rows) return fail('Der synthetische Rechnungsindex ist unvollständig.');
+
     if (activeTrace) activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
     const empty = analysisSession(period,filter,model.openEnd);
-    empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+    for(const input of active) empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
     const audit = empty.finish();
-    audit.series[0].totals.KA_001 = rows;
-    audit.series[0].deltaStock = rows;
+    let stock = 0;
+    for(const [ordinal,row] of audit.series.entries()){
+      stock+=newByOrdinal.get(ordinal)??0;
+      row.totals.KA_001=active[ordinal].rows;
+      row.deltaStock=stock;
+    }
     const kpi: Calculation = {
       report: checkedReport({version:1,series:{
         invoiceStats:[{date:entry.execution,values:{invoiceStock:rows,confirmedOutput,baseFiles:1}}],

@@ -66,6 +66,20 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await choose(viewer,root);
     await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await viewer.getByText(new Intl.NumberFormat('de-DE').format(expected),{exact:true}).first().waitFor({timeout:8000});
+    if(!scale){
+      await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
+        values.invoice('SYN-E2E-0','SYN-CHANGED-A','SYN-CHANGED-V','03.11.2026',{EXPORT_TYP:'DELTA',RECHNUNGSSTATUS:'Gebucht'}),
+        values.invoice('SYN-NEW','SYN-A-NEW','SYN-V-NEW','03.11.2026',{EXPORT_TYP:'DELTA',RECHNUNGSSTATUS:'Gebucht'}),
+      ])]]);
+      await admin.locator('#week-run').click();
+      await admin.waitForFunction(()=>/Version 2 automatisch veröffentlicht|Import angehalten|Quellenabdeckung/.test(document.querySelector('#status').textContent));
+      assert.match(await admin.locator('#status').innerText(),/Version 2 automatisch veröffentlicht/,(await admin.locator('#week-notes').innerText()));
+      const next=new Map((await saved(admin,root)).results);
+      const releases=[...next].filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,text])=>JSON.parse(text));
+      const latest=releases.sort((a,b)=>a.generation-b.generation).at(-1);
+      assert.equal(latest.kpi.series.invoiceStats[0].values.invoiceStock,124);
+      assert.deepEqual(latest.kpi.series.output.map(p=>p.values.issued),[122,2]);
+    }
     assert.deepEqual(env.errors,[]);
   }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}
 });

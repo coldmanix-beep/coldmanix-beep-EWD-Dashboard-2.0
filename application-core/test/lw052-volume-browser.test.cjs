@@ -17,6 +17,7 @@ const quarantine = process.env.EWD_LW052_QUARANTINE === '1';
 const rollback = process.env.EWD_LW052_ROLLBACK === '1';
 const stale = process.env.EWD_LW052_STALE === '1';
 const interruptSlice = process.env.EWD_LW052_INTERRUPT_SLICE === '1';
+const auditCohorts = process.env.EWD_LW052_AUDIT_COHORTS === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
@@ -176,11 +177,17 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     assert.equal(index.index.metadata.rows, expected.rows);
     assert.ok(index.index.slices.length > 1);
     assert.ok(index.index.slices.every(block => block.bytes <= 8 * 1024 ** 2));
-    const stored = await admin.evaluate(async ({root, indexes}) => {
+    const stored = await admin.evaluate(async ({root, indexes, auditCohorts}) => {
       const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
       const results = await base.getDirectoryHandle('04_RELEASE');
       const data = await base.getDirectoryHandle('03_DATA');
       let rawSliceBytes = 0, privateBytes = 0, storedSliceBytes = 0;
+      let totalCohorts = 0, singletonCohorts = 0;
+      const countCohorts = raw => {
+        const {cohorts} = JSON.parse(raw);
+        totalCohorts += cohorts.length;
+        singletonCohorts += cohorts.filter(cohort=>cohort.count===1).length;
+      };
       const seen = new Set();
       const fixtureIds = /SYN-WECHSEL-\d{12}|SYN-LW_(?:002|005|006|007)-\d{10}/;
       for (const {slices} of indexes) for (const {hash, encoding} of slices) {
@@ -189,7 +196,9 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         const file = await (await results.getFileHandle(`ka-lw-slice-${hash}.json`)).getFile();
         storedSliceBytes += file.size;
         if (!encoding) {
-          if (fixtureIds.test(await file.text())) throw new Error('Ein öffentlicher Testblock enthält einen synthetischen Hauptschlüssel.');
+          const text = await file.text();
+          if (fixtureIds.test(text)) throw new Error('Ein öffentlicher Testblock enthält einen synthetischen Hauptschlüssel.');
+          if (auditCohorts) countCohorts(text);
           rawSliceBytes += file.size;
           continue;
         }
@@ -197,18 +206,23 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
         const decoder = new TextDecoder();
         let boundary = '';
+        const decoded = [];
         for (;;) {
           const part = await reader.read();
           if (part.done) break;
           rawSliceBytes += part.value.byteLength;
-          const text = boundary + decoder.decode(part.value,{stream:true});
+          const current = decoder.decode(part.value,{stream:true});
+          if (auditCohorts) decoded.push(current);
+          const text = boundary + current;
           if (fixtureIds.test(text)) throw new Error('Ein öffentlicher Testblock enthält einen synthetischen Hauptschlüssel.');
           boundary = text.slice(-32);
         }
+        if (auditCohorts) countCohorts(decoded.join('') + decoder.decode());
       }
       for await (const item of data.values()) if (item.kind === 'file') privateBytes += (await item.getFile()).size;
-      return {rawSliceBytes, storedSliceBytes, privateBytes, uniqueSlices:seen.size};
-    }, {root, indexes:index.indexes});
+      return {rawSliceBytes, storedSliceBytes, privateBytes, uniqueSlices:seen.size,
+        ...(auditCohorts ? {totalCohorts,singletonCohorts} : {})};
+    }, {root, indexes:index.indexes, auditCohorts});
     console.log(JSON.stringify({checkpoint:'Blockgrößen geprüft', ...stored}));
     if (mixed && rows >= 3_000_000) {
       assert.equal(index.indexes.length,5);

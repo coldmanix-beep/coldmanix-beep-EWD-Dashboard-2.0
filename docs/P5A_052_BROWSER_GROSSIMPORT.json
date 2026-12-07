@@ -2881,6 +2881,61 @@
           }
         ]
       }
+    },
+    "datenschutz-kohorten-66k": {
+      "commit": "eddf7a3",
+      "packageSha256": "8aea214a30d992a3100e7c0572fbe0e9de09c9392da2031ff471276aba09dddc",
+      "status": "RELEASE_REVIEW_REQUIRED",
+      "test": "application-core/test/lw052-volume-browser.test.cjs",
+      "syntheticFixtureOnly": true,
+      "purpose": "Zahl der in den Ergebnisblöcken abgelegten Kohorten mit Häufigkeit eins messen",
+      "records": [
+        {
+          "checkpoint": "Marker geprüft",
+          "releaseMs": 21733,
+          "manifestBytes": 3477,
+          "sources": [
+            "LW_003"
+          ]
+        },
+        {
+          "checkpoint": "Blockgrößen geprüft",
+          "rawSliceBytes": 118725557,
+          "storedSliceBytes": 3832052,
+          "privateBytes": 6500421,
+          "uniqueSlices": 16,
+          "totalCohorts": 66000,
+          "singletonCohorts": 66000
+        },
+        {
+          "checkpoint": "Gesamtmenge im Viewer sichtbar",
+          "viewerMs": 4345,
+          "rows": 66000
+        },
+        {
+          "checkpoint": "Gasfilter im Viewer geprüft",
+          "gas": 21901
+        },
+        {
+          "rows": 66000,
+          "inputBytes": 31870407,
+          "releaseMs": 21733,
+          "viewerMs": 4345,
+          "manifestBytes": 3477,
+          "blocks": 16,
+          "maxBlockBytes": 246392,
+          "all": 66000,
+          "gas": 21901,
+          "peakRss": 1210945536,
+          "peakRenderer": 382705664,
+          "rawSliceBytes": 118725557,
+          "storedSliceBytes": 3832052,
+          "privateBytes": 6500421,
+          "uniqueSlices": 16,
+          "totalCohorts": 66000,
+          "singletonCohorts": 66000
+        }
+      ]
     }
   }
 }

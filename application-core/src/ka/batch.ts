@@ -1,3 +1,4 @@
+import { filenameDiagnostic } from '../export-contract';
 import { referenceTimestamp, sameReferenceVersion } from '../export-contract';
 import { hashFile } from '../csv-stream';
 import { readBuffer } from '../io-metrics';
@@ -197,14 +198,20 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
       const before = { ...api.ledger.io };
       item.conflictHash = undefined;
       try {
-        if (!item.meta.kind) mark('Nicht unterstützt', 'Dateiname oder Exporttyp wird nicht unterstützt.');
+        if (!item.meta.kind) mark('Nicht unterstützt', filenameDiagnostic(item.file.name));
         else if (early?.unavailable) mark('Fehler', 'Die Datei konnte nicht gelesen werden. Wählen Sie den Ordner erneut.');
         else {
-          let streamingRead=false;
+          let rereadBase: number | undefined;
           const { parsed, payload } = await api.parse(item.file, phase => {
-            if (phase.phase === 'Dateiabschnitte gelesen'){streamingRead=true;measured.sourceRead=(early?.read??0)+phase.done;}
-            if (phase.phase === 'Original prüfen'&&!streamingRead) measured.sourceRead = Math.max(measured.sourceRead,(early?.read ?? 0) + item.file.size);
-            if (phase.phase === 'Original rückgelesen') measured.sourceRead += item.file.size;
+            const prior = early?.read ?? 0;
+            if (phase.phase === 'Original prüfen') measured.sourceRead = prior + phase.done;
+            if (phase.phase === 'CSV lesen') measured.sourceRead = prior + item.file.size + phase.done;
+            if (phase.phase === 'Original rücklesen') {
+              // This pass starts after parsing. Keep its baseline across all chunks.
+              rereadBase ??= measured.sourceRead;
+              measured.sourceRead = rereadBase + phase.done;
+            }
+            if (phase.phase === 'Original rückgelesen') measured.sourceRead = (rereadBase ?? measured.sourceRead) + phase.done;
             if (phase.phase === 'CSV-Zeilen gezählt') measured.readRows = phase.done;
             api.progress(index, phase);
           });

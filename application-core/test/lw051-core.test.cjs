@@ -27,7 +27,7 @@ test('LW003: vollständig gequotete Kopfzeile und fehlerhafte Felder in spätere
   const fullHeader = headers003.join(';');
   const basename = name('LW_003', '2026-12-07', true);
   await assert.rejects(parseFile(new File(['"' + fullHeader + '";;\r\n'], basename), async () => {}),
-    /Zeile 1:.*Erwartet: 20 Felder; erkannt: 3/);
+    /Zeile 1:.*Erwartet: 19 oder 20 Felder; erkannt: 3/);
 
   const firstRows = Array.from({length: 80}, (_, i) =>
     row('LW_003', 'SYN-WRAPPED-' + i, { PROZESS: 'Zeile im Feld\r\n' + '.'.repeat(30_000) }));

@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { fail, digest } from './contracts';
 import { createCsvSpill, type CsvSpill, type ScratchFolder } from './csv-spill';
 import { describeDelivery, exportContracts } from './export-contract';
-import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, csvLimit, streamInputLimit, adapters, type Parsed, type Progress, type Row } from './ka/schema';
+import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, limitMessage, csvLimit, streamInputLimit, adapters, type Parsed, type Progress, type Row } from './ka/schema';
 import { encodePartition, type Segment } from './ka/ledger';
 const blockBytes=2*1024*1024;
 export async function* fileChunks(file:Blob,signal?:AbortSignal,onRead?:(ms:number,bytes:number)=>void){for(let offset=0;offset<file.size;offset+=blockBytes){signal?.throwIfAborted();const part=new File([file.slice(offset,offset+blockBytes)],file instanceof File?file.name:'CSV-Abschnitt'),started=performance.now(),buffer=await readBuffer(part);onRead?.(performance.now()-started,buffer.byteLength);yield new Uint8Array(buffer);}}
@@ -13,7 +13,7 @@ export async function hashFile(file:Blob,progress:Progress=()=>{},signal?:AbortS
 async function* records(file:Blob,encoding:string,onRead?:(ms:number,bytes:number)=>void){const decoder=new TextDecoder(encoding,{fatal:true});let pending='',offset=0,start=0,quoted=false;
  const scan=function*(end=false){for(;offset<pending.length;offset++){const c=pending[offset];if(c==='"'){if(quoted){if(offset+1===pending.length&&!end)break;if(pending[offset+1]==='"'){offset++;continue;}}quoted=!quoted;}
   if(!quoted&&(c==='\n'||c==='\r')){if(c==='\r'&&offset+1===pending.length&&!end)break;if(c==='\r'&&pending[offset+1]==='\n')offset++;yield pending.slice(start,offset+1);start=offset+1;}}
-  if(start){pending=pending.slice(start);offset-=start;start=0;}if(pending.length>32*1024*1024)fail('Ein CSV-Datensatz überschreitet die sichere Feldgrenze.');};
+  if(start){pending=pending.slice(start);offset-=start;start=0;}if(pending.length>32*1024*1024)fail(limitMessage('Logischen CSV-Datensatz lesen',pending.length,32*1024*1024,'UTF-16-Codeeinheiten'));};
  for await(const chunk of fileChunks(file,undefined,onRead)){pending+=decoder.decode(chunk,{stream:true});yield*scan();}pending+=decoder.decode();yield*scan(true);if(pending)yield pending;
 }
 type Stager = (payload: string, segment: Segment) => Promise<void>;
@@ -40,12 +40,12 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     readMs += ms;
     totalRead += bytes;
     onRead?.(ms, bytes);
-    progress('Dateiabschnitte gelesen', totalRead, file.size * 2);
+    if (totalRead > file.size) progress('CSV lesen',totalRead-file.size,file.size);
   };
   if (!file.size) fail('Die CSV ist leer.');
   const fileKind=identity(file.name)?.kind ?? null;
   const limit = spill ? streamInputLimit(fileKind) : csvLimit(fileKind);
-  if(file.size>limit)fail('CSV überschreitet ihre bestehende Quellgrenze. Original bleibt erhalten.');
+  if(file.size>limit)fail(limitMessage('CSV zum Einlesen prüfen',file.size,limit,'Byte'));
   const original = sha256.create(), utf8 = new TextDecoder('utf-8', { fatal: true });
   let utfValid = true, done = 0, bom = false, looksUtf8 = false;
   for await (const chunk of fileChunks(file, undefined, measuredRead)) {
@@ -74,11 +74,12 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     skippedLines += bodyLines;
     bodyLines = 0;
     body = '';
-    if(parsed.partition.kind==='KA_001'&&parsed.readRows){const content=parsed.partition.source!.content;if(contentRole&&contentRole!==content)fail('BASE und DELTA sind in derselben Datei gemischt. Original bleibt erhalten.');contentRole=content;if(file.size>64*1024*1024&&content!=='BASE')fail('Dateien über64MiB sind ausschließlich als KA_001 BASE zulässig. Original bleibt erhalten.');}
+    if(parsed.partition.kind==='KA_001'&&parsed.readRows){const content=parsed.partition.source!.content;if(contentRole&&contentRole!==content)fail('BASE und DELTA sind in derselben Datei gemischt. Original bleibt erhalten.');contentRole=content;if(file.size>64*1024*1024&&content!=='BASE')fail(limitMessage('KA_001 ohne bestätigten BASE-Inhalt prüfen',file.size,64*1024*1024,'Byte'));}
     example = { ...parsed.partition, rows: [] };
     readRows += parsed.readRows;
+    progress('CSV-Zeilen gezählt', readRows, 0);
     if ((!spill||parsed.partition.kind.startsWith('KA_')) && readRows > adapters[parsed.partition.kind].maxRows) {
-      fail('Die Datei überschreitet die sichere Grenze von einer Million logischen Datensätzen. Quelle bleibt erhalten.');
+      fail(limitMessage('Logische CSV-Datensätze lesen',readRows,adapters[parsed.partition.kind].maxRows,'Datensätze'));
     }
     duplicates += parsed.duplicates;
     parseMs += performance.now() - parseStarted;
@@ -140,7 +141,7 @@ export function segmentSink(originalName: string|null, onSegment: Stager, progre
   let rows = 0, waitMs = 0, compressionMs = 0;
   return {
     async stage(template: Parsed['partition'], data: Row[]) {
-      if (segments.length >= 8192) fail('Der Import überschreitet das Budget von 8.192 geprüften Datenabschnitten. Original bleibt erhalten.');
+      if (segments.length >= 8192) fail(limitMessage('Neue Partition speichern',segments.length+1,8192,'Partitionen'));
       const { kind, execution } = template;
       const source = describeDelivery(exportContracts[kind], execution, data, originalName);
       if (template.source?.structure) source.structure = template.source.structure;

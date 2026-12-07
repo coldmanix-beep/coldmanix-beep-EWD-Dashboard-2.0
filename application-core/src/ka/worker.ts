@@ -8,7 +8,7 @@ import type { Filter } from './snapshots';
 import type { ModelOptions } from './business';
 import { analysisSession } from './analysis';
 import type { Fristart } from './forecast';
-import { csvLimit, identity, parseCSV, type Partition } from './schema';
+import { limitMessage, csvLimit, identity, parseCSV, type Partition } from './schema';
 import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
 
 type Task = { file: File; scratch?: FileSystemDirectoryHandle } | { month: string; cubeScratch?:FileSystemDirectoryHandle; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[];finalDate?:boolean } | {kaChunk:{root:Entry;entry:Entry;text:string;last:boolean;original?:boolean}} | { verifyPart: { entry: Entry; text: string } } | { finish: true };
@@ -26,7 +26,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
     if ('file' in data) {
       const kind=identity(data.file.name)?.kind;if(kind?.startsWith('LW_')||kind==='REF_001'||data.scratch&&kind?.startsWith('KA_')&&data.file.size>=8*1024*1024){const result=await parseFile(data.file,async(payload,segment)=>{await new Promise<void>(resolve=>{acknowledge=resolve;self.postMessage({segment:{payload,descriptor:segment}});});},(phase,done,total)=>self.postMessage({progress:{phase,done,total}}),(ms,read)=>self.postMessage({io:{name:data.file.name,ms,read}}),data.scratch);ioMs=result.metrics.readMs+result.metrics.waitMs;respond(result);return;}
       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
-      if (data.file.size > limit) throw new Error('Die Datei ist größer als ' + limit / (1024 * 1024) + ' MiB.');
+      if (data.file.size > limit) throw new Error(limitMessage('Datei im Speicher einlesen',data.file.size,limit,'Byte'));
       self.postMessage({ progress: { phase: 'Datei lesen', done: 0, total: data.file.size } });
       self.postMessage({ioStart:true});const readStarted=performance.now(),buffer=await data.file.arrayBuffer();ioMs=performance.now()-readStarted;self.postMessage({io:{name:data.file.name,ms:ioMs,read:buffer.byteLength}});
       let parsePhase='',parseMark=performance.now();const finishPhase=()=>{if(parsePhase){const ms=performance.now()-parseMark;taskMeasuredMs+=ms;self.postMessage({phaseTiming:{phase:parsePhase,ms}});}};

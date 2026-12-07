@@ -16,7 +16,7 @@ import './help';
 import { classifyErrors, errorCatalog, errorCatalogVersion } from './error-catalog';
 import './metric-fit';
 import { deliveryText } from './delivery-view';
-import { strategyLabels } from '../export-contract';
+import { sourceRole, sourceStrategy, headerRevisionNumber, headerRevisions, filenameDiagnostic, filenamePatterns, exportContracts, contactAssignmentContract, type ActiveSource } from '../export-contract';
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
@@ -1552,7 +1552,7 @@ async function launchWeek(resume = false) {
         } : undefined,
         progress(phase, step, done, total) {
           trace.phase(phase);if(step===6){bar.max=trace.value.files||1;bar.value=bar.max;}else if(total&&done!==undefined){bar.max=total;bar.value=done;}else bar.removeAttribute('value');
-          byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
+          byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : done !== undefined && done > 0 ? ' · '+number(done) : '');
         },
         verifyPartition:async(store,entry)=>{for await(const p of store.encodedParts(entry))await verifyEncodedPiece(p.entry,p.text);},
         fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(s=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(s)).length;},
@@ -1570,7 +1570,7 @@ async function launchWeek(resume = false) {
           const abort = () => cancel?.();
           signal.addEventListener('abort', abort, { once: true });
           try {
-            return await worker({ file, scratch: privateHandle }, item => {progress(item.phase,item.done,item.total);if(item.total){bar.max=item.total;bar.value=item.done;byId('week-progress-label').textContent=item.phase+' · '+number(item.done)+' / '+number(item.total);}}, true);
+            return await worker({ file, scratch: privateHandle }, item => progress(item.phase,item.done,item.total), true);
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
@@ -1618,13 +1618,22 @@ action('week-preview', 'Posteingang prüfen', async () => {
   return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
 }, 'click', false);
 let intakeFiles: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]=[];const intakeStatus=new Map<File,string>();let intakeTimer:ReturnType<typeof setTimeout>|undefined;function scheduleIntake(){if(!intakeTimer)intakeTimer=setTimeout(()=>{intakeTimer=undefined;displayIntake(intakeFiles);},200);}
+const profileRows = (Object.keys(exportContracts) as ActiveSource[]).map(kind => {
+  const profile = exportContracts[kind];
+  const revisions = headerRevisions(kind).map((header,i)=>header.length+' Spalten · Revision '+headerRevisionNumber(kind,header)+(i===0?' (führend)':''));
+  return [kind,profile.label,revisions.join(', '),sourceStrategy(kind),profile.keyColumns.join(', '),
+    filenamePatterns(kind).join(' oder '),kind.startsWith('KA_')?'Große Dateien im Stammordner automatisch in Abschnitte einlesen.':'Automatisch in Abschnitten einlesen.'];
+});
+profileRows.push([contactAssignmentContract.source,'Kontaktzuweisungen',contactAssignmentContract.headers.map(h=>h.length+' Spalten').join(', '),
+  'Vollständiger Bestandsstand',contactAssignmentContract.key,'Noch nicht freigeschaltet','Nur dokumentierter Vertrag']);
+table(byId('import-profile-table'),['Export-ID','Bezeichnung','Kopfzeile','Importstrategie','Schlüssel','Dateiname','Verarbeitung'],profileRows,'Keine Importprofile verfügbar.');
 function displayIntake(files: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]) {
  intakeFiles=files;const search=input('intake-search').value.toLocaleLowerCase('de');byId('intake-count').textContent=number(files.filter(s=>/\.csv$/i.test(s.file.name)).length)+' CSV-Dateien · '+number(files.filter(s=>s.persisted||intakeStatus.has(s.file as File)).length)+' mit Verarbeitungsstatus';
   table(byId('week-intake'), ['Datei', 'Exporttyp', 'Fachlicher Quell-/BASE-Stichtag', 'ISO-Woche', 'Dateigröße', 'Prüfstatus', 'Lieferrolle und Strategie', 'Schlüssel','Archiv','Veröffentlichung'],
     files.filter(({ file }) => /\.csv$/i.test(file.name)&&file.name.toLocaleLowerCase('de').includes(search)).map(({ file,persisted }) => {
       const match = identity(persisted?.name??file.name);
       return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
-        bytes(file.size), persisted?.state ?? intakeStatus.get(file as File) ?? (match ? 'In der Warteschlange' : 'Nicht unterstützt'), match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
+        bytes(file.size), persisted?.state ?? intakeStatus.get(file as File) ?? (match ? 'In der Warteschlange' : filenameDiagnostic(file.name)), match ? sourceRole(match.kind,Boolean(match.base)) + ' · ' + sourceStrategy(match.kind) : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
     }), 'Keine CSV-Dateien im Eingang.');
 }
 action('week-report', 'Importlauf-Protokoll bereitstellen', () => {

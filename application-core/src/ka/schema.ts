@@ -1,7 +1,7 @@
 import { temporalFields, storageColumns, permittedHeaders, toStorage, structureRevision } from '../lw/structures';
 import { normalizeRelations } from '../lw/relations';
 import type { LwKind } from '../lw/headers';
-import { contactAssignmentContract, backlogHeader, backlogStorage, sameHeader, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
+import { headerRevisions, filenameDiagnostic, contactAssignmentContract, backlogHeader, backlogStorage, sameHeader, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
 export const kaTypes = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
@@ -19,6 +19,10 @@ export const csvLimit = (kind:Kind|null):number=>kind?(exportContracts[kind].max
 // Disk-backed KA_001 BASE imports validate EXPORT_TYP in every CSV chunk.
 export const streamInputLimit = (kind: Kind | null) =>
   kind === 'KA_001' ? Number.POSITIVE_INFINITY : csvLimit(kind);
+export function limitMessage(phase: string, actual: number, limit: number, unit: string) {
+  const format = (n: number) => n.toLocaleString('de-DE');
+  return phase+' · Gemessen: '+format(actual)+' '+unit+'. Grenze: '+format(limit)+' '+unit+'. Original erhalten und den Export im Import Center prüfen.';
+}
 export type Progress = (phase: string, done: number, total: number) => void;
 
 export const adapters = exportContracts;
@@ -109,7 +113,8 @@ function* records(text: string, columns: number, skippedLines: number) {
     } else if (char === '"' || mode === 'closed') {
       fail('Zeile ' + lineNumber(rowLine) + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
     } else length++;
-    if (length > 65536 || fields.length >= columns) fail('Zeile ' + lineNumber(rowLine) + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+    if (length > 65536) fail(limitMessage('CSV-Feld in Zeile '+lineNumber(rowLine)+' zu lang',length,65536,'UTF-16-Codeeinheiten'));
+    if (fields.length >= columns) fail(limitMessage('CSV-Felder in Zeile '+lineNumber(rowLine)+' lesen',fields.length+1,columns,'Felder'));
   }
   if (mode === 'quoted') fail('Zeile ' + lineNumber(rowLine) + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
   if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: lineNumber(rowLine), offset: text.length };
@@ -181,23 +186,39 @@ function decodeCsv(input: ArrayBuffer): { text: string; encoding: Encoding } {
 
 export async function parseCSV(name: string, input: ArrayBuffer, progress: Progress = () => {}, skippedLines = 0): Promise<Parsed> {
   const id = identity(name);
-  if (!id) return fail('Dateiname nicht erkannt. Verwenden Sie den Exportnamen mit KA-Typ und Ausführungsdatum.');
-  if (!input.byteLength || input.byteLength > csvLimit(id.kind)) return fail('Die CSV muss gefüllt und höchstens ' + csvLimit(id.kind) / mib + ' MiB groß sein.');
+  if (!id) return fail(filenameDiagnostic(name));
+  if (!input.byteLength) return fail('Datei prüfen · 0 Byte. Eine gefüllte CSV-Datei wählen.');
+  if (input.byteLength > csvLimit(id.kind)) return fail(limitMessage('Datei im Speicher einlesen',input.byteLength,csvLimit(id.kind),'Byte'));
   progress('Original prüfen', 0, input.byteLength);
   const hash = await digest(input);
+  progress('Original prüfen', input.byteLength, input.byteLength);
   const { text, encoding } = decodeCsv(input);
   progress('Kodierung · ' + encoding, 0, input.byteLength);
   const definition = adapters[id.kind];
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
   const lw=id.kind.startsWith('LW_');
-  const csv = records(text, lw?512:columnsFor(id.kind).length, skippedLines);
-  const header = csv.next().value?.fields;
-  const extendedBacklog = id.kind === 'KA_003' && header && sameHeader(header, backlogHeader);
-  const selected=lw?permittedHeaders(id.kind as LwKind).find(h=>header&&h.length===header.length&&new Set(header).size===header.length&&h.every(c=>header.includes(c))):extendedBacklog?backlogHeader:definition.columns;
-  if (!header || !selected || !lw && !sameHeader(header, selected)) {
-    const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
-    const counts = id.kind === 'LW_003' && header ? ' Erwartet: 20 Felder; erkannt: ' + header.length + '.' : '';
-    return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.' + counts + (counts ? ' Bei Teilung nur an CSV-Datensatzgrenzen trennen und die Originalfelder und Anführungszeichen unverändert lassen.' : ''));
+  const csv = records(text, 512, skippedLines);
+  const header = csv.next().value?.fields ?? [];
+  const revisions = headerRevisions(id.kind);
+  const names = new Set(header);
+  const selected = revisions.find(fields => lw
+    ? fields.length === header.length && names.size === header.length && fields.every(field => names.has(field))
+    : sameHeader(header, fields));
+  const extendedBacklog = selected === backlogHeader;
+  if (!selected) {
+    const score = (fields: readonly string[]) => fields.filter(field=>names.has(field)).length * 2 - fields.length;
+    const closest = revisions.reduce((best, fields)=>score(fields)>score(best)?fields:best);
+    const missing = closest.filter(field=>!names.has(field));
+    const extra = [...names].filter(field=>!closest.includes(field));
+    const repeated = [...names].filter(field=>header.indexOf(field)!==header.lastIndexOf(field));
+    const list = (fields: readonly string[]) => fields.map(field=>field.slice(0,100)||'(leer)').join(', ');
+    const position = closest.findIndex((field,index)=>field!==header[index]);
+    const counts = Array.from(new Set(revisions.map(fields=>fields.length))).sort((a,b)=>a-b);
+    return fail('Zeile 1: '+id.kind+' · Kopfzeile ungültig. Erwartet: '+counts.join(' oder ')+' Felder; erkannt: '+header.length+'. '+
+      (header.some(field=>field.includes(';'))?'Mehrere Spalten stehen zusammen in einem Feld. Semikolons und äußere Anführungszeichen prüfen. ':'')+
+      (missing.length?'Fehlend: '+list(missing)+'. ':'')+(extra.length?'Zusätzlich: '+list(extra)+'. ':'')+
+      (repeated.length?'Doppelt: '+list(repeated)+'. ':'')+
+      (!lw&&position>=0?'Erwartete Spalte '+(position+1)+': '+closest[position]+'. ':'')+'Originaldatei erhalten.');
   }
   const rows: Row[] = [];
   const seen = new Map<string, number>();
@@ -206,7 +227,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   try {
     for (const { fields, line, offset } of csv) {
       if (fields.length === 1 && fields[0] === '') continue;
-      if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
+      if (++readRows > definition.maxRows) fail(limitMessage('CSV lesen',readRows,definition.maxRows,'Datensätze'));
       if (fields.length !== header.length) {
         const hint = id.kind === 'LW_003' ? ' Bei Teilung nur an CSV-Datensatzgrenzen trennen und die Originalfelder und Anführungszeichen unverändert lassen.' : '';
         fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder. Erwartet: ' + header.length + '; erkannt: ' + fields.length + '.' + hint);
@@ -214,7 +235,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
       const normalized=fields.map((value,i)=>lw?normalizeLw(header[i],value,line):id.kind==='REF_001'?(value.trim()||null):normalize(header[i],value,line));
       const row=lw?toStorage(id.kind as LwKind,header,normalized):extendedBacklog?[...normalized.slice(0,4),...normalized.slice(5),normalized[4]]:normalized;
       if (id.kind === 'KA_001' && input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
-        fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
+        fail(limitMessage('KA_001 ohne bestätigten BASE-Inhalt prüfen',input.byteLength,64*mib,'Byte'));
       }
       const key = rowKey(id.kind, row);
       if (definition.key && !cell(id.kind,row,definition.key)?.trim()) fail('Zeile ' + line + ', Spalte ' + definition.key + ': Der Schlüssel fehlt.');

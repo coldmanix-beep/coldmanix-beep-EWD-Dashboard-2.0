@@ -1,3 +1,4 @@
+import { filenameDiagnostic } from '../export-contract';
 import { jsonFingerprint } from './json-fingerprint';
 import { copyCubeBlocks } from './cube-blocks';
 import { matchAssignments } from './base-assignment';
@@ -18,7 +19,7 @@ import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
 import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
-import { cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
+import { limitMessage, cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
 import type { StaffPlan } from './planning';
@@ -295,7 +296,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (assignments.has(source.file)||basePartIdentity(source.file.name)) return [];
 
       const id = identity(source.file.name);
-      if (!id) { run.unknown++; return []; }
+      if (!id) { run.unknown++; const record=records.get(source.file); if(record) record.state=filenameDiagnostic(source.file.name); return []; }
       return [{ ...source, ...id }];
     });
     const selected = known;
@@ -340,7 +341,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.batch = await execute(items, 'Ordner', {
         ledger, journal: new BatchJournal(api.workspace),
         parse: async (file, progress) => {
-          if (!file.size || file.size > streamInputLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
+          const limit = streamInputLimit(identity(file.name)?.kind ?? null);
+          if (!file.size) fail('Datei prüfen · 0 Byte. Eine gefüllte CSV-Datei wählen.');
+          if (file.size > limit) fail(limitMessage('Import vorbereiten',file.size,limit,'Byte'));
           const result = await api.parse(file, (name, done, total) => progress({ phase: name, done, total }));
           signal.throwIfAborted();
           progress({ phase: 'Original rücklesen', done: 0, total: file.size });
@@ -360,9 +363,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
-        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = item.phase === 'CSV-Abschnitte bestätigt' ? item.phase + ' (' + numberText(item.done) + ')' : item.phase;
-          api.progress(label, 2, index, selected.length);},
-        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);api.progress(run.phase, 2, index + 1, selected.length);}, begun: () => {},
+        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = importPhaseLabel(item.phase);
+          api.progress((items[index].meta.kind ?? 'CSV')+' · '+label, 2, item.done, item.total);},
+        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);
+          api.progress((result.kind ?? 'CSV') + ' · ' + result.state + (result.acceptedRows === null ? '' : ' · Übernommene Datensätze: ' + numberText(result.acceptedRows)) + ' · Dateien bearbeitet', 2, index + 1, selected.length);}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
@@ -589,3 +593,13 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
 }
 const numberText = (value: number) => new Intl.NumberFormat('de-DE').format(value);
 declare const __KA_VERSION__: string;
+
+export function importPhaseLabel(phase: string) {
+  if (phase === 'CSV-Zeilen gezählt') return 'Gelesene Datensätze';
+  if (phase === 'CSV-Abschnitte bestätigt') return 'Gespeicherte und geprüfte Partitionen';
+  if (phase === 'CSV-Zeilen vollständig bestätigt') return 'Im Parser übernommene Datensätze · Freigabe offen';
+  if (phase === 'CSV-Zeilen prüfen') return 'CSV-Inhalt prüfen · UTF-16-Codeeinheiten';
+  if (phase === 'Typisierte Beziehungen prüfen') return phase+' · Datensätze';
+  if (/^(Original |Datei lesen|CSV lesen|Kodierung ·|Identischer geprüfter Originalinhalt)/.test(phase)) return phase+' · Byte';
+  return phase;
+}

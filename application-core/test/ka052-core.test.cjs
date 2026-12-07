@@ -13,3 +13,31 @@ test('KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten
 
 test('KA052: identische gewichtete KA005-SQL-Aggregate bleiben über CSV-Abschnitte exakt einmal erhalten',async()=>{const dir=await fs.mkdtemp(join(tmpdir(),'ewd-ka-weight-'));try{const rows=Array.from({length:2400},()=>values.forecast(2,'zum Monatsende',{VERTRAGSVERSION:'Synthetische Version '+'.'.repeat(1100)})),text=csv('KA_005',rows),file=new File([text],name('KA_005','2028-01-10')),data=memory(),ledger=await new KaLedger(data).open(),p=await parseFile(file,(t,s)=>ledger.stage(t,s),()=>{},undefined,scratch(dir));assert.ok(file.size>2*1024*1024);assert.equal(p.parsed.storedRows,1);assert.equal(p.parsed.duplicates,2399);await ledger.import(p.parsed,false,p.payload);assert.equal(out('schema').cell('KA_005',(await ledger.load(ledger.entries[0])).rows[0],'ANZAHL_VERTRAEGE'),'2');}finally{await fs.rm(dir,{recursive:true,force:true});}});
 module.exports={cubeSource};
+
+test('KA-Rechnungsindex verarbeitet lange Einzelhistorie und geänderte Auftragsschlüssel abschnittsweise',async()=>{
+  const directory=await fs.mkdtemp(join(tmpdir(),'ewd-invoice-history-'));
+  try {
+    const {invoiceVersions}=out('invoice-history-spill');
+    const entries=[];
+    const partitions=new Map();
+    for(let i=1;i<=8;i++){
+      const execution='2028-01-0'+i;
+      const parsed=await parseCSV(name('KA_001',execution),new TextEncoder().encode(csv('KA_001',[
+        values.invoice('SYN-R','SYN-A-'+i,'SYN-V-'+i,'01.01.2028',{EXPORT_TYP:i===1?'BASE':'DELTA'})
+      ])).buffer);
+      entries.push({kind:'KA_001',execution});
+      partitions.set(execution,parsed.partition);
+    }
+    const reader={async *parts(entry){yield {partition:partitions.get(entry.execution)};}};
+    const {cell}=out('schema');
+    let versions=0;
+    for await(const {current,previous} of invoiceVersions(entries,reader,scratch(directory),undefined,128)){
+      assert.equal(current.ordinal,versions);
+      assert.equal(cell('KA_001',current.row,'ABRAUFTRAGID'),'SYN-A-'+(versions+1));
+      assert.equal(previous?.ordinal,versions===0?undefined:versions-1);
+      versions++;
+    }
+    assert.equal(versions,8);
+    assert.deepEqual(await fs.readdir(directory),[]);
+  } finally {await fs.rm(directory,{recursive:true,force:true});}
+});

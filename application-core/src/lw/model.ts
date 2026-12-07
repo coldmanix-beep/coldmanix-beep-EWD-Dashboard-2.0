@@ -83,7 +83,6 @@ export type Facts={partnerRole?:string|null;partnerLabel?:string|null;cancellati
 export type Provenance={structureRevision?:number;nominalDates:string[];knownAt:string|null;unconfirmedSnapshots:string[];referenceRevision:string|null;window:'SNAPSHOT'|'ROLLING_21_DAYS'|'LEGACY_NOT_PROVEN'};
 export type State={facts?:Facts;facets?:RoleFacet[];observed:string;event:string|null;created:string|null;dims:Record<string,string[]>;processes:number;answers:number;hasRegistration:boolean;conflicts:number;dateQuality:Availability;statusSignature:number;processSignature:number;groupSignature:number};
 export type Cohort={count:number;states:number[]};
-type PrivateCohort={count:number;states:State[]};
 export type Source={provenance?:Provenance;observed:string[];states:State[];cohorts:Cohort[];rows:number;excluded:number;mappingRevision:number;completeness:'NOT_PROVEN'};
 export type LwCube={version:1;calculation:typeof calculationVersion|'lw-050.1'|'lw-050.2'|'lw-050.3';sources:Partial<Record<LwKind,Source>>;overlap:ReturnType<typeof sourceOverlap>};
 type Entity={children:Map<string,PrivateChild>;states:State[];statusSignatures:string[];latestNominal?:string;latestRows?:Row[]};
@@ -308,9 +307,32 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
     for(const kind of lwTypes){const ctx=contexts.get(kind);if(!ctx)continue;const {entities,snapshotMembers,rowCount,excluded,original}=ctx,history=original.map(p=>({...p,execution:observed(p)}));
 
       for(const [id,entity]of entities){if(kind==='LW_002')entity.states=entity.states.filter(state=>snapshotMembers.get(state.observed)?.ids.has(id));entity.states.sort((a,b)=>a.observed.localeCompare(b.observed));}
-      const cohorts=new Map<string,PrivateCohort>();
-      for(const entity of entities.values()){if(!entity.states.length)continue;const key=JSON.stringify(entity.states);const old=cohorts.get(key);if(old)old.count++;else cohorts.set(key,{count:1,states:entity.states});}
-      const states:State[]=[],stateIndex=new Map<string,number>();const counted:Cohort[]=[...cohorts.values()].map(c=>({count:c.count,states:c.states.map(s=>{const key=JSON.stringify(s);let i=stateIndex.get(key);if(i===undefined){i=states.length;states.push(s);stateIndex.set(key,i);}return i;})}));
+      const states: State[] = [];
+      const stateIndex = new Map<string, number>(), byObject = new WeakMap<State, number>();
+      const serialized = new WeakMap<State, string>();
+      for (const [encoding,state] of ctx.statePool) serialized.set(state,encoding);
+      const stateOrdinal = (state: State) => {
+        const existing = byObject.get(state);
+        if (existing !== undefined) return existing;
+        const encoding = serialized.get(state) ?? JSON.stringify(state);
+        let ordinal = stateIndex.get(encoding);
+        if (ordinal === undefined) {
+          ordinal = states.length;
+          states.push(state);
+          stateIndex.set(encoding,ordinal);
+        }
+        byObject.set(state,ordinal);
+        return ordinal;
+      };
+      const cohorts = new Map<string,Cohort>();
+      for (const entity of entities.values()) {
+        if (!entity.states.length) continue;
+        const ordinals = entity.states.map(stateOrdinal);
+        const key = JSON.stringify(ordinals), existing = cohorts.get(key);
+        if (existing) existing.count++;
+        else cohorts.set(key,{count:1,states:ordinals});
+      }
+      const counted = [...cohorts.values()];
       sources[kind]={...(original.some(knowledge)?{provenance:{structureRevision:original.some(p=>p.source?.structure)?2:1,nominalDates:[...new Set(original.map(p=>p.source?.sourceAsOf??p.execution))].sort(),knownAt:original.map(p=>p.knownAt??'').sort().at(-1)||null,unconfirmedSnapshots:kind==='LW_002'?[...new Set(history.filter(p=>knowledge(p)&&!observation(p)).map(p=>p.execution))]:[],referenceRevision:reference?.revision??null,window:kind==='LW_002'?'SNAPSHOT' as const:original.some(p=>p.source?.structure)?'ROLLING_21_DAYS' as const:'LEGACY_NOT_PROVEN' as const}}:{}),observed:[...new Set(history.map(p=>p.execution))].sort(),states,cohorts:counted,rows:rowCount,excluded,mappingRevision,completeness:'NOT_PROVEN'};
     }
     return checkedLwCube({version:1,calculation:calculationVersion,sources,overlap:sourceOverlap(proofParts)});

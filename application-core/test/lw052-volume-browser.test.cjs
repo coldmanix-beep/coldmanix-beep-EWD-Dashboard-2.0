@@ -17,6 +17,7 @@ const quarantine = process.env.EWD_LW052_QUARANTINE === '1';
 const rollback = process.env.EWD_LW052_ROLLBACK === '1';
 const stale = process.env.EWD_LW052_STALE === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
+const resume = process.env.EWD_LW052_RESUME;
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
@@ -33,14 +34,25 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     const root = 'SYN-052-LARGE';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     const companions = combined ? companionSources() : [];
-    await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
-    if (mixed) {
+    if (!resume) await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
+    if (mixed && !resume) {
       const otherFiles = (await fs.readdir(mixed)).filter(filename => /^LW_(002|005|006|007)_.*\.csv$/i.test(filename));
       assert.ok(otherFiles.length >= 4);
       await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
     let bytes;
-    if (multipart) {
+    if (resume === 'stored' || resume === 'inbox') {
+      assert.ok(supplied && process.env.EWD_P31_RECOVERY_PROFILE);
+      bytes = (await fs.stat(file)).size;
+      const state = await admin.evaluate(async root => {
+        const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+        const collect = async (name, pattern) => [...await Array.fromAsync((await base.getDirectoryHandle(name)).keys())].filter(key=>pattern.test(key)).length;
+        return {ledgers:await collect('03_DATA',/^ka-index-/), incoming:await collect('02_IMPORT',/\.csv$/i), markers:await collect('04_RELEASE',/\.ok\.json$/)};
+      },root);
+      assert.equal(state.markers,0);
+      assert.ok(resume === 'stored' ? state.ledgers > 0 : state.incoming > 0);
+      console.log(JSON.stringify({checkpoint:'Synthetischen Browserbestand nach Prozessende wieder geöffnet',mode:resume,...state}));
+    } else if (multipart) {
       assert.ok(!combined && !mixed);
       const parts = [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv')));
       bytes = await seedFromFiles(admin, root, [parts[2],parts[0]]);
@@ -78,7 +90,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       if (supplied) admin.locator('#week-progress-label').textContent({timeout:1500})
         .then(phase => console.log(JSON.stringify({ elapsedMs: Math.round(performance.now()-start), phase, peakRenderer, peakRss }))).catch(()=>{});
     }, supplied ? 15_000 : 2_000);
-    await admin.locator('#week-run').click();
+    await admin.locator(resume === 'stored' ? '#week-resume' : '#week-run').click();
     try {
       await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
         undefined, { timeout: supplied ? 3_900_000 : 240_000 });

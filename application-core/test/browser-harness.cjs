@@ -19,7 +19,12 @@ const fixtureRoot = join(__dirname, '../fixtures/ka');
 const loopback = process.env.EWD_P31_MODE === 'loopback';
 
 async function environment() {
-  const profile = await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
+  const savedProfile = process.env.EWD_P31_RECOVERY_PROFILE;
+  const savedPort = Number(process.env.EWD_P31_RECOVERY_PORT ?? 0);
+  if (savedProfile && (!loopback || !Number.isInteger(savedPort) || savedPort < 1024 || savedPort > 65535)) {
+    throw new Error('Das synthetische Wiederanlaufprofil benötigt den ursprünglichen Loopback-Port.');
+  }
+  const profile = savedProfile ?? await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
   const programs = new Map([
     ['START_HIER.html', join(dist, 'START_HIER.html')], ['01_ADMIN/Admin.html', join(dist, '01_ADMIN/Admin.html')],
     ['04_RELEASE/Dashboard.html', join(dist, '04_RELEASE/Dashboard.html')],
@@ -43,7 +48,7 @@ async function environment() {
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(0, '127.0.0.1', resolve);
+      server.listen(savedProfile ? savedPort : 0, '127.0.0.1', resolve);
     });
     base = 'http://127.0.0.1:' + server.address().port + '/';
   }
@@ -84,7 +89,7 @@ async function environment() {
     async close() {
       await context?.close();
       if (server) await new Promise(resolve => server.close(resolve));
-      await fs.rm(profile, { recursive: true, force: true });
+      if (!savedProfile) await fs.rm(profile, { recursive: true, force: true });
     },
   };
 }

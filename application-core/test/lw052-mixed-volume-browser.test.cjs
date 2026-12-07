@@ -13,8 +13,9 @@ const { environment, prepare, choose, click, panel, seedFromFiles } = require('.
 const mainWidget = { LW_002: 'LW2-K01', LW_005: 'LW5-K01', LW_006: 'LW6-K01', LW_007: 'LW7-K01' };
 const rows = Number(process.env.EWD_LW052_MIXED_ROWS ?? 66_000);
 const localized = value => new Intl.NumberFormat('de-DE').format(value);
+const resumeRestore = process.env.EWD_LW052_RESUME_RESTORE === '1';
 
-test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungültigem LW_003 sichtbar', { timeout: 1200_000 }, async () => {
+test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungültigem LW_003 sichtbar', { timeout: 1200_000, skip:resumeRestore }, async () => {
   const input = await fs.mkdtemp(join(tmpdir(), 'ewd052-mixed-input-'));
   const env = await environment();
   try {
@@ -126,3 +127,38 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     console.log(JSON.stringify({inputBytes, initialReleaseMs:first, totalMs:Math.round(performance.now()-started), expected:expected.rows}));
   } finally { await env.close(); await fs.rm(input,{recursive:true,force:true}); }
 });
+
+test('Unterbrochene Wiederherstellung aus geprüfter Vier-Quellen-Sicherung in neue Ordner wiederholen',
+  {timeout:900_000,skip:!resumeRestore}, async () => {
+    assert.ok(process.env.EWD_P31_RECOVERY_PROFILE);
+    const env = await environment();
+    try {
+      const context=await env.launch('de-DE'), admin=context.pages()[0];
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await choose(admin,'SYN-052-MIXED');
+      await click(admin,'dashboard-root','Stammordner verbunden');
+      await admin.locator('.nav-links a[href="#sicherung"]').click();
+      await choose(admin,'SYN-052-MIXED-BACKUP');
+      await click(admin,'restore-source','Sicherung gewählt');
+      await choose(admin,'SYN-052-MIXED-DATA-RESTART');
+      await click(admin,'restore-data','Leerer Datenordner gewählt');
+      await choose(admin,'SYN-052-MIXED-RESULTS-RESTART');
+      await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
+      admin.once('dialog',dialog=>dialog.accept());
+      await admin.locator('#system-restore').click();
+      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:420_000});
+      const viewer=await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html#wechsel'));
+      await choose(viewer,'SYN-052-MIXED-RESULTS-RESTART');
+      await viewer.getByText('Versionen und Paketdatei',{exact:true}).click();
+      await click(viewer,'folder','Freigaben geprüft');
+      assert.match(await viewer.locator('#active').innerText(),/Version 2\b/);
+      for (const [source,widget] of Object.entries(mainWidget)) {
+        const value=localized(source==='LW_006'?66_001:66_000);
+        await viewer.waitForFunction(({widget,value})=>document.querySelector(`[data-binding="${widget}"] .lw-kpi-value`)?.textContent===value,
+          {widget,value},{timeout:120_000});
+      }
+      assert.deepEqual(env.errors,[]);
+      assert.deepEqual(env.external,[]);
+    } finally { await env.close(); }
+  });

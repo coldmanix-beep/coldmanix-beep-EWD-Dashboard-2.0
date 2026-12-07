@@ -32,7 +32,7 @@ export function safeLabel(raw: string) {
   return raw.length <= 128 && !/[\x00-\x1f<>@]|https?:|\b\d{8,}\b/i.test(raw);
 }
 const ageLabel = (n: number | null) => n === null ? 'Datum fehlt' : n < 0 ? 'Negativ' : n <= 7 ? '0–7 Tage' : n <= 30 ? '8–30 Tage' : n <= 60 ? '31–60 Tage' : n <= 90 ? '61–90 Tage' : 'Über 90 Tage';
-function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]) {
+export function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]) {
   const dims: Record<string, string> = {};
   for (const [dimension, column] of Object.entries(profileColumns[kind])) {
     const raw = cell(kind, row, column)?.trim() ?? '';
@@ -84,6 +84,23 @@ const histAdd = (cell: CubeCell, field: string, amount: number, weight = 1) => {
   const prior = histogram.find(([n]) => n === amount);
   if (prior) prior[1] += weight; else histogram.push([amount, weight]);
 };
+
+/** Adds one booked invoice to its already selected public cell. */
+export function addInvoiceMeasures(group: CubeCell, row: Row) {
+  const sums = group.sums;
+  plus(sums, 'count', 1);
+  const finance = financeV2(cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, 'GESAMTRECHNUNG'), cell('KA_001', row, 'RESTBETRAG'));
+  if (finance.volume !== null) { plus(sums, 'volume', Number(finance.volume)); plus(sums, 'volumeCount', 1); } else plus(sums, 'missingTotal', 1);
+  if (finance.category) {
+    plus(sums, finance.category + 'Count', 1);
+    if (finance.rest === null) plus(sums, 'missingRest', 1);
+    else { plus(sums, finance.category, Number(finance.category === 'receivable' ? -finance.rest : finance.rest)); plus(sums, finance.category + 'Valid', 1); }
+  } else plus(sums, 'unclassified', 1);
+  if (finance.unexpectedSign) plus(sums, 'unexpectedSign', 1);
+  const bis = dateOnly(cell('KA_001', row, 'BIS')), lag = bis ? days(group.date, bis) : null;
+  if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
+  else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
+}
 type Membership = Map<string, { cells: Set<number>; count: number; errors?: Map<number, string>; texts?: Map<number, string>; statuses?: Map<number, string>; evidence?: number[] }>;
 function membership(map: Membership, id: string | null, cell: number, count = 1, error?: string, status?: string, text?: string) {
   if (!id) return;
@@ -150,20 +167,9 @@ export function cubeSession(mappings: Mapping[] = []) {
             if (cell(kind, row, 'RECHNUNGSSTATUS')?.trim() !== 'Gebucht') return;
             const date = dateOnly(cell(kind, row, 'RECHNUNGSDATUM')); if (!date) return;
             if (date > cutoff) { destination.future++; return; }
-            const { index, cell: group } = get(date, origin, dimensions(kind, row, cutoff, mappings), undefined, undefined, until), sums = group.sums;
-            plus(sums, 'count', 1);
+            const { index, cell: group } = get(date, origin, dimensions(kind, row, cutoff, mappings), undefined, undefined, until);
             membership(activeContracts, cell(kind, row, 'VERTRAGSID'), index);
-            const finance = financeV2(cell(kind, row, 'Gutschrift/Forderung'), cell(kind, row, 'GESAMTRECHNUNG'), cell(kind, row, 'RESTBETRAG'));
-            if (finance.volume !== null) { plus(sums, 'volume', Number(finance.volume)); plus(sums, 'volumeCount', 1); } else plus(sums, 'missingTotal', 1);
-            if (finance.category) {
-              plus(sums, finance.category + 'Count', 1);
-              if (finance.rest === null) plus(sums, 'missingRest', 1);
-              else { plus(sums, finance.category, Number(finance.category === 'receivable' ? -finance.rest : finance.rest)); plus(sums, finance.category + 'Valid', 1); }
-            } else plus(sums, 'unclassified', 1);
-            if (finance.unexpectedSign) plus(sums, 'unexpectedSign', 1);
-            const bis = dateOnly(cell(kind, row, 'BIS')), lag = bis ? days(date, bis) : null;
-            if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
-            else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
+            addInvoiceMeasures(group,row);
           };
           for (const { row } of invoices.values()) addInvoice(row);
           const history: SourceCube = { ...empty(), observed: [...source.observed], coverage: source.coverage, mode: 'register-history' };

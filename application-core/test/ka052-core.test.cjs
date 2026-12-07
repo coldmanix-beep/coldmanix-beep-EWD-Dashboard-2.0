@@ -96,3 +96,32 @@ test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinc
     }
   }
 });
+
+test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korrekturen',async()=>{
+ const dir=await fs.mkdtemp(join(tmpdir(),'ewd-invoice-cube-'));
+ try {
+  const invoice=(id,contract,sector,type,amount,day,delivery)=>values.invoice('SYN-'+id,'SYN-A-'+id,'SYN-'+contract,day,{
+   EXPORT_TYP:delivery,RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:sector,RECHNUNGSART:type,GESAMTRECHNUNG:amount+',00',RESTBETRAG:'0,00'});
+  const dates=['2026-12-07','2026-12-14'];
+  const rows=[[
+   invoice('R1','V1','Belief_S','JVA','100','02.11.2026','BASE'),invoice('R2','V1','Belief_S','JVA','200','03.11.2026','BASE'),
+   invoice('R3','V2','Belief_G','SR','300','04.11.2026','BASE'),invoice('R4','V3','Belief_S','SR','400','05.11.2026','BASE')],[
+   invoice('R2','V1','Belief_S','SR','250','03.11.2026','DELTA'),invoice('R5','V1','Belief_S','JVA','50','06.11.2026','DELTA')]];
+  const entries=[],parts=new Map();
+  for(const [index,day] of dates.entries()){
+   const parsed=await parseCSV(name('KA_001',day),new TextEncoder().encode(csv('KA_001',rows[index])).buffer);
+   entries.push({kind:'KA_001',execution:day,source:parsed.partition.source});parts.set(day,parsed.partition);
+  }
+  const ledger={async *parts(entry){yield {partition:parts.get(entry.execution)};}};
+  const folder=memory(),index=await out('ka001-cube-stream').stageInvoiceCube(entries,ledger,scratch(dir),folder,[]);
+  const query=out('cube-blocks').queryCubeBlocks;
+  const all=await query(folder,index), filtered=await query(folder,index,{filters:{sector:['Strom'],invoice:['Turnusrechnung']}});
+  const former=await query(folder,index,{origin:dates[0],filters:{sector:['Strom'],invoice:['Turnusrechnung']}},'history');
+  const changes=await query(folder,index,{from:dates[1],to:dates[1]},'changes');
+  assert.deepEqual([all.count,all.contracts,all.volume],[5,3,110000]);
+  assert.deepEqual([filtered.count,filtered.contracts,filtered.volume],[2,1,15000]);
+  assert.deepEqual([former.count,former.contracts,former.volume],[2,1,30000]);
+  assert.deepEqual([changes.newIds,changes.updatedIds,changes.unchangedIds],[1,1,0]);
+  for(const text of folder.files.values()) assert.doesNotMatch(text,/SYN-(?:R\d|V\d)/);
+ } finally {await fs.rm(dir,{recursive:true,force:true});}
+});

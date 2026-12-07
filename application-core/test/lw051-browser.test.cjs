@@ -65,7 +65,7 @@ test('Vier LW-Quellen zeigen vollständige Kleinmengen trotz fehlerhaftem LW_003
       await rendered.waitFor({ state: 'visible' });
     }
     await viewer.locator('#board nav a[href="#lw-003"]').click();
-    assert.match(await viewer.locator('#board').textContent(), /fehlt noch eine freigegebene Quelle/);
+    await viewer.locator('#board').getByText(/fehlt noch eine freigegebene Quelle/).waitFor({state:'visible'});
     assert.deepEqual(env.errors, []);
     assert.deepEqual(env.external, []);
   } finally {

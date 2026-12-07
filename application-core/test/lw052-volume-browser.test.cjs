@@ -19,11 +19,12 @@ const stale = process.env.EWD_LW052_STALE === '1';
 const interruptSlice = process.env.EWD_LW052_INTERRUPT_SLICE === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
+const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
 
-test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 7_200_000 : 360_000 }, async () => {
+test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 7_200_000 : 360_000, skip:combinedGenerations }, async () => {
   const temp = await fs.mkdtemp(join(tmpdir(), 'ewd052-browser-fixture-'));
   const env = await environment();
   let tick;
@@ -334,22 +335,27 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       const suffix = resume === 'released' ? '-RESTART' : '';
       await admin.locator('.nav-links a[href="#sicherung"]').click();
       await choose(admin,'SYN-052-LARGE-BACKUP' + suffix);
+      const backupStart = performance.now();
       await admin.locator('#system-backup').click();
       await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:supplied ? 900_000 : 360_000});
+      console.log(JSON.stringify({checkpoint:'Sicherungsmanifest bestätigt',backupMs:Math.round(performance.now()-backupStart)}));
       await click(admin,'restore-source','Sicherung gewählt');
       await choose(admin,'SYN-052-LARGE-DATA' + suffix);
       await click(admin,'restore-data','Leerer Datenordner gewählt');
       await choose(admin,'SYN-052-LARGE-RESULTS' + suffix);
       await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
       admin.once('dialog',dialog=>dialog.accept());
+      const restoreStart = performance.now();
       await admin.locator('#system-restore').click();
       await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:supplied ? 900_000 : 400_000});
+      console.log(JSON.stringify({checkpoint:'Wiederherstellung bestätigt',restoreMs:Math.round(performance.now()-restoreStart)}));
       const restored = await context.newPage();
       await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
       await choose(restored,'SYN-052-LARGE-RESULTS' + suffix);
       await click(restored,'folder','Freigaben geprüft');
       await restored.waitForFunction(value => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent===value,
         localized(expected.rows), {timeout:950_000});
+      console.log(JSON.stringify({checkpoint:'Wiederhergestellte Kennzahl sichtbar',rows:expected.rows}));
     }
     assert.deepEqual(env.errors, []);
     assert.deepEqual(env.external, []);
@@ -358,3 +364,61 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       all: expected.rows, gas: expected.population.Gas, peakRss, peakRenderer, ...stored }));
   } finally { clearInterval(tick); await env.close(); await fs.rm(temp, { recursive: true, force: true }); }
 });
+
+test('Kombinierter Großbestand erhält alte und neue Freigabe mit exakten Fachmengen',
+  {timeout:1_800_000,skip:!combinedGenerations}, async () => {
+    assert.ok(process.env.EWD_P31_RECOVERY_PROFILE);
+    const env = await environment();
+    try {
+      const { csv, name, row } = require('../scripts/fixtures-lw051.cjs');
+      const context = await env.launch('de-DE'), admin = context.pages()[0], root = 'SYN-052-LARGE';
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await choose(admin,root);
+      await click(admin,'dashboard-root','Stammordner verbunden');
+      const readRelease = generation => admin.evaluate(async ({root,generation}) => {
+        const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+        const results = await base.getDirectoryHandle('04_RELEASE');
+        const prefix = 'ka-view-' + String(generation).padStart(7,'0') + '-';
+        const names = (await Array.fromAsync(results.keys())).filter(name=>name.startsWith(prefix)&&name.endsWith('.ok.json'));
+        if (names.length !== 1) throw new Error('Der eindeutige Testmarker fehlt.');
+        const marker = await (await (await results.getFileHandle(names[0])).getFile()).text();
+        const manifest = await (await (await results.getFileHandle('ka-view-' + JSON.parse(marker).id + '.json')).getFile()).text();
+        return {marker,manifest};
+      }, {root,generation});
+      const old = await readRelease(1);
+      const initial = JSON.parse(old.manifest);
+      assert.equal(initial.slicedLw.find(source=>source.source==='LW_003').metadata.rows,3_000_000);
+      const delta = { ...row('LW_006',0), CRMAUFTRAGSID:'SYN-ZUSATZ-GROSSBESTAND',
+        DATUM:'29.11.2026', TAG:'29', MONAT:'11', JAHR:'2026', ANGELEGTAM:'29.11.2026 10:00:00' };
+      await prepare(admin,root,[[name('LW_006','2026-12-14'),csv('LW_006',[delta])]]);
+      await panel(admin,'wochenlauf');
+      await admin.locator('#week-run').click();
+      await admin.getByText('Version 2 automatisch veröffentlicht.',{exact:false}).first().waitFor({timeout:950_000});
+      assert.deepEqual(await readRelease(1),old);
+      const next = JSON.parse((await readRelease(2)).manifest);
+      for (const prior of initial.slicedLw.filter(source=>source.source!=='LW_006')) {
+        assert.deepEqual(next.slicedLw.find(source=>source.source===prior.source)?.slices,prior.slices,prior.source);
+      }
+      await admin.locator('#week-resume').click();
+      await admin.getByText('Die aktuelle Freigabe ist bereits vorhanden.',{exact:false}).first().waitFor({timeout:950_000});
+
+      const viewer = await context.newPage();
+      await viewer.goto(env.url('04_RELEASE/Dashboard.html#lw-006'));
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      const count = expected => viewer.waitForFunction(value=>document.querySelector('[data-binding="LW6-K01"] .lw-kpi-value')?.textContent===value,
+        new Intl.NumberFormat('de-DE').format(expected),{timeout:150_000});
+      assert.match(await viewer.locator('#active').innerText(),/Version 2\b/);
+      await count(66_001);
+      await viewer.getByText('Versionen und Paketdatei',{exact:true}).click();
+      const selected = await viewer.locator('#versions option').filter({hasText:/^V1\b|^Version 1\b/}).getAttribute('value');
+      await viewer.locator('#versions').selectOption(selected);
+      await click(viewer,'switch','Gewählte Version angezeigt');
+      assert.match(await viewer.locator('#active').innerText(),/Version 1\b/);
+      await count(66_000);
+      assert.deepEqual(env.errors,[]);
+      assert.deepEqual(env.external,[]);
+      console.log(JSON.stringify({checkpoint:'Zwei kombinierte Generationen geprüft',visibleLW006:{prior:66000,current:66001},
+        sources:next.slicedLw.map(({source,slices})=>({source,blocks:slices.length,maxBlockBytes:Math.max(...slices.map(block=>block.bytes))}))}));
+    } finally { await env.close(); }
+  });

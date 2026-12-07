@@ -16,3 +16,7 @@ Vertrauliche Prüfdaten und Befunde verbleiben im geschützten Unternehmensberei
 ### Beschädigter veröffentlichter Abschnitt
 
 Im Datenmanager „Freigabe und Rückfall“ öffnen und „Versionen prüfen“ wählen. Vor jeder Änderung die letzte verwendbare Version, die Ergebnisse der Prüfung und die Sicherung kontrollieren. Unter „Fehlerhaften Freigabemarker kennzeichnen“ den konkret geprüften Marker auswählen, den Befund begründen, die Prüfung bestätigen und „Marker kennzeichnen“ wählen. Danach kann das Import Center aus den gespeicherten Daten neu freigeben. Die Originaldatei des Markers sowie beschädigte Abschnitte bleiben für die Wiederherstellung erhalten.
+
+### Unterbrochener Import oder Archivierung
+
+Nach dem erneuten Öffnen des Stammordners zeigt das Import Center den unterbrochenen Lauf und die zuletzt bestätigte Phase. Liegt die Eingangsdatei noch unter `02_IMPORT`, „Import starten – prüfen und veröffentlichen“ verwenden. Der Lauf prüft den Originalinhalt sowie den vorhandenen Speicher- und Archivbeleg. Bei einem bereits archivierten Eingang „Aus gespeicherten Daten neu berechnen und veröffentlichen“ verwenden. Für den geprüften neuen Stand muss die bestätigte Freigabe im Anwenderdashboard sichtbar sein. Ordner und Belege für eine separate Wiederherstellung aufbewahren, falls die neue Prüfung eine nichtleere beschädigte Datei meldet.

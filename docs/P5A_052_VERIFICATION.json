@@ -1,0 +1,46 @@
+{
+  "version": "0.5.2",
+  "issue": 38,
+  "pullRequest": 39,
+  "branch": "p5a/lieferantenwechsel-052",
+  "takeoverHead": "b931069f72cd4a0b0808ad7842d41fe4e04a53b8",
+  "programSourceCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+  "reproductionHarnessCommit": "8b8d39e85af11a4311ebab341475133d62986da2",
+  "combinedInitialHarnessCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+  "programHashes": {
+    "START_HIER.html": "c8bc0ff6de8632170eff969467657550aee788c68472235f9ee52e1176b20813",
+    "01_ADMIN/Admin.html": "c0c472356598c55d6d9f4f86fc2bd61dbe6174e881e6462ef79d412462c6b776",
+    "01_ADMIN/P2-Admin.html": "23bd7199840c9235814560ed5259f03343c116179d829538341fbd92a764f38e",
+    "04_RELEASE/Dashboard.html": "147474c26a74c54cd4d69012463b08a8da98a93de6caa9b3c2b4ea1ab74f5c05",
+    "04_RELEASE/P2-Dashboard.html": "e6120536a1fd45896bfb09e1081a3c781d3fbb70109b5beb7a346546c5cad9f7"
+  },
+  "testArchiveProvenance": {
+    "reconstructedTestArchiveSha256": "6fd3f141fb9759125f61cfcd8af4ccc4e1ba38d25838b000722c7741f36fefa6",
+    "bytes": 17333680,
+    "checksummedMembers": 968,
+    "method": "Deterministische Rekonstruktion aus unverändert erhaltener entpackter Originaldateiliste einschließlich interner Hashprüfung; ursprüngliche Paketierer-Metadaten/Kompressionsparameter. Finale Programmbytegleichheit wird separat gegen das Liefer-ZIP geprüft."
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "browser": "Chromium156.0.8078.79 Debian13 Linux",
+    "chromiumSandbox": true,
+    "mode": "Loopback mit nativen OPFS-Dateioperationen und Testadapter für Ordnerwahl",
+    "cpuQuota": 4,
+    "cgroupMemoryBytes": 34359738368,
+    "network": "Keine externen Laufzeitrequests in geprüften Abläufen",
+    "rssMethod": "ps-Abtastung alle15s; größter Renderer inklusive Worker; ausgewählte profilorientierte Chromium-Prozesssumme kann geteilten Speicher doppelt erfassen; keine separate Worker-Heap- oder Netzwerktransfermessung",
+    "concurrency": "Großlauf anfangs parallel zu Regressionen; kein isolierter SMB- oder Geschwindigkeitsvergleich"
+  },
+  "syntheticOnly": true,
+  "status": "LOCAL_ACCEPTANCE_CANDIDATE",
+  "internalTechnical": "PASS",
+  "applicationRunStatus": "WARN",
+  "publicProjectionAudit": "PASS_NEW_LW_PUBLICATIONS",
+  "G11": "BLOCKED",
+  "corporateRealDataAcceptance": "OPEN",
+  "productionApproved": false,
+  "mergeApproved": false,
+  "allAcceptanceGatesPassed": false,
+  "proofIndex": "P5A_052_NACHWEISE.json",
+  "nextStep": "STOP zur lokalen geschützten Windows/SMB/ACL-/Echtdatenabnahme. Frühere feingranulareLW-Ergebnisse geschützt archivieren; neue sichere Ergebnisse getrennt bereitstellen."
+}

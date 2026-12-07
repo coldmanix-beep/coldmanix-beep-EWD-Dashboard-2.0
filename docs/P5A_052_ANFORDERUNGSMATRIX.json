@@ -4,112 +4,170 @@
   "pr": 39,
   "takeoverHead": "b931069f72cd4a0b0808ad7842d41fe4e04a53b8",
   "programCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
-  "status": "Prüfläufe laufen; kein finaler PASS",
+  "status": "LOCAL_ACCEPTANCE_CANDIDATE",
   "requirements": [
     {
       "id": "P052-01",
       "requirement": "Ungeteilter BASE und exakte globale Identität",
       "code": "csv-stream.ts, csv-spill.ts, ledger.ts",
       "proof": "G01/G02; native 1.000.001/3.000.000; neuer kombinierter 3-Mio-Paketlauf",
-      "status": "PASS / Paket-Großlauf läuft"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-02",
       "requirement": "Vollständige atomare BASE-Gruppen und geprüfte Zuordnung",
       "code": "ka/base-parts.ts, ka/base-assignment.ts, export-contract.ts",
       "proof": "weekly.test.cjs; base-assignment-browser; multipart-Neustart; historischer 3-Mio-Dreiteilnachweis",
-      "status": "PASS"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-03",
       "requirement": "Begrenzte private Verarbeitung und Wiederberechnung",
       "code": "lw/sliced-history.ts, ka/analytical-input.ts, ka/worker.ts",
       "proof": "G02/G06/G10; CP1252-BASE >192MiB normalisierter Text; 480 Wochen KA",
-      "status": "PASS / kombinierter Lauf läuft"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-04",
       "requirement": "Begrenzte Veröffentlichung/Viewer/Sicherung statt Gesamt-JSON",
       "code": "ka/cube-blocks.ts, publication.ts, full-backup.ts, viewer.ts",
       "proof": "KA-Ergebnis >64MiB in <=8MiB-Blöcken; Wiederherstellung; LW-Projektionen",
-      "status": "PASS / Paket-Restore läuft"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-05",
       "requirement": "Datenschutz und Integrität tatsächlicher LW-Ergebnisdateien",
       "code": "lw/public-contract.ts, public-projection.ts; Veröffentlichung und Rückfall",
       "proof": "privacy052.test.cjs (6); 78 Sollwerte; öffentliche Blockaudits; geänderte Korrelationsdaten erzeugen gleiche Bytes",
-      "status": "PASS / finaler Großaudit läuft; keine Rechts-/ACL-Freigabe"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT; lokale Freigabe offen"
     },
     {
       "id": "P052-06",
       "requirement": "Persistierter Laufzustand und sichere Wiederaufnahme",
       "code": "ka/weekly.ts, checkpoints.ts, ledger.ts, intake-archive.ts",
       "proof": "lw052-upgrade-browser: CSV/Commit/Archiv/Worker/Phasenbeleg/Marker; leere Blöcke",
-      "status": "PASS / letzte Regression läuft"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-07",
       "requirement": "Tatsächliche gepinnte Eingänge und idempotente Freigabe",
       "code": "ka/weekly.ts, publication.ts",
       "proof": "weekly.test.cjs; leere/Dubletten-Wiederholung, 0.5.1-Upgrade, alte Bytes",
-      "status": "PASS"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-08",
       "requirement": "Unabhängige Quellen, alte Quelle explizit kenntlich",
       "code": "ka/weekly.ts, lw/sliced-view.ts",
       "proof": "Viermal66.000 ohne/mit defektem LW003, nachgelagerter Schreibfehler und stale-Retest",
-      "status": "PASS / letzter Retest läuft"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-09",
       "requirement": "REF65-Version, Uhrzeit, unabhängiger Import und Wahl",
       "code": "lw/status-library.ts, settings.ts; Admin Import Center",
       "proof": "REF-only, ältere/neue/defekte Revision, Pin, gleicher Zeitkonflikt; Browser Referenz-Retest",
-      "status": "PASS"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-10",
       "requirement": "Status-/Prozess-/Gruppen- und EBD-Abdeckung",
       "code": "lw/status-library.ts, model.ts, registry.ts",
       "proof": "lw051-core/kpi, weekly; private Joinprüfung, frisches REF/EBD-System ohne Testmappings",
-      "status": "PASS"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-11",
       "requirement": "78 KPI-/Widgetbindungen, echte Zahlen und Gründe für n/a",
       "code": "lw/registry.ts, sliced-kpis.ts, sliced-view.ts",
       "proof": "78 unabhängige Browser-Sollwerte; Gas-Hauptmenge, Rücksetzung, Vergleich aus; Katalog052",
-      "status": "PASS; unsichere Details ausdrücklich nicht veröffentlicht"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-12",
       "requirement": "Gruppierte Adminnavigation, Fortschritt, Rollen",
       "code": "templates/ka/Admin.html, ka/admin.ts",
       "proof": "zwölf Ansichten, Tastatur/Zoom, Fortschritt, zehn Leser, zweiter Schreiber",
-      "status": "PASS im Loopback; betrieblicher Teil G11 BLOCKED"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT; lokale Freigabe offen"
     },
     {
       "id": "P052-13",
       "requirement": "Kompakte Systemreferenz im Import Center",
       "code": "templates/ka/Admin.html, ka/admin.ts",
       "proof": "Referenz- und gemeinsame Browserfälle; Auswahl bleibt prüfbar",
-      "status": "PASS"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-14",
       "requirement": "Tarifbereich getrennt vom vorhandenen Fachregelbestand",
       "code": "lw/settings.ts; ka/admin.ts",
       "proof": "lw051-browser; vorhandene Regeln/Revisionen im technischen Bereich erhalten",
-      "status": "PASS; kein fachlicher Mappingausbau"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT"
     },
     {
       "id": "P052-15",
       "requirement": "REDTEAM, Paketbezug, Anleitungen, Gate-Matrix",
       "code": "P5A_052_*; package-ka/verify-ka-delivery; Quellcode im ZIP",
       "proof": "Finale Paketprüfung, reproduzierbare ZIPs, SHA256, Prüfprotokolle, G01–G11",
-      "status": "LÄUFT; G11 extern BLOCKED"
+      "status": "INTERN IMPLEMENTIERT UND GEPRÜFT; lokale Freigabe offen"
+    }
+  ],
+  "proofIndex": "P5A_052_NACHWEISE.json",
+  "gates": [
+    {
+      "id": "G01",
+      "status": "PASS",
+      "proof": "Historische gezielte0.5.1-Reproduktion und aktuelle Grenzwert-/Diagnosetests; konkrete ursprüngliche Firmen-Datei/OOM-Ursache nicht behauptet."
+    },
+    {
+      "id": "G02",
+      "status": "PASS",
+      "proof": "Neuer ungeteilter3-Mio-Paketpfad bisViewer/Restore;1.000.001historischer Großnachweis unverändert wiederverwendet."
+    },
+    {
+      "id": "G03",
+      "status": "PASS",
+      "proof": "Aktuelle Standardmultipart-/Zuordnungs-/Fehler-/Neustartfälle; historischer3-Mio-Dreiteilnachweis unter ursprünglichenSHAs."
+    },
+    {
+      "id": "G04",
+      "status": "PASS",
+      "proof": "Aktuelle REF-Revisions-/Pin-/Fehler-/EBD-Browserfälle und Kernabdeckung."
+    },
+    {
+      "id": "G05",
+      "status": "PASS",
+      "proof": "Viermal66.000ohne/mit fehlerhaftemLW003; nachgelagerte Schreibsperre/stale-Quelle und Wiederherstellung aktuell."
+    },
+    {
+      "id": "G06",
+      "status": "PASS",
+      "proof": "Neuer kombinierter3-Mio-Stand; aktuelle Mehrquellen-Generationen/Altbytes/Cachetests. Groß-Zwei-Generationen-Nachweis eddf7a3 historisch wiederverwendet."
+    },
+    {
+      "id": "G07",
+      "status": "PASS",
+      "proof": "Aktuelle sieben Upgrade-/Phasen-Neustartfälle, Write/Close, Leerblöcke, Quarantäne und Markerbindung."
+    },
+    {
+      "id": "G08",
+      "status": "PASS",
+      "proof": "78unabhängige sichtbare Sollwerte, Titel, Filter/Rücksetzen/Vergleich aus; fünf fachlich n/a, geschützte Details explizit n/a."
+    },
+    {
+      "id": "G09",
+      "status": "PASS",
+      "proof": "AktuelleKA-Suite11,0.5.1-Upgrade/Restore/Altbytes, P2, großeKA-CSV/Ergebnisblöcke inkl.Restore."
+    },
+    {
+      "id": "G10",
+      "status": "PASS",
+      "proof": "Neues entpacktes Test-ZIP mit identischen finalen Programmbytes,3Mio bisBackup/Restore; echte Phasen-/Byte-/RSS-Protokolle."
+    },
+    {
+      "id": "G11",
+      "status": "BLOCKED",
+      "proof": "Loopback-UI/Offline-Struktur/Datengrenzen/zehnLeser/SchreibersperrePASS; direkterfile://-Start administrativ blockiert. Firmen-Edge/Chrome/SMB/ACL undEchtdaten offen."
     }
   ]
 }

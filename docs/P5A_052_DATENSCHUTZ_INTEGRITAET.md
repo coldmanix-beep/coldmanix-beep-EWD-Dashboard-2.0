@@ -1,6 +1,6 @@
-# Datenschutz und Integrität · Finalisierung0.5.2
+# Datenschutz und Integrität · Finalisierung 0.5.2
 
-Arbeitsstand: abschließender kombinierter Paket-Großaudit läuft. Die alte Einzelkohortenfeststellung bleibt als historischer Befund unten erhalten; neue Veröffentlichungen verwenden einen anderen, begrenzten Vertrag. Maßgeblich sind Abschlussbericht, Rohprotokolle und Gate-Matrix.
+Abschließender kombinierter Paket-Großaudit bestanden. Die alte Einzelkohortenfeststellung bleibt als historischer Befund unten erhalten; neue Veröffentlichungen verwenden einen anderen, begrenzten Vertrag. Maßgeblich sind Abschlussbericht, Rohprotokolle und Gate-Matrix.
 
 ## Neue LW-Dateigrenze
 
@@ -20,7 +20,7 @@ Frühere feingranulare LW-Veröffentlichungen und Sicherungen bleiben unverände
 
 ## Nachweise und Grenzen
 
-Sechs gezielte Datenschutztests prüfen Dateiinhalte, alle78 Sollwerte, nicht erlaubte Queryparameter, Restzellen, ununterscheidbare private Partnerkorrelationen, Schema-/Prepare-Umgehung und beschädigten Projektionscache. Die aktuelle Vier-Quellen-Prüfung mit je66.000Hauptobjekten scannt tatsächlich veröffentlichte Dateien: vierKapseln mit1.082/1.185/1.080/1.200Byte, keineKohorten. Der aktuelle reine66k-Audit findet0Kohorten/0Einzelkohorten statt früher66.000. Neuer kombinierter3-Mio-Audit wird gesondert ergänzt.
+Sechs gezielte Datenschutztests prüfen Dateiinhalte, alle 78 Sollwerte, nicht erlaubte Queryparameter, Restzellen, ununterscheidbare private Partnerkorrelationen, Schema-/Prepare-Umgehung und beschädigten Projektionscache. Die aktuelle Vier-Quellen-Prüfung mit je66.000 Hauptobjekten scannt tatsächlich veröffentlichte Dateien: vier Kapseln mit1.082/1.185/1.080/1.200Byte, keineKohorten. Der aktuelle reine66k-Audit findet0Kohorten / 0 Einzelkohorten statt früher66.000. Neuer kombinierter3-Mio-Audit bestand mit 0 öffentlichen Kohorten / 0 Einzelkohorten; sieheP5A_052_BROWSER_FINAL.json.
 
 Zehn Leser, Lesemodus, keine privaten Viewerordnerzugriffe, Exklusivschreiber und keine externen Laufzeitrequests sind im OPFS/Loopback-Entwicklertest belegt. Windows-Rechte, Netzlaufwerk, mehrere Betriebssystemprofile, Unternehmensbrowser und Echtdaten sind nicht in der Cloud getestet. Der direkte Dateistart ist administrativ blockiert. Keine allgemeine Datenschutz-, ACL-, Produktiv- oder Folgephasenfreigabe.
 

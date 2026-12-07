@@ -1,3 +1,28 @@
+# Performance · finaler lokaler Abnahmekandidat 0.5.2
+
+Programm-/Paketzuordnung und vollständige Rohwerte:[P5A_052_BROWSER_FINAL.json](P5A_052_BROWSER_FINAL.json), [Nachweisindex](P5A_052_NACHWEISE.json). Frühere Messungen unten sind historisch, keine nachträglich erfundenen Wiederholungen.
+
+| Neues Paketprofil | Tatsächlicher Befund |
+| --- | --- |
+| Kombinierter ungeteilter3-Mio-LW_003/KA/LW/REF | Marker nach2391.799s; Viewer weitere2.988s;3.000.000gesamt/1.000.062 Gas, Sicherung und getrennte Wiederherstellung bestanden. Manifest159060Byte; LW-Blockbytes5721; private Dateien326955297Byte; öffentliche Kohorten0. |
+| Prozess-Speicher Großlauf | Höchster abgetasteter Renderer-RSS431403008Byte; ausgewählte Chromium-RSS-Summe1187987456Byte. Worker im Renderer enthalten; keine separate Heapmessung. |
+| MehrjährigeKA003-Historie |480 Wochen,600.000 Zeilen,181.627.200 Byte CSV;69.562.828 ByteKA-Ergebnis, Manifest4.391.586 Byte. Import/Viewer/Backup/Restore im Paketprofil in684.550s; Bestand1.250 exakt. |
+| KA001-CP1252-BASE |78.341.513 ByteOriginal, mindestens234.000.000 normalisierte Textbytes,119 Abschnitte,1.300 exakt. Paket-Backup/Restore und Wiederholung bestanden. |
+
+Versiegelte tatsächliche Anwendungsphasen (Summen der bekannten Messwerte, keine vollständige physische I/O-Bilanz): {"readBytes": 8504246175, "writtenBytes": 1841826435, "operations": 282229, "ioMs": 188387.70000001136, "workerMs": 1015606.4999999823, "phasesWithKnownWorkerMs": 76, "phasesWithUnknownRows": 2487}. Read/Write-Bytes umfassen wiederholtes Prüfen und Ableitungen, nicht nur eindeutige Nutzdateien. Anwendungs-I/O-Wartezeit und Worker-Wallzeit sind keine Netzwerk-/CPU-Messung und nicht pauschal voneinander abzuziehen. Die Messung wurde lesend aus dem ausschließlich synthetischenOPFS-Profil vor Testbereinigung übernommen und perOriginal-Siegelhash bestätigt; das Prüfskript protokolliert diese Phasen künftig direkt.
+
+Umgebung:Chromium156.0.8078.79/Node24.22.3, LinuxDebian13,4 CPU-Quote,32 GiB-Cgroup-Grenze. Anfangs parallele Regressionen. Browser-Sandbox aktiv. Kein isolierter Geschwindigkeitsvergleich oder SMB-Versprechen.15-s-RSS-Stichproben verpassen kurze Spitzen und die Prozesssumme kann geteilten Speicher mehrfach erfassen.
+
+Ressourcenbudgets:CSV-Lesefenster2 MiB, globale exakte Spill-/Shardverarbeitung, begrenzte private LW-Arbeitspakete; öffentlicheLW-Kapsel<=256 KiB. NeueKA-Blöcke<=8 MiB, ausgewählteDetailquelle<=128 MiB, geschätzteKA-Analyseeingänge<=256 MiB. AlteKA-Quell-/Zeilenregeln und250.000-Zellen-Schutzgrenze bleiben. Kontrollierter Fehler statt stiller Trunkierung. Keine Zusage beliebiger Kapazität. Die historische feine öffentliche5,4GB-Repräsentation wird aus Datenschutzgründen nicht mehr ausgegeben; die heterogene Eingangsfixture bleibt unverändert.
+
+## Entwickler-Reproduktion (keine Anwender-Voraussetzung)
+
+`npm ci`, `npm run typecheck`, `npm run build:ka`, `npm run test:051`, `node --test test/privacy052.test.cjs`, `npm run package:ka`. Voll-ZIP entpacken undEWD_P31_DISTdarauf setzen. `EWD_P31_MODE=loopback`, aktivierteChromium-Sandbox im Harness. Die Generatoren und Parameter ausP5A_052_BROWSER_FINAL.json verwenden; für den kombinierten LaufEWD_LW052_COMBINED=1,EWD_LW052_MIXED_DIR,EWD_LW052_VOLUME,EWD_LW052_ROWS=3000000,EWD_LW052_GAS=1000062,EWD_LW052_BACKUP=1,EWD_LW052_AUDIT_COHORTS=1 setzen und `node --test test/lw052-volume-browser.test.cjs` ausführen. FürKA `EWD_KA052_LARGE=1 node --test test/ka052-large-browser.test.cjs`. Paketintegrität mit `EWD_PACKAGE_TESTED_DIR=<getestete Entpackung> node scripts/verify-ka-delivery.cjs`, Bindungen mit `node scripts/verify-052-bindings.cjs`. Unter isolierter Befehlssandbox benötigte der Browserstart den freigegebenen Befehlsmodus; seine eigene Sandbox blieb aktiv.
+
+---
+
+## Historischer Performanceverlauf
+
 # Messprotokoll · Version 0.5.2
 
 Die Eingangsprüfung und der Browserlauf verwenden ausschließlich deterministisch erzeugte synthetische Vorgänge. Der Browser öffnet die tatsächlich entpackten Programmdateien. Chromium 156.0.8078.79 unter Debian Linux läuft mit Browser-Sandbox, OPFS und einem Loopback-Testhost. Die Cloud-Sitzung hatte ein CPU-Kontingent entsprechend vier Kernen und eine Cgroup-Speichergrenze von 32 GiB. Unabhängige Browserläufe überlappten teilweise. Für die native Ordnerauswahl, Windows und SMB gelten getrennte Prüfungen.

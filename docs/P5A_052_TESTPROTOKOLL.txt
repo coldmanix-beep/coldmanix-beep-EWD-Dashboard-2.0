@@ -1,251 +1,249 @@
-EWD0.5.2 · Originalprotokolle der accountübergreifenden Finalisierung
-Programmquellen: b58d455. Entpacktes Testpaket: /tmp/ewd052-tested-package.
-Chromium-Sandbox aktiv; Loopback/OPFS ist Testadapter. Dateistart separat BLOCKED.
-Keine Summe über wiederholte Testfälle; bedingte SKIPs sind kein PASS.
-Der kombinierte Drei-Millionen-Lauf wird nach Abschluss separat ergänzt.
+0.5.2 · Finale Originalprotokolle
+Programmquelleb58d455; getestete Programmhashes sieheP5A_052_NACHWEISE.json.
+Loopback/OPFS mit aktivierter Chromium-Sandbox. Keine Firmen-/SMB-Abnahme.
+Bedingte SKIPs und Wiederholungen nicht als zusätzliche bestandene Fälle zählen.
 
-
-### core
+### final-core
 
 > ewd-application-core@0.5.2 test:051
 > node --test test/*core.test.cjs test/weekly.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/lw051-kpi.test.cjs
 
-✔ UTF-8/BOM, Anführungszeichen, semikolongetrennte Spalten und Fortschritt (17.395836ms)
-✔ ungültige Datei, echtes Datum, doppelte Testschlüssel und Schutz gegen fremde Daten (4.514209ms)
-✔ Identischer Hash und überlappender Testschlüssel ändern den bisherigen Stand nicht (5.755354ms)
-✔ Bestand, Bewegungen, Zeitfilter und fehlende Gruppen haben feste Referenzwerte (16.773232ms)
-✔ Bis zum letzten Marker bleibt Version 1 für zehn unabhängige Lesevorgänge sichtbar (31.110074ms)
-✔ Kaputte Nutzlast, doppelte Generationen und bereits belegte Marker werden erkannt (18.856098ms)
-✔ Viewer-Paket lässt Rohdaten selbst bei nachberechneten Prüfsummen nicht passieren (5.842732ms)
-✔ Arbeitsordner-Neustart, Sicherung und Wiederöffnung nach kaputtem Journalstand (4.725681ms)
-✔ Protokoll erfasst getrennte Laufzeiten und zeigt Perzentile erst ab 20 vergleichbaren Messungen (2.080045ms)
-✔ Gemeinsame Output-Population: AND/OR, zwei Gruppen, Distinct über Tage, echte Median/P90 und Centwerte (36.087111ms)
-✔ Snapshot-Paare unterscheiden Zugänge und Filterwechsel; mehrere Verträge nie addieren; Nullstand bleibt beobachtet (7.410765ms)
-✔ Forecast behält Gewichte exakt einmal je Zeitraum, separates Planjahr, 4999, FIX/SA, unendlich und private Fehler (6.765557ms)
-✔ Releasevalidator sperrt unbekannte Felder, IDs, falsche Kohorten und unsichere Labels (3.004645ms)
-✔ Nicht freigegebene Fehler wechseln ohne Textfreigabe; Lifecycle benutzt historisch passende Buchungsindizien (5.01981ms)
-✔ Dynamische Freigaben erhalten mehr als vier Originalkategorien; gesperrte Werte bleiben privat (7.015181ms)
-✔ Zentraler Vertrag erkennt vier Langnamen, BASE/laufend, Case, Kopien und gültige ISO-Tage (31.168814ms)
-✔ BASE-Inhalt, Legacy-BASE, gemischte Typen, Vordatierung und belegte Min/Max ohne falsche Vollständigkeit (6.064012ms)
-✔ Verspäteter BASE überschreibt keine neueren Rechnungen; As-of kennt historische Werte erst am Quellstichtag (89.334516ms)
-✔ SNAPSHOT und gewichteter Snapshot bleiben eine Beobachtung pro Stichtag, auch bei identischen Originalbytes (48.251161ms)
-✔ CSV-Spannenparser erhält Quotes, CRLF und exakte Feldgrenzen ohne Textverkettung (7.229434ms)
-✔ Unbelegte Provenienz wird vor dem Registermarker gesperrt; leere BASE-Snapshots bleiben echte Nullbeobachtungen (8.882521ms)
-✔ 0.4.7-Partition ohne Exportbeleg bleibt bytegleich und kann Legacy-BASE ohne Originalname rekonstruieren (6.149096ms)
-✔ Vier exakte CSV-Verträge mit je drei Wochen, UTF-8/BOM, langen IDs, Quoting und Null (35.764769ms)
-✔ Validierung erklärt fehlerhafte Felder ohne Quellwerte und entdoppelt identische Zeilen (4.845436ms)
-✔ Delta-Upsert, Snapshotwechsel, Fehlwochen, exakte Summen und 1:n-Verknüpfungen (18.014579ms)
-✔ KA_005 trennt FIX, SA, unendlich und ungeklärte Vertragsgrenzen (13.593493ms)
-✔ Korrektur, umbenannte Dublette, verspätete Woche, Neustart und sichere Restore-Reihenfolge (205.148424ms)
-✔ Defekte Nutzlast wird beim Lesen erkannt und parallele veraltete Schreibsicht abgewehrt (7.269636ms)
-✔ Die eigene synthetische Originalkopie bleibt bis Wiederöffnung und verifiziertem Restore bestehen (18.752687ms)
-✔ Release-Isolation, Freigabemarker zuletzt, Rückfall, manipulierter Stand und privates Paket (21.215994ms)
-✔ Fehlerkatalog: alle bestätigten Familien, sichere Normalisierung und kein unbestätigter FirstSale-Code (18.469564ms)
-✔ Mehrfachfehler: Dubletten im Block, dynamische Details und eindeutige Vereinigungsmenge statt additive Gruppen (30.816471ms)
-✔ Fehlerbewegung je ID: Codezugang/-wegfall, Quellzugang und reine Textänderung getrennt und bilanziert (7.83809ms)
-✔ KA_003 bleibt eine bestätigte Kategorie pro Auftrag, unbekannt ist weder leer noch Sonstige (4.811291ms)
-✔ 4999 ist aktiv innerhalb Laufzeit und niemals Schlussrechnungspotenzial, endliche Enden separat gewichtet auch ohne reguläre FRIST (7.218691ms)
-✔ Historisches Register hält Korrekturen und damalige Kenntnis getrennt, nie Look-ahead oder DELTA-Abgang (5.596603ms)
-✔ Vergleichssteuerung respektiert ISO-Jahreswechsel, Monatslücken und Nullnenner (0.60482ms)
-✔ Gewichteter Planvergleich benutzt einen gemeinsamen Horizont und addiert keine Planstände (6.179743ms)
-✔ Sortierung, Rechnungsartenfarben und keine Turnus-Neuklassifikation nach Laufzeit (3.032107ms)
-✔ Korrektur durch dieselbe Engine: konkreter Hash und Vorgänger, sichere Ablehnung einer geänderten Auswahl (159.407183ms)
-✔ Rückfall sperrt leere Wiederveröffentlichung bis zur ausdrücklichen dokumentierten Auflösung (71.11233ms)
-✔ KA052: paginierte KA-Cubes erhalten alle Zell-/Vertrags-/Historienbezüge exakt und prüfen jede Datei (182.520712ms)
-✔ KA052: manipulierte Indizes und übergroße einzelne Ansichten werden vor Materialisierung kontrolliert abgewiesen (8.877504ms)
-✔ KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten Rohdaten und Änderungskennzahlen (2794.401552ms)
-✔ KA052: identische gewichtete KA005-SQL-Aggregate bleiben über CSV-Abschnitte exakt einmal erhalten (217.371038ms)
-✔ Lesbare Legacy-Verträge (LW005 archivierte Daten separat): datierte Namen, führende Nullen, BOM/Quotes, falsche Header und fehlender Hauptschlüssel (32.991069ms)
-✔ Mehrfachantworten ohne Auftragsvervielfachung; Kindrollen getrennt, kein Phantom bei fehlender ID (22.058045ms)
-✔ Ältere späte BASE überschreibt keine neuere Kenntnis; leere Registerlieferung löscht nichts (5.820842ms)
-✔ Snapshotbilanz, Wiederkehr, Filterwechsel und unbekannte Prozesse; fehlende Woche ist keine Null (7.619176ms)
-✔ Altersgrenzen, negative/fehlende Werte, gewichteter Median; keine Mittelung von Medianen (6.210145ms)
-✔ E02 ausschließlich; LW007 zählt Vorgänge statt CRM-Aufträge; fehlende End-/Geo-/Anmeldestatusfelder bleiben nicht erhoben (11.820631ms)
-✔ Manipulierte öffentliche Aggregate/IDs und Mappingkonflikte werden abgelehnt (1.928472ms)
-✔ Gemeinsamer Ledger: Dublette, anderer Tag, Korrektur, Neuberechnung ohne Original, komplette Sicherung/Restore und Freigabe (224.110873ms)
-✔ Geo-Referenzen: führende Null, Ort, Mehrdeutigkeit und Freigabe, keine Geocoding-Anfrage (4.995883ms)
-✔ Versionierte Mappings, Themen, Reportbindungen und registrierte Layouts bleiben prüfbar (30.842749ms)
-✔ Typisierte Beziehungen und zeitkompatibler Quellnachweis: keine Verbindung bloß gleichlautender fremder IDs (5.036451ms)
-✔ Abgeschlossene Registerperioden über ISO-Jahreswechsel, identische Filter und Nullnenner (3.252694ms)
-✔ Ein führender Wochenlauf: gültige LW neben fehlerhafter Quelle, Dublette, anderer Tag, späte BASE und gezielte Korrektur (175.586601ms)
-✔ Freigegebene Legacy-Statusregel wirkt nur im passenden Prozesskontext; widersprüchliche Mehrfachantwort bleibt ungeklärt (5.46115ms)
-✔ LW-Wiederanlauf an sechs tatsächlichen Persistenzgrenzen erhält letzte Freigabe und dedupliziert (98.279308ms)
-✔ Vorperiod-only Kategorien, exakte OR/AND-Filter und Registerkorrekturen behalten eindeutige Hauptobjekte (2.452413ms)
-✔ Ein später LW-Stand verdrängt weder KA-Quellstand noch Forecast und Bestandsprognose (113.512814ms)
-✔ Quoten verwenden zwei explizite Nenner, Null ist nicht verfügbare Quote, Median/Perzentile keine Teilgruppenmittel (2.139655ms)
-✔ Internierte Zustandspools deduplizieren verlustfrei; manipulierte Referenzen und Reihenfolgen sind gesperrt (2.913724ms)
-✔ Einpassiger Snapshottrend entspricht unabhängigen Bestandsabfragen einschließlich echter Null und Filtern (3.772263ms)
-✔ Nur explizit freigegebene Rangrichtung im selben Prozess entscheidet; Gleichstand/fehlende Richtung bleiben ungeklärt (0.533387ms)
-✔ Gemeinsamer KPI-Ergebnisvertrag enthält Quelle, Zeit, Zählobjekt, Qualität, Vergleich und Versionsbindung (4.377394ms)
-✔ Teilkorrektur derselben Antwort aktualisiert die Kindidentität trotz anderer Antwortkombinationen; keine alten Schattenstatus (4.90654ms)
-✔ Widersprüchliche Attribute derselben typisierten Antwort innerhalb einer Datei sperren diese Datei vor Persistenz (3.370792ms)
-✔ Antwortfilter und zweidimensionale Gruppierung bleiben auf derselben Antwort korreliert, ohne Cartesian-Phantomkombinationen (3.882021ms)
-✔ Manipulierte korrelierte Kindfilter oder dazu widersprüchliche Nachweismengen werden vor Veröffentlichung abgelehnt (3.21277ms)
-✔ Finale fünf Header, feldnamengesteuerte Reihenfolge und verpflichtender LW007-BASE93 (29.687999ms)
-✔ REF65: eindeutige Statusidentität, exakte Flags, leere Werte unbekannt und redundante FK-Widersprüche (4.43143ms)
-✔ Inkrementelle SHA-256 und Abschnittsledger: Quotes/UTF8, begrenzte Segmente, atomare Übernahme/Restore (618.844394ms)
-✔ Gleich datierter LW007 BASE93 + Teilfenster94 erhält beide Herkunftsbelege und die Population (26.996084ms)
-✔ 21-Tage-Register: Kenntnis statt Fensterrückdatierung, spätere Antwort und älterer BASE ohne Populationsverlust (23.882584ms)
-✔ Unbestätigter LW002-Stichtag: Bestand erhalten, später angelegte Vorgänge sichtbar, keine künstliche Trendhistorie (4.493015ms)
-✔ Statusbibliothek: technisches Positiv nicht Marktzustimmung, Flagkonflikt sichtbar; bestätigte AA-Regel und Lieferbeginn (8.354871ms)
-✔ LW007 Geo-Fanout behält Kandidaten privat ohne Kern-Fanout; Kernkonflikt sperrt Datei (3.223924ms)
-✔ Fortlaufende Abschnittsberechnung entspricht Stapelberechnung; Rohfilter auf Kindrolle bleiben korreliert (6.964392ms)
-✔ Lokaler Beobachtungsnachweis bindet Originalhash und schaltet nur belegte Snapshotvergleiche frei (2.339159ms)
-✔ Native Uploadsuffixe, Alt-Leerzeichen und REF-Namenskonvention behalten eindeutige Quellenidentität (0.556048ms)
-✔ Windows1252-Abschnittsimport und Abbruch vor Indexaktivierung erhalten Original und alten Stand (8.191646ms)
-✔ Vollsicherung ignoriert nicht aktivierte verwaiste Programmabschnitte, ohne sie oder Originale zu löschen (28.477391ms)
-✔ Quellvertrag unterscheidet fehlende Spalte, leeren Wert, ungültige Daten und deutsche Zahlen/Zeitstempel (2.113679ms)
-✔ Negative belegte Dauern bleiben QS-Fehler statt Mittelwert; explizite Mehrfachreferenzflags bleiben sichtbar (3.580733ms)
-✔ LW003: vollständig gequotete Kopfzeile und fehlerhafte Felder in späterem Abschnitt bleiben ungültig (212.229371ms)
-✔ Statussuche wahrt Mehrdeutigkeit, Kontext und neueren Referenzstichtag bei Nachlieferung (1.910288ms)
-✔ Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen (1.08189ms)
-✔ Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und prüft Konflikte (692.668677ms)
-✔ Nur bestätigte EBD-Antworten begründen eine Marktentscheidung ohne manuelles Mapping (13.541008ms)
-✔ Ein in einem sichtbaren Originalfeld wiederholter privater Hauptschlüssel wird nicht offengelegt (4.292641ms)
-✔ REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CSV-Abschnitten (181.978317ms)
-✔ Kombinierte synthetische Fachquellen nutzen passende REF-Rollen und geprüfte EBD-Antworten (108.114296ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K01 · Gesamtbestand (112.570943ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K02 · Operativer Bestand (0.421335ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K03 · Technischer Bestand (0.430483ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K04 · Zugänge (0.213332ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K05 · Abgänge – kein Erledigungsbeweis (0.322412ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K06 · Nettobewegung (0.196444ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K07 · Verblieben (0.177717ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K08 · Wiederkehrer (0.325717ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K09 · Durchschnittliches Vorgangsalter (0.259633ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K10 · Median / Maximum des Vorgangsalters (0.513037ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K11 · Altbestand über 90 Tage (0.352917ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K12 · Beobachtete Statuswechsel (0.098417ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K13 · Prozess- und Gruppenwechsel (0.073632ms)
-✔ 0.5.1 unabhängiger Sollwert LW2-K14 · Datenclearing aktiv / passiv (1.309795ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K01 · Vorgänge im aktuellen Register (0.786479ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K02 · Aufkommen Tag / Woche / Monat (0.436502ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K03 · Vergleich abgeschlossener Perioden (0.485618ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K04 · Sparten (0.212233ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K05 · Prozessstatus (0.084473ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K06 · Prozessgruppen (0.061098ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K07 · Fachliche Ergebnisse (0.053804ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K08 · Prüfident / Kommunikation / Prozessschritt (0.05219ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K09 · Kategorie / Transaktionsgrund (0.050338ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K10 · Antwortstatus (0.050933ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K11 · Marktpartner / Rollen / Richtung (0.154257ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K12 · Beobachtete Statusänderungen (0.259388ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K13 · Spitzen / Wochentage (0.126654ms)
-✔ 0.5.1 unabhängiger Sollwert LW3-K14 · Rechnerischer Bearbeitungsbedarf (0.069319ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K01 · Eindeutige Aufträge (0.966941ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K02 · Mit Anmeldeprozess (0.100277ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K03 · Ohne Anmeldeprozessnachweis (0.060135ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K04 · Bestätigte Anmeldungen (0.053714ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K05 · Abgelehnte Anmeldungen (0.114064ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K06 · Offene Anmeldungen (0.064178ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K07 · Technische Ergebnisse (0.053349ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K08 · Ungeklärte Ergebnisse (0.085913ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K09 · Bestätigungsquote mit explizitem Nenner (0.071154ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K10 · Gemeldeter Lieferbeginn erreicht (0.082721ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K11 · Gemeldeter Lieferbeginn zukünftig (0.083ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K12 · Lieferbeginnplanung Woche / Monat (0.173627ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K13 · Originaltarif / Vertragsversion – Produktmapping zurückgestellt (0.122847ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K14 · Bisheriger Lieferant / Netzbetreiber (0.135629ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K15 · Auftragskohorten / Auftragseingang (0.24682ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K16 · Umzugsart / Transaktionsgrund (0.131075ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K17 · Kündigungs- und Anmeldeantworten (0.059597ms)
-✔ 0.5.1 unabhängiger Sollwert LW5-K18 · Regionale Verteilung (0.049521ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K01 · CRM-Kündigungsaufträge E02 (0.818652ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K02 · Kündigungsprozesse (0.101421ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K03 · Bestätigte Ergebnisse (0.058424ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K04 · Abgelehnte Ergebnisse (0.056631ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K05 · Offene Ergebnisse (0.053151ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K06 · Technische / ungeklärte Ergebnisse (0.082899ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K07 · Ergebnisquoten mit Nenner (0.069727ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K08 · Gesellschaft / Sparte (0.134593ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K09 · Netzbetreiber nach Rollenregel (0.239782ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K10 · Transaktions- / Antwortgründe (0.201074ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K11 · Aufkommen Woche / Monat (0.187117ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K12 · Beobachtete Statusänderungen (0.089298ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K13 · Regionale Verteilung (0.065118ms)
-✔ 0.5.1 unabhängiger Sollwert LW6-K14 · Gemeldetes Lieferende (0.076464ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K01 · Eindeutige Eingänge (0.710038ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K02 · Echte Kündigungen (0.092563ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K03 · Abmeldungsanfragen (0.118105ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K04 · Informationen (0.067374ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K05 · Stornos / weitere Eingänge (0.05481ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K06 · Bestätigte Ergebnisse (0.05168ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K07 · Abgelehnte Ergebnisse (0.050329ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K08 · Antwortpflichtig ohne Nachweis (0.09953ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K09 · Anfrageergebnisse (0.293828ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K10 · Ungeklärte / technische Ergebnisse (0.101587ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K11 · Kündigungen nach neuem Lieferanten (0.269372ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K12 · Anfragen nach Netzbetreiber (0.150388ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K13 · Gesellschaft / Sparte / Kategorie / Grund (0.444211ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K14 · Prüfident / Antwortcodes (0.36627ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K15 · Aufkommen Woche / Monat (0.685729ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K16 · Beobachtete Statusentwicklung (0.129876ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K17 · Regionale Verteilung (0.126576ms)
-✔ 0.5.1 unabhängiger Sollwert LW7-K18 · Bestätigtes Lieferende (0.079302ms)
-✔ 0.5.1 Referenz-Sollmatrix und Prüfprofil sind vollständig, ohne Produktionsstandardregeln (31.039557ms)
-✔ Alle 78 bestehenden Sollwerte bleiben auf disjunkten LW-Ergebnisblöcken exakt (9.94205ms)
-✔ BASE/DELTA, Ausgabezeitachse, Buchungsstatus und disjunkter ID-Abgleich (94.793756ms)
-✔ Terminkalender bildet den verbindlichen Referenzfall und markiert offene Regeln (6.581622ms)
-✔ Plan 100/Ist 60, BIS Dezember und Rechnungsdatum Januar, keine Zukunft im historischen Planlauf (17.249141ms)
-✔ Gewichtete Latenz, getrennte Modellhorizonte und null Kapazität (0.924185ms)
-✔ 65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich Rückfall (140.291602ms)
-✔ Kalenderfilter schneiden Datumsgrenzen inklusive ISO-Woche 53 und Schaltjahr (3.796931ms)
-✔ Wochen- und Jahresoutput entdoppeln Verträge und berechnen Latenz aus derselben Population (5.849909ms)
-✔ Betragsdefinition veröffentlicht exakte Cent nur nach Fachfreigabe und lässt abweichende Vorzeichen offen (15.568453ms)
-✔ KA_003 trennt eindeutige Verträge, Sperren, Fristnenner und nicht vergleichbare Zeiträume (5.491026ms)
-✔ KA_006 Statuswechsel verändert bei derselben Rechnungs-ID die Statusgruppe ohne neuen Bestand (7.677906ms)
-✔ Fehlerklassen bilanzieren Wechsel über bestätigte Zuordnung und veröffentlichen keine Quelltexte (8.041408ms)
-✔ Terminplanung zählt Quellgewicht einmal und Monatsende bei Schaltjahr als eigenen Termin (2.12965ms)
-✔ Eingefrorene Prognose bleibt bei späterer Historie unverändert und weist fehlende Ist-Wochen aus (137.604056ms)
-✔ Ein-Wochen-Ausblick nutzt Fallrisiko je Gruppe und lässt unzureichend beobachtete Gruppen offen (2.957683ms)
-✔ Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neue Freigabe (838.894783ms)
-✔ Release-Schema weist private und unbekannte KPI-Felder zurück und liest alte Entwürfe (2.703918ms)
-✔ 69-MiB-Klasse KA_001 BASE durchläuft Parser, Partition, Sicherung und Restore (6004.901662ms)
-ℹ {"rawBytes":72500907,"rows":1216,"storedBytes":434328,"creationAndParseMs":1900,"storageMs":1273,"fullBackupMs":1677,"fullRestoreMs":552}
-✔ Bestätigtes Profil trennt Gesamtvolumen von Restbeträgen und zählt Null sowie unklassifizierte Rechnungen (23.147346ms)
-✔ Normale KPI-Auswertung übernimmt Finance v2 ohne manuelle Eingaben und publiziert lesbare Aggregate (88.540744ms)
-✔ Nicht freigegebene v2-Regeln erzeugen keine Beträge; Übernahmebeleg erhält bewusst entzogene Altregeln (9.589544ms)
-✔ Abgeschlossene Perioden am Sonntag, Monatsende und ISO-Jahreswechsel, ohne Rechnerdatum (1.743419ms)
-✔ Aktuell bekanntes BASE-Register und DELTA-Korrektur vergleichen Rechnungsdatum, gleiche Filter und exakte Verträge (23.291974ms)
-✔ Latenzklassen 0/30/31/60/61/90/91 disjunkt; fehlende/negative nie als Klasse oder Null-Latenz (7.427474ms)
-✔ Vergleich erhält vorperiod-only Kategorien, exakten Saldo, Prognose neutral, fehlenden Stand nicht Null (7.421684ms)
-✔ Fehlerregeln: bestätigte Präfixe, Wortfolge, Artikelblöcke, teilweise unbekannt und negative Kontrolle (11.974885ms)
-✔ Lokale Abdeckung unterscheidet Meldungen und eindeutige Objekte über Historie, keine privaten ID/Originale im Summenbericht (4.855309ms)
-✔ Geldachsen skalieren Cent getrennt vom exakten Wert, negative Milliarden und kleine Werte bleiben unterscheidbar (1.141373ms)
-✔ Abbruch/Fehler in Speicherung, Register, Kontrolllesen und Freigabe: Wiederanlauf erhält genau einen gültigen Stand (272.499012ms)
-✔ Deutsche Formatierung ist explizit, exakt und unabhängig von Browser-Locale (5.873972ms)
-✔ 12 Dateien, Wiederholung, gemischter Ordner und explizite Korrektur behalten alle Stände (191.147522ms)
-✔ Auch ohne Altstand werden konkurrierende Dateien zurückgestellt (5.819821ms)
-✔ Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und markiert den Rest nachvollziehbar abgebrochen (16.736196ms)
-✔ Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fehlern getrennt (9.170432ms)
-✔ Ein fehlender Partitionsinhalt sperrt Neuberechnung und fachliche Sicherung (5.969129ms)
-✔ Paketgrößenprüfung zählt Quotes, Steuerzeichen und Unicode-Grenzen ohne zweite Vollserialisierung (3.426827ms)
-✔ Nur ein leerer privater Abschnitt lässt sich aus identischen geprüften Bytes fortsetzen (16.066896ms)
-✔ Leerer Registerbeleg benötigt die geprüfte Vorbereitung für denselben Commit (62.499205ms)
-✔ Leere Lauf- und Phasenbelege erhalten die zuletzt bestätigte Phase und lassen sich sichern (154.72639ms)
-✔ Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände (1883.914618ms)
-ℹ {"initialMs":520.2137250000001,"followingMs":540.855613,"repeatMs":280.1820009999999,"files":52,"originalBytes":283147,"steps":[{"phase":"Bestandsprüfung und Eingang","ms":19.46203700000001,"read":0,"written":0},{"phase":"Import und Kontrolllesen","ms":142.86756300000002,"read":15302,"written":15302},{"phase":"Berechnung und Bilanzkontrolle","ms":223.21597900000006,"read":56528,"written":0},{"phase":"Freigabeentwurf","ms":42.444819999999936,"read":0,"written":0},{"phase":"Freigabe","ms":112.11421300000006,"read":0,"written":0}]}
-✔ Unabhängige Quellen werden trotz fehlerhafter oder ungeklärter Dateien freigegeben (580.222723ms)
-✔ Ändernde Quelle bleibt zurück; Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe (200.260315ms)
-✔ Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederanlauf (323.928968ms)
-✔ Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe (79.025411ms)
-✔ Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel (42.797601ms)
-✔ Archivierte Eingänge sind bytegleich und Auswertung und Wiederherstellung benötigen keine CSV (87.492357ms)
-✔ Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang stehen (3.392837ms)
-✔ Jeder Exporttyp kann aus leerem Bestand veröffentlicht werden; Archivierung und Wiederholung sind unabhängig (78.13076ms)
-✔ Gemischte Stichtage, ältere Originale und unveränderte Bestandsbytes behalten ihre eigenen Tage (76.644127ms)
-✔ Kodierung, unveränderte Hashes, Monatsklassen und Minutenpräzision sind nachvollziehbar (6.543938ms)
-✔ Freigaben mit vollständigem altem Quellvertrag bleiben lesbar und die unveränderte Wiederholung hält die Version (69.835036ms)
-✔ Bestätigte positive Forderung und Guthaben bleiben disjunkt; späterer DELTA ersetzt den Rechnungsdatensatz (11.025998ms)
-✔ REF65 kann aus leerem Bestand ohne Berechnung eines Fachreleases übernommen werden (7.090153ms)
-✔ Drei BASE-Teile bleiben bis zur vollständigen Gruppe privat und aktivieren exakt eine deduplizierte Revision (146.871821ms)
-✔ REF65 mit Uhrzeit wird eigenständig auf vorhandenen Fachständen importiert (51.951301ms)
-✔ Leerer Marker aus abgebrochenem Create/Write bleibt erhalten und sperrt den Wiederanlauf nicht (182.583707ms)
-✔ Ein Quellausfall in der Berechnung hält die frühere Quelle und bestätigt neue andere Eingänge (17.930132ms)
-✔ Eine ausdrücklich geprüfte Quarantäne hält alle Dateien und bindet sich an den exakten Marker (103.332622ms)
-✔ Beschädigter LW-Block bleibt im Ordner und ein neuer Marker nutzt die geprüfte Ersatzadresse (82.798695ms)
-✔ Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die BASE-Gruppe bis zur Korrektur zurück (74.841614ms)
-✔ Explizite geprüfte Zuordnung anders datierter LW003-Originale behält Namen und Rohstichtage; gemeinsame BASE erst vollständig aktiv (82.166751ms)
+✔ UTF-8/BOM, Anführungszeichen, semikolongetrennte Spalten und Fortschritt (18.060893ms)
+✔ ungültige Datei, echtes Datum, doppelte Testschlüssel und Schutz gegen fremde Daten (7.726715ms)
+✔ Identischer Hash und überlappender Testschlüssel ändern den bisherigen Stand nicht (5.989196ms)
+✔ Bestand, Bewegungen, Zeitfilter und fehlende Gruppen haben feste Referenzwerte (19.504098ms)
+✔ Bis zum letzten Marker bleibt Version 1 für zehn unabhängige Lesevorgänge sichtbar (40.361928ms)
+✔ Kaputte Nutzlast, doppelte Generationen und bereits belegte Marker werden erkannt (17.483415ms)
+✔ Viewer-Paket lässt Rohdaten selbst bei nachberechneten Prüfsummen nicht passieren (5.994824ms)
+✔ Arbeitsordner-Neustart, Sicherung und Wiederöffnung nach kaputtem Journalstand (5.163548ms)
+✔ Protokoll erfasst getrennte Laufzeiten und zeigt Perzentile erst ab 20 vergleichbaren Messungen (1.619951ms)
+✔ Gemeinsame Output-Population: AND/OR, zwei Gruppen, Distinct über Tage, echte Median/P90 und Centwerte (27.374326ms)
+✔ Snapshot-Paare unterscheiden Zugänge und Filterwechsel; mehrere Verträge nie addieren; Nullstand bleibt beobachtet (5.994278ms)
+✔ Forecast behält Gewichte exakt einmal je Zeitraum, separates Planjahr, 4999, FIX/SA, unendlich und private Fehler (9.972322ms)
+✔ Releasevalidator sperrt unbekannte Felder, IDs, falsche Kohorten und unsichere Labels (2.134171ms)
+✔ Nicht freigegebene Fehler wechseln ohne Textfreigabe; Lifecycle benutzt historisch passende Buchungsindizien (4.071507ms)
+✔ Dynamische Freigaben erhalten mehr als vier Originalkategorien; gesperrte Werte bleiben privat (5.667494ms)
+✔ Zentraler Vertrag erkennt vier Langnamen, BASE/laufend, Case, Kopien und gültige ISO-Tage (48.945125ms)
+✔ BASE-Inhalt, Legacy-BASE, gemischte Typen, Vordatierung und belegte Min/Max ohne falsche Vollständigkeit (6.603639ms)
+✔ Verspäteter BASE überschreibt keine neueren Rechnungen; As-of kennt historische Werte erst am Quellstichtag (115.90893ms)
+✔ SNAPSHOT und gewichteter Snapshot bleiben eine Beobachtung pro Stichtag, auch bei identischen Originalbytes (86.260457ms)
+✔ CSV-Spannenparser erhält Quotes, CRLF und exakte Feldgrenzen ohne Textverkettung (24.724264ms)
+✔ Unbelegte Provenienz wird vor dem Registermarker gesperrt; leere BASE-Snapshots bleiben echte Nullbeobachtungen (8.953808ms)
+✔ 0.4.7-Partition ohne Exportbeleg bleibt bytegleich und kann Legacy-BASE ohne Originalname rekonstruieren (6.779119ms)
+✔ Vier exakte CSV-Verträge mit je drei Wochen, UTF-8/BOM, langen IDs, Quoting und Null (27.067058ms)
+✔ Validierung erklärt fehlerhafte Felder ohne Quellwerte und entdoppelt identische Zeilen (5.041985ms)
+✔ Delta-Upsert, Snapshotwechsel, Fehlwochen, exakte Summen und 1:n-Verknüpfungen (19.008516ms)
+✔ KA_005 trennt FIX, SA, unendlich und ungeklärte Vertragsgrenzen (8.355343ms)
+✔ Korrektur, umbenannte Dublette, verspätete Woche, Neustart und sichere Restore-Reihenfolge (218.78364ms)
+✔ Defekte Nutzlast wird beim Lesen erkannt und parallele veraltete Schreibsicht abgewehrt (6.585773ms)
+✔ Die eigene synthetische Originalkopie bleibt bis Wiederöffnung und verifiziertem Restore bestehen (28.684331ms)
+✔ Release-Isolation, Freigabemarker zuletzt, Rückfall, manipulierter Stand und privates Paket (19.890968ms)
+✔ Fehlerkatalog: alle bestätigten Familien, sichere Normalisierung und kein unbestätigter FirstSale-Code (17.549079ms)
+✔ Mehrfachfehler: Dubletten im Block, dynamische Details und eindeutige Vereinigungsmenge statt additive Gruppen (33.142664ms)
+✔ Fehlerbewegung je ID: Codezugang/-wegfall, Quellzugang und reine Textänderung getrennt und bilanziert (8.107625ms)
+✔ KA_003 bleibt eine bestätigte Kategorie pro Auftrag, unbekannt ist weder leer noch Sonstige (4.028082ms)
+✔ 4999 ist aktiv innerhalb Laufzeit und niemals Schlussrechnungspotenzial, endliche Enden separat gewichtet auch ohne reguläre FRIST (7.405285ms)
+✔ Historisches Register hält Korrekturen und damalige Kenntnis getrennt, nie Look-ahead oder DELTA-Abgang (5.804325ms)
+✔ Vergleichssteuerung respektiert ISO-Jahreswechsel, Monatslücken und Nullnenner (0.592403ms)
+✔ Gewichteter Planvergleich benutzt einen gemeinsamen Horizont und addiert keine Planstände (5.663403ms)
+✔ Sortierung, Rechnungsartenfarben und keine Turnus-Neuklassifikation nach Laufzeit (2.755967ms)
+✔ Korrektur durch dieselbe Engine: konkreter Hash und Vorgänger, sichere Ablehnung einer geänderten Auswahl (160.666184ms)
+✔ Rückfall sperrt leere Wiederveröffentlichung bis zur ausdrücklichen dokumentierten Auflösung (75.301174ms)
+✔ KA052: paginierte KA-Cubes erhalten alle Zell-/Vertrags-/Historienbezüge exakt und prüfen jede Datei (270.280115ms)
+✔ KA052: manipulierte Indizes und übergroße einzelne Ansichten werden vor Materialisierung kontrolliert abgewiesen (11.921855ms)
+✔ KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten Rohdaten und Änderungskennzahlen (3352.026078ms)
+✔ KA052: identische gewichtete KA005-SQL-Aggregate bleiben über CSV-Abschnitte exakt einmal erhalten (298.474609ms)
+✔ Lesbare Legacy-Verträge (LW005 archivierte Daten separat): datierte Namen, führende Nullen, BOM/Quotes, falsche Header und fehlender Hauptschlüssel (47.824168ms)
+✔ Mehrfachantworten ohne Auftragsvervielfachung; Kindrollen getrennt, kein Phantom bei fehlender ID (35.441587ms)
+✔ Ältere späte BASE überschreibt keine neuere Kenntnis; leere Registerlieferung löscht nichts (9.361652ms)
+✔ Snapshotbilanz, Wiederkehr, Filterwechsel und unbekannte Prozesse; fehlende Woche ist keine Null (18.552359ms)
+✔ Altersgrenzen, negative/fehlende Werte, gewichteter Median; keine Mittelung von Medianen (9.522778ms)
+✔ E02 ausschließlich; LW007 zählt Vorgänge statt CRM-Aufträge; fehlende End-/Geo-/Anmeldestatusfelder bleiben nicht erhoben (12.69025ms)
+✔ Manipulierte öffentliche Aggregate/IDs und Mappingkonflikte werden abgelehnt (2.65953ms)
+✔ Gemeinsamer Ledger: Dublette, anderer Tag, Korrektur, Neuberechnung ohne Original, komplette Sicherung/Restore und Freigabe (241.115074ms)
+✔ Geo-Referenzen: führende Null, Ort, Mehrdeutigkeit und Freigabe, keine Geocoding-Anfrage (4.123574ms)
+✔ Versionierte Mappings, Themen, Reportbindungen und registrierte Layouts bleiben prüfbar (33.361545ms)
+✔ Typisierte Beziehungen und zeitkompatibler Quellnachweis: keine Verbindung bloß gleichlautender fremder IDs (7.338746ms)
+✔ Abgeschlossene Registerperioden über ISO-Jahreswechsel, identische Filter und Nullnenner (2.428103ms)
+✔ Ein führender Wochenlauf: gültige LW neben fehlerhafter Quelle, Dublette, anderer Tag, späte BASE und gezielte Korrektur (186.991325ms)
+✔ Freigegebene Legacy-Statusregel wirkt nur im passenden Prozesskontext; widersprüchliche Mehrfachantwort bleibt ungeklärt (8.613206ms)
+✔ LW-Wiederanlauf an sechs tatsächlichen Persistenzgrenzen erhält letzte Freigabe und dedupliziert (185.992445ms)
+✔ Vorperiod-only Kategorien, exakte OR/AND-Filter und Registerkorrekturen behalten eindeutige Hauptobjekte (7.117868ms)
+✔ Ein später LW-Stand verdrängt weder KA-Quellstand noch Forecast und Bestandsprognose (163.365764ms)
+✔ Quoten verwenden zwei explizite Nenner, Null ist nicht verfügbare Quote, Median/Perzentile keine Teilgruppenmittel (2.087515ms)
+✔ Internierte Zustandspools deduplizieren verlustfrei; manipulierte Referenzen und Reihenfolgen sind gesperrt (3.625243ms)
+✔ Einpassiger Snapshottrend entspricht unabhängigen Bestandsabfragen einschließlich echter Null und Filtern (4.15642ms)
+✔ Nur explizit freigegebene Rangrichtung im selben Prozess entscheidet; Gleichstand/fehlende Richtung bleiben ungeklärt (0.479385ms)
+✔ Gemeinsamer KPI-Ergebnisvertrag enthält Quelle, Zeit, Zählobjekt, Qualität, Vergleich und Versionsbindung (4.240675ms)
+✔ Teilkorrektur derselben Antwort aktualisiert die Kindidentität trotz anderer Antwortkombinationen; keine alten Schattenstatus (4.904189ms)
+✔ Widersprüchliche Attribute derselben typisierten Antwort innerhalb einer Datei sperren diese Datei vor Persistenz (2.793086ms)
+✔ Antwortfilter und zweidimensionale Gruppierung bleiben auf derselben Antwort korreliert, ohne Cartesian-Phantomkombinationen (3.353189ms)
+✔ Manipulierte korrelierte Kindfilter oder dazu widersprüchliche Nachweismengen werden vor Veröffentlichung abgelehnt (3.191877ms)
+✔ Finale fünf Header, feldnamengesteuerte Reihenfolge und verpflichtender LW007-BASE93 (22.571612ms)
+✔ REF65: eindeutige Statusidentität, exakte Flags, leere Werte unbekannt und redundante FK-Widersprüche (4.373941ms)
+✔ Inkrementelle SHA-256 und Abschnittsledger: Quotes/UTF8, begrenzte Segmente, atomare Übernahme/Restore (564.858003ms)
+✔ Gleich datierter LW007 BASE93 + Teilfenster94 erhält beide Herkunftsbelege und die Population (14.91657ms)
+✔ 21-Tage-Register: Kenntnis statt Fensterrückdatierung, spätere Antwort und älterer BASE ohne Populationsverlust (19.645083ms)
+✔ Unbestätigter LW002-Stichtag: Bestand erhalten, später angelegte Vorgänge sichtbar, keine künstliche Trendhistorie (3.121284ms)
+✔ Statusbibliothek: technisches Positiv nicht Marktzustimmung, Flagkonflikt sichtbar; bestätigte AA-Regel und Lieferbeginn (5.743992ms)
+✔ LW007 Geo-Fanout behält Kandidaten privat ohne Kern-Fanout; Kernkonflikt sperrt Datei (3.891423ms)
+✔ Fortlaufende Abschnittsberechnung entspricht Stapelberechnung; Rohfilter auf Kindrolle bleiben korreliert (17.230836ms)
+✔ Lokaler Beobachtungsnachweis bindet Originalhash und schaltet nur belegte Snapshotvergleiche frei (1.932096ms)
+✔ Native Uploadsuffixe, Alt-Leerzeichen und REF-Namenskonvention behalten eindeutige Quellenidentität (0.466094ms)
+✔ Windows1252-Abschnittsimport und Abbruch vor Indexaktivierung erhalten Original und alten Stand (6.39588ms)
+✔ Vollsicherung ignoriert nicht aktivierte verwaiste Programmabschnitte, ohne sie oder Originale zu löschen (23.374978ms)
+✔ Quellvertrag unterscheidet fehlende Spalte, leeren Wert, ungültige Daten und deutsche Zahlen/Zeitstempel (1.626427ms)
+✔ Negative belegte Dauern bleiben QS-Fehler statt Mittelwert; explizite Mehrfachreferenzflags bleiben sichtbar (2.431006ms)
+✔ LW003: vollständig gequotete Kopfzeile und fehlerhafte Felder in späterem Abschnitt bleiben ungültig (192.941363ms)
+✔ Statussuche wahrt Mehrdeutigkeit, Kontext und neueren Referenzstichtag bei Nachlieferung (1.92477ms)
+✔ Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen (1.035205ms)
+✔ Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und prüft Konflikte (736.117366ms)
+✔ Nur bestätigte EBD-Antworten begründen eine Marktentscheidung ohne manuelles Mapping (5.598273ms)
+✔ Ein in einem sichtbaren Originalfeld wiederholter privater Hauptschlüssel wird nicht offengelegt (3.234107ms)
+✔ REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CSV-Abschnitten (160.049384ms)
+✔ Kombinierte synthetische Fachquellen nutzen passende REF-Rollen und geprüfte EBD-Antworten (79.52472ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K01 · Gesamtbestand (145.010897ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K02 · Operativer Bestand (0.975749ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K03 · Technischer Bestand (0.265765ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K04 · Zugänge (0.229666ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K05 · Abgänge – kein Erledigungsbeweis (0.249539ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K06 · Nettobewegung (0.175722ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K07 · Verblieben (0.234324ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K08 · Wiederkehrer (0.146908ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K09 · Durchschnittliches Vorgangsalter (0.274118ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K10 · Median / Maximum des Vorgangsalters (0.398392ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K11 · Altbestand über 90 Tage (0.205337ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K12 · Beobachtete Statuswechsel (0.156005ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K13 · Prozess- und Gruppenwechsel (0.072858ms)
+✔ 0.5.1 unabhängiger Sollwert LW2-K14 · Datenclearing aktiv / passiv (1.04085ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K01 · Vorgänge im aktuellen Register (0.801502ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K02 · Aufkommen Tag / Woche / Monat (0.501931ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K03 · Vergleich abgeschlossener Perioden (0.601984ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K04 · Sparten (0.300416ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K05 · Prozessstatus (0.129697ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K06 · Prozessgruppen (0.093577ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K07 · Fachliche Ergebnisse (0.285347ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K08 · Prüfident / Kommunikation / Prozessschritt (0.140816ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K09 · Kategorie / Transaktionsgrund (0.094816ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K10 · Antwortstatus (0.094096ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K11 · Marktpartner / Rollen / Richtung (0.13573ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K12 · Beobachtete Statusänderungen (0.104499ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K13 · Spitzen / Wochentage (0.354571ms)
+✔ 0.5.1 unabhängiger Sollwert LW3-K14 · Rechnerischer Bearbeitungsbedarf (0.244626ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K01 · Eindeutige Aufträge (1.087795ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K02 · Mit Anmeldeprozess (0.154185ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K03 · Ohne Anmeldeprozessnachweis (0.092297ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K04 · Bestätigte Anmeldungen (0.080564ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K05 · Abgelehnte Anmeldungen (0.06336ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K06 · Offene Anmeldungen (0.214947ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K07 · Technische Ergebnisse (0.155617ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K08 · Ungeklärte Ergebnisse (0.106254ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K09 · Bestätigungsquote mit explizitem Nenner (0.202005ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K10 · Gemeldeter Lieferbeginn erreicht (0.094011ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K11 · Gemeldeter Lieferbeginn zukünftig (0.069736ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K12 · Lieferbeginnplanung Woche / Monat (0.285291ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K13 · Originaltarif / Vertragsversion – Produktmapping zurückgestellt (0.172147ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K14 · Bisheriger Lieferant / Netzbetreiber (0.114332ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K15 · Auftragskohorten / Auftragseingang (0.129073ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K16 · Umzugsart / Transaktionsgrund (0.10857ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K17 · Kündigungs- und Anmeldeantworten (0.06405ms)
+✔ 0.5.1 unabhängiger Sollwert LW5-K18 · Regionale Verteilung (0.123657ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K01 · CRM-Kündigungsaufträge E02 (0.535754ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K02 · Kündigungsprozesse (0.083864ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K03 · Bestätigte Ergebnisse (0.069063ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K04 · Abgelehnte Ergebnisse (0.064955ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K05 · Offene Ergebnisse (0.102927ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K06 · Technische / ungeklärte Ergebnisse (0.08688ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K07 · Ergebnisquoten mit Nenner (0.071569ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K08 · Gesellschaft / Sparte (0.14346ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K09 · Netzbetreiber nach Rollenregel (0.261356ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K10 · Transaktions- / Antwortgründe (0.171821ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K11 · Aufkommen Woche / Monat (0.241223ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K12 · Beobachtete Statusänderungen (0.076161ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K13 · Regionale Verteilung (0.058287ms)
+✔ 0.5.1 unabhängiger Sollwert LW6-K14 · Gemeldetes Lieferende (0.069881ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K01 · Eindeutige Eingänge (0.607974ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K02 · Echte Kündigungen (0.100672ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K03 · Abmeldungsanfragen (0.272329ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K04 · Informationen (0.200799ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K05 · Stornos / weitere Eingänge (0.090054ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K06 · Bestätigte Ergebnisse (0.06592ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K07 · Abgelehnte Ergebnisse (0.062201ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K08 · Antwortpflichtig ohne Nachweis (0.238382ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K09 · Anfrageergebnisse (0.171526ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K10 · Ungeklärte / technische Ergebnisse (0.117537ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K11 · Kündigungen nach neuem Lieferanten (0.102929ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K12 · Anfragen nach Netzbetreiber (0.087341ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K13 · Gesellschaft / Sparte / Kategorie / Grund (0.13733ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K14 · Prüfident / Antwortcodes (0.151942ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K15 · Aufkommen Woche / Monat (0.329665ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K16 · Beobachtete Statusentwicklung (0.098256ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K17 · Regionale Verteilung (0.060937ms)
+✔ 0.5.1 unabhängiger Sollwert LW7-K18 · Bestätigtes Lieferende (0.06508ms)
+✔ 0.5.1 Referenz-Sollmatrix und Prüfprofil sind vollständig, ohne Produktionsstandardregeln (30.370116ms)
+✔ Alle 78 bestehenden Sollwerte bleiben auf disjunkten LW-Ergebnisblöcken exakt (11.703869ms)
+✔ BASE/DELTA, Ausgabezeitachse, Buchungsstatus und disjunkter ID-Abgleich (88.878414ms)
+✔ Terminkalender bildet den verbindlichen Referenzfall und markiert offene Regeln (4.944488ms)
+✔ Plan 100/Ist 60, BIS Dezember und Rechnungsdatum Januar, keine Zukunft im historischen Planlauf (19.48076ms)
+✔ Gewichtete Latenz, getrennte Modellhorizonte und null Kapazität (0.993183ms)
+✔ 65 Registry-IDs, stabile Einheiten und Layoutvalidierung einschließlich Rückfall (167.829785ms)
+✔ Kalenderfilter schneiden Datumsgrenzen inklusive ISO-Woche 53 und Schaltjahr (5.145277ms)
+✔ Wochen- und Jahresoutput entdoppeln Verträge und berechnen Latenz aus derselben Population (6.977636ms)
+✔ Betragsdefinition veröffentlicht exakte Cent nur nach Fachfreigabe und lässt abweichende Vorzeichen offen (16.362813ms)
+✔ KA_003 trennt eindeutige Verträge, Sperren, Fristnenner und nicht vergleichbare Zeiträume (27.760684ms)
+✔ KA_006 Statuswechsel verändert bei derselben Rechnungs-ID die Statusgruppe ohne neuen Bestand (14.996944ms)
+✔ Fehlerklassen bilanzieren Wechsel über bestätigte Zuordnung und veröffentlichen keine Quelltexte (9.203731ms)
+✔ Terminplanung zählt Quellgewicht einmal und Monatsende bei Schaltjahr als eigenen Termin (1.83645ms)
+✔ Eingefrorene Prognose bleibt bei späterer Historie unverändert und weist fehlende Ist-Wochen aus (170.640057ms)
+✔ Ein-Wochen-Ausblick nutzt Fallrisiko je Gruppe und lässt unzureichend beobachtete Gruppen offen (4.064747ms)
+✔ Vier Quellen, Vollsicherung, Quarantäne, Wiederöffnung, neue KPI und neue Freigabe (837.754118ms)
+✔ Release-Schema weist private und unbekannte KPI-Felder zurück und liest alte Entwürfe (3.150476ms)
+✔ 69-MiB-Klasse KA_001 BASE durchläuft Parser, Partition, Sicherung und Restore (7771.624673ms)
+ℹ {"rawBytes":72500907,"rows":1216,"storedBytes":434328,"creationAndParseMs":2918,"storageMs":1588,"fullBackupMs":1812,"fullRestoreMs":800}
+✔ Bestätigtes Profil trennt Gesamtvolumen von Restbeträgen und zählt Null sowie unklassifizierte Rechnungen (27.738199ms)
+✔ Normale KPI-Auswertung übernimmt Finance v2 ohne manuelle Eingaben und publiziert lesbare Aggregate (100.758683ms)
+✔ Nicht freigegebene v2-Regeln erzeugen keine Beträge; Übernahmebeleg erhält bewusst entzogene Altregeln (13.397825ms)
+✔ Abgeschlossene Perioden am Sonntag, Monatsende und ISO-Jahreswechsel, ohne Rechnerdatum (1.281058ms)
+✔ Aktuell bekanntes BASE-Register und DELTA-Korrektur vergleichen Rechnungsdatum, gleiche Filter und exakte Verträge (20.695782ms)
+✔ Latenzklassen 0/30/31/60/61/90/91 disjunkt; fehlende/negative nie als Klasse oder Null-Latenz (4.462112ms)
+✔ Vergleich erhält vorperiod-only Kategorien, exakten Saldo, Prognose neutral, fehlenden Stand nicht Null (7.049684ms)
+✔ Fehlerregeln: bestätigte Präfixe, Wortfolge, Artikelblöcke, teilweise unbekannt und negative Kontrolle (10.427725ms)
+✔ Lokale Abdeckung unterscheidet Meldungen und eindeutige Objekte über Historie, keine privaten ID/Originale im Summenbericht (3.69076ms)
+✔ Geldachsen skalieren Cent getrennt vom exakten Wert, negative Milliarden und kleine Werte bleiben unterscheidbar (0.756733ms)
+✔ Abbruch/Fehler in Speicherung, Register, Kontrolllesen und Freigabe: Wiederanlauf erhält genau einen gültigen Stand (209.669998ms)
+✔ Deutsche Formatierung ist explizit, exakt und unabhängig von Browser-Locale (4.220885ms)
+✔ 12 Dateien, Wiederholung, gemischter Ordner und explizite Korrektur behalten alle Stände (124.34528ms)
+✔ Auch ohne Altstand werden konkurrierende Dateien zurückgestellt (4.121388ms)
+✔ Abbruch in kritischer Schreibphase bestätigt genau den laufenden Stand und markiert den Rest nachvollziehbar abgebrochen (25.62761ms)
+✔ Worker-Abbruch und systemischer Schreibfehler bleiben von einzelnen CSV-Fehlern getrennt (7.207188ms)
+✔ Ein fehlender Partitionsinhalt sperrt Neuberechnung und fachliche Sicherung (5.864397ms)
+✔ Paketgrößenprüfung zählt Quotes, Steuerzeichen und Unicode-Grenzen ohne zweite Vollserialisierung (3.154998ms)
+✔ Nur ein leerer privater Abschnitt lässt sich aus identischen geprüften Bytes fortsetzen (24.935958ms)
+✔ Leerer Registerbeleg benötigt die geprüfte Vorbereitung für denselben Commit (39.450299ms)
+✔ Leere Lauf- und Phasenbelege erhalten die zuletzt bestätigte Phase und lassen sich sichern (187.728968ms)
+✔ Erstimport, automatische Folgewoche und unveränderte Wiederholung behalten alle Stände (2184.48835ms)
+ℹ {"initialMs":558.8966399999999,"followingMs":461.101049,"repeatMs":661.7999109999998,"files":52,"originalBytes":283147,"steps":[{"phase":"Bestandsprüfung und Eingang","ms":14.830495999999926,"read":0,"written":0},{"phase":"Import und Kontrolllesen","ms":111.44345599999997,"read":15302,"written":15302},{"phase":"Berechnung und Bilanzkontrolle","ms":179.03663500000016,"read":56528,"written":0},{"phase":"Freigabeentwurf","ms":32.613357999999835,"read":0,"written":0},{"phase":"Freigabe","ms":121.07875800000011,"read":0,"written":0}]}
+✔ Unabhängige Quellen werden trotz fehlerhafter oder ungeklärter Dateien freigegeben (453.106875ms)
+✔ Ändernde Quelle bleibt zurück; Abbruch, Profilwechsel und manipulierter Marker blockieren die Freigabe (209.881096ms)
+✔ Speicherfehler zwischen Ergebnisdatei und Marker erlaubt sicheren Wiederanlauf (259.869402ms)
+✔ Widersprüchliche Bilanz und zwischenzeitlich geänderte Konfiguration sperren Routinefreigabe (68.852135ms)
+✔ Freigegebene Einzelaggregate, Grenzen und importübergreifende Schlüssel (46.770287ms)
+✔ Archivierte Eingänge sind bytegleich und Auswertung und Wiederherstellung benötigen keine CSV (100.415108ms)
+✔ Defekte Kopie, fehlende Freigabe und geänderte Quelle lassen den Eingang stehen (3.257678ms)
+✔ Jeder Exporttyp kann aus leerem Bestand veröffentlicht werden; Archivierung und Wiederholung sind unabhängig (83.061512ms)
+✔ Gemischte Stichtage, ältere Originale und unveränderte Bestandsbytes behalten ihre eigenen Tage (72.739014ms)
+✔ Kodierung, unveränderte Hashes, Monatsklassen und Minutenpräzision sind nachvollziehbar (14.12733ms)
+✔ Freigaben mit vollständigem altem Quellvertrag bleiben lesbar und die unveränderte Wiederholung hält die Version (141.108662ms)
+✔ Bestätigte positive Forderung und Guthaben bleiben disjunkt; späterer DELTA ersetzt den Rechnungsdatensatz (17.831311ms)
+✔ REF65 kann aus leerem Bestand ohne Berechnung eines Fachreleases übernommen werden (8.316752ms)
+✔ Drei BASE-Teile bleiben bis zur vollständigen Gruppe privat und aktivieren exakt eine deduplizierte Revision (123.12949ms)
+✔ REF65 mit Uhrzeit wird eigenständig auf vorhandenen Fachständen importiert (80.418361ms)
+✔ Leerer Marker aus abgebrochenem Create/Write bleibt erhalten und sperrt den Wiederanlauf nicht (200.222648ms)
+✔ Ein Quellausfall in der Berechnung hält die frühere Quelle und bestätigt neue andere Eingänge (38.782328ms)
+✔ Eine ausdrücklich geprüfte Quarantäne hält alle Dateien und bindet sich an den exakten Marker (124.930133ms)
+✔ Beschädigter LW-Block bleibt im Ordner und ein neuer Marker nutzt die geprüfte Ersatzadresse (91.67281ms)
+✔ Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die BASE-Gruppe bis zur Korrektur zurück (99.56481ms)
+✔ Explizite geprüfte Zuordnung anders datierter LW003-Originale behält Namen und Rohstichtage; gemeinsame BASE erst vollständig aktiv (52.772332ms)
 ℹ tests 234
 ℹ suites 0
 ℹ pass 234
@@ -253,15 +251,15 @@ Der kombinierte Drei-Millionen-Lauf wird nach Abschluss separat ergänzt.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 9612.157238
+ℹ duration_ms 11588.453136
 
-### privacy-core
-✔ P052-05: alle 78 unabhängigen Sollwerte bleiben exakt; veröffentlichte Dateien enthalten keine feinen Kohorten (166.206381ms)
-✔ P052-05: beliebige Zeit-/Kombinations-/Differenzfilter liefern n/a; Sparten enthalten nur freigegebene Hauptmengen (55.411139ms)
-✔ P052-05: kleine Sparten und ableitbare Restzellen werden als vollständige Aufteilung zurückgehalten (78.750587ms)
-✔ P052-05: verschiedene private Merkmalskorrelationen sind aus gleichen öffentlichen Gesamtwerten nicht unterscheidbar (62.319385ms)
-✔ P052-05: neue Veröffentlichungswege können rohe Kohorten und manipulierte Schutzverträge nicht umgehen (86.023835ms)
-✔ P052-05: privater Projektionscache spart Neuberechnung, aber ein veränderter öffentlicher Block wird nie vertraut (55.797946ms)
+### final-privacy-core
+✔ P052-05: alle 78 unabhängigen Sollwerte bleiben exakt; veröffentlichte Dateien enthalten keine feinen Kohorten (114.847499ms)
+✔ P052-05: beliebige Zeit-/Kombinations-/Differenzfilter liefern n/a; Sparten enthalten nur freigegebene Hauptmengen (109.194643ms)
+✔ P052-05: kleine Sparten und ableitbare Restzellen werden als vollständige Aufteilung zurückgehalten (64.414035ms)
+✔ P052-05: verschiedene private Merkmalskorrelationen sind aus gleichen öffentlichen Gesamtwerten nicht unterscheidbar (58.35463ms)
+✔ P052-05: neue Veröffentlichungswege können rohe Kohorten und manipulierte Schutzverträge nicht umgehen (76.012394ms)
+✔ P052-05: privater Projektionscache spart Neuberechnung, aber ein veränderter öffentlicher Block wird nie vertraut (44.425223ms)
 ℹ tests 6
 ℹ suites 0
 ℹ pass 6
@@ -269,7 +267,7 @@ Der kombinierte Drei-Millionen-Lauf wird nach Abschluss separat ergänzt.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 710.654557
+ℹ duration_ms 639.326629
 
 ### final-lab-core
 
@@ -460,6 +458,212 @@ Der kombinierte Drei-Millionen-Lauf wird nach Abschluss separat ergänzt.
 ℹ skipped 1
 ℹ todo 0
 ℹ duration_ms 56870.666536
+
+### final-phase-instrumentation
+{"checkpoint":"Marker geprüft","releaseMs":30730,"manifestBytes":1852,"sources":["LW_003"]}
+{"checkpoint":"Blockgrößen geprüft","rawSliceBytes":1045,"storedSliceBytes":1045,"privateBytes":6499131,"uniqueSlices":1,"totalCohorts":0,"singletonCohorts":0}
+{"checkpoint":"Gesamtmenge im Viewer sichtbar","viewerMs":635,"rows":66000}
+{"checkpoint":"Gasfilter im Viewer geprüft","gas":21901}
+{"checkpoint":"Persistierte Anwendungsphasen","phaseMetrics":[{"sha256":"d71e40221d2e943c20a0cd740bbea45da2b54d4596ed424d1e87dab677375f6e","metric":{"version":1,"id":"853a75ed72b8421195c3db28db10a362","at":"2026-12-07T06:28:19.154Z","ended":"2026-12-07T06:28:49.789Z","status":"WARN","ms":30635.199999999255,"phases":[{"phase":"Import vorbereiten","file":"","ms":24.5,"ioMs":19.199999997392297,"maxIoMs":1.5,"operations":64,"readBytes":662,"writtenBytes":662,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Eingang und Lieferregeln prüfen","file":"02_IMPORT/LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.3999999994412065,"ioMs":3.199999999254942,"maxIoMs":1.5,"operations":16,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV prüfen und speichern","file":"02_IMPORT/LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":10.299999999813735,"ioMs":9.5,"maxIoMs":3.7000000001862645,"operations":8,"readBytes":233,"writtenBytes":233,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"LW_003 BASE-Teile prüfen","file":"02_IMPORT/LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":49.299999999813735,"ioMs":11.799999999813735,"maxIoMs":5.7000000001862645,"operations":14,"readBytes":2097539,"writtenBytes":387,"readFiles":2,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":66.70000000018626,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.2000000001862645,"ioMs":3.6000000005587935,"maxIoMs":3.6000000005587935,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":62.299999999813735,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":5,"ioMs":4.2999999998137355,"maxIoMs":4.2999999998137355,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":61.39999999944121,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.900000000372529,"ioMs":4.2000000001862645,"maxIoMs":4.2000000001862645,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":63,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.7999999998137355,"ioMs":4.199999999254942,"maxIoMs":4.199999999254942,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":59.299999999813735,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.6000000005587935,"ioMs":4,"maxIoMs":4,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":58.59999999962747,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.5,"ioMs":4.1000000005587935,"maxIoMs":4.1000000005587935,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":63.60000000055879,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.7999999998137355,"ioMs":4.099999999627471,"maxIoMs":4.099999999627471,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":55.59999999962747,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":5.900000000372529,"ioMs":5.2000000001862645,"maxIoMs":5.2000000001862645,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":57.799999999813735,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":6.2000000001862645,"ioMs":5.599999999627471,"maxIoMs":5.599999999627471,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":62,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.7000000001862645,"ioMs":4.2999999998137355,"maxIoMs":4.2999999998137355,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":62.299999999813735,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4.8999999994412065,"ioMs":4.400000000372529,"maxIoMs":4.400000000372529,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":60.80000000074506,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":7.5,"ioMs":7,"maxIoMs":7,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":58.19999999925494,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":18.5,"ioMs":17.700000000186265,"maxIoMs":17.700000000186265,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":61.700000000186265,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":17.90000000037253,"ioMs":12.799999999813735,"maxIoMs":12.799999999813735,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":62.700000000186265,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":3.099999999627471,"ioMs":2.7000000001862645,"maxIoMs":2.7000000001862645,"operations":1,"readBytes":413127,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":10.099999999627471,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":14.800000000745058,"ioMs":12.799999999813735,"maxIoMs":12.799999999813735,"operations":1,"readBytes":2097152,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Dateiabschnitte gelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":4652.299999999814,"ioMs":128.2999999988824,"maxIoMs":15.299999999813735,"operations":23,"readBytes":29928751,"writtenBytes":155496,"readFiles":2,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (1)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":152.5,"ioMs":10.300000000745058,"maxIoMs":3,"operations":8,"readBytes":155672,"writtenBytes":155672,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (2)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":194.09999999962747,"ioMs":25.299999998882413,"maxIoMs":8.200000000186265,"operations":8,"readBytes":155880,"writtenBytes":155880,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (3)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":160.90000000037253,"ioMs":13.299999999813735,"maxIoMs":4.599999999627471,"operations":8,"readBytes":155768,"writtenBytes":155768,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (4)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":190.09999999962747,"ioMs":10.700000001117587,"maxIoMs":3.7999999998137355,"operations":8,"readBytes":155700,"writtenBytes":155700,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (5)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":146.6000000005588,"ioMs":10.099999998696148,"maxIoMs":3.7000000001862645,"operations":8,"readBytes":155608,"writtenBytes":155608,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (6)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":149.8999999994412,"ioMs":13.500000000931323,"maxIoMs":3.099999999627471,"operations":8,"readBytes":155456,"writtenBytes":155456,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (7)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":172.40000000037253,"ioMs":14.799999998882413,"maxIoMs":6.400000000372529,"operations":8,"readBytes":154556,"writtenBytes":154556,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (8)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":175.29999999981374,"ioMs":12.399999999441206,"maxIoMs":4.400000000372529,"operations":8,"readBytes":155264,"writtenBytes":155264,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (9)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":141.40000000037253,"ioMs":7.900000000372529,"maxIoMs":2,"operations":8,"readBytes":155748,"writtenBytes":155748,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (10)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":157.29999999981374,"ioMs":10.600000000558794,"maxIoMs":2.599999999627471,"operations":8,"readBytes":155624,"writtenBytes":155624,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (11)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":159,"ioMs":22.799999999813735,"maxIoMs":12.099999999627471,"operations":8,"readBytes":155648,"writtenBytes":155648,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (12)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":181.6000000005588,"ioMs":19.600000000558794,"maxIoMs":7,"operations":8,"readBytes":155720,"writtenBytes":155720,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (13)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":153.69999999925494,"ioMs":9.600000000558794,"maxIoMs":2.3999999994412065,"operations":8,"readBytes":155748,"writtenBytes":155748,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (14)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":168.5,"ioMs":8.800000000745058,"maxIoMs":3,"operations":8,"readBytes":155600,"writtenBytes":155600,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (15)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":141.5,"ioMs":7.7000000001862645,"maxIoMs":2.400000000372529,"operations":8,"readBytes":155336,"writtenBytes":155336,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (16)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":67.30000000074506,"ioMs":9.600000000558794,"maxIoMs":1.800000000745058,"operations":8,"readBytes":117900,"writtenBytes":117900,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Abschnitte bestätigt (17)","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":2.5,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"CSV-Zeilen vollständig bestätigt","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":0.6999999992549419,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":7711.299999997951},{"phase":"Original rücklesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":871.5,"ioMs":143.9999999962747,"maxIoMs":15.5,"operations":18,"readBytes":31870407,"writtenBytes":0,"readFiles":1,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Original rückgelesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":0.40000000037252903,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Speichern und rücklesen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":718.2000000001863,"ioMs":106.30000000074506,"maxIoMs":8.100000000558794,"operations":98,"readBytes":2625722,"writtenBytes":18998,"readFiles":20,"writtenFiles":3,"rows":66000,"acceptedRows":66000,"rejectedRows":0,"duplicateRows":0,"state":"beendet"},{"phase":"LW_003 BASE-Teile prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":28.09999999962747,"ioMs":26.499999998137355,"maxIoMs":2.8999999994412065,"operations":85,"readBytes":3440,"writtenBytes":1850,"readFiles":4,"writtenFiles":3,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Archivkopien und Historie prüfen","file":"LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv","ms":3102.7000000001863,"ioMs":467.0000000009313,"maxIoMs":153.5,"operations":105,"readBytes":66364048,"writtenBytes":31871099,"readFiles":20,"writtenFiles":2,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":763.0000000018626},{"phase":"Historie, Kennzahlen und Forecast berechnen","file":"","ms":28.40000000037253,"ioMs":20.799999999813735,"maxIoMs":6.2999999998137355,"operations":70,"readBytes":233,"writtenBytes":233,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"LW_003 · Historie und Ergebnisse abschnittsweise berechnen","file":"","ms":15018,"ioMs":392.1000000014901,"maxIoMs":35.60000000055879,"operations":253,"readBytes":6457028,"writtenBytes":3834486,"readFiles":35,"writtenFiles":17,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":0.6000000005587935},{"phase":"KPI: Auftragsbestand","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":0},{"phase":"Berechnungsergebnis validieren und übergeben","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"KPI: Buchungsmonitor","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":0.10000000055879354},{"phase":"Berechnungsergebnis validieren und übergeben","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"LW: Historie und Aggregate","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":0.5},{"phase":"Berechnungsergebnis validieren und übergeben","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Öffentlichen Cube erstellen","file":"","ms":0,"ioMs":0,"maxIoMs":0,"operations":0,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":1},{"phase":"Berechnungsergebnis validieren und übergeben","file":"","ms":6.8999999994412065,"ioMs":4.199999999254942,"maxIoMs":4.099999999627471,"operations":48,"readBytes":0,"writtenBytes":0,"readFiles":0,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet","workerMs":1.299999998882413},{"phase":"Freigabeentwurf prüfen","file":"","ms":2448.600000000559,"ioMs":311.4999999990687,"maxIoMs":19,"operations":641,"readBytes":3836463,"writtenBytes":4427,"readFiles":21,"writtenFiles":5,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Freigabe schreiben und prüfen","file":"","ms":87.69999999925494,"ioMs":82.10000000428408,"maxIoMs":9.900000000372529,"operations":533,"readBytes":8627,"writtenBytes":2217,"readFiles":5,"writtenFiles":3,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Freigabe bestätigt","file":"","ms":13.300000000745058,"ioMs":12.300000000745058,"maxIoMs":3,"operations":8,"readBytes":3645,"writtenBytes":3645,"readFiles":1,"writtenFiles":1,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"},{"phase":"Freigabe und Importbelege nachlesen","file":"","ms":12.599999999627471,"ioMs":8.900000000372529,"maxIoMs":2.599999999627471,"operations":68,"readBytes":2371,"writtenBytes":0,"readFiles":3,"writtenFiles":0,"rows":null,"acceptedRows":null,"rejectedRows":null,"duplicateRows":null,"state":"beendet"}],"files":1,"processed":1,"currentFile":"","note":"Einzelne Archiveingänge sind noch offen. · KA_001: Keine Quelle verfügbar. · KA_003: Keine Quelle verfügbar. · KA_005: Keine Quelle verfügbar. · KA_006: Keine Quelle verfügbar. · LW_002: Keine Quelle verfügbar. · LW_005: Keine Quelle verfügbar. · LW_006: Keine Quelle verfügbar. · LW_007: Keine Quelle verfügbar. · REF_001: Keine Quelle verfügbar.","heartbeatMaxMs":868,"program":"0.5.2"}}]}
+{"rows":66000,"inputBytes":31870407,"releaseMs":30730,"viewerMs":635,"manifestBytes":1852,"blocks":1,"maxBlockBytes":1045,"all":66000,"gas":21901,"peakRss":946651136,"peakRenderer":392691712,"rawSliceBytes":1045,"storedSliceBytes":1045,"privateBytes":6499131,"uniqueSlices":1,"totalCohorts":0,"singletonCohorts":0}
+✔ Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget (35158.628493ms)
+﹣ Kombinierter Großbestand erhält alte und neue Freigabe mit exakten Fachmengen (0.562447ms) # SKIP
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 35777.558738
+
+### final-combined-browser
+{"elapsedMs":15034,"phase":"Dateiabschnitte gelesen · 71.043.751 / 121.115.982","peakRenderer":279875584,"peakRss":835330048}
+{"elapsedMs":30051,"phase":"CSV-Abschnitte bestätigt (11) · 1 / 19","peakRenderer":280141824,"peakRss":836079616}
+{"elapsedMs":45045,"phase":"CSV-Abschnitte bestätigt (51) · 1 / 19","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":60039,"phase":"Dateiabschnitte gelesen · 75.884.819 / 84.660.774","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":75060,"phase":"Dateiabschnitte gelesen · 45.009.200 / 73.241.184","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":90071,"phase":"Speichern und rücklesen · 3 / 19","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":105056,"phase":"Original prüfen · 130.023.424 / 1.334.085.178","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":120089,"phase":"Dateiabschnitte gelesen · 606.076.928 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":135108,"phase":"Dateiabschnitte gelesen · 1.000.341.504 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":150063,"phase":"Dateiabschnitte gelesen · 1.350.862.394 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":165082,"phase":"Dateiabschnitte gelesen · 1.424.262.714 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":180076,"phase":"Dateiabschnitte gelesen · 1.512.343.098 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":195073,"phase":"Dateiabschnitte gelesen · 1.594.132.026 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":210085,"phase":"Dateiabschnitte gelesen · 1.703.183.930 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":225109,"phase":"Dateiabschnitte gelesen · 1.805.944.378 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":240154,"phase":"Dateiabschnitte gelesen · 1.873.053.242 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":255325,"phase":"Dateiabschnitte gelesen · 1.952.745.018 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":270140,"phase":"Dateiabschnitte gelesen · 2.049.214.010 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":285145,"phase":"Dateiabschnitte gelesen · 2.139.391.546 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":300162,"phase":"Dateiabschnitte gelesen · 2.210.694.714 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":315214,"phase":"Dateiabschnitte gelesen · 2.275.706.426 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":330258,"phase":"Dateiabschnitte gelesen · 2.355.398.202 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":345221,"phase":"Dateiabschnitte gelesen · 2.418.312.762 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":360213,"phase":"Dateiabschnitte gelesen · 2.487.518.778 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":375246,"phase":"Dateiabschnitte gelesen · 2.556.724.794 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":390256,"phase":"Dateiabschnitte gelesen · 2.632.222.266 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":405309,"phase":"Dateiabschnitte gelesen · 2.668.170.356 / 2.668.170.356","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":420367,"phase":"CSV-Abschnitte bestätigt (10) · 7 / 19","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":435348,"phase":"CSV-Abschnitte bestätigt (24) · 7 / 19","peakRenderer":282632192,"peakRss":837234688}
+{"elapsedMs":450325,"phase":"CSV-Abschnitte bestätigt (44) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":465411,"phase":"CSV-Abschnitte bestätigt (47) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":480348,"phase":"CSV-Abschnitte bestätigt (64) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":495378,"phase":"CSV-Abschnitte bestätigt (85) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":510439,"phase":"CSV-Abschnitte bestätigt (92) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":525424,"phase":"CSV-Abschnitte bestätigt (110) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":540420,"phase":"CSV-Abschnitte bestätigt (124) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":555424,"phase":"CSV-Abschnitte bestätigt (132) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":570419,"phase":"CSV-Abschnitte bestätigt (149) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":585471,"phase":"CSV-Abschnitte bestätigt (165) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":600443,"phase":"CSV-Abschnitte bestätigt (176) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":615545,"phase":"CSV-Abschnitte bestätigt (190) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":630527,"phase":"CSV-Abschnitte bestätigt (210) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":645502,"phase":"CSV-Abschnitte bestätigt (221) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":660636,"phase":"CSV-Abschnitte bestätigt (238) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":675610,"phase":"CSV-Abschnitte bestätigt (258) · 7 / 19","peakRenderer":287367168,"peakRss":837492736}
+{"elapsedMs":690589,"phase":"CSV-Abschnitte bestätigt (265) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":705622,"phase":"CSV-Abschnitte bestätigt (287) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":720562,"phase":"CSV-Abschnitte bestätigt (305) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":735886,"phase":"CSV-Abschnitte bestätigt (309) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":750594,"phase":"CSV-Abschnitte bestätigt (317) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":765621,"phase":"CSV-Abschnitte bestätigt (334) · 7 / 19","peakRenderer":292085760,"peakRss":844345344}
+{"elapsedMs":780627,"phase":"CSV-Abschnitte bestätigt (353) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":795644,"phase":"CSV-Abschnitte bestätigt (367) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":810647,"phase":"CSV-Abschnitte bestätigt (390) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":825740,"phase":"CSV-Abschnitte bestätigt (397) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":840683,"phase":"CSV-Abschnitte bestätigt (419) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":855790,"phase":"CSV-Abschnitte bestätigt (441) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":870714,"phase":"CSV-Abschnitte bestätigt (450) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":885756,"phase":"CSV-Abschnitte bestätigt (474) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":900768,"phase":"CSV-Abschnitte bestätigt (485) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":915757,"phase":"CSV-Abschnitte bestätigt (502) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":930757,"phase":"CSV-Abschnitte bestätigt (527) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":945757,"phase":"CSV-Abschnitte bestätigt (540) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":960803,"phase":"CSV-Abschnitte bestätigt (568) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":975853,"phase":"CSV-Abschnitte bestätigt (585) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":990811,"phase":"CSV-Abschnitte bestätigt (612) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1005851,"phase":"CSV-Abschnitte bestätigt (626) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1020821,"phase":"CSV-Abschnitte bestätigt (659) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1035838,"phase":"CSV-Abschnitte bestätigt (679) · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1050851,"phase":"Original rücklesen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1065872,"phase":"Original rücklesen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1080891,"phase":"Original rücklesen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1095910,"phase":"Speichern und rücklesen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1110931,"phase":"Speichern und rücklesen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1125917,"phase":"Archivkopien und Historie prüfen · 2 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1140903,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1155915,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1170901,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1185905,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1200941,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1215936,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1230937,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1245945,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1261030,"phase":"Archivkopien und Historie prüfen · 7 / 19","peakRenderer":309882880,"peakRss":857649152}
+{"elapsedMs":1276368,"phase":"Verifizierte Partitionen auswerten · 66.000 / 132.000","peakRenderer":311017472,"peakRss":885510144}
+{"elapsedMs":1291026,"phase":"Verifizierte Partitionen auswerten · 12.727 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1305997,"phase":"Verifizierte Partitionen auswerten · 428.565 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1321001,"phase":"Verifizierte Partitionen auswerten · 874.136 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1336028,"phase":"Verifizierte Partitionen auswerten · 1.273.020 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1351032,"phase":"Verifizierte Partitionen auswerten · 1.714.360 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1366052,"phase":"Verifizierte Partitionen auswerten · 2.113.244 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1381074,"phase":"Verifizierte Partitionen auswerten · 2.495.166 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1396088,"phase":"Verifizierte Partitionen auswerten · 2.872.855 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1411275,"phase":"Verifizierte Partitionen auswerten · 3.011.699 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1426190,"phase":"Verifizierte Partitionen auswerten · 3.069.450 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1441132,"phase":"Verifizierte Partitionen auswerten · 3.140.254 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1456143,"phase":"Verifizierte Partitionen auswerten · 3.186.873 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1471147,"phase":"Verifizierte Partitionen auswerten · 3.245.332 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1486241,"phase":"Verifizierte Partitionen auswerten · 3.316.314 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1501165,"phase":"Verifizierte Partitionen auswerten · 3.374.268 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1516211,"phase":"Verifizierte Partitionen auswerten · 3.436.657 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1531309,"phase":"Verifizierte Partitionen auswerten · 3.487.759 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1546360,"phase":"Verifizierte Partitionen auswerten · 3.549.853 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1561470,"phase":"Verifizierte Partitionen auswerten · 3.561.400 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1576423,"phase":"Verifizierte Partitionen auswerten · 3.606.912 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1591434,"phase":"Verifizierte Partitionen auswerten · 3.679.132 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1606369,"phase":"Verifizierte Partitionen auswerten · 3.749.724 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1621391,"phase":"Verifizierte Partitionen auswerten · 3.796.309 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1636487,"phase":"Verifizierte Partitionen auswerten · 3.871.837 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1651412,"phase":"Verifizierte Partitionen auswerten · 3.935.943 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1666429,"phase":"Verifizierte Partitionen auswerten · 3.989.867 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1681518,"phase":"Verifizierte Partitionen auswerten · 4.062.336 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1696460,"phase":"Verifizierte Partitionen auswerten · 4.123.667 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1711485,"phase":"Verifizierte Partitionen auswerten · 4.177.007 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1726504,"phase":"Verifizierte Partitionen auswerten · 4.252.959 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1741518,"phase":"Verifizierte Partitionen auswerten · 4.311.888 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1756581,"phase":"Verifizierte Partitionen auswerten · 4.373.292 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1771552,"phase":"Verifizierte Partitionen auswerten · 4.445.681 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1786557,"phase":"Verifizierte Partitionen auswerten · 4.498.965 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1801638,"phase":"Verifizierte Partitionen auswerten · 4.559.248 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1816574,"phase":"Verifizierte Partitionen auswerten · 4.635.420 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1831580,"phase":"Verifizierte Partitionen auswerten · 4.686.529 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1846630,"phase":"Verifizierte Partitionen auswerten · 4.761.863 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1861722,"phase":"Verifizierte Partitionen auswerten · 4.835.175 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1876617,"phase":"Verifizierte Partitionen auswerten · 4.873.690 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1891644,"phase":"Verifizierte Partitionen auswerten · 4.943.811 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1906650,"phase":"Verifizierte Partitionen auswerten · 5.013.871 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1921665,"phase":"Verifizierte Partitionen auswerten · 5.060.241 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1936665,"phase":"Verifizierte Partitionen auswerten · 5.130.560 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1951736,"phase":"Verifizierte Partitionen auswerten · 5.201.006 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1966686,"phase":"Verifizierte Partitionen auswerten · 5.248.137 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1981808,"phase":"Verifizierte Partitionen auswerten · 5.320.183 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":1996809,"phase":"Verifizierte Partitionen auswerten · 5.394.350 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2011743,"phase":"Verifizierte Partitionen auswerten · 5.436.539 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2026743,"phase":"Verifizierte Partitionen auswerten · 5.506.806 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2041778,"phase":"Verifizierte Partitionen auswerten · 5.576.909 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2056864,"phase":"Verifizierte Partitionen auswerten · 5.624.085 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2071816,"phase":"Verifizierte Partitionen auswerten · 5.686.017 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2086777,"phase":"Verifizierte Partitionen auswerten · 5.761.199 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2101804,"phase":"Verifizierte Partitionen auswerten · 5.811.406 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2116883,"phase":"Verifizierte Partitionen auswerten · 5.868.935 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2131837,"phase":"Verifizierte Partitionen auswerten · 5.944.782 / 6.000.000","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2146806,"phase":"Verifizierte Partitionen auswerten · 38.184 / 148.500","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2161793,"phase":"Verifizierte Partitionen auswerten · 90.855 / 148.500","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2176796,"phase":"Verifizierte Partitionen auswerten · 116.062 / 148.500","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2191801,"phase":"Verifizierte Partitionen auswerten · 142.700 / 148.500","peakRenderer":372498432,"peakRss":947593216}
+{"elapsedMs":2207510,"phase":"Verifizierte Partitionen auswerten · 88.205 / 148.500","peakRenderer":410038272,"peakRss":998526976}
+{"elapsedMs":2221813,"phase":"Verifizierte Partitionen auswerten · 4.804 / 148.500","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2237491,"phase":"Verifizierte Partitionen auswerten · 120.719 / 148.500","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2251840,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2266914,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2281850,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2296897,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2311869,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2326884,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2341927,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2356918,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2371962,"phase":"Freigabeentwurf prüfen","peakRenderer":422428672,"peakRss":1027653632}
+{"elapsedMs":2386968,"phase":"Freigabeentwurf prüfen","peakRenderer":431403008,"peakRss":1187987456}
+{"checkpoint":"Marker geprüft","releaseMs":2391799,"manifestBytes":159060,"sources":["LW_002","LW_005","LW_006","LW_007","LW_003","REF_001","KA_003","KA_005","KA_006","KA_001"]}
+{"checkpoint":"Blockgrößen geprüft","rawSliceBytes":5721,"storedSliceBytes":5721,"privateBytes":326955297,"uniqueSlices":5,"totalCohorts":0,"singletonCohorts":0}
+{"checkpoint":"Gesamtmenge im Viewer sichtbar","viewerMs":2988,"rows":3000000}
+{"checkpoint":"Gasfilter im Viewer geprüft","gas":1000062}
+{"elapsedMs":2401977,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2416947,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2432009,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2446941,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2461954,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"checkpoint":"Sicherungsmanifest bestätigt","backupMs":79318}
+{"elapsedMs":2476938,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2491942,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2506956,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"elapsedMs":2521952,"phase":"Freigabe bestätigt","peakRenderer":431403008,"peakRss":1187987456}
+{"checkpoint":"Wiederherstellung bestätigt","restoreMs":47183}
+{"checkpoint":"Wiederhergestellte Kennzahl sichtbar","rows":3000000}
+{"rows":3000000,"inputBytes":1334085178,"releaseMs":2391799,"viewerMs":2988,"manifestBytes":159060,"blocks":1,"maxBlockBytes":1154,"all":3000000,"gas":1000062,"peakRss":1187987456,"peakRenderer":431403008,"rawSliceBytes":5721,"storedSliceBytes":5721,"privateBytes":326955297,"uniqueSlices":5,"totalCohorts":0,"singletonCohorts":0}
+✔ Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget (2544973.221404ms)
+﹣ Kombinierter Großbestand erhält alte und neue Freigabe mit exakten Fachmengen (1.688674ms) # SKIP
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 2545636.739781
 
 ### final-file-boundary
 ✖ Entpackte Programme starten offline über file:// ohne zusätzliche Laufzeitrequests (1244.087457ms)

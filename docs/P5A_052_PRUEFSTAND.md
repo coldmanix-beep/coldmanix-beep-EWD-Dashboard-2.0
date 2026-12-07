@@ -1,3 +1,15 @@
+# Aktueller Prüfstand 0.5.2 · accountübergreifende Finalisierung
+
+**Technisch geprüfter lokaler Abnahmekandidat. Interne geänderte Pfade bestanden; G11 und betriebliche Echtdaten-/Windows-/SMB-/ACL-Abnahme bleiben BLOCKED/offen. Keine Produktivfreigabe.**
+
+Kanonischer aktueller Stand:[Abschlussbericht](P5A_052_ABSCHLUSS.md), [P052-/Gate-Matrix](P5A_052_ANFORDERUNGSMATRIX.md), [aktuelle Rohwerte](P5A_052_BROWSER_FINAL.json), [Nachweisindex](P5A_052_NACHWEISE.json). Neue LW-Veröffentlichungsdateien enthalten0 feine Kohorten / 0 Einzelkohorten bei exakten registrierten Gesamtwerten.234Kernfälle,6Datenschutzfälle,6Lab-Kernfälle und die dokumentierten Browserprofile bestanden; keine Summe über Wiederholungen. G01–G10 mit den einzeln genannten aktuellen und qualifiziert wiederverwendeten NachweisenPASS. G11 bleibtBLOCKED.
+
+Alte Texte unten sind der erhaltene historische Verlauf, nicht der aktuelle Freigabestatus. Der ursprünglicheöffentliche66.000-Singletonbefund ist für neue Veröffentlichungen behoben; alte Dateien weiterhin geschützt archivieren.
+
+---
+
+## Historischer Prüfverlauf
+
 # Prüfstand zu Issue #38
 
 Die Live-Spitze von PR #37 und `p5a/lieferantenwechsel-051` war `370fc33cecbe28e1b763f72785ace1c1c0b7b485`. `main` stand auf `fe4650437a1ce8ba7dff98ff57a43aa62373a9e4`. Issue #38 enthielt die Entwicklungsfreigabe. Unter den offenen PRs, veröffentlichten Branches und Kommentaren zu #38 fand sich keine konkurrierende 0.5.2-Arbeit. Der Folgebranch basiert auf der Spitze von PR #37.

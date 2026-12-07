@@ -1,10 +1,10 @@
 # Technischer Abschlussbericht · EWD Dashboard 0.5.2
 
-**Arbeitsstand: abschließender kombinierter Paket-Großlauf läuft. Kein finales PASS vor dessen Auswertung.**
+**Technisch geprüfter lokaler Abnahmekandidat. Interne geänderte Pfade bestanden; G11 und betriebliche Echtdaten-/Windows-/SMB-/ACL-Abnahme bleiben BLOCKED/offen. Keine Produktivfreigabe.**
 
 ## Übernahme und Umfang
 
-Führend bleiben Issue #38, Finalisierungsauftrag7460176991 und PR #39 auf `p5a/lieferantenwechsel-052`. Übernahme von exakt `b931069f72cd4a0b0808ad7842d41fe4e04a53b8`, kein konkurrierender Remote-Commit bei Übernahme. Baseline0.5.1 bleibt370fc33, main bleibtfe46504. Kein Reset, Force Push, Merge oder Parallelzweig. Die Implementierung wurde in08efa15, dc05650 und b58d455 gesichert; aaec894 enthält Prüfungen, Architektur-/Vertragsdokumentation, Katalog und Screenshots. Keine produktiven Daten, keine SQL-/Exportänderung, kein Geo-/Tarifmapping-Ausbau und keine Folgephase.
+Führend bleiben Issue #38, Finalisierungsauftrag 7460176991 und PR #39 auf `p5a/lieferantenwechsel-052`. Übernahme von exakt `b931069f72cd4a0b0808ad7842d41fe4e04a53b8`, kein konkurrierender Remote-Commit bei Übernahme. Baseline 0.5.1 bleibt 370fc33, main bleibt fe46504. Kein Reset, Force Push, Merge oder Parallelzweig. Die Implementierung wurde in 08efa15, dc05650 und b58d455 gesichert; aaec894 enthält Prüfungen, Architektur-/Vertragsdokumentation, Katalog und Screenshots. Keine produktiven Daten, keine SQL-/Exportänderung, kein Geo-/Tarifmapping-Ausbau und keine Folgephase.
 
 ## Behobene Restpunkte
 
@@ -12,7 +12,7 @@ Führend bleiben Issue #38, Finalisierungsauftrag7460176991 und PR #39 auf `p5a/
 - Private persistierte Historie bleibt berechenbar. Abgeleitete Caches sind nicht autoritativ und an Quellcode-/Abhängigkeitsfingerabdruck und Inputindex gebunden. Beschädigte Ergebnisdateien werden nicht überschrieben; eine neue geprüfte Freigabe kann eine alternative SHA-Adresse verwenden.
 - Anders datierte erkennbare LW003-Originale können nach ausdrücklicher lokaler Prüfung als vollständige BASE-Gruppe zugeordnet werden. Vollständige Originalhashes, Namen, Stichtage, Teilfolge, gemeinsamer bestätigter Stichtag, Grund und Zeitpunkt bleiben prüfbar. Die logische Gruppe behauptet keinen erfundenen Originaldateinamen. Teilmengen bleiben bis Vollständigkeit inaktiv.
 - Neue große KA-Eingänge verwenden im bisherigen Vertrag Segment-/Spillverarbeitung und schmale private analytische Gleichheitsbelege für statisch ungenutzte Anzeigefelder. Originalfelder bleiben im Ledger. KA005 identische SQL-Aggregate werden exakt einmal gezählt, nicht summiert.
-- Neue große KA-Ergebnisgrundlagen werden in <=8MiB-Blöcken transportiert, veröffentlicht, verifiziert und gesichert. Der Viewer lädt die gewählte Quelle. Oberhalb seines128MiB-Detailbudgets keine Teilmengen als vollständiges Ergebnis; exakte globale KPI-Zeitreihen bleiben erhalten. Geschätztes256MiB-Analyseeingangsbudget und alte KA-Originalgrenzen bleiben wirksam. Kein Versprechen beliebiger Kapazität.
+- Neue große KA-Ergebnisgrundlagen werden in <=8 MiB-Blöcken transportiert, veröffentlicht, verifiziert und gesichert. Der Viewer lädt die gewählte Quelle. Oberhalb seines128 MiB-Detailbudgets keine Teilmengen als vollständiges Ergebnis; exakte globale KPI-Zeitreihen bleiben erhalten. Geschätztes256 MiB-Analyseeingangsbudget und alte KA-Originalgrenzen bleiben wirksam. Kein Versprechen beliebiger Kapazität.
 - Systemstatusbibliothek, Prozessgruppen-/Statusrollen, EBD-Logik, 21-Tage-/Snapshotregeln, versionierte manuelle Fachregeln, die sechs KA- und sechs LW-Ansichten bleiben erhalten. Neue sichere öffentliche Dateien bieten aus Datenschutzgründen bewusst keine feinen Status-/Partner-/Tarifkombinationen. Der private Fach-/Quellenkatalog bleibt vorhanden.
 
 ## Nachweisführung
@@ -32,3 +32,11 @@ G11 bleibt für den tatsächlichen direkten Dateistart in der Cloud BLOCKED: `ER
 Frühere feingranulare LW-Ergebnisse und Sicherungen bleiben unverändert und benötigen geschützte Archivierung/Rechteprüfung. Für neue Leser einen getrennten sicheren Ergebnisordner verwenden. Die neue Projektion ist keine nachträgliche Bereinigung bereits verteilter Dateien, kein Schutz gegen beliebiges externes Zusatzwissen und keine pauschale Datenschutz-/Rechtsfreigabe. Der bestehende KA-Aggregatvertrag wurde nicht fachlich erweitert und bleibt unter seiner bisherigen lokalen Schutzbedarfsprüfung.
 
 [Lokaler Prüfweg](P5A_052_ABNAHME_LOKAL.md) und `08_DOKUMENTATION/052_ANWENDERANLEITUNG.html` benötigen für Anwender weder Konsole noch Entwicklerwerkzeuge. Lokale geschützte Echtdatenabnahme bleibt offen. Issue #35 bleibt als nicht bestandene historische Abnahme dokumentiert. Nach konsistenter technischer Kandidatenlieferung STOP. Kein Merge, Produktivstart, P6/P5B/Designer oder weiterer Mappingausbau.
+
+## Neuer kombinierter Paket-Großnachweis
+
+Der ungeteilte synthetischeLW003-BASE mit1.334.085.178 Byte (Seed 385052, SHA-256 8acafe0a58ff0c08d2c175c1e0fdca5db5fcdcf1b6159dc6c65e717db37dd961) wurde mit KA, vier weiteren großen LW-Quellen und REF zusammen verarbeitet. Zehn Quellen, exakt3.000.000 LW_003-Hauptobjekte und1.000.062 Gas im tatsächlichen Viewer; segmentierte vollständige Sicherung und getrennte Wiederherstellung bestätigten erneut3.000.000. Die tatsächlich neuen LW-Dateien enthalten0Kohorten / 0 Einzelkohorten. Laufzeiten, Bytes, RSS und versiegelte Phasenmessung stehen in[P5A_052_BROWSER_FINAL.json](P5A_052_BROWSER_FINAL.json).
+
+Die finale Auslieferung wird überPaket-SHA/CRC/interne Hashliste und Bytevergleich aller getesteten Programme zugeordnet. Verification.json im ZIP enthält Programm-/Quellfingerabdruck; die externeVersion-verifizierte Datei enthält die endgültigen Paketprüfsummen, ohne zirkuläre Selbstreferenz.
+
+Der Anwendungs-Laufstatus war ausdrücklich WARN, nicht PASS: Die unveränderten synthetischen KA-Dateien enthalten abweichende Exportwochen/verschiedene Quellstände, nicht terminierbare Fristen und unvollständige Zuordnungen. Ohne bestätigte Archiveingangsexklusivität bleiben Originale im Eingang. Alle19 Dateien wurden verarbeitet; Mengen-, Integritäts-, Datenschutz- und Restore-Assertions bestanden. Der vollständige Warntext steht in der versiegelten Phasenmessung. Es wurde keine fachliche Warnung still repariert.

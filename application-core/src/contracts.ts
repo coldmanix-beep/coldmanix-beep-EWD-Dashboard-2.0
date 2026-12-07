@@ -30,10 +30,12 @@ export type ReleaseManifest = {
 };
 export type VerifiedRelease = { manifest: ReleaseManifest; partitions: Partition[] };
 export type FileReader = {
+  blob?(name: string): Promise<Blob>;
   names(): Promise<string[]>;
   read(name: string, limitBytes?: number): Promise<string>;
 };
 export type FileWriter = FileReader & {
+  createBlob?(name: string, value: Blob): Promise<void>;
   create(name: string, value: string): Promise<void>;
   completeEmpty?(name: string, value: string): Promise<void>;
 };

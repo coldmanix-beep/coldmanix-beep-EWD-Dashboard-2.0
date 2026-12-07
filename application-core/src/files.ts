@@ -16,6 +16,7 @@ export function directoryPicker(mode: 'read' | 'readwrite') {
 
 export function asReader(directory: Directory, maxBytes: number, role = directory.name): FileReader {
   return {
+    async blob(name) { return (await directory.getFileHandle(name)).getFile(); },
     async names() {
       const names:string[]=[];const iterator=directory.entries();for(;;){const next=await ioMeasure('Ordner-Eintrag lesen',directory.name,()=>iterator.next());if(next.done)break;const [name,handle]=next.value;if(handle.kind==='file')names.push(name);}return names;
     },

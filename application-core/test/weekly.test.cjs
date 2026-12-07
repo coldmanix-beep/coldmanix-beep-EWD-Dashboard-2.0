@@ -728,3 +728,32 @@ test('Explizite geprüfte Zuordnung anders datierter LW003-Originale behält Nam
  try{await saveAssignments(state.workspace,assignments);const partial=await run([files[2],files[0]]);assert.equal(partial.released,null);assert.equal(state.ledger.active().length,0);const complete=await run([files[1]]);assert.equal(complete.released,1,complete.notes.join(' '));const entry=state.ledger.active()[0];assert.equal(entry.execution,'2026-12-07');assert.equal(entry.rows,3);assert.equal(entry.source.originalName,null);assert.equal(entry.source.role,'BASE');assert.equal(entry.source.groupAssignment.reason,assignments[0].reason);assert.deepEqual((await readAssignments(state.workspace)).map(a=>a.name),files.map(f=>f[0]));assert.equal((await run(files)).released,1);const backup=memory();await out('full-backup').fullBackup(state.workspace,state.results,backup,'0.5.2');const restored=memory(),results=memory();await out('full-backup').fullRestore(backup,restored,results);assert.equal((await readAssignments(restored)).length,3);assert.equal((await new KaLedger(restored).open()).active()[0].rows,3);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('Übergroßer 0.5.2-Entwurf bleibt privat und ist bytegenau in geprüften Teilen wiederherstellbar', async()=>{
+  const {createHash}=require('node:crypto');
+  function blobs(folder) {
+    folder.blob=async name=>{const value=folder.files.get(name);assert.ok(value instanceof Blob);return value;};
+    folder.createBlob=folder.create;
+    return folder;
+  }
+  const state=await setup();
+  assert.equal((await state.run(groups[0])).released,1);
+  const old='ka-draft-1796650000000-'+'a'.repeat(32)+'.json';
+  const unit=Buffer.alloc(1024*1024,65),sha=createHash('sha256');
+  const chunks=Array.from({length:239},()=>{sha.update(unit);return new Blob([unit]);});
+  const original=new Blob(chunks),expected=sha.digest('hex');
+  blobs(state.workspace).files.set(old,original);
+  const backup=blobs(memory()), restored=blobs(memory());
+  await fullBackup(state.workspace,undefined,backup,'0.5.3');
+  const saved=[...backup.files.keys()].filter(name=>name.startsWith('workspace--'+old+'.block-'));
+  assert.equal(saved.length,60);
+  assert.ok(saved.every(key=>backup.files.get(key).size<=4*1024*1024));
+  await fullRestore(backup,restored);
+  const hash=createHash('sha256');
+  for await(const part of restored.files.get(old).stream())hash.update(part);
+  assert.equal(hash.digest('hex'),expected);
+  backup.files.set(saved[0],new Blob([Buffer.alloc(4*1024*1024,66)]));
+  const empty=blobs(memory());
+  await assert.rejects(fullRestore(backup,empty),/Prüfsumme/);
+  assert.equal(empty.files.size,0);
+});

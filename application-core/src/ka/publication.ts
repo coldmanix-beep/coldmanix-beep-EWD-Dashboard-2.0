@@ -223,12 +223,28 @@ export async function releaseIndex(folder: FileReader, selection?: 'latest' | { 
   }, checkSlices);
   return { ...scan, versions, selected };
 }
+
+export function fitsViewPackage(payload: string, marker: Marker, limit = 64 * 1024 * 1024) {
+  const encoder = new TextEncoder();
+  let bytes = encoder.encode(json({format:'ewd-ka-view-package-1', marker, payload:''})).byteLength;
+  const chunkSize = 64 * 1024;
+  for (let offset=0; offset<payload.length && bytes<=limit;) {
+    let end = Math.min(offset + chunkSize,payload.length);
+    const last = payload.charCodeAt(end - 1), following = payload.charCodeAt(end);
+    // Keep a UTF-16 surrogate pair together so the escaped wire length stays exact.
+    if (last>=0xd800 && last<=0xdbff && following>=0xdc00 && following<=0xdfff) end++;
+    bytes += encoder.encode(json(payload.slice(offset,end))).byteLength - 2;
+    offset = end;
+  }
+  return bytes<=limit;
+}
+
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);
   const release: Release = { ...draft, schema: draft.slicedLw ? 'ewd-ka-release-2' : 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
   const payload = json(release);
   const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
-  if (new TextEncoder().encode(json({ format: 'ewd-ka-view-package-1', marker, payload })).length > 64 * 1024 * 1024) {
+  if (!fitsViewPackage(payload,marker)) {
     fail('Das Ergebnispaket überschreitet die Lesegrenze von 64 MiB. Es wurde keine Freigabe geschrieben.');
   }
   await verify(marker, payload);

@@ -47,7 +47,13 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       const state = await admin.evaluate(async root => {
         const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
         const collect = async (name, pattern) => [...await Array.fromAsync((await base.getDirectoryHandle(name)).keys())].filter(key=>pattern.test(key)).length;
-        return {ledgers:await collect('03_DATA',/^ka-index-/), incoming:await collect('02_IMPORT',/\.csv$/i), markers:await collect('04_RELEASE',/\.ok\.json$/)};
+        const inbox = await base.getDirectoryHandle('02_IMPORT');
+        let incoming = 0, inboxBytes = 0;
+        for await (const [name, handle] of inbox.entries()) if (handle.kind === 'file' && /\.csv$/i.test(name)) {
+          incoming++;
+          inboxBytes += (await handle.getFile()).size;
+        }
+        return {ledgers:await collect('03_DATA',/^ka-index-/), incoming, inboxBytes, markers:await collect('04_RELEASE',/\.ok\.json$/)};
       },root);
       assert.equal(state.markers,0);
       assert.ok(resume === 'stored' ? state.ledgers > 0 : state.incoming > 0);
@@ -125,18 +131,28 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       const data = await base.getDirectoryHandle('03_DATA');
       let rawSliceBytes = 0, privateBytes = 0, storedSliceBytes = 0;
       const seen = new Set();
+      const fixtureIds = /SYN-WECHSEL-\d{12}|SYN-LW_(?:002|005|006|007)-\d{10}/;
       for (const {slices} of indexes) for (const {hash, encoding} of slices) {
         if (seen.has(hash)) continue;
         seen.add(hash);
         const file = await (await results.getFileHandle(`ka-lw-slice-${hash}.json`)).getFile();
         storedSliceBytes += file.size;
-        if (!encoding) { rawSliceBytes += file.size; continue; }
+        if (!encoding) {
+          if (fixtureIds.test(await file.text())) throw new Error('Ein öffentlicher Testblock enthält einen synthetischen Hauptschlüssel.');
+          rawSliceBytes += file.size;
+          continue;
+        }
         const compressed = Uint8Array.from(atob(await file.text()), char => char.charCodeAt(0));
         const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+        const decoder = new TextDecoder();
+        let boundary = '';
         for (;;) {
           const part = await reader.read();
           if (part.done) break;
           rawSliceBytes += part.value.byteLength;
+          const text = boundary + decoder.decode(part.value,{stream:true});
+          if (fixtureIds.test(text)) throw new Error('Ein öffentlicher Testblock enthält einen synthetischen Hauptschlüssel.');
+          boundary = text.slice(-32);
         }
       }
       for await (const item of data.values()) if (item.kind === 'file') privateBytes += (await item.getFile()).size;

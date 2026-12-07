@@ -12,6 +12,17 @@ const { fullBackup, fullRestore } = out('full-backup');
 const { initPilot } = out('profiles');
 const { groups } = require('../scripts/fixtures-weekly.cjs');
 
+test('Paketgrößenprüfung zählt Quotes, Steuerzeichen und Unicode-Grenzen ohne zweite Vollserialisierung', () => {
+  const { fitsViewPackage } = out('publication');
+  const marker = { id:'a'.repeat(32), generation:1, sha256:'b'.repeat(64) };
+  const payloads = ['', 'ä"\\\r\n', 'x'.repeat(65_535) + '😀\u0000' + '\ud800'];
+  for (const payload of payloads) {
+    const size = Buffer.byteLength(JSON.stringify({format:'ewd-ka-view-package-1', marker, payload}));
+    assert.equal(fitsViewPackage(payload,marker,size),true);
+    assert.equal(fitsViewPackage(payload,marker,size-1),false);
+  }
+});
+
 const memory = (options = {}) => {
   const files = new Map();
   return { files, async names() { return [...files.keys()]; },

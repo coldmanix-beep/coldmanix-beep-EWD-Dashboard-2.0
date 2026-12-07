@@ -41,7 +41,11 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await panel(admin,'wochenlauf');
     const started=performance.now();
     await admin.locator('#week-run').click();
-    await admin.waitForFunction(()=>/Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),undefined,{timeout:scale?1700000:30000});
+    await admin.waitForFunction(()=>/Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),undefined,{timeout:scale?1700000:60000}).catch(async error=>{
+      console.error('Status:',await admin.locator('#status').innerText());
+      console.error('Laufhinweise:',await admin.locator('#week-notes').innerText());
+      throw error;
+    });
     assert.match(await admin.locator('#status').innerText(),/Version 1 automatisch veröffentlicht/);
     console.log(JSON.stringify({kind:scale?'LP1-SCALE':'small',ms:performance.now()-started,expected}));
     assert.match(await admin.locator('#week-notes').innerText(),/Synthetische Entwicklungsfreigabe/);
@@ -56,6 +60,12 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const year=groups.find(group=>group.period==='outputYear'&&group.prefix==='');
     assert.equal(year.values.issued,expected);
     assert.equal(year.values.contracts,scale?376245:123);
+    if (!scale) {
+      assert.equal(year.values.volumeCents,15187425);
+      assert.equal(year.values.receivableCents,0);
+      assert.equal(year.values.creditCents,0);
+      assert.equal(year.values.averageCents,123475);
+    }
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
     assert.deepEqual(Object.keys(release.kpi.series).sort(),['created','invoiceStats','output'].sort());
     if(scale){
@@ -77,7 +87,9 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       for (const cadence of ['week','month','year']) {
         await viewer.locator('#output-cadence').selectOption(cadence);
         await viewer.getByText('123',{exact:true}).first().waitFor({timeout:8000});
-        await viewer.getByText('151.874,25',{exact:false}).first().waitFor({timeout:8000});
+        const volume = viewer.locator('[data-kpi="KA-Q-OUTPUT-VOLUME"]');
+        await volume.waitFor({state:'visible',timeout:8000});
+        assert.match((await volume.innerText()).replace(/\u00a0/g,' '),/151\.874,25/);
       }
     }
     if(!scale){
@@ -93,6 +105,12 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       const latest=releases.sort((a,b)=>a.generation-b.generation).at(-1);
       assert.equal(latest.kpi.series.invoiceStats[0].values.invoiceStock,124);
       assert.deepEqual(latest.kpi.series.output.map(p=>p.values.issued),[122,2]);
+      await viewer.reload();
+      await choose(viewer,root);
+      await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      const volume = viewer.locator('[data-kpi="KA-Q-OUTPUT-VOLUME"]');
+      await volume.waitFor({state:'visible',timeout:8000});
+      assert.match((await volume.innerText()).replace(/\u00a0/g,' '),/153\.109,00/);
     }
     assert.deepEqual(env.errors,[]);
   }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}

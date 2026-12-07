@@ -1,4 +1,5 @@
-import { hydrateCube } from './cube-blocks';
+import { hydrateCube, readPeriodGroups } from './cube-blocks';
+import { periodEnd, type OutputPeriod } from './output';
 import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
@@ -33,6 +34,8 @@ let comparisonDay = '';
 let current: Release | undefined;
 let busy = false;
 let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailable=new Set<string>();
+let periodsLoading: string | undefined;
+const periodsUnavailable = new Set<string>();
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -147,6 +150,43 @@ function render() {
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
+  if (section === 'output' && current.kpi?.periodBlocks && !current.kpi.series.outputYear && reader && !periodsUnavailable.has(current.id)) {
+    container.replaceChildren(element('p','Geprüfte Periodenblöcke werden gelesen …','card'));
+    if (periodsLoading !== current.id) {
+      const selected = current, folder = reader;
+      periodsLoading = selected.id;
+      void (async () => {
+        try {
+          const periods = new Map<string, Map<string, Record<string,number|null>>>();
+          let fields = 0;
+          for await (const group of readPeriodGroups(folder,selected.kpi!.periodBlocks!)) {
+            let dates = periods.get(group.period);
+            if (!dates) { dates = new Map(); periods.set(group.period,dates); }
+            let values = dates.get(group.date);
+            if (!values) {
+              const end = periodEnd(group.period as OutputPeriod,group.date);
+              const cutoff = selected.kpi!.series.invoiceStats?.at(-1)?.date;
+              values = { windowEnd: Number((cutoff && cutoff < end ? cutoff : end).replaceAll('-','')) };
+              dates.set(group.date,values);
+            }
+            for (const [field,amount] of Object.entries(group.values)) {
+              const name = group.prefix + field;
+              if (!Object.hasOwn(values,name) && ++fields > 200000) throw new Error('Die Periodenauswahl überschreitet das begrenzte Anzeigebudget.');
+              if (Object.hasOwn(values,name)) throw new Error('Eine Periodengruppe ist doppelt vorhanden.');
+              values[name] = amount;
+            }
+          }
+          if (current?.id === selected.id) {
+            for (const [period,dates] of periods) {
+              selected.kpi!.series[period as 'outputWeek'|'outputMonth'|'outputYear'] = [...dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
+            }
+          }
+        } catch (error) { periodsUnavailable.add(selected.id); status(userError(error),true); }
+        finally { if (periodsLoading === selected.id) periodsLoading = undefined; render(); }
+      })();
+    }
+    return;
+  }
   if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
   calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();

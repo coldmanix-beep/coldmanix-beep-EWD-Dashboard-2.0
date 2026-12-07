@@ -513,7 +513,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           signal.throwIfAborted();
           indexes[kind as import('./schema').KaKind] = await copyCubeBlocks(api.workspace,api.results,index!);
         }
-        analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:indexes};
+        if (analysis.kpi.report.cubeBlocks) analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:indexes};
       } catch {
         signal.throwIfAborted();
         analysis.kaFailure = 'KA-Ergebnisblöcke konnten nicht geprüft oder gespeichert werden.';

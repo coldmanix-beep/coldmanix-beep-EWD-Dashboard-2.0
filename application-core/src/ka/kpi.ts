@@ -50,7 +50,7 @@ export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
 }
 
 export function checkedReport(value: unknown): Report {
-  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube',...(Object.hasOwn(value,'cubeBlocks')?['cubeBlocks']:[]), ...(Object.hasOwn(value,'lw')?['lw']:[])] : ['version', 'series', ...(Object.hasOwn(value,'periodBlocks')?['periodBlocks']:[]), ...(Object.hasOwn(value,'lw')?['lw']:[])]) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
+  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube',...(Object.hasOwn(value,'cubeBlocks')?['cubeBlocks']:[]), ...(Object.hasOwn(value,'periodBlocks')?['periodBlocks']:[]), ...(Object.hasOwn(value,'lw')?['lw']:[])] : ['version', 'series', ...(Object.hasOwn(value,'periodBlocks')?['periodBlocks']:[]), ...(Object.hasOwn(value,'lw')?['lw']:[])]) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
     return fail('Das veröffentlichte KPI-Format ist ungültig.');
   }
   if(Object.hasOwn(value,'periodBlocks')) checkedPeriodIndex(value.periodBlocks);

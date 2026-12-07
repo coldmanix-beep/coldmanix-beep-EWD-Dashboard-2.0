@@ -73,6 +73,13 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await choose(viewer,root);
     await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await viewer.getByText(new Intl.NumberFormat('de-DE').format(expected),{exact:true}).first().waitFor({timeout:8000});
+    if (!scale) {
+      for (const cadence of ['week','month','year']) {
+        await viewer.locator('#output-cadence').selectOption(cadence);
+        await viewer.getByText('123',{exact:true}).first().waitFor({timeout:8000});
+        await viewer.getByText('151.874,25',{exact:false}).first().waitFor({timeout:8000});
+      }
+    }
     if(!scale){
       await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
         values.invoice('SYN-E2E-0','SYN-CHANGED-A','SYN-CHANGED-V','03.11.2026',{EXPORT_TYP:'DELTA',RECHNUNGSSTATUS:'Gebucht'}),

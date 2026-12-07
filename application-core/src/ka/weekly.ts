@@ -505,9 +505,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
-    if (analysis.kpi.report.periodBlocks) analysis.kpi.report.periodBlocks = await copyPeriodBlocks(api.workspace,api.results,analysis.kpi.report.periodBlocks);
-    if (analysis.kpi.report.cubeBlocks) {
+    if (analysis.kpi.report.periodBlocks || analysis.kpi.report.cubeBlocks) {
       try {
+        if (analysis.kpi.report.periodBlocks) analysis.kpi.report.periodBlocks = await copyPeriodBlocks(api.workspace,api.results,analysis.kpi.report.periodBlocks);
         const indexes = {...analysis.kpi.report.cubeBlocks};
         for (const [kind,index] of Object.entries(indexes)) {
           signal.throwIfAborted();

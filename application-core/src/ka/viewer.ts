@@ -35,6 +35,7 @@ let current: Release | undefined;
 let busy = false;
 let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailable=new Set<string>();
 let periodsLoading: string | undefined;
+let periodsSelection: string | undefined;
 const periodsUnavailable = new Set<string>();
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
@@ -150,16 +151,21 @@ function render() {
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
-  if (section === 'output' && current.kpi?.periodBlocks && !current.kpi.series.outputYear && reader && !periodsUnavailable.has(current.id)) {
+  const periodFacet = byId<HTMLSelectElement>('category-choice').value;
+  const periodKey = current.id + '/' + periodFacet;
+  if (section === 'output' && current.kpi?.periodBlocks && periodsSelection !== periodKey && reader && !periodsUnavailable.has(periodKey)) {
     container.replaceChildren(element('p','Geprüfte Periodenblöcke werden gelesen …','card'));
-    if (periodsLoading !== current.id) {
+    if (periodsLoading !== periodKey) {
       const selected = current, folder = reader;
-      periodsLoading = selected.id;
+      periodsLoading = periodKey;
       void (async () => {
         try {
           const periods = new Map<string, Map<string, Record<string,number|null>>>();
           let fields = 0;
+          const [dimension,code] = periodFacet.split('/');
+          const selectedPrefix = periodFacet ? 'm_' + dimension + '_' + code + '_' : '';
           for await (const group of readPeriodGroups(folder,selected.kpi!.periodBlocks!)) {
+            if (group.prefix !== '' && group.prefix !== selectedPrefix) continue;
             let dates = periods.get(group.period);
             if (!dates) { dates = new Map(); periods.set(group.period,dates); }
             let values = dates.get(group.date);
@@ -176,13 +182,14 @@ function render() {
               values[name] = amount;
             }
           }
-          if (current?.id === selected.id) {
+          if (current?.id === selected.id && byId<HTMLSelectElement>('category-choice').value === periodFacet) {
             for (const [period,dates] of periods) {
               selected.kpi!.series[period as 'outputWeek'|'outputMonth'|'outputYear'] = [...dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
             }
+            periodsSelection = periodKey;
           }
-        } catch (error) { periodsUnavailable.add(selected.id); status(userError(error),true); }
-        finally { if (periodsLoading === selected.id) periodsLoading = undefined; render(); }
+        } catch (error) { periodsUnavailable.add(periodKey); status(userError(error),true); }
+        finally { if (periodsLoading === periodKey) periodsLoading = undefined; render(); }
       })();
     }
     return;

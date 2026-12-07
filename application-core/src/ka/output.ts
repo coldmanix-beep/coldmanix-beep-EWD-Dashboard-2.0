@@ -2,7 +2,7 @@ import { amountFor, financeV2, type Finance } from './finance';
 import { facetField, lookupMappings, type Mapping } from './mappings';
 import { cell, rowKey, type Partition } from './schema';
 import { dateOnly, days } from './snapshots';
-import { distribution, monthKey, plusDays, shiftMonth } from './planning';
+import { distributionFromCounts, monthKey, plusDays, shiftMonth } from './planning';
 import { week } from './analysis';
 import type { Point } from './kpi';
 
@@ -52,9 +52,9 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
   const dates = new Map<string, Record<string, number>>();
   const cohort = new Map<string, number>();
   const created = new Map<string, number>();
-  const sample: { days: number; weight: number }[] = [];
+  const sample = new Map<number, number>();
   let stock = 0, future = 0, missingDate = 0, missingBis = 0, negativeLag = 0, lagMismatch = 0;
-  const lagGroups = Array.from({ length: 5 }, () => [] as typeof sample);
+  const lagGroups = Array.from({ length: 5 }, () => new Map<number, number>());
   const lagBins = [0, 0, 0, 0, 0, 0];
   for (const invoice of invoices) {
     if (invoice.knownAt > cutoff) throw new Error('Die Rechnungsversion liegt nach dem Auswertungsstichtag.');
@@ -78,14 +78,14 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
     const lag = days(invoice.date, invoice.bis);
     if (invoice.originalLag !== null && invoice.originalLag !== lag) lagMismatch++;
     if (lag < 0) { negativeLag++; lagBins[0]++; continue; }
-    const x = { days: lag, weight: 1 };
-    sample.push(x);
-    lagGroups[invoice.invoiceType].push(x);
+    sample.set(lag, (sample.get(lag) ?? 0) + 1);
+    const groupLag = lagGroups[invoice.invoiceType];
+    groupLag.set(lag, (groupLag.get(lag) ?? 0) + 1);
     lagBins[lag <= 7 ? 1 : lag <= 28 ? 2 : lag <= 60 ? 3 : lag <= 90 ? 4 : 5]++;
   }
-  const latency = distribution(sample);
+  const latency = distributionFromCounts(sample);
   const groupLatency = lagGroups.flatMap((group, i) => {
-    const result = distribution(group);
+    const result = distributionFromCounts(group);
     return [['sample' + i, result.count], ['p50_' + i, result.p50], ['p75_' + i, result.p75], ['p90_' + i, result.p90]] as const;
   });
   return { dates, created, cohort, stock, future, missingDate, missingBis, negativeLag, lagMismatch, latency, groupLatency, lagBins };

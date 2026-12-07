@@ -121,6 +121,19 @@ export function distribution(samples: LagSample[]) {
     total += sample.weight;
     weighted += sample.days * sample.weight;
   }
+  return summarizeDistribution(frequencies, valid.length, total, weighted);
+}
+
+export function distributionFromCounts(frequencies: ReadonlyMap<number, number>) {
+  let total = 0, weighted = 0;
+  for (const [days,count] of frequencies) {
+    total += count;
+    weighted += days * count;
+  }
+  return summarizeDistribution(frequencies,total,total,weighted);
+}
+
+function summarizeDistribution(frequencies: ReadonlyMap<number, number>, samples: number, total: number, weighted: number) {
   const weights = [...frequencies].sort(([a], [b]) => a - b);
   const quantile = (fraction: number) => {
     let count = 0;
@@ -131,7 +144,7 @@ export function distribution(samples: LagSample[]) {
     return null;
   };
   return {
-    count: valid.length, mean: total ? weighted / total : null, p50: quantile(.50), p75: quantile(.75), p90: quantile(.90),
+    count: samples, mean: total ? weighted / total : null, p50: quantile(.50), p75: quantile(.75), p90: quantile(.90),
     probabilities: weights.map(([lag, weight]) => [lag, weight / total] as const),
   };
 }

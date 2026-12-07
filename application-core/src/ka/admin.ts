@@ -905,8 +905,11 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       return fail('Der synthetische Entwicklungsweg unterstützt genau eine KA_001-BASE im Testordner.');
     }
     const entry = active[0], output = new Map<string,number>();
-    let rows = 0, confirmedOutput = 0;
-    for await (const {current,previous} of invoiceVersions([entry],store,privateHandle,signal)) {
+    let rows = 0, confirmedOutput = 0, maxKeys = 0, leaves = 0;
+    for await (const {current,previous} of invoiceVersions([entry],store,privateHandle,signal,undefined,event=>{
+      maxKeys=Math.max(maxKeys,event.keys);leaves=Math.max(leaves,event.leaf);
+      progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
+    })) {
       if (previous || !cell('KA_001',current.row,'RECHNUNGSID')?.startsWith('SYN-')) {
         return fail('Der Entwicklungsweg benötigt eindeutige synthetische Rechnungen mit SYN-Präfix.');
       }
@@ -919,6 +922,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       if (rows % 2048 === 0) progress?.(rows,entry.rows,'KA_001 · Synthetischer Rechnungsindex');
     }
     if (rows !== entry.rows) return fail('Der synthetische Rechnungsindex ist unvollständig.');
+    if (activeTrace) activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
     const empty = analysisSession(period,filter,model.openEnd);
     empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
     const audit = empty.finish();

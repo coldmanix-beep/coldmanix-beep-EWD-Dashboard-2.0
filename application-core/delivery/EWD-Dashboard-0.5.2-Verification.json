@@ -1,0 +1,239 @@
+{
+  "version": "0.5.2",
+  "kind": "ewd-delivery-verification-1",
+  "sourceCommit": "e421c8181fabf4b8e3b33da5f4de499ba1835889",
+  "sourceDirty": false,
+  "calculationSourceFingerprint": "d96f9198d02545efc04ba804b9aa9de5412ed170d88812ec5b5eef7d4304940d",
+  "syntheticOnly": true,
+  "acceptance": {
+    "version": "0.5.2",
+    "issue": 38,
+    "pullRequest": 39,
+    "branch": "p5a/lieferantenwechsel-052",
+    "takeoverHead": "b931069f72cd4a0b0808ad7842d41fe4e04a53b8",
+    "programSourceCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+    "reproductionHarnessCommit": "8b8d39e85af11a4311ebab341475133d62986da2",
+    "combinedInitialHarnessCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+    "programHashes": {
+      "START_HIER.html": "c8bc0ff6de8632170eff969467657550aee788c68472235f9ee52e1176b20813",
+      "01_ADMIN/Admin.html": "c0c472356598c55d6d9f4f86fc2bd61dbe6174e881e6462ef79d412462c6b776",
+      "01_ADMIN/P2-Admin.html": "23bd7199840c9235814560ed5259f03343c116179d829538341fbd92a764f38e",
+      "04_RELEASE/Dashboard.html": "147474c26a74c54cd4d69012463b08a8da98a93de6caa9b3c2b4ea1ab74f5c05",
+      "04_RELEASE/P2-Dashboard.html": "e6120536a1fd45896bfb09e1081a3c781d3fbb70109b5beb7a346546c5cad9f7"
+    },
+    "testArchiveProvenance": {
+      "reconstructedTestArchiveSha256": "6fd3f141fb9759125f61cfcd8af4ccc4e1ba38d25838b000722c7741f36fefa6",
+      "bytes": 17333680,
+      "checksummedMembers": 968,
+      "method": "Deterministische Rekonstruktion aus unverändert erhaltener entpackter Originaldateiliste einschließlich interner Hashprüfung; ursprüngliche Paketierer-Metadaten/Kompressionsparameter. Finale Programmbytegleichheit wird separat gegen das Liefer-ZIP geprüft."
+    },
+    "environment": {
+      "node": "v24.22.3",
+      "browser": "Chromium156.0.8078.79 Debian13 Linux",
+      "chromiumSandbox": true,
+      "mode": "Loopback mit nativen OPFS-Dateioperationen und Testadapter für Ordnerwahl",
+      "cpuQuota": 4,
+      "cgroupMemoryBytes": 34359738368,
+      "network": "Keine externen Laufzeitrequests in geprüften Abläufen",
+      "rssMethod": "ps-Abtastung alle15s; größter Renderer inklusive Worker; ausgewählte profilorientierte Chromium-Prozesssumme kann geteilten Speicher doppelt erfassen; keine separate Worker-Heap- oder Netzwerktransfermessung",
+      "concurrency": "Großlauf anfangs parallel zu Regressionen; kein isolierter SMB- oder Geschwindigkeitsvergleich"
+    },
+    "syntheticOnly": true,
+    "status": "LOCAL_ACCEPTANCE_CANDIDATE",
+    "internalTechnical": "PASS",
+    "applicationRunStatus": "WARN",
+    "publicProjectionAudit": "PASS_NEW_LW_PUBLICATIONS",
+    "G11": "BLOCKED",
+    "corporateRealDataAcceptance": "OPEN",
+    "productionApproved": false,
+    "mergeApproved": false,
+    "allAcceptanceGatesPassed": false,
+    "proofIndex": "P5A_052_NACHWEISE.json",
+    "nextStep": "STOP zur lokalen geschützten Windows/SMB/ACL-/Echtdatenabnahme. Frühere feingranulareLW-Ergebnisse geschützt archivieren; neue sichere Ergebnisse getrennt bereitstellen."
+  },
+  "programHashes": {
+    "08_DOKUMENTATION/052_ANWENDERANLEITUNG.html": "4640b3a947c9a34ec2fccf7bd6af8697a0fd73e85bae9859945d6a3b00475060",
+    "08_DOKUMENTATION/051_ANWENDERANLEITUNG.html": "fe40e01efcc8b1fa3641053f006e9333d0cb598cf87ccee647691cf66fe6efe7",
+    "08_DOKUMENTATION/050_ANWENDERANLEITUNG.html": "70ce59fef7440aa9a4af374c19ce269c299211cfb3cdb2b9d091d0d3364e6542",
+    "START_HIER.html": "c8bc0ff6de8632170eff969467657550aee788c68472235f9ee52e1176b20813",
+    "01_ADMIN/Admin.html": "c0c472356598c55d6d9f4f86fc2bd61dbe6174e881e6462ef79d412462c6b776",
+    "01_ADMIN/P2-Admin.html": "23bd7199840c9235814560ed5259f03343c116179d829538341fbd92a764f38e",
+    "04_RELEASE/Dashboard.html": "147474c26a74c54cd4d69012463b08a8da98a93de6caa9b3c2b4ea1ab74f5c05",
+    "04_RELEASE/P2-Dashboard.html": "e6120536a1fd45896bfb09e1081a3c781d3fbb70109b5beb7a346546c5cad9f7",
+    "08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html": "0a477630a58df5b24bb063967579d00251c9fa8a800bb0c0ab8a52ce99daeaa9",
+    "08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html": "e16fc4036d15b045a323989b6d45b72483568bd4b1ab16aabe266bbf54e3894f",
+    "08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html": "4d5077c8fce749b753d00496aa09cda0178a1a779f4513f92034c649fb06f628",
+    "08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html": "fb0b658506b5db0bb77eaf3193c9b6379c588dbc7f582c0ce3d76d2c6ba0ea6a",
+    "08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html": "b77c71689ce48abc5d26500eafc2f880a7f67593586272b89b22e94f078b0eb5",
+    "08_DOKUMENTATION/P410_WIEDERANLAUF.html": "cf3053ccc5f25f0b06fca95a6ee1579e9672e43daaabe28804569f80d7580f92",
+    "08_DOKUMENTATION/UPDATE.html": "74f9c76fc919139beae25e0251a2d1755d515ede600a321251d8627b59a2635b",
+    "08_DOKUMENTATION/P4_PRUEFUNG.html": "8fd6c0117cf646ea5130fcd39c9db6bcc7a94597262f62b9cd0d326a0fd11b0e"
+  },
+  "note": "Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.",
+  "status": "LOCAL_ACCEPTANCE_CANDIDATE",
+  "issue": 38,
+  "pullRequest": 39,
+  "branch": "p5a/lieferantenwechsel-052",
+  "programSourceCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+  "reproducibleZipBytes": true,
+  "packages": [
+    {
+      "file": "EWD-Dashboard-0.5.2.zip",
+      "sha256": "e2e2077b3f9d65b3e577633d3ebb9dfbd7a4f3a204e4eef4ae0374d280560d8a",
+      "bytes": 30837248,
+      "members": 1121,
+      "checksummed": 1112,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": true
+    },
+    {
+      "file": "EWD-Dashboard-0.5.2-Update.zip",
+      "sha256": "aa1075704fa42f145c03966be11da441d414fdc426cdb150df5cca49c62df066",
+      "bytes": 977055,
+      "members": 19,
+      "checksummed": 18,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": null
+    }
+  ],
+  "G11": "BLOCKED",
+  "allAcceptanceGatesPassed": false,
+  "corporateRealDataAcceptance": "OPEN",
+  "productionApproved": false,
+  "mergeApproved": false,
+  "proofIndex": "docs/P5A_052_NACHWEISE.json",
+  "report": "docs/P5A_052_ABSCHLUSS.md",
+  "gateMatrix": "docs/P5A_052_ANFORDERUNGSMATRIX.md",
+  "suites": [
+    {
+      "id": "final-core",
+      "status": "PASS",
+      "logSha256": "a78b896c923e3791e1001b991d41b8cfc36b1cd11bc902cf4879ba4b7327364f",
+      "pass": 234,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-privacy-core",
+      "status": "PASS",
+      "logSha256": "1e8ab589ef8f3bc88fbb997a4f6a7d9fd8655ee1e708059276e12b521d18a528",
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lab-core",
+      "status": "PASS",
+      "logSha256": "2378f1cb3bf3adcfd7506e54adc85530c2c17dcbcdabbaab8df52a9e6ad8eaed",
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lw-clean",
+      "status": "PASS",
+      "logSha256": "1972f2f92f88014cb7afe016b08a2c6a467a9a24eaf37fbb8c62be5700c0e87b",
+      "pass": 16,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-ka-regression",
+      "status": "PASS",
+      "logSha256": "c34f08c45edb05ffcf0df1c8813f47b666fc34879ec141a36c050af31687b0d9",
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-p2-browser",
+      "status": "PASS",
+      "logSha256": "b8c792f137c6a6c6cbcd5c208a32f61ab5461d00f6e89e9700e69495db49b997",
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lab-browser",
+      "status": "PASS",
+      "logSha256": "b41bb18c49442fca6b5a7bca40497c2b1532f0a6762856bde03971594449d1a2",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-ka-large-browser",
+      "status": "PASS",
+      "logSha256": "7f83158437f16f59f9973e24c15e5819028a22c8ee0f6be741cab54e77508e60",
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-mixed-browser",
+      "status": "PASS",
+      "logSha256": "42f6c2c89ae1059d33c9bc87f461c6ca9118c24c61a578b3c67c0b06598cfc91",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-quarantine-retest",
+      "status": "PASS",
+      "logSha256": "4484943bdd41b40f7865e393f6818bb4a618e35081e422d66f2a35521cf2842d",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-rollback-retest",
+      "status": "PASS",
+      "logSha256": "dc243001ddbc33b495a6883029bd1363b0669cf5bd22b2f632800dfcc7245289",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-stale-retest",
+      "status": "PASS",
+      "logSha256": "2abb10807f0ad32c735042e280c6c3dc5baf29e92a31651daac401a7c6b34a28",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-slice-recovery-browser",
+      "status": "PASS",
+      "logSha256": "c64bc26c3f65b9c5d2689a03ed363966f1059bbef9bd9a91f8d3f3e40924d98b",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-phase-instrumentation",
+      "status": "PASS",
+      "logSha256": "d24e681d1f32ad985c76f5245682b852cabbfe60518b1bbc09d95ac2591ee8c9",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-combined-browser",
+      "status": "PASS",
+      "logSha256": "6b07942d43da9202e778de7a91a4e5f96735f1295c207c307e19ac8d305a3d0a",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-file-boundary",
+      "status": "BLOCKED",
+      "reason": "ERR_BLOCKED_BY_ADMINISTRATOR vor Programmladen, keine Sicherheitsumgehung",
+      "logSha256": "32cb166b3d6c2745ea9c3a0fa4d0024c2960dd86151401b308b41a3947f93d2d",
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0
+    }
+  ],
+  "scope": "Neue sichere LW-Projektionen und erhaltene KA-Funktionen. Alte feine LW-Dateien geschützt archivieren; neue Ergebnisse getrennt bereitstellen. Entwickler ausschließlich synthetisch; lokale Echtdaten-/Windows-/SMB-/ACL-Abnahme offen."
+}

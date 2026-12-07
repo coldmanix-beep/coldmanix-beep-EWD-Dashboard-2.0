@@ -41,3 +41,16 @@ Entpacktes Entwicklungspaket aus c22b5a327acd7bd77889385cbf2d6762ea554c31, Voll-
 Der KA-Worker setzt segmentierte Eingaben wieder zu Lieferungen zusammen. Analyse, Rechnungsregister und Cube führen globale Rechnungs- und Auftragsindizes. Das erfordert eine exakt partitionierte Verarbeitung einschließlich der importübergreifenden Beziehungen, Beträge, historischen Revisionen und Quantile. Das Anheben oder Zurücksetzen des Zählers wäre kein Nachweis einer begrenzten Arbeitsmenge. Außerdem sind die unabhängige Freigabe einzelner KA-Quellen bei Berechnungsfehlern und die verbleibenden Größenbudgets in Manifest, Viewer und Wiederherstellung offen.
 
 Keine Echtdaten in Cloud oder GitHub. Kein Testpaket zur betrieblichen Abnahme freigegeben.
+
+## Ergänzungsauftrag K053 · Programmstand 6ed0d52
+
+| Punkt | Umsetzung und Nachweis |
+|---|---|
+| K053-01 | Parser und Katalog verwenden dieselben zulässigen Headerrevisionen. Diagnose mit Soll-/Ist-Feldzahl, fehlenden, zusätzlichen und doppelten Namen sowie bei positionsgebundenen Verträgen der ersten abweichenden Position. Der gequotete LW_003-Gesamtheader mit drei erkannten Feldern wird abgewiesen. Erwartet werden 19 oder 20. Quellbezogene Namensmuster und Größenmeldungen helfen bei der Prüfung des Originals. |
+| K053-02 | Anzeige unterscheidet Rechnungsregister, historisches Vorgangsregister, Systemreferenz, vollständigen Bestandsstand und gewichteten Planstand. Beide Chromium-Regressionen zur FirstSale-Referenz und EBD bestanden. |
+| K053-03 | Der Wochenlauf zeigt gezählte Datensätze, geprüfte Partitionen und fachlich übernommene Datensätze getrennt an. Bei unbekannter Gesamtzahl bleibt der Balken unbestimmt. Ein synthetischer Browserimport bestätigte die Reihenfolge bis zur Freigabe und den gespeicherten Dateileseumfang von drei Dateilängen für Hashprüfung, CSV-Durchlauf und Kontrolllesen. T10 für den gesamten Großlauf bleibt offen. |
+| K053-04 | „Unterstützte Importprofile“ im Import Center wird aus der aktiven Registry erzeugt. Alle angebotenen Kopfzeilen und kanonischen Dateinamensmuster wurden gegen den Parser geprüft. EWD_001 ist als dokumentierter Vertrag gekennzeichnet. Die Browserprüfung öffnete die Übersicht mit der Eingabetaste und schloss sie mit der Leertaste. [Aufnahme aus Chromium](P5A_053_IMPORTPROFILE.png) |
+
+TypeScript-Prüfung und Build erfolgreich. 238 Kernregressionen bestanden. Vier gezielte Browsertests aus dem gebauten Programm bestanden, mit synthetischen Daten, lokaler Testseite und aktiver Chromium-Sandbox. Diese Nachweise beziehen sich auf den Ergänzungsauftrag. Der oben dokumentierte T02-Fehler und die offenen Großprüfungen stehen einer Auslieferung von 0.5.3 weiterhin entgegen.
+
+Ein fünfter Chromium-Regressionstest unterbrach das Schreiben und Schließen eines Importabschnitts. Der Test bestätigte den Erhalt des Originals und der vorherigen Freigabe sowie die einmalige Veröffentlichung beim Wiederanlauf.

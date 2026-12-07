@@ -252,11 +252,15 @@ export async function calculateSlices(source: LwKind, entries: Entry[], referenc
         const bytes = text.length;
         if (bytes > sliceBytes) fail('Ein komprimierter Quellabschnitt überschreitet die sichere Blockgröße.');
         const hash = await digest(text), name = sliceName(hash);
-        if (!existing.has(name)) {
-          await target.create(name, text);
-          existing.add(name);
+        const previous = existing.has(name) ? await target.read(name, sliceBytes) : undefined;
+        if (previous !== text) {
+          if (previous === undefined) {
+            await target.create(name, text);
+            existing.add(name);
+          } else if (previous === '' && target.completeEmpty) await target.completeEmpty(name, text);
+          else fail('Ein privater LW-Ergebnisabschnitt weicht von der geprüften Fassung ab.');
+          if (await target.read(name, sliceBytes) !== text) fail('Ein berechneter LW-Ergebnisabschnitt konnte nicht bestätigt werden.');
         }
-        if (await target.read(name, sliceBytes) !== text) fail('Ein berechneter LW-Ergebnisabschnitt konnte nicht bestätigt werden.');
         slices.push({ hash, bytes, encoding: 'gzip' });
       }
       progress?.(totalRows + metadata.rows, totalRows * 2);

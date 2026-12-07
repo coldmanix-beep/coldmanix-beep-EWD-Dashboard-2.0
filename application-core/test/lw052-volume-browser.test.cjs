@@ -16,6 +16,7 @@ const backup = process.env.EWD_LW052_BACKUP === '1';
 const quarantine = process.env.EWD_LW052_QUARANTINE === '1';
 const rollback = process.env.EWD_LW052_ROLLBACK === '1';
 const stale = process.env.EWD_LW052_STALE === '1';
+const interruptSlice = process.env.EWD_LW052_INTERRUPT_SLICE === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
@@ -100,7 +101,41 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     }, supplied ? 15_000 : 2_000);
     let releasedMs = null;
     if (resume !== 'released') {
-      await admin.locator(resume === 'stored' ? '#week-resume' : '#week-run').click();
+      let interruptedBlock;
+      if (interruptSlice) {
+        assert.ok(!resume && !multipart && !mixed);
+        await admin.locator('#archive-exclusive').check();
+        await admin.evaluate(() => {
+          const create = FileSystemFileHandle.prototype.createWritable;
+          FileSystemFileHandle.prototype.createWritable = function(options) {
+            if (this.name.startsWith('ka-lw-slice-')) {
+              window.interruptedBlock = this.name;
+              return new Promise(() => {});
+            }
+            return create.call(this,options);
+          };
+        });
+        await admin.locator('#week-run').click();
+        await admin.waitForFunction(()=>window.interruptedBlock);
+        interruptedBlock = await admin.evaluate(()=>window.interruptedBlock);
+        const before = await admin.evaluate(async ({root,interruptedBlock}) => {
+          const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+          const inbox = await base.getDirectoryHandle('02_IMPORT');
+          const data = await base.getDirectoryHandle('03_DATA');
+          const results = await base.getDirectoryHandle('04_RELEASE');
+          const part = await (await data.getFileHandle(interruptedBlock)).getFile();
+          return {bytes:part.size,incoming:await Array.fromAsync(inbox.keys()),markers:(await Array.fromAsync(results.keys())).filter(name=>name.endsWith('.ok.json'))};
+        }, {root,interruptedBlock});
+        assert.deepEqual(before,{bytes:0,incoming:[],markers:[]});
+        context = await env.restart('de-DE');
+        admin = context.pages()[0];
+        await admin.goto(env.url('01_ADMIN/Admin.html'));
+        await choose(admin,root);
+        await click(admin,'dashboard-root','Stammordner verbunden');
+        await panel(admin,'wochenlauf');
+        assert.match(await admin.locator('#week-interrupted').innerText(),/Historie und Kennzahlen/);
+      }
+      await admin.locator(resume === 'stored' || interruptSlice ? '#week-resume' : '#week-run').click();
       try {
         await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
           undefined, { timeout: supplied ? 3_900_000 : 240_000 });
@@ -111,6 +146,15 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         throw error;
       }
       assert.match(await admin.locator('#status').textContent(), /Version 1 automatisch veröffentlicht/);
+      if (interruptedBlock) {
+        const bytes = await admin.evaluate(async ({root,interruptedBlock}) => {
+          const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+          const data = await base.getDirectoryHandle('03_DATA');
+          return (await (await data.getFileHandle(interruptedBlock)).getFile()).size;
+        }, {root,interruptedBlock});
+        assert.ok(bytes > 0);
+        await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
+      }
       releasedMs = Math.round(performance.now() - start);
     }
     const index = await admin.evaluate(async root => {

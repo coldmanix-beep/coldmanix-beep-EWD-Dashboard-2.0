@@ -81,6 +81,7 @@ for (const scenario of [
   { boundary:'beim Commit des privaten Importregisters', file:'^ka-index-\\d{7}-[a-f0-9]{32}\\.json$', registerCommit:true, stage:'Import und Speicherung', generation:2, inputRemains:true },
   { boundary:'beim Speichern des Archivbelegs', file:'^ka-archive-.*-prepared\\.json$', stage:'Archivprüfung', generation:2, inputRemains:true },
   { boundary:'bei der Worker-Berechnung', stage:'Historie und Kennzahlen', generation:2, inputRemains:false },
+  { boundary:'beim Anlegen des Phasenbelegs vor dem Freigabeentwurf', file:'^ka-week-checkpoint-.*-4\\.json$', stage:'Historie und Kennzahlen', generation:2, inputRemains:false },
   { boundary:'vor dem Markerschreiben', file:'^ka-view-0000002-.*\\.ok\\.json$', stage:'Schreiben und Prüfen des Freigabemarkers', generation:3, inputRemains:false },
 ]) test('Browserneustart zeigt den privaten Phasenbeleg ' + scenario.boundary, {timeout:180_000}, async () => {
   const env = await environment();

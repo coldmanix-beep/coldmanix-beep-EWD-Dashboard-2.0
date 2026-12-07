@@ -1,8 +1,9 @@
-import { checkpointPattern, inputReceiptPattern } from './weekly';
+import { checkpointPattern, inputReceiptPattern, runPattern } from './weekly';
 import { slicePattern } from '../lw/sliced-history';
 import { basePartPattern, multipartReceipts } from './base-parts';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
 import { roleFile, roleText } from '../files';
+import { metricPattern } from '../io-metrics';
 import { KaLedger, seal, txPattern, txPreparedPattern, unseal } from './ledger';
 import { quarantinePattern, releaseIndex } from './publication';
 
@@ -16,6 +17,7 @@ const roleFilePatterns: Record<Role, RegExp> = {
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
 const archiveReceipt = /^ka-archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)\.json$/;
+const emptyAttemptPatterns = [archiveReceipt, txPreparedPattern, txPattern, checkpointPattern, runPattern, metricPattern];
 const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) ||
   role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name) || txPreparedPattern.test(name)) ||
   role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
@@ -75,7 +77,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
       progress(count++, total);
       const text = await folder.read(file);
       // verifiedHistory already checks that each empty register entry has an intact prepared record.
-      const emptyAttempt = text === '' && (archiveReceipt.test(file) || txPreparedPattern.test(file) || txPattern.test(file));
+      const emptyAttempt = text === '' && emptyAttemptPatterns.some(pattern=>pattern.test(file));
       if (role === 'workspace' && !file.startsWith('ka-part-') && !emptyAttempt) await unseal(text);
       const sha256 = await digest(text), name = segment(role, file);
       if (file.startsWith('ka-part-') && !file.endsWith(sha256 + '.json')) fail('Eine gespeicherte Partition ist beschädigt.');

@@ -83,6 +83,27 @@ test('Leerer Registerbeleg benötigt die geprüfte Vorbereitung für denselben C
   assert.equal(restored.files.get(prepared),preparedText);
 });
 
+test('Leere Lauf- und Phasenbelege erhalten die zuletzt bestätigte Phase und lassen sich sichern', async () => {
+  const { interruptedWeek } = out('weekly');
+  const { seal } = out('ledger');
+  const state = await setup();
+  const first = await state.run(groups[0]);
+  const stamp = Date.now()+1000, id = 'a'.repeat(32);
+  const prefix = 'ka-week-checkpoint-' + stamp + '-' + id;
+  const blankRun = 'ka-week-run-' + stamp + '-' + id + '.json';
+  await state.workspace.create(prefix+'-2.json',await seal({format:1,id,started:new Date(stamp).toISOString(),stage:2,entries:4,previous:first.released}));
+  await state.workspace.create(prefix+'-3.json','');
+  await state.workspace.create(blankRun,'');
+  assert.equal((await latestRun(state.workspace)).id,first.id);
+  assert.equal((await interruptedWeek(state.workspace,first)).phase,'Archivprüfung');
+  const backup = memory(), restored = memory();
+  await fullBackup(state.workspace,undefined,backup,'0.5.2');
+  await fullRestore(backup,restored);
+  assert.equal(restored.files.get(prefix+'-3.json'),'');
+  assert.equal(restored.files.get(blankRun),'');
+  assert.equal((await interruptedWeek(restored,first)).stage,2);
+});
+
 const source = entries => entries.map(([name, text]) => ({
   file: new File([text], name, { lastModified: 1 }),
   async reread() { return new File([text], name, { lastModified: 1 }); },

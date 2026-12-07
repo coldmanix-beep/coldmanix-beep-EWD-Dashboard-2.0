@@ -49,7 +49,7 @@ export function checkedPolicy(value: unknown): WeekPolicy {
 }
 
 const policyPattern = /^ka-week-policy-[0-9]{13}-[a-f0-9]{32}\.json$/;
-const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
+export const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
 export const checkpointPattern = /^ka-week-checkpoint-([0-9]{13})-([a-f0-9]{32})-([1-5])\.json$/;
 const checkpointPhases = ['Import und Speicherung', 'Archivprüfung', 'Historie und Kennzahlen', 'Prüfung des Freigabeentwurfs', 'Schreiben und Prüfen des Freigabemarkers'] as const;
 type Checkpoint = { format: 1; id: string; started: string; stage: number; entries: number; previous: number | null };
@@ -64,22 +64,26 @@ export async function saveWeeklyValue(folder: FileWriter, kind: 'policy' | 'run'
   if (await folder.read(name) !== text) fail('Ein Importlauf-Beleg ließ sich nicht verifizieren.');
 }
 export async function latestRun(folder: FileWriter) {
-  const name = (await folder.names()).filter(name => runPattern.test(name)).sort().at(-1);
-  return name ? await unseal(await folder.read(name)) as WeekRun : undefined;
+  for (const name of (await folder.names()).filter(name => runPattern.test(name)).sort().reverse()) {
+    const text = await folder.read(name);
+    if (text !== '') return await unseal(text) as WeekRun;
+  }
 }
 
 export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
-  const name = (await folder.names()).filter(item => checkpointPattern.test(item)).sort().at(-1);
-  if (!name) return;
-  const [, stamp, id, stage] = checkpointPattern.exec(name)!;
-  if (latest && (latest.id === id || Number(stamp) < Date.parse(latest.at))) return;
-  const value = await unseal(await folder.read(name,4096));
-  if (!isRecord(value) || !hasKeys(value,['format','id','started','stage','entries','previous']) || value.format !== 1 ||
-      value.id !== id || value.stage !== Number(stage) || typeof value.started !== 'string' || Date.parse(value.started) !== Number(stamp) ||
-      !Number.isSafeInteger(value.entries) || Number(value.entries)<0 || !(value.previous === null || Number.isSafeInteger(value.previous) && Number(value.previous)>0)) {
-    fail('Ein privater Phasenbeleg des Importlaufs ist ungültig.');
+  for (const name of (await folder.names()).filter(item => checkpointPattern.test(item)).sort().reverse()) {
+    const [, stamp, id, stage] = checkpointPattern.exec(name)!;
+    if (latest && (latest.id === id || Number(stamp) < Date.parse(latest.at))) return;
+    const text = await folder.read(name,4096);
+    if (text === '') continue;
+    const value = await unseal(text);
+    if (!isRecord(value) || !hasKeys(value,['format','id','started','stage','entries','previous']) || value.format !== 1 ||
+        value.id !== id || value.stage !== Number(stage) || typeof value.started !== 'string' || Date.parse(value.started) !== Number(stamp) ||
+        !Number.isSafeInteger(value.entries) || Number(value.entries)<0 || !(value.previous === null || Number.isSafeInteger(value.previous) && Number(value.previous)>0)) {
+      fail('Ein privater Phasenbeleg des Importlaufs ist ungültig.');
+    }
+    return { ...value as Checkpoint, phase:checkpointPhases[Number(stage)-1] };
   }
-  return { ...value as Checkpoint, phase:checkpointPhases[Number(stage)-1] };
 }
 
 export type SourceFile = Intake;

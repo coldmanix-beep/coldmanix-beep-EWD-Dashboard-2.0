@@ -141,6 +141,7 @@ test('Erstimport, automatische Folgewoche und unveränderte Wiederholung behalte
   assert.equal(start.status, 'WARN', start.notes.join(' '));
   assert.equal(start.released, 1);
   assert.equal(state.ledger.entries.length, 48);
+  assert.ok(!(await state.workspace.names()).some(name => name.startsWith("ka-draft-")));
   const next = await state.run([...history, ...groups.at(-1)]);
   assert.equal(next.released, 2, next.notes.join(' '));
   assert.equal(next.outside, 0);

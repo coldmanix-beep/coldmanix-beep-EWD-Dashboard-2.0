@@ -901,7 +901,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (publishSlices && privateHandle && signal) {
     for (const kind of lwTypes) {
       const deliveries = active.filter(entry => entry.kind === kind);
-      if (!deliveries.every(entry => entry.source?.structure) || deliveries.reduce((sum, entry) => sum + entry.rows, 0) <= 65_536) continue;
+      if (!deliveries.length || !deliveries.every(entry => entry.source?.structure)) continue;
       slicedKinds.add(kind);
       try {
         activeTrace?.phase(kind + ' · Historie und Ergebnisse abschnittsweise berechnen');

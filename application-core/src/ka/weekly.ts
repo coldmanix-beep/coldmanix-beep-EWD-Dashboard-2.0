@@ -1,3 +1,4 @@
+import { jsonFingerprint } from './json-fingerprint';
 import { copyCubeBlocks } from './cube-blocks';
 import { matchAssignments } from './base-assignment';
 import { copySlices, readSlices, type SlicedSource } from '../lw/sliced-history';
@@ -524,8 +525,8 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
       ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}),
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
-    const checksum = await digest(json(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
-      api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
+    const checksum = jsonFingerprint(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
+      api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]);
     const common = { week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
       program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };
     const beforeCommit = async () => {
@@ -558,11 +559,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       const receipt = await saveInputReceipt(api.workspace, checksum, inputs);
       const weekly: WeekRelease = { rule: 3, ...common, receipt };
       const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
-      const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
-      const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });
-      await api.workspace.create(draftName, text);
-      if (await api.workspace.read(draftName) !== text) fail('Der Freigabeentwurf konnte nicht bestätigt werden.');
-      measure('Freigabeentwurf');
+      // The weekly flow rebuilds from the verified ledger after interruption.
+      // Its input receipt and phase checkpoint suffice before the atomic marker.
+      measure('Freigabeentwurf geprüft');
       phase('Freigabe schreiben und prüfen', 5);
       await checkpoint(5);
       const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });

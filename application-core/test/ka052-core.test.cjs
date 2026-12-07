@@ -41,3 +41,23 @@ test('KA-Rechnungsindex verarbeitet lange Einzelhistorie und geänderte Auftrags
     assert.deepEqual(await fs.readdir(directory),[]);
   } finally {await fs.rm(directory,{recursive:true,force:true});}
 });
+
+test('KA001 externe Vertragsreduktion entspricht allen bestehenden Perioden-, Facetten- und Finanzwerten',async()=>{
+ const directory=await fs.mkdtemp(join(tmpdir(),'ewd-periods-'));
+ try{
+   const {invoiceRegister,outputPeriods,streamedOutputPeriods}=out('output');
+   const {kaFinanceV2}=out('finance');
+   const register=invoiceRegister([],kaFinanceV2);
+   const rows=Array.from({length:31},(_,i)=>values.invoice('SYN-R-'+i,'SYN-A-'+i,'SYN-V-'+(i%4),'03.01.2028',{
+     EXPORT_TYP:'BASE',RECHNUNGSSTATUS:i%7?'Gebucht':'Offen',VERTRAGSART:i%2?'Belief_G':'Belief_S',
+     GESAMTRECHNUNG:i%3?'100,13':'-3,05',RESTBETRAG:i%3?'-12,10':'3,05',
+     'Gutschrift/Forderung':i%3?'Forderung':'Gutschrift',BIS:i%5?'31.12.2027':'',LATENZ_RECHNUNG_TAGE:'3',
+   }));
+   const parsed=await parseCSV(name('KA_001','2028-01-10'),new TextEncoder().encode(csv('KA_001',rows)).buffer);
+   register.add(parsed.partition);
+   async function* invoices(){yield* register.rows();}
+   const expected=outputPeriods(register.rows(),'2028-01-10',true);
+   assert.deepEqual(await streamedOutputPeriods(invoices(),'2028-01-10',scratch(directory),true),expected);
+   assert.deepEqual(await fs.readdir(directory),[]);
+ }finally{await fs.rm(directory,{recursive:true,force:true});}
+});

@@ -1,3 +1,4 @@
+import { invoiceRegister, streamedOutputPeriods } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
@@ -940,8 +941,18 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       row.totals.KA_001=active[ordinal].rows;
       row.deltaStock=stock;
     }
+    const dataFolder=privateHandle;
+    async function* latestInvoices() {
+      for await(const {current} of invoiceVersions(active,store,dataFolder!,signal,undefined,undefined,true)){
+        const register=invoiceRegister(model.mappings,model.finance);
+        register.add({kind:'KA_001',execution:active[current.ordinal].execution,rows:[current.row]});
+        yield* register.rows();
+      }
+    }
+    const periods=await streamedOutputPeriods(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal);
     const kpi: Calculation = {
       report: checkedReport({version:1,series:{
+        ...periods,
         invoiceStats:[{date:entry.execution,values:{invoiceStock:rows,confirmedOutput,baseFiles:1}}],
         output:[...output].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})),
       }}), training:null, groups:[], dimensions:{},

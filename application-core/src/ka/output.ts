@@ -1,3 +1,4 @@
+import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { amountFor, financeV2, type Finance } from './finance';
 import { facetField, lookupMappings, type Mapping } from './mappings';
 import { cell, rowKey, type Partition } from './schema';
@@ -110,7 +111,7 @@ const counter = (): Counter => ({ invoices: 0, contracts: new Set(), withoutCont
   receivableValid: 0, creditValid: 0, volumeCents: 0n, volumeCount: 0, v2: false, unexpectedSign: 0, missingRest: 0,
   receivableCents: 0n, creditCents: 0n, receivableCount: 0, creditCount: 0, excluded: 0, unclassified: 0 });
 
-function capture(counter: Counter, invoice: Invoice, lag: number | null) {
+function capture(counter: Counter, invoice: Invoice, lag: number | null, trackContracts = true) {
   counter.invoices++;
   const v2 = invoice.financialV2;
   if (v2) {
@@ -133,8 +134,8 @@ function capture(counter: Counter, invoice: Invoice, lag: number | null) {
     counter[amount.category + 'Cents' as 'receivableCents' | 'creditCents'] += amount.cents;
     counter[amount.category + 'Count' as 'receivableCount' | 'creditCount']++;
   }
-  if (invoice.contract) counter.contracts.add(invoice.contract);
-  else counter.withoutContract++;
+  if (invoice.contract && trackContracts) counter.contracts.add(invoice.contract);
+  else if (!invoice.contract) counter.withoutContract++;
   if (lag === null) { counter.withoutBis++; return; }
   if (invoice.originalLag !== null && invoice.originalLag !== lag) counter.mismatch++;
   if (lag < 0) { counter.negative++; return; }
@@ -163,11 +164,11 @@ function safeCents(cents: bigint) {
   return Number(cents);
 }
 
-function values(counter: Counter, financial: boolean) {
+function values(counter: Counter, financial: boolean, contracts = counter.contracts.size) {
   const count = counter.v2 ? counter.volumeCount : counter.receivableCount + counter.creditCount;
   const volume = safeCents(counter.v2 ? counter.volumeCents : counter.receivableCents + counter.creditCents);
   return {
-    issued: counter.invoices, contracts: counter.contracts.size, withoutContract: counter.withoutContract,
+    issued: counter.invoices, contracts, withoutContract: counter.withoutContract,
     validLag: counter.samples, invalidLag: counter.withoutBis + counter.negative, negativeLag: counter.negative,
     lagMismatch: counter.mismatch, median: exactlyMedian(counter), mean: counter.samples ? counter.days / counter.samples : null,
     over30: counter.over30, over60: counter.over60, over90: counter.over90,
@@ -217,6 +218,66 @@ export function outputPeriods(invoices: Iterable<Invoice>, cutoff: string, finan
     });
   }
   return result;
+}
+
+/**
+ * Shares the period/finance rules with outputPeriods. Contract memberships are
+ * reduced externally by full identity across every invoice leaf.
+ */
+export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cutoff: string,
+    scratch: ScratchFolder, financial = false, signal?: AbortSignal) {
+  const memberships = await createHistorySpill(scratch,undefined,true);
+  const counters = new Map<string,{period: OutputPeriod; date:string; prefix:string; counter:Counter; contracts:number}>();
+  try {
+    for await (const invoice of invoices) {
+      signal?.throwIfAborted();
+      if (!invoice.booked || !invoice.date || invoice.knownAt > cutoff || invoice.date > cutoff) continue;
+      const lag = invoice.bis ? days(invoice.date,invoice.bis) : null;
+      const dates = [week(invoice.date),invoice.date.slice(0,7)+'-01',invoice.date.slice(0,4)+'-01-01'];
+      for (const [i,period] of outputPeriodKinds.entries()) {
+        for (const prefix of ['',...invoice.facets.map(([dimension,code])=>facetField(dimension,code,''))]) {
+          const key = JSON.stringify([period,dates[i],prefix]);
+          let group=counters.get(key);
+          if (!group) {
+            group={period,date:dates[i],prefix,counter:counter(),contracts:0};
+            counters.set(key,group);
+          }
+          capture(group.counter,invoice,lag,false);
+          if(invoice.contract) {
+            const membership=JSON.stringify([invoice.contract,key]);
+            await memberships.add(membership,[membership,key]);
+          }
+        }
+      }
+    }
+    for await (const leaf of memberships.leaves()) {
+      const unique=new Set<string>();
+      for await (const line of leaf) {
+        signal?.throwIfAborted();
+        const [, [membership,key]]=JSON.parse(line) as [string,[string,string]];
+        if (!unique.has(membership)) {
+          unique.add(membership);
+          counters.get(key)!.contracts++;
+        }
+      }
+    }
+    const result = Object.fromEntries(outputPeriodKinds.map(period=>[period,[]])) as unknown as Record<OutputPeriod,Point[]>;
+    for(const period of outputPeriodKinds) {
+      const dates=new Map<string,Point>();
+      for(const group of counters.values()) {
+        if(group.period!==period)continue;
+        let point=dates.get(group.date);
+        if(!point) {
+          const end=periodEnd(period,group.date);
+          point={date:group.date,values:{windowEnd:Number((end>cutoff?cutoff:end).replaceAll('-',''))}};
+          dates.set(group.date,point);
+        }
+        for(const [field,value] of Object.entries(values(group.counter,financial,group.contracts)))point.values[group.prefix+field]=value;
+      }
+      result[period]=[...dates.values()].sort((a,b)=>a.date.localeCompare(b.date));
+    }
+    return result;
+  } finally {await memberships.close();}
 }
 
 export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {

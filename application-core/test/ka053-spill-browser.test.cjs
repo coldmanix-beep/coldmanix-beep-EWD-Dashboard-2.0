@@ -50,7 +50,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const marker=JSON.parse([...files].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(files.get('ka-view-'+marker.id+'.json'));
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
-    assert.deepEqual(Object.keys(release.kpi.series),['invoiceStats','output']);
+    assert.deepEqual(Object.keys(release.kpi.series).sort(),['invoiceStats','output','outputMonth','outputWeek','outputYear'].sort());
     if(scale){
       const daily=new Map();
       for(let index=0;index<456704;index++){

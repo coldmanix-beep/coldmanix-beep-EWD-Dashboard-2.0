@@ -233,7 +233,7 @@ export function outputPeriods(invoices: Iterable<Invoice>, cutoff: string, finan
  * Shares the period/finance rules with outputPeriods. Contract memberships are
  * reduced externally by full identity across every invoice leaf.
  */
-export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cutoff: string,
+export async function* reduceOutputPeriodGroups(invoices: AsyncIterable<Invoice>, cutoff: string,
     scratch: ScratchFolder, financial = false, signal?: AbortSignal) {
   const memberships = await createHistorySpill(scratch,undefined,true);
   const groups = await createHistorySpill(scratch,undefined,true);
@@ -266,7 +266,6 @@ export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cu
         }
       }
     }
-    const datesByPeriod = new Map(outputPeriodKinds.map(period=>[period,new Map<string,Point>()] as const));
     for await(const leaf of groups.leaves()){
       const counters=new Map<string,{period:OutputPeriod;date:string;prefix:string;counter:Counter;contracts:number}>();
       for await(const line of leaf){
@@ -284,22 +283,30 @@ export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cu
           capture(group.counter,invoice,invoice.bis?days(invoice.date!,invoice.bis):null,false);
         }
       }
-      for(const group of counters.values()){
-        const dates=datesByPeriod.get(group.period)!;
-        let point=dates.get(group.date);
-        if(!point){
-          const end=periodEnd(group.period,group.date);
-          point={date:group.date,values:{windowEnd:Number((end>cutoff?cutoff:end).replaceAll('-',''))}};
-          dates.set(group.date,point);
-        }
-        for(const [field,value] of Object.entries(values(group.counter,financial,group.contracts)))point.values[group.prefix+field]=value;
+      for (const {period,date,prefix,counter,contracts} of counters.values()) {
+        yield {period,date,prefix,values:values(counter,financial,contracts)};
       }
     }
-    const result=Object.fromEntries(outputPeriodKinds.map(period=>[period,[...datesByPeriod.get(period)!.values()].sort((a,b)=>a.date.localeCompare(b.date))])) as Record<OutputPeriod,Point[]>;
-    return result;
   } finally {
     await Promise.all([memberships.close(), groups.close()]);
   }
+}
+
+// Compatibility adapter for releases with inline KPI series.
+export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cutoff: string,
+    scratch: ScratchFolder, financial = false, signal?: AbortSignal) {
+  const datesByPeriod = new Map(outputPeriodKinds.map(period=>[period,new Map<string,Point>()] as const));
+  for await (const group of reduceOutputPeriodGroups(invoices,cutoff,scratch,financial,signal)) {
+    const dates=datesByPeriod.get(group.period)!;
+    let point=dates.get(group.date);
+    if(!point){
+      const end=periodEnd(group.period,group.date);
+      point={date:group.date,values:{windowEnd:Number((end>cutoff?cutoff:end).replaceAll('-',''))}};
+      dates.set(group.date,point);
+    }
+    for(const [field,value] of Object.entries(group.values))point.values[group.prefix+field]=value;
+  }
+  return Object.fromEntries(outputPeriodKinds.map(period=>[period,[...datesByPeriod.get(period)!.values()].sort((a,b)=>a.date.localeCompare(b.date))])) as Record<OutputPeriod,Point[]>;
 }
 
 export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {

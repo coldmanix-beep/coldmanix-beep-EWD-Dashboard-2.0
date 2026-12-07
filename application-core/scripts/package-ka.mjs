@@ -1,4 +1,4 @@
-import { version } from './build-ka.mjs';
+import { version, fingerprint } from './build-ka.mjs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
@@ -56,6 +56,13 @@ const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDA
   '08_DOKUMENTATION/P4_PRUEFUNG.html': guide, ...((version === '0.4.8' || ['0.4.9','0.4.10','0.5.0','0.5.1','0.5.2'].includes(version)) ? { '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root, '../docs/EXPORTVERTRAG.md') } : {}) }, 'update-SHA256SUMS.txt'), []);
 await checksum(updatePath, update);
 
+const verification=join(dist,'Verification.json');
+if(version==='0.5.2'){
+ let acceptance={status:'DEVELOPMENT_TEST_PACKAGE',internalTechnical:'PENDING',G11:'BLOCKED'};
+ try{acceptance=JSON.parse(await readFile(join(root,'../docs/P5A_052_VERIFICATION.json'),'utf8'));}catch{}
+ const programHashes={};for(const[name,path]of Object.entries(programInputs))programHashes[name]=hash(await readFile(path));
+ await writeFile(verification,JSON.stringify({version,kind:'program-and-source-verification-1',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),sourceDirty:Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()),calculationSourceFingerprint:fingerprint,syntheticOnly:true,acceptance,programHashes,note:'Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.'},null,2)+'\n');
+}
 const fixtures = join(root, 'fixtures/ka');
 async function* find(directory, matches = /\.csv$/) {
   const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -67,6 +74,7 @@ async function* find(directory, matches = /\.csv$/) {
 }
 const inputs = {
   ...programInputs,
+  ...(version==='0.5.2'?{'Verification.json':verification}:{}),
   '03_DATA/ewd-p2-ordner.json': join(dist, '03_DATA/ewd-p2-ordner.json'),
   '04_RELEASE/ewd-p2-ordner.json': join(dist, '04_RELEASE/ewd-p2-ordner.json'),
   ['05_UPDATE/' + update]: updatePath,

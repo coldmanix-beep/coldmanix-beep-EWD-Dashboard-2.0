@@ -55,6 +55,11 @@ for suffix in ['', '-Update']:
     assert '08_DOKUMENTATION/LIZENZEN/noble-hashes-LICENSE.txt'in z.namelist()
    if version=='0.5.2':
     reports=['P5A_052_PRUEFSTAND.md','P5A_052_REDTEAM.md','P5A_052_PERFORMANCE.md','P5A_052_DATENSCHUTZ_INTEGRITAET.md','P5A_052_ABNAHME_LOKAL.md','P5A_052_BROWSER_GROSSIMPORT.json']
+    verification=json.loads(z.read('Verification.json'));assert verification['version']=='0.5.2'
+    for name in programs:assert hashlib.sha256(z.read(name)).hexdigest()==verification['programHashes'][name]
+    for picture in (root/'docs/P5A_052_SCREENSHOTS').glob('*.jpg'):assert z.read('08_DOKUMENTATION/P5A_052_SCREENSHOTS/'+picture.name)==picture.read_bytes()
+    catalog052=json.loads(z.read('08_DOKUMENTATION/P5A_052_KPI_WIDGET_KATALOG.json'));assert len(catalog052['definitions'])==78
+    assert catalog052['publicPolicy']=='lw-fixed-kpi-1'
     for report in reports:
      assert z.read('08_DOKUMENTATION/'+report)==(root/'docs'/report).read_bytes(),report
    for directory in ['src','scripts','templates','test','fixtures']:

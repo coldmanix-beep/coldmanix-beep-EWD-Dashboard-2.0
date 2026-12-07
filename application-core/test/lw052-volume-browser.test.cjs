@@ -276,7 +276,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await viewer.waitForFunction(value=>document.querySelector('[data-binding="LW3-K01"] .lw-kpi-value')?.textContent===value,
         localized(expected.rows));
       await viewer.locator('#board nav a[href="#lw-002"]').click();
-      const independent = viewer.locator('[data-widget="LW2-W01"] .ka-metric strong');
+      const independent = viewer.locator('[data-widget="LW2-W01"] .lw-kpi-value');
       await independent.waitFor();
       assert.equal(await independent.innerText(),'1');
       await viewer.locator('#board nav a[href="#lw-003"]').click();

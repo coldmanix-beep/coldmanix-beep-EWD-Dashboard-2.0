@@ -1,5 +1,9 @@
 ## Aktuell · 0.5.2 · Issue #38 / PR #39
 
+## 0.5.3 · Stabilisierung in PR #41
+
+Der große synthetische KA_001-Browsertest ist bei 150.036.112 Byte am Analysebudget fehlgeschlagen. Stand, Zwischenprüfungen und T01–T12 sind im [technischen Prüfstand](P5A_053_PRUEFSTAND.md) dokumentiert. Die lokale Abnahme von 0.5.2 ist laut Issue #40 fehlgeschlagen.
+
 Technisch geprüfter **lokaler Abnahmekandidat** auf dem bestehenden Branch `p5a/lieferantenwechsel-052`. Datenschutzgrenze neuer LW-Dateien, kontrollierte BASE-Zuordnung und große KA-Transportpfade sind abgeschlossen. Der neue kombinierte Paketlauf mit drei Millionen Vorgängen bestätigt die exakten Mengen, keine öffentlichen Feinkohorten sowie vollständige Sicherung und Wiederherstellung. Alle 78 LW-Widgetbindungen und zwölf KA-/LW-Ansichten sind geprüft. [Abschlussbericht](P5A_052_ABSCHLUSS.md) · [Gate-Matrix](P5A_052_ANFORDERUNGSMATRIX.md). Lieferungen und externe Verification liegen unter `application-core/delivery/`.
 
 **G11 BLOCKED:** Der Cloud-Dateistart endet vor dem Programmladen mit `ERR_BLOCKED_BY_ADMINISTRATOR`. Firmen-Edge/Chrome, SMB, ACL und geschützte Echtdatenabnahme bleiben offen. Frühere feingranulare LW-Ergebnisse geschützt archivieren; neue Ergebnisse in einem getrennten sicheren Ziel bereitstellen. Keine pauschale Datenschutz- oder Produktivfreigabe. Kein Merge. P6/P5B/Designer und Geo-/Tarifmapping-Ausbau bleiben STOP. Die folgenden Versionstexte sind historisch.

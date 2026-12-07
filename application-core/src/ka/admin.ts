@@ -22,7 +22,7 @@ import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, ty
 import { kpis, pointsFor, checkedReport } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
 import { rememberFolders, permittedFolders } from './handle-store';
-import { checkedPolicy, latestRun, runWeek, savedPolicy, saveWeeklyValue, defaultWeekPolicy,
+import { checkedPolicy, interruptedWeek, latestRun, runWeek, savedPolicy, saveWeeklyValue, defaultWeekPolicy,
   type WeekPolicy, type WeekRun, type IntakeRecord, type SourceFile } from './weekly';
 import { defaultDesign, readBoardSettings, storeDesign, storeStaff, type Design } from './board-settings';
 import { layoutDesigner } from './layout-designer';
@@ -66,6 +66,7 @@ let rootHandle: Directory | undefined;
 let archiveHandle: Directory | undefined;
 let pilotScope: Scope | null = null;
 let weeklyRun: WeekRun | undefined;
+let interruptedRun: Awaited<ReturnType<typeof interruptedWeek>>;
 let weekAbort: AbortController | undefined;
 let mappingFiles: string[] = [];
 let mappingRules: Mapping[] = [];
@@ -411,6 +412,7 @@ async function openWorkspace(folder: FolderWriter, provision: boolean) {
   memory = false;
   select('profile-mode').disabled = true;
   weeklyRun = await latestRun(folder).catch(() => undefined);
+  interruptedRun = await interruptedWeek(folder,weeklyRun).catch(() => undefined);
   const settings = await savedPolicy(folder).catch(() => undefined);
   displayWeekPolicy(settings?.policy ?? defaultWeekPolicy);
   displayWeek();
@@ -537,6 +539,7 @@ action('memory', 'Test im Fenster starten', async () => {
   privateHandle = undefined;
   rootHandle = archiveHandle = undefined;
   weeklyRun = undefined;
+  interruptedRun = undefined;
   memory = true; releaseFolder = undefined; sourceHandle = undefined; foundVersions = undefined; windowResults = undefined;
   select('profile-mode').disabled = true;
   return 'Test im Fenster geöffnet. Sichern Sie die Historie vor dem Schließen.';
@@ -599,6 +602,7 @@ async function connectRoot(root: Directory, provision = false) {
   archiveHandle = dirs.get('06_ARCHIV');
   memory = false;
   weeklyRun = await latestRun(data).catch(() => undefined);
+  interruptedRun = await interruptedWeek(data,weeklyRun).catch(() => undefined);
   const settings = await savedPolicy(data).catch(() => undefined);
   displayWeekPolicy(settings?.policy ?? defaultWeekPolicy);
   displayWeek();
@@ -1429,6 +1433,9 @@ function displayWeekPolicy(policy: WeekPolicy) {
 }
 function displayWeek() {
   const result = weeklyRun;
+  const pending = weekAbort ? undefined : interruptedRun;
+  byId('week-interrupted').textContent = pending ? 'Unterbrochener Lauf vom ' + time(pending.started) +
+    ' · Letzte gespeicherte Phase: ' + pending.phase + '. Der Freigabestand wird anhand der Marker im Ergebnisordner geprüft.' : '';
   if (ledger && privateFolder) void displayBackup().catch(() => {});
   byId('week-outcome').textContent = result ?
     ({ PASS: 'Bestanden', WARN: 'Bestanden mit Hinweisen', BLOCK: 'Angehalten' })[result.status] +
@@ -1568,6 +1575,7 @@ async function launchWeek(resume = false) {
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }, true),
       });
+      interruptedRun = undefined;
       trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releaseIndex(results);
       if (weeklyRun.batch) { previousBatch = weeklyRun.batch; activeBatch = weeklyRun.batch; measured = []; batchList = await batchJournal!.list(); refreshHistory(weeklyRun.batch.info.id); }
       displayWeek();displayIntake(intakeFiles);

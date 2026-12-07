@@ -1,4 +1,4 @@
-import { inputReceiptPattern } from './weekly';
+import { checkpointPattern, inputReceiptPattern } from './weekly';
 import { slicePattern } from '../lw/sliced-history';
 import { basePartPattern, multipartReceipts } from './base-parts';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
@@ -15,7 +15,9 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) || role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name)) || role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
+const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) ||
+  role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name)) ||
+  role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
 const managed = (role: Role, files: string[]) => files.filter(name => knownFile(role, name)).sort();
 type Progress = (done: number, total: number) => void;
 

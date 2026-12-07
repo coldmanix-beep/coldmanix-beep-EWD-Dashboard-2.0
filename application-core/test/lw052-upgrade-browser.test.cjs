@@ -75,3 +75,52 @@ test('0.5.1 gespeichert ohne Marker → 0.5.2 Wiederanlauf, Sicherung und getren
       assert.deepEqual(env.external, []);
     } finally { await env.close(); }
   });
+
+test('Browserneustart zeigt den privaten Phasenbeleg nach Unterbrechung vor dem Marker', {timeout:180_000}, async () => {
+  const env = await environment();
+  try {
+    let context = await env.launch('de-DE'), admin = context.pages()[0];
+    const root = 'SYN-052-CHECKPOINT';
+    const connect = async () => {
+      await admin.goto(env.url('01_ADMIN/Admin.html'));
+      await choose(admin,root);
+      await click(admin,'dashboard-root','Stammordner verbunden');
+      await panel(admin,'wochenlauf');
+    };
+    await admin.goto(env.url('01_ADMIN/Admin.html'));
+    await prepare(admin,root,ka);
+    await connect();
+    await admin.locator('#archive-exclusive').check();
+    await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const prior = await saved(admin,root);
+    await prepare(admin,root,Object.entries(fixtures()).filter(([name])=>name.startsWith('LW_003')).slice(0,1));
+    await admin.evaluate(() => {
+      const create = FileSystemFileHandle.prototype.createWritable;
+      FileSystemFileHandle.prototype.createWritable = function(options) {
+        if (this.name.startsWith('ka-view-0000002-') && this.name.endsWith('.ok.json')) {
+          window.interruptedMarker = true;
+          return new Promise(() => {});
+        }
+        return create.call(this,options);
+      };
+    });
+    await admin.locator('#week-run').click();
+    await admin.waitForFunction(()=>window.interruptedMarker === true);
+    const originals = await admin.evaluate(async root => {
+      const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
+      return Array.fromAsync((await base.getDirectoryHandle('02_IMPORT')).keys());
+    },root);
+    assert.deepEqual(originals,[]);
+    context = await env.restart('de-DE');
+    admin = context.pages()[0];
+    await connect();
+    assert.match(await admin.locator('#week-interrupted').innerText(),/Unterbrochener Lauf.*Freigabemarkers/);
+    await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
+    assert.equal(await admin.locator('#week-interrupted').innerText(),'');
+    await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
+    const after = await saved(admin,root);
+    for (const [name,text] of prior.results) assert.equal(after.results.find(([item])=>item===name)?.[1],text);
+    assert.deepEqual(env.errors,[]);
+    assert.deepEqual(env.external,[]);
+  } finally { await env.close(); }
+});

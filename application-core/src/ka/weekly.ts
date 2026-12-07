@@ -50,6 +50,9 @@ export function checkedPolicy(value: unknown): WeekPolicy {
 
 const policyPattern = /^ka-week-policy-[0-9]{13}-[a-f0-9]{32}\.json$/;
 const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
+export const checkpointPattern = /^ka-week-checkpoint-([0-9]{13})-([a-f0-9]{32})-([1-5])\.json$/;
+const checkpointPhases = ['Import und Speicherung', 'Archivprüfung', 'Historie und Kennzahlen', 'Prüfung des Freigabeentwurfs', 'Schreiben und Prüfen des Freigabemarkers'] as const;
+type Checkpoint = { format: 1; id: string; started: string; stage: number; entries: number; previous: number | null };
 export async function savedPolicy(folder: FileWriter) {
   const names = (await folder.names()).filter(name => policyPattern.test(name)).sort();
   const newest = names.at(-1);
@@ -65,11 +68,25 @@ export async function latestRun(folder: FileWriter) {
   return name ? await unseal(await folder.read(name)) as WeekRun : undefined;
 }
 
+export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
+  const name = (await folder.names()).filter(item => checkpointPattern.test(item)).sort().at(-1);
+  if (!name) return;
+  const [, stamp, id, stage] = checkpointPattern.exec(name)!;
+  if (latest && (latest.id === id || Number(stamp) < Date.parse(latest.at))) return;
+  const value = await unseal(await folder.read(name,4096));
+  if (!isRecord(value) || !hasKeys(value,['format','id','started','stage','entries','previous']) || value.format !== 1 ||
+      value.id !== id || value.stage !== Number(stage) || typeof value.started !== 'string' || Date.parse(value.started) !== Number(stamp) ||
+      !Number.isSafeInteger(value.entries) || Number(value.entries)<0 || !(value.previous === null || Number.isSafeInteger(value.previous) && Number(value.previous)>0)) {
+    fail('Ein privater Phasenbeleg des Importlaufs ist ungültig.');
+  }
+  return { ...value as Checkpoint, phase:checkpointPhases[Number(stage)-1] };
+}
+
 export type SourceFile = Intake;
 type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
-  version: 1; at: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
+  version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
   sources: Partial<Record<Kind, string>>; status: 'PASS' | 'WARN' | 'BLOCK';
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
@@ -198,7 +215,8 @@ async function verifiedInputs(folder: FileWriter, weekly: WeekRelease | undefine
 
 export async function runWeek(api: Setup): Promise<WeekRun> {
   const started = performance.now(), { ledger, files, policy, signal } = api;
-  const run: WeekRun = { version: 1, ...(activeTrace?{performanceId:activeTrace.value.id}:{}), at: new Date().toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
+  const id = newId(), startedAt = Date.now();
+  const run: WeekRun = { version: 1, id, ...(activeTrace?{performanceId:activeTrace.value.id}:{}), at: new Date(startedAt).toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
     status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
     unknown: 0, outside: 0, batch: null };
   const records=new Map(files.filter(s=>/\.csv$/i.test(s.file.name)).map(source=>[source.file,{name:source.file.name,path:source.relativePath??source.file.name,size:source.file.size,state:identity(source.file.name)?'In der Warteschlange':'Nicht unterstützt',archive:'Kein bestätigtes Archiv',publication:'Noch nicht bestätigt'}]));run.records=[...records.values()];
@@ -242,6 +260,17 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     run.phase = name;if(step>=3&&activeTrace)activeTrace.value.currentFile='';
     api.progress(name, step);
   };
+  let lastCheckpoint = 0;
+  const checkpoint = async (stage: number) => {
+    if (stage <= lastCheckpoint) return;
+    signal.throwIfAborted();
+    const name = `ka-week-checkpoint-${startedAt}-${id}-${stage}.json`;
+    const value: Checkpoint = { format:1, id, started:run.at, stage, entries:ledger.active().length, previous:run.previous };
+    const content = await seal(value);
+    await api.workspace.create(name,content);
+    if (await api.workspace.read(name,4096) !== content) fail('Ein privater Phasenbeleg konnte nicht bestätigt werden.');
+    lastCheckpoint = stage;
+  };
   try {
     phase('Eingang und Lieferregeln prüfen', 1);
     checkedPolicy(policy);
@@ -266,12 +295,16 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     if (run.unknown) run.notes.push(numberText(run.unknown) + ' nicht unterstützte Dateien wurden ignoriert.');
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
+    await checkpoint(1);
     let receivedPart = false;
     if (api.scratch) {
       phase('LW_003 BASE-Teile prüfen', 2);
       const batch = await applyBaseParts(multipart, {
         ledger, workspace: api.workspace, scratch: api.scratch, signal, correction: api.correction,
-        parse: api.parse, archivePart: api.archivePart,
+        parse: api.parse, archivePart: api.archivePart && (async (source, entry) => {
+          await checkpoint(2);
+          return api.archivePart!(source,entry);
+        }),
         progress: (name, done, total) => api.progress(name, 2, done, total),
       });
       run.notes.push(...batch.notes);
@@ -324,6 +357,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
+        await checkpoint(2);
         run.archive ??= [];
         await ledger.assertUnchanged();
         const reopened = await new KaLedger(api.workspace).open();
@@ -375,6 +409,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     if (active.every(entry => entry.kind === 'REF_001') || onlyReferenceFiles) {
       measure('Import und Kontrolllesen');
       phase('Gespeicherte Systemreferenz prüfen', 3);
+      await checkpoint(3);
       for (const entry of active.filter(entry => entry.kind === 'REF_001')) {
         signal.throwIfAborted();
         if (api.verifyPartition) await api.verifyPartition(ledger, entry);
@@ -406,6 +441,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     measure('Import und Kontrolllesen');
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
+    await checkpoint(3);
     const analysis = await api.analyze(run.cutoff, signal);
     if (analysis.referenceDay) {
       run.sources.REF_001 = analysis.referenceDay;
@@ -421,6 +457,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     measure('Berechnung und Bilanzkontrolle');
     phase('Freigabeentwurf prüfen', 4);
+    await checkpoint(4);
     const checked = new Set(active.map(entry => entry.payloadHash));
     for (const entry of ledger.entries) {
       signal.throwIfAborted();
@@ -518,6 +555,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (await api.workspace.read(draftName) !== text) fail('Der Freigabeentwurf konnte nicht bestätigt werden.');
       measure('Freigabeentwurf');
       phase('Freigabe schreiben und prüfen', 5);
+      await checkpoint(5);
       const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });
       run.released = released!.generation;
       publishedReceipt = released?.weekly?.rule === 3;

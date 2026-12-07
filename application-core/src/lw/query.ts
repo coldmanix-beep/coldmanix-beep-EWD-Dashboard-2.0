@@ -31,7 +31,8 @@ export function comparisonDay(source:Source,asOf:string,mode:'previous'|'week'|'
 }
 export function population(source:Source,kind:LwKind,q:Query={}){if(unsupportedDimensions(kind,q).length)fail('Diese Quelle unterstützt einen ausgewählten Fachfilter nicht. Bitte die kompatible Auswahl prüfen.');return cached(source,'population:'+queryKey(kind,q),()=>{
   const day=q.asOf??source.observed.at(-1)!;
-  return source.cohorts.flatMap(c=>{const state=stateAt(source,c.states,day,kind==='LW_002');return state&&matches(state,q,kind)?[{state,count:c.count}]:[];});
+  const filtered=Boolean(q.from||q.to||Object.values(q.filters??{}).some(values=>values.length));
+  return source.cohorts.flatMap(c=>{const state=stateAt(source,c.states,day,kind==='LW_002');return state&&(!filtered||matches(state,q,kind))?[{state,count:c.count}]:[];});
 });}
 export function query(source:Source,kind:LwKind,q:Query={},form:'full'|'sums'='full'){return cached(source,'query:'+form+':'+queryKey(kind,q),()=>{
   const p=population(source,kind,q),count=p.reduce((n,x)=>n+x.count,0),day=q.asOf??source.observed.at(-1)!;

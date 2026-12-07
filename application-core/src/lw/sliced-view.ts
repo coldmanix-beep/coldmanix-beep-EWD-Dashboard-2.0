@@ -18,6 +18,7 @@ const labels: Record<string, string> = {
 };
 
 const groupLimit = 20_000;
+type FilterChoices = { values: Map<string, Set<string>>; unavailableFilters: Set<string> };
 const unavailableReasons: Record<string, string> = {
   'LW3-K14': 'Die Berechnung des Bearbeitungsbedarfs ist zurückgestellt.',
   'LW5-K18': 'Die regionale Verteilung ist für eine spätere Entwicklungsstufe vorgesehen.',
@@ -26,10 +27,11 @@ const unavailableReasons: Record<string, string> = {
   'LW7-K17': 'Die regionale Verteilung ist für eine spätere Entwicklungsstufe vorgesehen.',
 };
 async function summarize(folder: FileReader, index: SlicedSource, q: Query, detailed: boolean,
-    dimensions: string[], primaryDimensions: string[], alive: () => boolean) {
-  const values = new Map<string, Set<string>>();
+    dimensions: string[], primaryDimensions: string[], alive: () => boolean, savedChoices?: FilterChoices) {
+  const choices = savedChoices ?? { values: new Map<string, Set<string>>(), unavailableFilters: new Set<string>() };
+  const { values, unavailableFilters } = choices;
   const groups = new Map<string, Map<string, { before: number; now: number }>>();
-  const unavailableFilters = new Set<string>(), unavailableGroups = new Set<string>();
+  const unavailableGroups = new Set<string>();
   const dimensionsForGroups = detailed ? [...new Set([...primaryDimensions, 'week', 'month'])] : [];
   const kind = index.source;
   const before = q.before ? { ...q, asOf: q.before, before: undefined } : undefined;
@@ -39,7 +41,7 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
     if (!alive()) return;
     currentKpis.add(source);
     formerKpis?.add(source);
-    if (detailed) for (const { state } of population(source, kind, { asOf: q.asOf })) {
+    if (detailed && !savedChoices) for (const { state } of population(source, kind, { asOf: q.asOf })) {
       for (const dimension of dimensions) {
         if (unavailableFilters.has(dimension)) continue;
         let options = values.get(dimension);
@@ -67,7 +69,7 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
     // Yield to navigation even when the file reader resolves immediately.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
   }
-  return { current: currentKpis.finish(), before: formerKpis?.finish(), groups, values, unavailableFilters, unavailableGroups };
+  return { current: currentKpis.finish(), before: formerKpis?.finish(), groups, choices, unavailableGroups };
 }
 
 export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HTMLElement, overview: boolean) {
@@ -88,6 +90,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
     controls, status, output);
 
   let generation = 0;
+  let latestChoices: { day: string | undefined; options: FilterChoices } | undefined;
   async function draw() {
     const currentGeneration = ++generation;
     const alive = () => currentGeneration === generation && host.isConnected;
@@ -95,9 +98,12 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
     const focus = controls.contains(document.activeElement) ? document.activeElement?.id : '';
     status.textContent = 'Geprüfte Ergebnisabschnitte auswerten …';
     output.replaceChildren();
+    const request = { ...query, filters: { ...query.filters } };
     try {
-      const result = await summarize(folder, index, { ...query, filters: { ...query.filters } }, !overview, fullDimensions, primaryDimensions, alive);
+      const savedChoices = latestChoices && latestChoices.day === request.asOf ? latestChoices.options : undefined;
+      const result = await summarize(folder, index, request, !overview, fullDimensions, primaryDimensions, alive, savedChoices);
       if (!result || !alive()) return;
+      latestChoices = {day:request.asOf,options:result.choices};
       status.textContent = '';
       if (!overview) {
         const quality = element('details');
@@ -142,11 +148,11 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         filter.append(element('summary', 'Fachfilter öffnen'));
         for (const dimension of fullDimensions) {
           const label = labels[dimension] ?? dimension;
-          if (result.unavailableFilters.has(dimension)) {
+          if (result.choices.unavailableFilters.has(dimension)) {
             filter.append(element('p', label + ' · Die Zahl der verfügbaren Filterwerte überschreitet das Anzeigebudget.'));
             continue;
           }
-          filter.append(multiSelect('lw-slice-' + dimension, label, [...result.values.get(dimension) ?? []].sort(),
+          filter.append(multiSelect('lw-slice-' + dimension, label, [...result.choices.values.get(dimension) ?? []].sort(),
             query.filters?.[dimension] ?? [], selected => { query.filters = { ...query.filters, [dimension]: selected }; void draw(); }));
         }
         const reset = element('button', 'Filter zurücksetzen');

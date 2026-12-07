@@ -41,7 +41,8 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
     let bytes;
-    if (resume === 'stored' || resume === 'inbox') {
+    if (resume) {
+      assert.ok(['stored','inbox','released'].includes(resume));
       assert.ok(supplied && process.env.EWD_P31_RECOVERY_PROFILE);
       bytes = (await fs.stat(file)).size;
       const state = await admin.evaluate(async root => {
@@ -55,8 +56,8 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         }
         return {ledgers:await collect('03_DATA',/^ka-index-/), incoming, inboxBytes, markers:await collect('04_RELEASE',/\.ok\.json$/)};
       },root);
-      assert.equal(state.markers,0);
-      assert.ok(resume === 'stored' ? state.ledgers > 0 : state.incoming > 0);
+      assert.equal(state.markers,resume === 'released' ? 1 : 0);
+      assert.ok(resume === 'inbox' ? state.incoming > 0 : state.ledgers > 0);
       console.log(JSON.stringify({checkpoint:'Synthetischen Browserbestand nach Prozessende wieder geöffnet',mode:resume,...state}));
     } else if (multipart) {
       assert.ok(!combined && !mixed);
@@ -96,28 +97,32 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       if (supplied) admin.locator('#week-progress-label').textContent({timeout:1500})
         .then(phase => console.log(JSON.stringify({ elapsedMs: Math.round(performance.now()-start), phase, peakRenderer, peakRss }))).catch(()=>{});
     }, supplied ? 15_000 : 2_000);
-    await admin.locator(resume === 'stored' ? '#week-resume' : '#week-run').click();
-    try {
-      await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
-        undefined, { timeout: supplied ? 3_900_000 : 240_000 });
-    } catch (error) {
-      console.error(await admin.locator('#status').textContent());
-      console.error(await admin.locator('#week-progress-label').textContent());
-      console.error(await admin.locator('#week-notes').textContent());
-      throw error;
+    let releasedMs = null;
+    if (resume !== 'released') {
+      await admin.locator(resume === 'stored' ? '#week-resume' : '#week-run').click();
+      try {
+        await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
+          undefined, { timeout: supplied ? 3_900_000 : 240_000 });
+      } catch (error) {
+        console.error(await admin.locator('#status').textContent());
+        console.error(await admin.locator('#week-progress-label').textContent());
+        console.error(await admin.locator('#week-notes').textContent());
+        throw error;
+      }
+      assert.match(await admin.locator('#status').textContent(), /Version 1 automatisch veröffentlicht/);
+      releasedMs = Math.round(performance.now() - start);
     }
-    assert.match(await admin.locator('#status').textContent(), /Version 1 automatisch veröffentlicht/);
-    const releasedMs = Math.round(performance.now() - start);
     const index = await admin.evaluate(async root => {
       const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
       const results = await base.getDirectoryHandle('04_RELEASE');
-      for await (const [name, handle] of results.entries()) {
-        if (!/^ka-view-[a-f0-9]{32}\.json$/.test(name)) continue;
-        const file = await handle.getFile(), release = JSON.parse(await file.text());
-        const indexes = release.slicedLw ?? [];
-        return { generation: release.generation, manifestBytes: file.size, indexes,
-          index: indexes.find(index => index.source === 'LW_003'), sources: Object.keys(release.weekly.sources) };
-      }
+      const markerName = (await Array.fromAsync(results.keys())).find(name=>/^ka-view-0000001-[a-f0-9]{32}\.ok\.json$/.test(name));
+      if (!markerName) throw new Error('Der bestätigte Marker der ersten Freigabe fehlt.');
+      const marker = JSON.parse(await (await (await results.getFileHandle(markerName)).getFile()).text());
+      const file = await (await results.getFileHandle('ka-view-' + marker.id + '.json')).getFile();
+      const release = JSON.parse(await file.text());
+      const indexes = release.slicedLw ?? [];
+      return { generation: release.generation, manifestBytes: file.size, indexes,
+        index: indexes.find(index => index.source === 'LW_003'), sources: Object.keys(release.weekly.sources) };
     }, root);
     assert.equal(index.generation, 1);
     console.log(JSON.stringify({checkpoint:'Marker geprüft',releaseMs:releasedMs,manifestBytes:index.manifestBytes,sources:index.sources}));
@@ -173,7 +178,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     const localized = n => new Intl.NumberFormat('de-DE').format(n);
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
       localized(expected.rows), { timeout: supplied ? 950_000 : 90_000 });
-    const viewerMs = Math.round(performance.now() - start - releasedMs);
+    const viewerMs = Math.round(performance.now() - start - (releasedMs ?? 0));
     console.log(JSON.stringify({checkpoint:'Gesamtmenge im Viewer sichtbar',viewerMs,rows:expected.rows}));
     assert.equal(await viewer.locator('#board [data-widget]').count(), 14);
     await viewer.getByText('Fachfilter öffnen', { exact: true }).click();
@@ -281,21 +286,22 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         localized(expected.rows));
     }
     if (backup) {
+      const suffix = resume === 'released' ? '-RESTART' : '';
       await admin.locator('.nav-links a[href="#sicherung"]').click();
-      await choose(admin,'SYN-052-LARGE-BACKUP');
+      await choose(admin,'SYN-052-LARGE-BACKUP' + suffix);
       await admin.locator('#system-backup').click();
       await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:supplied ? 900_000 : 360_000});
       await click(admin,'restore-source','Sicherung gewählt');
-      await choose(admin,'SYN-052-LARGE-DATA');
+      await choose(admin,'SYN-052-LARGE-DATA' + suffix);
       await click(admin,'restore-data','Leerer Datenordner gewählt');
-      await choose(admin,'SYN-052-LARGE-RESULTS');
+      await choose(admin,'SYN-052-LARGE-RESULTS' + suffix);
       await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
       admin.once('dialog',dialog=>dialog.accept());
       await admin.locator('#system-restore').click();
       await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:supplied ? 900_000 : 400_000});
       const restored = await context.newPage();
       await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));
-      await choose(restored,'SYN-052-LARGE-RESULTS');
+      await choose(restored,'SYN-052-LARGE-RESULTS' + suffix);
       await click(restored,'folder','Freigaben geprüft');
       await restored.waitForFunction(value => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent===value,
         localized(expected.rows), {timeout:950_000});

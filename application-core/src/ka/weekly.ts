@@ -13,7 +13,7 @@ import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
 import { digest, fail, hasKeys, isHash, isRecord, json, newId, type FileWriter } from '../contracts';
-import { week, type Audit } from './analysis';
+import { analysisSession, week, type Audit } from './analysis';
 import { BatchJournal, execute, queue, totals, type BatchSnapshot } from './batch';
 import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
@@ -461,14 +461,16 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
     }
     run.checkedKpis = checkedBalances(analysis);
-    if (analysis.kaFailure) {
+    function holdKa(reason: string) {
       for (const kind of kaTypes) {
         unpublishedKinds.add(kind);
         delete run.sources[kind];
         delete coverage[kind];
       }
-      run.notes.push('Kundenabrechnung · Freigabe offen. ' + analysis.kaFailure);
+      run.notes.push('Kundenabrechnung · Freigabe offen. ' + reason);
     }
+
+    if (analysis.kaFailure) holdKa(analysis.kaFailure);
 
     if (Object.values(analysis.audit.gaps).some(gaps => gaps.length)) run.notes.push('Fehlende historische Wochen bleiben als Lücken sichtbar.');
     if (analysis.audit.series.some(row => row.forecast && (row.forecast.openRows || row.forecast.infiniteRows))) {
@@ -499,7 +501,28 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
-    if(analysis.kpi.report.cubeBlocks){const indexes={...analysis.kpi.report.cubeBlocks};for(const[k,index]of Object.entries(indexes))indexes[k as import('./schema').KaKind]=await copyCubeBlocks(api.workspace,api.results,index!);analysis.kpi.report={...analysis.kpi.report,cubeBlocks:indexes};}
+    if (analysis.kpi.report.cubeBlocks) {
+      try {
+        const indexes = {...analysis.kpi.report.cubeBlocks};
+        for (const [kind,index] of Object.entries(indexes)) {
+          signal.throwIfAborted();
+          indexes[kind as import('./schema').KaKind] = await copyCubeBlocks(api.workspace,api.results,index!);
+        }
+        analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:indexes};
+      } catch {
+        signal.throwIfAborted();
+        analysis.kaFailure = 'KA-Ergebnisblöcke konnten nicht geprüft oder gespeichert werden.';
+        holdKa(analysis.kaFailure);
+        const {lw} = analysis.kpi.report;
+        analysis.kpi.report = {version:1,series:{},...(lw?{lw}:{})};
+        // KA series include cross-source metrics. Keep none when a dependency
+        // failed verification. Use dates only so LW still has a report cutoff.
+        const empty = analysisSession(analysis.audit.month,analysis.audit.filter);
+        for (const row of analysis.audit.series) empty.add([{kind:'LW_003',execution:row.execution,rows:[]}]);
+        analysis.audit = empty.finish();
+        run.checkedKpis = 0;
+      }
+    }
     const lwStatus: NonNullable<Draft['lwStatus']> = {};
     for (const kind of failedLw) {
       unpublishedKinds.add(kind);

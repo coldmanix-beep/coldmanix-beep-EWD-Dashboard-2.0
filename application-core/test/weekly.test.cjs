@@ -782,3 +782,29 @@ test('KA-Berechnungsfehler lässt geprüfte LW-Ergebnisse zur Freigabe zu', asyn
   assert.ok(published.kpi.lw.sources.LW_003);
   assert.ok(published.rows.every(row => row.totals.KA_001 === null));
 });
+
+test('Fehlender KA-Ergebnisblock lässt LW frei und hält KA-Kennzahlen zurück', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const {stageCubeSource} = out('cube-blocks');
+      const index = await stageCubeSource('KA_001',current.kpi.report.cube.sources.KA_001,state.workspace);
+      current.kpi.report.cubeBlocks = {KA_001:index};
+      const block = index.root.arrays.cells[0];
+      assert.ok(block);
+      const filename = [...state.workspace.files.keys()].find(name => name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.match(result.notes.join(' '),/KA-Ergebnisblöcke/);
+  const published = (await releases(state.results)).versions[0];
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.deepEqual(published.kpi.series,{});
+  assert.ok(published.rows.every(row => row.totals.KA_001 === null));
+});

@@ -970,15 +970,18 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
 
   const work = active.filter(entry => !(entry.kind.startsWith('KA_') && cachedKa) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
+  const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
+  const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
   let result: Computed;
   let kaFailure: string | undefined;
   try {
-    result = await runWorker(work);
+    result = await runWorker(publishSlices && !hasInlineLw ? kaWork : work);
   } catch (error) {
     signal?.throwIfAborted();
     if (!publishSlices) throw error;
     try {
-      result = await runWorker(work.filter(entry => entry.kind.startsWith('KA_')));
+      if (!hasInlineLw) throw error;
+      result = await runWorker(kaWork);
     } catch (kaError) {
       signal?.throwIfAborted();
       kaFailure = userError(kaError);

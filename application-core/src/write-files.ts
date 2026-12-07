@@ -24,10 +24,26 @@ export async function chooseWritable(role: 'workspace' | 'results', other?: Dire
 
 export function openWriter(directory: Directory, maxBytes: number): FolderWriter {
   const reader = asReader(directory, maxBytes);
+  async function write(handle: FileSystemFileHandle, text: string, emptyOnly = false) {
+    const name = directory.name+'/'+handle.name;
+    const writable = await ioMeasure('Schreibstrom öffnen',name,()=>handle.createWritable());
+    try {
+      if (emptyOnly && (await handle.getFile()).size !== 0) fail('Die vorhandene Datei wurde zwischenzeitlich befüllt. Öffnen Sie den Datenordner erneut.');
+      await ioMeasure('Inhalt schreiben',name,()=>writable.write(text),()=>({written:new TextEncoder().encode(text).byteLength}));
+      await ioMeasure('Schreiben abschließen',name,()=>writable.close());
+    } catch (error) {
+      await ioMeasure('Schreibstrom abbrechen',name,()=>writable.abort()).catch(() => {});
+      throw error;
+    }
+  }
   return {
     ...reader,
     directory,
     async fileBytes(name) { return (await (await directory.getFileHandle(name)).getFile()).size; },
+    async completeEmpty(name, text) {
+      const handle = await ioMeasure('Dateihandle öffnen',directory.name+'/'+name,()=>directory.getFileHandle(name));
+      await write(handle,text,true);
+    },
     async create(name, text) {
       try {
         await ioMeasure('Vorhandensein prüfen',directory.name+'/'+name,()=>directory.getFileHandle(name));
@@ -36,14 +52,7 @@ export function openWriter(directory: Directory, maxBytes: number): FolderWriter
         if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error;
       }
       const handle = await ioMeasure('Datei anlegen',directory.name+'/'+name,()=>directory.getFileHandle(name, { create: true }));
-      const writable = await ioMeasure('Schreibstrom öffnen',directory.name+'/'+name,()=>handle.createWritable());
-      try {
-        await ioMeasure('Inhalt schreiben',directory.name+'/'+name,()=>writable.write(text),()=>({written:new TextEncoder().encode(text).byteLength}));
-        await ioMeasure('Schreiben abschließen',directory.name+'/'+name,()=>writable.close());
-      } catch (error) {
-        await ioMeasure('Schreibstrom abbrechen',directory.name+'/'+name,()=>writable.abort()).catch(() => {});
-        throw error;
-      }
+      await write(handle,text);
     },
   };
 }

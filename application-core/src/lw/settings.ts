@@ -1,5 +1,5 @@
 import { calendarDate } from '../export-contract';
-import { fail, isRecord, hasKeys, newId, isHash, type FileWriter } from '../contracts';
+import { fail, isRecord, hasKeys, newId, isHash, isId, type FileWriter } from '../contracts';
 import { seal, unseal } from '../ka/ledger';
 import { checkedMappings, type Mapping } from './model';
 import { checkedGeo, type GeoReference } from './geo';
@@ -16,7 +16,8 @@ export const topics=[
 export type Topic={id:string;label:string;objective:string;benefit:string;owner:string;priority:'niedrig'|'normal'|'hoch';status:'Vertragsgrundlage'|'Klärung'|'Freigabe ausstehend';sources:string[];fields:string[];kpis:string[];definitions:string;requirements:string;dependencies:string[];decisions:string[];approval:'nicht zur Vollfunktion freigegeben';phase:'P5A-Grundlage';version:number;history:{at:string;note:string}[]};
 export const initialTopics:Topic[]=topics.map(([id,label,fields,dependencies])=>({id,label,objective:label+' fachlich vorbereiten',benefit:'Gemeinsame versionierte Quellen und KPI-Verträge wiederverwenden.',owner:'Produktverantwortlicher – lokal zu konkretisieren',priority:'normal',status:'Vertragsgrundlage',sources:['KA','LW'],fields:[...fields],kpis:[],definitions:'Keine unbekannten Formeln, Zeitmodelle oder Automatisierungsquoten aktivieren.',requirements:'Freigegebene Fachdefinition, Datenabdeckung und getrenntes Entwicklungs-GO.',dependencies:[...dependencies],decisions:[],approval:'nicht zur Vollfunktion freigegeben',phase:'P5A-Grundlage',version:1,history:[]}));
 export type Observation={entry?:string;sourceAsOf?:string;hash:string;date:string;reason:string;at:string};
-export type Settings={observations?:Observation[];schema:'ewd-platform-settings-1';revision:number;mappingRevision?:number;mappings:Mapping[];geo:GeoReference|null;topics:Topic[]};
+export type ReferencePin={entry:string;hash:string;at:string};
+export type Settings={referencePin?:ReferencePin|null;observations?:Observation[];schema:'ewd-platform-settings-1';revision:number;mappingRevision?:number;mappings:Mapping[];geo:GeoReference|null;topics:Topic[]};
 export const defaultSettings:Settings={schema:'ewd-platform-settings-1',revision:0,mappingRevision:0,mappings:[],geo:null,topics:initialTopics};
 export function productCatalog(settings:Settings){
  return settings.mappings.filter(m=>m.domain==='product').map(m=>{let original:unknown=[];try{original=JSON.parse(m.raw);}catch{fail('Ungültiger Produktkombinationsschlüssel.');}
@@ -26,8 +27,14 @@ export function productCatalog(settings:Settings){
  });
 }
 export function checkedSettings(v:unknown):Settings{
- if(!isRecord(v)||!hasKeys(v,['schema','revision','mappings','geo','topics',...(Object.hasOwn(v,'observations')?['observations']:[]),...(Object.hasOwn(v,'mappingRevision')?['mappingRevision']:[])])||v.schema!=='ewd-platform-settings-1'||!Number.isSafeInteger(v.revision)||Number(v.revision)<0||Object.hasOwn(v,'mappingRevision')&&(!Number.isSafeInteger(v.mappingRevision)||Number(v.mappingRevision)<0)||!Array.isArray(v.topics)||v.topics.length!==8)fail('Ungültige Plattformkonfiguration.');checkedMappings(v.mappings);if(v.geo!==null)checkedGeo(v.geo);
+ if(!isRecord(v)||!hasKeys(v,['schema','revision','mappings','geo','topics',...(Object.hasOwn(v,'referencePin')?['referencePin']:[]),...(Object.hasOwn(v,'observations')?['observations']:[]),...(Object.hasOwn(v,'mappingRevision')?['mappingRevision']:[])])||v.schema!=='ewd-platform-settings-1'||!Number.isSafeInteger(v.revision)||Number(v.revision)<0||Object.hasOwn(v,'mappingRevision')&&(!Number.isSafeInteger(v.mappingRevision)||Number(v.mappingRevision)<0)||!Array.isArray(v.topics)||v.topics.length!==8)fail('Ungültige Plattformkonfiguration.');checkedMappings(v.mappings);if(v.geo!==null)checkedGeo(v.geo);
  if(v.observations!==undefined&&(!Array.isArray(v.observations)||v.observations.length>10000||v.observations.some(o=>!isRecord(o)||!hasKeys(o,['hash','date','reason','at',...(Object.hasOwn(o,'entry')?['entry']:[]),...(Object.hasOwn(o,'sourceAsOf')?['sourceAsOf']:[])])||Object.hasOwn(o,'entry')&&!/^[a-f0-9]{32}$/.test(String(o.entry))||Object.hasOwn(o,'sourceAsOf')&&!calendarDate(String(o.sourceAsOf))||!isHash(o.hash)||!calendarDate(String(o.date))||typeof o.reason!=='string'||!o.reason.trim()||o.reason.length>1000||typeof o.at!=='string'||!Number.isFinite(Date.parse(o.at)))))fail('Ungültiger lokaler Beobachtungsnachweis.');
+  if (Object.hasOwn(v, 'referencePin') && v.referencePin !== null &&
+      (!isRecord(v.referencePin) || !hasKeys(v.referencePin, ['entry','hash','at']) ||
+        !isId(v.referencePin.entry) || !isHash(v.referencePin.hash) || typeof v.referencePin.at !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v.referencePin.at))) {
+    fail('Ungültiger Beleg zur aktiven Statusreferenz.');
+  }
  const seen=new Set<string>();for(const t of v.topics){if(!isRecord(t)||!hasKeys(t,['id','label','objective','benefit','owner','priority','status','sources','fields','kpis','definitions','requirements','dependencies','decisions','approval','phase','version','history'])||!topics.some(x=>x[0]===t.id)||seen.has(String(t.id))||t.approval!=='nicht zur Vollfunktion freigegeben'||t.phase!=='P5A-Grundlage'||!Number.isSafeInteger(t.version)||Number(t.version)<1||['label','objective','benefit','owner','definitions','requirements'].some(k=>typeof t[k]!=='string'||String(t[k]).length>2000)||['sources','fields','kpis','dependencies','decisions','history'].some(k=>!Array.isArray(t[k])))fail('Ungültiger Themenspeicher.');seen.add(String(t.id));}return v as Settings;
 }
 const pattern=/^ka-platform-[0-9]{13}-[a-f0-9]{32}\.json$/;

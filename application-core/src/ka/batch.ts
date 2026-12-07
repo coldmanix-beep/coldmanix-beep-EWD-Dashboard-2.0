@@ -1,3 +1,4 @@
+import { referenceTimestamp, sameReferenceVersion } from '../export-contract';
 import { hashFile } from '../csv-stream';
 import { readBuffer } from '../io-metrics';
 import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
@@ -33,7 +34,7 @@ export function pending(meta: FileMeta): FileResult {
     completedAt: null, importedAt: null, ms: null, sourceRead: 0, storedRead: 0, written: 0, canConfirm: false };
 }
 
-const key = (item: FileMeta) => (item.execution ?? '~') + '/' + (item.kind ?? '');
+const key = (item: FileMeta) => (item.execution ?? '~') + '/' + (item.kind ?? '') + (item.kind === 'REF_001' ? '/' + (referenceTimestamp(item.name) ?? '') : '');
 export function queue(items: File[]): Item[] {
   const csv = items.filter(file => /\.csv$/i.test(file.name));
   if (csv.length > supportedSourceLimit) fail('Wählen Sie einen Ordner mit höchstens 2.000 CSV-Dateien.');
@@ -214,15 +215,18 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
           measured.duplicates = parsed.duplicates;
           const previous = api.ledger.entries.filter(entry => entry.kind === item.meta.kind);
           const sameDate = previous.filter(entry => entry.execution === item.meta.execution);
+          const revisionConflict = item.meta.kind === 'REF_001' ?
+            sameDate.some(entry => sameReferenceVersion(entry.source?.originalName, item.file.name)) : sameDate.length > 0;
           if (early?.hash && early.hash !== parsed.hash || explicit && explicit.hash !== parsed.hash) {
             mark('Konflikt', 'Die Datei hat sich seit der Prüfung verändert. Wählen Sie die Quelle erneut aus.');
-          } else if (sameDate.some(entry => entry.hash === parsed.hash)) {
+          } else if (sameDate.some(entry => entry.hash === parsed.hash &&
+              (item.meta.kind !== 'REF_001' || sameReferenceVersion(entry.source?.originalName, item.file.name)))) {
             measured.acceptedRows = 0;
             mark('Dublette', 'Identischer Inhalt bereits im Register. Der Stand bleibt erhalten.');
-          } else if (!explicit && !(parsed.partition.kind.startsWith('LW_')&&parsed.partition.kind!=='LW_002'&&parsed.partition.source?.structure) && (sameDate.length || ambiguous.has(key(item.meta)))) {
+          } else if (!explicit && !(parsed.partition.kind.startsWith('LW_')&&parsed.partition.kind!=='LW_002'&&parsed.partition.source?.structure) && (revisionConflict || ambiguous.has(key(item.meta)))) {
             item.conflictHash = parsed.hash;
             measured.canConfirm = true;
-            mark('Konflikt', sameDate.length ? 'Ein anderer Stand ist gespeichert. Bestätigen Sie genau diese Datei, wenn sie ihn korrigiert.' :
+            mark('Konflikt', revisionConflict ? 'Ein anderer Stand ist gespeichert. Bestätigen Sie genau diese Datei, wenn sie ihn korrigiert.' :
               'Mehrere unterschiedliche Dateien haben denselben Stichtag. Wählen und bestätigen Sie genau einen Stand.');
           } else if (api.aborted()) {
             measured.acceptedRows = 0;

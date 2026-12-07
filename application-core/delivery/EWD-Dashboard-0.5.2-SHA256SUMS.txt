@@ -1,0 +1,4 @@
+e2e2077b3f9d65b3e577633d3ebb9dfbd7a4f3a204e4eef4ae0374d280560d8a  EWD-Dashboard-0.5.2.zip
+aa1075704fa42f145c03966be11da441d414fdc426cdb150df5cca49c62df066  EWD-Dashboard-0.5.2-Update.zip
+31a7d67f68f62def6930baa4509da897bf7f3d981cf70279fc6d390ccaf7bb83  EWD-Dashboard-0.5.2-Verification.json
+31a7d67f68f62def6930baa4509da897bf7f3d981cf70279fc6d390ccaf7bb83  Verification.json

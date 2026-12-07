@@ -1,0 +1,1050 @@
+{
+  "version": "0.5.2",
+  "rendered": [
+    {
+      "area": "overview",
+      "widgets": [
+        {
+          "id": "KA-VIEW-overview-rechnungsoutput",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-rechnungsleistung-gelieferte-bekannte-rechnungen",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-gebuchte-rechnungen-im-kalendervergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-rechnungsvolumen-im-kalendervergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-buchungsdaten-fehlerhaft",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-uberfallige-abrechnungsauftrage",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-abrechnungsforecast",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-operativer-vergleich",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-overview-planstandsvergleich-gewichtete-aggregate",
+          "binding": "KA-CUBE/overview",
+          "source": "KA"
+        }
+      ]
+    },
+    {
+      "area": "output",
+      "widgets": [
+        {
+          "id": "KA-VIEW-output-auswahl",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-operativer-vergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsleistung-gelieferte-bekannte-rechnungen",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-gebuchte-rechnungen-im-kalendervergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsvolumen-im-kalendervergleich",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsoutput-je-kalenderwoche",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsoutput-je-monat",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-latenztrend-je-kw",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-verteilung-der-abrechnungslatenz",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-forderungs-und-guthabenvolumen-je-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-anzahl-forderungs-und-guthabenrechnungen-je-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-rechnungsanzahl-nach-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-latenzklassen-disjunkte-wochen-monatsubersicht",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-kumulative-ausrei-er-uberlappende-detailwerte",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-gesellschaften",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-vertragsversionen",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        },
+        {
+          "id": "KA-VIEW-output-betragsabdeckung-und-qualitat",
+          "binding": "KA-CUBE/output",
+          "source": "KA_001"
+        }
+      ]
+    },
+    {
+      "area": "booking",
+      "widgets": [
+        {
+          "id": "KA-VIEW-booking-auswahl",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-operativer-vergleich",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-beobachtete-bestandshistorie-lucken-sind-keine-nullstande",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-buchungsstatus",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-altersklasse",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-sparte",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-vertragsversion",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-vorbestand-und-aktueller-bestand-nach-rechnungsart",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-nicht-gebuchte-rechnungen-nach-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-fehlergruppen-bestand-und-bewegung",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-aktueller-bestand-nach-fehlergruppe",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-veranderung-der-fehlergruppen-zum-vergleichsstichtag",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-abrechnungsfortschritt-und-bearbeitungsbedarf",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-quellenubergreifende-indikatoren-nicht-addieren",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-bestandsbilanz-vorbestand-zugange-abgange-bestand",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-bestandsbewegungen",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-buchungsstatus-anderungen-derselben-rechnung",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        },
+        {
+          "id": "KA-VIEW-booking-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/booking",
+          "source": "KA_006"
+        }
+      ]
+    },
+    {
+      "area": "backlog",
+      "widgets": [
+        {
+          "id": "KA-VIEW-backlog-auswahl",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-operativer-vergleich",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-beobachtete-bestandshistorie-lucken-sind-keine-nullstande",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-alter-seit-abrechnungsdatum-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-tage-seit-fristuberschreitung-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-planmonat-nach-rechnungsart-neuester-zuerst",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsentwicklung-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-sparte",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-vertragsversion",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-rechnungsart",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vorbestand-und-aktueller-bestand-nach-abrechnungssperre",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-zu-und-abgange-nach-rechnungsart-vorzeichen-zeigt-richtung",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-uberfallige-abrechnungsauftrage-nach-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-fehlergruppen-bestand-und-bewegung",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-aktueller-bestand-nach-fehlergruppe",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-veranderung-der-fehlergruppen-zum-vergleichsstichtag",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsbilanz-vorbestand-zugange-abgange-bestand",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-bestandsbewegungen",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-abrechnungsfortschritt-und-bearbeitungsbedarf",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-aktuelle-quellenubergreifende-indikatoren-uberlappend",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-vertragliche-planung-und-ausgewahlter-bestand",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        },
+        {
+          "id": "KA-VIEW-backlog-gruppierung-gesellschaft",
+          "binding": "KA-CUBE/backlog",
+          "source": "KA_003"
+        }
+      ]
+    },
+    {
+      "area": "forecast",
+      "widgets": [
+        {
+          "id": "KA-VIEW-forecast-auswahl",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-operativer-vergleich",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-planstandsvergleich-gewichtete-aggregate",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-termine-nach-monat-jahrliche-und-monatliche-fristen",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-schlussrechnungspotenzial-nach-monat-separat",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-schlussrechnungspotenzial-nach-iso-woche",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-regulare-abrechnungstermine-nach-sparte",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-geplante-vertragsenden-schlussrechnungspotenzial",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-monatsplanung",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-wochenplanung-iso-wochenjahr",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-gruppierung-sparte",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        },
+        {
+          "id": "KA-VIEW-forecast-fristqualitat",
+          "binding": "KA-CUBE/forecast",
+          "source": "KA_005"
+        }
+      ]
+    },
+    {
+      "area": "projection",
+      "widgets": [
+        {
+          "id": "KA-VIEW-projection-bestand-weiterdenken",
+          "binding": "KA-CUBE/projection",
+          "source": "KA"
+        },
+        {
+          "id": "KA-VIEW-projection-gespeicherte-prognosen-vergleichen",
+          "binding": "KA-CUBE/projection",
+          "source": "KA"
+        }
+      ]
+    },
+    {
+      "area": "wechsel",
+      "widgets": [
+        {
+          "id": "LW-VIEW-wechsel-versorgerwechsel-klarfalle",
+          "binding": "LW-COMMON/Versorgerwechsel – Klärfälle",
+          "source": "LW"
+        },
+        {
+          "id": "LW2-W01",
+          "binding": "LW2-K01",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W02",
+          "binding": "LW2-K02",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W03",
+          "binding": "LW2-K03",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W04",
+          "binding": "LW2-K04",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W05",
+          "binding": "LW2-K05",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W06",
+          "binding": "LW2-K06",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW-VIEW-wechsel-versorgerwechsel-prozessaufkommen",
+          "binding": "LW-COMMON/Versorgerwechsel – Prozessaufkommen",
+          "source": "LW"
+        },
+        {
+          "id": "LW3-W01",
+          "binding": "LW3-K01",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W03",
+          "binding": "LW3-K03",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W12",
+          "binding": "LW3-K12",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW-VIEW-wechsel-neukundengewinnung",
+          "binding": "LW-COMMON/Neukundengewinnung",
+          "source": "LW"
+        },
+        {
+          "id": "LW5-W01",
+          "binding": "LW5-K01",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W04",
+          "binding": "LW5-K04",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W05",
+          "binding": "LW5-K05",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W06",
+          "binding": "LW5-K06",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W08",
+          "binding": "LW5-K08",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W10",
+          "binding": "LW5-K10",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W11",
+          "binding": "LW5-K11",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW-VIEW-wechsel-kundigungen-crm",
+          "binding": "LW-COMMON/Kündigungen CRM",
+          "source": "LW"
+        },
+        {
+          "id": "LW6-W01",
+          "binding": "LW6-K01",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W03",
+          "binding": "LW6-K03",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W04",
+          "binding": "LW6-K04",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W05",
+          "binding": "LW6-K05",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W06",
+          "binding": "LW6-K06",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW-VIEW-wechsel-eingehende-kundigungen",
+          "binding": "LW-COMMON/Eingehende Kündigungen",
+          "source": "LW"
+        },
+        {
+          "id": "LW7-W01",
+          "binding": "LW7-K01",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W02",
+          "binding": "LW7-K02",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W03",
+          "binding": "LW7-K03",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W06",
+          "binding": "LW7-K06",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W07",
+          "binding": "LW7-K07",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W08",
+          "binding": "LW7-K08",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W10",
+          "binding": "LW7-K10",
+          "source": "LW_007"
+        }
+      ]
+    },
+    {
+      "area": "lw-002",
+      "widgets": [
+        {
+          "id": "LW2-W01",
+          "binding": "LW2-K01",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W02",
+          "binding": "LW2-K02",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W03",
+          "binding": "LW2-K03",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W04",
+          "binding": "LW2-K04",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W05",
+          "binding": "LW2-K05",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W06",
+          "binding": "LW2-K06",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W07",
+          "binding": "LW2-K07",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W08",
+          "binding": "LW2-K08",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W09",
+          "binding": "LW2-K09",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W10",
+          "binding": "LW2-K10",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W11",
+          "binding": "LW2-K11",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W12",
+          "binding": "LW2-K12",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W13",
+          "binding": "LW2-K13",
+          "source": "LW_002"
+        },
+        {
+          "id": "LW2-W14",
+          "binding": "LW2-K14",
+          "source": "LW_002"
+        }
+      ]
+    },
+    {
+      "area": "lw-003",
+      "widgets": [
+        {
+          "id": "LW3-W01",
+          "binding": "LW3-K01",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W02",
+          "binding": "LW3-K02",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W03",
+          "binding": "LW3-K03",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W04",
+          "binding": "LW3-K04",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W05",
+          "binding": "LW3-K05",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W06",
+          "binding": "LW3-K06",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W07",
+          "binding": "LW3-K07",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W08",
+          "binding": "LW3-K08",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W09",
+          "binding": "LW3-K09",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W10",
+          "binding": "LW3-K10",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W11",
+          "binding": "LW3-K11",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W12",
+          "binding": "LW3-K12",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W13",
+          "binding": "LW3-K13",
+          "source": "LW_003"
+        },
+        {
+          "id": "LW3-W14",
+          "binding": "LW3-K14",
+          "source": "LW_003"
+        }
+      ]
+    },
+    {
+      "area": "lw-005",
+      "widgets": [
+        {
+          "id": "LW5-W01",
+          "binding": "LW5-K01",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W02",
+          "binding": "LW5-K02",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W03",
+          "binding": "LW5-K03",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W04",
+          "binding": "LW5-K04",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W05",
+          "binding": "LW5-K05",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W06",
+          "binding": "LW5-K06",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W07",
+          "binding": "LW5-K07",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W08",
+          "binding": "LW5-K08",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W09",
+          "binding": "LW5-K09",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W10",
+          "binding": "LW5-K10",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W11",
+          "binding": "LW5-K11",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W12",
+          "binding": "LW5-K12",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W13",
+          "binding": "LW5-K13",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W14",
+          "binding": "LW5-K14",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W15",
+          "binding": "LW5-K15",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W16",
+          "binding": "LW5-K16",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W17",
+          "binding": "LW5-K17",
+          "source": "LW_005"
+        },
+        {
+          "id": "LW5-W18",
+          "binding": "LW5-K18",
+          "source": "LW_005"
+        }
+      ]
+    },
+    {
+      "area": "lw-006",
+      "widgets": [
+        {
+          "id": "LW6-W01",
+          "binding": "LW6-K01",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W02",
+          "binding": "LW6-K02",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W03",
+          "binding": "LW6-K03",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W04",
+          "binding": "LW6-K04",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W05",
+          "binding": "LW6-K05",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W06",
+          "binding": "LW6-K06",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W07",
+          "binding": "LW6-K07",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W08",
+          "binding": "LW6-K08",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W09",
+          "binding": "LW6-K09",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W10",
+          "binding": "LW6-K10",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W11",
+          "binding": "LW6-K11",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W12",
+          "binding": "LW6-K12",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W13",
+          "binding": "LW6-K13",
+          "source": "LW_006"
+        },
+        {
+          "id": "LW6-W14",
+          "binding": "LW6-K14",
+          "source": "LW_006"
+        }
+      ]
+    },
+    {
+      "area": "lw-007",
+      "widgets": [
+        {
+          "id": "LW7-W01",
+          "binding": "LW7-K01",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W02",
+          "binding": "LW7-K02",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W03",
+          "binding": "LW7-K03",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W04",
+          "binding": "LW7-K04",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W05",
+          "binding": "LW7-K05",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W06",
+          "binding": "LW7-K06",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W07",
+          "binding": "LW7-K07",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W08",
+          "binding": "LW7-K08",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W09",
+          "binding": "LW7-K09",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W10",
+          "binding": "LW7-K10",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W11",
+          "binding": "LW7-K11",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W12",
+          "binding": "LW7-K12",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W13",
+          "binding": "LW7-K13",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W14",
+          "binding": "LW7-K14",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W15",
+          "binding": "LW7-K15",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W16",
+          "binding": "LW7-K16",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W17",
+          "binding": "LW7-K17",
+          "source": "LW_007"
+        },
+        {
+          "id": "LW7-W18",
+          "binding": "LW7-K18",
+          "source": "LW_007"
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,8 @@
+import { renderSlicedLw } from './sliced-view';
+import type { SlicedSource } from './sliced-history';
+import { digest,json,type FileReader } from '../contracts';
+import { sliceName } from './sliced-history';
+import type { Source } from './model';
 import { registerRenderedWidget } from '../platform-registry';
 import { element, options, smartTable as baseTable, byId } from '../ui';
 import { date, time, number, isoWeek, month } from '../locale';
@@ -21,16 +26,35 @@ function metric(cube:LwCube,k:KpiDefinition,q:Query){
  const section=card(k.label),v=kpiValue(cube,k,q),value=element('div','','ka-metric');section.dataset.widget=lwWidgets.find(w=>w.kpi===k.id)!.id;
  value.dataset.helpReady='yes';value.append(element('span',k.label),element('strong',v.value===null?'Nicht verfügbar':number(v.value)));section.append(value,element('p',v.reason??k.unit));if(k.details?.length){const source=cube.sources[k.source];if(source){const details={...query(source,k.source,q),...movements(source,k.source,q)} as Record<string,number|null>;const names:Record<string,string>={confirmationDecided:'Bestätigungsquote unter eindeutig entschiedenen Aufträgen in Prozent',decided:'Nenner eindeutig entschiedene Aufträge',unclear:'Ungeklärte Aufträge',open:'Offene Aufträge',max:'Maximum in Tagen',olderShare:'Anteil über 90 Tage in Prozent',percent:'Nettobewegung in Prozent',group:'Beobachtete Gruppenwechsel'};for(const field of k.details)section.append(element('p',(names[field]??field)+': '+number(details[field])));}}return section;
 }
+function renderInlinePublic(kind:import('./headers').LwKind,source:Source,host:HTMLElement,overview:boolean){void(async()=>{const text=json(source),hash=await digest(text),{states,cohorts,publicSummary,...metadata}=source;renderSlicedLw({names:async()=>[sliceName(hash)],read:async()=>text},{source:kind,metadata,projection:'lw-fixed-kpi-1',slices:[{hash,bytes:new TextEncoder().encode(text).length}]},host,overview);})();}
 export function resetLwState(){selections.clear();}
-export function renderLw(cube:LwCube|undefined,code:string,target:HTMLElement):boolean{
+export function renderLw(cube:LwCube|undefined,code:string,target:HTMLElement,
+  slices?: { reader: FileReader; sources: SlicedSource[] }):boolean{
  const board=lwBoards.find(b=>b.id===code);if(!board)return false;
  registeredBoard=board.id;sourceContext=board.source??'LW';
  byId('title').textContent=board.label;byId('filters').hidden=true;target.replaceChildren();
  const nav=element('nav','','filters');nav.setAttribute('aria-label','Lieferantenwechsel');for(const b of lwBoards){const link=element('a',b.label);link.href='#'+b.id;if(b.id===code)link.setAttribute('aria-current','page');nav.append(link);}target.append(nav);
+ const sliced = slices?.sources.find(source => source.source === board.source);
+ if (sliced && slices) {
+  const panel = element('section');
+  target.append(panel);
+  renderSlicedLw(slices.reader, sliced, panel, false);
+  return true;
+ }
+ if (!cube && slices?.sources.length) cube = { version: 1, calculation: 'lw-051.1', sources: {}, overlap: [] };
+ if(board.source&&cube?.sources[board.source]?.publicSummary){const panel=element('section');target.append(panel);renderInlinePublic(board.source,cube.sources[board.source]!,panel,false);return true;}
  if(!cube){target.append(element('p','Noch keine LW-Quelle freigegeben. Kundenabrechnung und bisherige Freigaben bleiben verfügbar.','card'));return true;}
  if(cube.calculation!=='lw-051.1')target.append(element('p','Historischer gespeicherter LW-Berechnungsstand. Die Ergebnisse bleiben unverändert; für neue Regeln den Bestand in der Administration neu berechnen.','notice'));
  if(!board.source){const grid=element('div','','ka-overview-grid');for(const b of lwBoards.filter(b=>b.source)){
-   const kind=b.source!,section=card(b.label),source=cube.sources[kind];if(!source)section.append(element('p','Quelle fehlt. Andere Quellen bleiben nutzbar.'));
+   const kind=b.source!,section=card(b.label),source=cube.sources[kind];
+   const segmented = slices?.sources.find(index => index.source === kind);
+   if (segmented && slices) {
+     grid.append(section);
+     renderSlicedLw(slices.reader, segmented, section, true);
+     continue;
+   }
+   if(source?.publicSummary){grid.append(section);renderInlinePublic(kind,source,section,true);continue;}
+   if(!source)section.append(element('p','Quelle fehlt. Andere Quellen bleiben nutzbar.'));
    else{const day=source.observed.at(-1)!,before=comparisonDay(source,day);section.append(element('p','Quellstand '+date(day)+' · Vergleich '+date(before)+' · '+(kind==='LW_002'?'Beobachteter Bestand':'Bekanntes Register – keine bestätigte Vollständigkeit')));
     const definitions=overviewBindings[kind].map(id=>lwKpis.find(k=>k.id===id)!);table(section,['Kennzahl','Vorher','Aktuell','Änderung','Veränderung in Prozent'],definitions.map(k=>{const v=evaluateKpi(cube,k,{asOf:day,before},'angezeigte-freigabe');return [k.label,number(v.before),v.value===null?'Nicht verfügbar':number(v.value),number(v.delta),v.relativeDelta===null?'Nicht verfügbar':number(v.relativeDelta)+' %'];}));
     const rows=[...section.querySelectorAll('tbody tr')];rows.forEach((row,i)=>{const k=definitions[i],button=element('button',k.label),value=evaluateKpi(cube,k,{asOf:day,before},'angezeigte-freigabe');for(const cell of [row.children[3],row.children[4]])(cell as HTMLElement).style.color=k.direction==='backlog'&&value.delta?value.delta>0?'#bb3526':'#44751b':'#80756f';row.setAttribute('data-widget',lwWidgets.find(w=>w.kpi===k.id)!.id);row.setAttribute('data-binding',k.id);row.setAttribute('data-source',kind);row.setAttribute('data-label',k.label);button.onclick=()=>{selections.set(b.id,{asOf:day,before,filters:drilldownFilters(k.method)});location.hash='#'+b.id;};row.children[0].replaceChildren(button,help(k.label,{object:k.object,calculation:k.definition,source:k.source,time:k.timeRole,filters:'Gleiche Fachfilter; Klick öffnet den passenden Bereich.',limitation:k.dependency??'Abdeckung nicht vollständig bestätigt.',revision:'0.5.1 / '+k.id}));});

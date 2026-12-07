@@ -1,0 +1,27 @@
+{
+  "inputBytes": 1448584050,
+  "segments": 228,
+  "stagedRows": 999328,
+  "active": 0,
+  "phases": {
+    "Dateiabschnitte gelesen": {
+      "done": 1935123314,
+      "total": 2897168100,
+      "atMs": 75258.14973599999
+    },
+    "Original prüfen": {
+      "done": 1448584050,
+      "total": 1448584050,
+      "atMs": 9493.605303
+    },
+    "CSV-Abschnitte bestätigt": {
+      "done": 228,
+      "total": 0,
+      "atMs": 75244.25680199999
+    }
+  },
+  "wallMs": 75843.59589499999,
+  "maxRSSBytes": 1386225664,
+  "message": "Die Datei überschreitet die sichere Grenze von einer Million logischen Datensätzen. Quelle bleibt erhalten.",
+  "node": "v24.22.3"
+}

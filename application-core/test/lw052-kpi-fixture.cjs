@@ -1,0 +1,15 @@
+'use strict';
+const out = name => require('../dist/ka/test/' + name + '.cjs');
+const { parseCSV, identity } = out('schema');
+const { lwSession, mappingContext, businessContext, roleContext } = out('lw-model');
+const { sourceRows, fixtures } = require('../scripts/fixtures-lw051.cjs');
+async function golden(){const parts=[],observations=[],mappings=[];let id=0;const map=(source,field,raw,context,domain,label,outcome='ungeklärt')=>{if(mappings.some(m=>m.source===source&&m.field===field&&m.raw===raw&&m.context===context&&m.domain===domain))return;mappings.push({id:'MAP-SYN-'+(++id),revision:1,source,field,raw,context,domain,label,outcome,approved:true,validFrom:'0001-01-01',validTo:null,rank:null});};
+for(const [name,text]of Object.entries(fixtures())){const p=await parseCSV(name,new TextEncoder().encode(text).buffer),nominal=identity(name).execution,date=new Date(nominal+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+2);parts.push({...p.partition,knownAt:date.toISOString(),provenanceHash:p.hash});if(p.partition.kind==='LW_002')observations.push({sourceAsOf:nominal,hash:p.hash,date:nominal,reason:'Synthetischer geprüfter Snapshot',at:date.toISOString()});}
+map('LW_003','FXPROZESSSTATUSID','SYN-FX','11000473','status','Synthetisch fachlich offen','offen');map('LW_003','FXPROZESSSTATUSID','SYN-FX-TECH','11000457','status','Synthetisch fachlich offen','offen');map('LW_005','Status Anmeldung Antwort','SYN-ANS','','status','Synthetisch abgelehnt','abgelehnt');map('LW_006','STATUSID_EINGEHEND','SYN-ANS','SYN-P6','status','Synthetisch abgelehnt','abgelehnt');map('LW_007','ANTWORT_PROZESSSTATUSID','SYN-ANS','Synthetischer Eingang','status','Synthetisch bestätigt','bestätigt');
+for(const r of sourceRows('LW_006')){const {toStorage,finalFor}=out('lw-structures'),row=toStorage('LW_006',finalFor('LW_006'),finalFor('LW_006').map(f=>r[f]??null));map('LW_006','ABSENDER',r.ABSENDER,roleContext('LW_006',row),'role','Netzbetreiber');}
+for(const [i,r]of sourceRows('LW_007').entries()){const {toStorage,finalFor}=out('lw-structures'),row=toStorage('LW_007',finalFor('LW_007'),finalFor('LW_007').map(f=>r[f]??null));if(i>=3)map('LW_007','PRUEFIDENT_EINGANG',r.PRUEFIDENT_EINGANG,businessContext('LW_007',row),'incomingType',i===3?'Abmeldungsanfrage':i===4?'Information':'Stornierung');if(i===3||i===4)map('LW_007','PRUEFIDENT_EINGANG',r.PRUEFIDENT_EINGANG,businessContext('LW_007',row),'replyDuty','Ja');if(i<4)map('LW_007','ABSENDER',r.ABSENDER,roleContext('LW_007',row),'role',i<3?'Neuer Lieferant':'Netzbetreiber');}
+const s=lwSession(mappings,1,false,observations);s.add(parts);return {cube:s.finish(),parts,mappings,observations};}
+// Independently counted synthetic main populations, answers, ages and declared test rules.
+// These approvals are developer test assumptions, never production default mappings.
+const expected={LW2:[6,5,1,0,0,0,6,0,29,29,0,0,0,6],LW3:[6,6,-1,6,6,6,6,6,6,6,6,0,6,null],LW5:[8,6,2,2,2,0,0,4,25,1,1,2,8,8,8,8,6,null],LW6:[6,6,0,4,0,2,0,6,6,6,6,0,null,null],LW7:[6,3,1,1,1,4,0,1,1,2,3,1,6,6,6,0,null,1]};
+module.exports = { golden, expected };

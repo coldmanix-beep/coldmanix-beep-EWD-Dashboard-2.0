@@ -1,3 +1,5 @@
+import { hydrateCube } from './cube-blocks';
+import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
 import { helpContext } from './help';
@@ -16,7 +18,7 @@ import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
-import { openPackage, releases, type Release } from './publication';
+import { openPackage, releaseIndex, type Release } from './publication';
 import { date, isoWeek, month, number, time } from '../locale';
 import { plusDays, shiftMonth } from './planning';
 import { calendarRange } from './calendar-filter';
@@ -30,6 +32,7 @@ let lastNotice = 0;
 let comparisonDay = '';
 let current: Release | undefined;
 let busy = false;
+let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailable=new Set<string>();
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -115,7 +118,26 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
-  if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if(renderLw(current?.kpi?.lw,code,container))return; }
+  if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if (renderLw(current?.kpi?.lw, code, container, reader && current?.slicedLw ? { reader, sources: current.slicedLw } : undefined)) {
+    for (const [source, state] of Object.entries(current?.lwStatus ?? {})) {
+      if (code !== 'wechsel' && code !== 'lw-' + source.slice(-3)) continue;
+      container.prepend(element('p', source + (state === 'stale' ?
+        ' · Letzter geprüfter Quellstand. Die neuere Berechnung oder Freigabe ist fehlgeschlagen.' :
+        ' · Die Berechnung oder Freigabe ist fehlgeschlagen. Kein gültiger Quellstand verfügbar.'), 'notice'));
+    }
+    return;
+  } }
+  const cubes=current?.kpi?.cubeBlocks;
+  const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  if(current?.kpi?.cube&&cubes){
+    for(const kind of Object.keys(cubes) as KaKind[])if(kind!==wanted)delete current.kpi.cube.sources[kind];
+    const index=cubes[wanted],key=current.id+'/'+wanted;
+    if(index&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
+      container.replaceChildren(element('p','Geprüfte KA-Ergebnisblöcke für diese Ansicht laden …','card'));
+      if(cubeLoading!==key){const selected=current,folder=reader;cubeLoading=key;cubeQueue=cubeQueue.catch(()=>{}).then(async()=>{try{if(current?.id!==selected.id)return;const source=await hydrateCube(folder,index);if(current?.id===selected.id){for(const kind of Object.keys(cubes) as KaKind[])delete current.kpi!.cube!.sources[kind];current.kpi!.cube!.sources[wanted]=source;}}catch(error){cubeUnavailable.add(key);status(userError(error),true);}finally{if(cubeLoading===key)cubeLoading=undefined;render();}});}return;
+    }
+    if(index&&cubeUnavailable.has(key))container.replaceChildren(element('p','KA-Details konnten nicht innerhalb des geprüften Arbeitsbudgets geladen werden. Die exakten KPI-Zeitreihen bleiben verfügbar.','notice'));
+  }
   const stockView = section === 'backlog' || section === 'booking';
   byId('stock-grain-field').hidden = !stockView || !current;
   byId('stock-compare-field').hidden = true;
@@ -125,7 +147,7 @@ function render() {
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
-  if (underKa && !requested.startsWith('registry-') && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
+  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
   calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();
   if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
@@ -159,7 +181,7 @@ function render() {
       const known = sources?.[kind] ?? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null)?.date;
       const snapshot = kind === 'KA_003' || kind === 'KA_006';
       const day = snapshot && end ? current!.rows.findLast(row => (row.totals as Partial<Record<typeof kind,number|null>>)[kind] !== null && row.date <= end)?.date : known;
-      const coverage = current!.weekly?.rule === 2 ? current!.weekly.coverage[kind] : undefined;
+      const coverage = current!.weekly && current!.weekly.rule !== 1 ? current!.weekly.coverage[kind] : undefined;
       const label = kind + ' · ' + (day ? date(day) : known ? 'Kein Stand bis zur Auswahl' : 'Keine Quelle verfügbar');
       return { label: label + (day && coverage ? ' · Historie ab ' + date(coverage.first) + ' (' + number(coverage.count) + (coverage.count === 1 ? ' Stand)' : ' Stände)') : '') +
         (day && current!.weekly && day < current!.weekly.cutoff ? ' · älter als letzter Quelltag der Freigabe' : ''), day };
@@ -284,7 +306,7 @@ function render() {
 function show(release: Release) {
   if (current?.id !== release.id) resetCubeState();resetLwState();
   if (!location.hash || location.hash === '#main') location.hash = '#ka';
-  current = release;
+  current = release;cubeUnavailable.clear();cubeLoading=undefined;
   calendarChoices(release);
   const releases = new Set(Object.values(release.kpi?.series ?? {}).flatMap(points => points.flatMap(point =>
     Object.keys(point.values).filter(field => field.startsWith('m_')).map(field => field.split('_').slice(1, 3).join('/')))));
@@ -314,11 +336,11 @@ function show(release: Release) {
   render();
 }
 
-function fill(result: Awaited<ReturnType<typeof releases>>) {
+function fill(result: Awaited<ReturnType<typeof releaseIndex>>) {
   options(select, result.versions.map(release => [release.id, 'Version ' + release.generation]), current?.id ?? '');
 }
-function notices(scan: Awaited<ReturnType<typeof releases>>) {
-  return (scan.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
+function notices(scan: Awaited<ReturnType<typeof releaseIndex>>) {
+  return (scan.quarantined ? ' Geprüfte fehlerhafte Marker wurden übersprungen.' : '') + (scan.incomplete ? ' Eine unterbrochene Freigabe wurde übersprungen.' : '') + (scan.rejected ? ' Beschädigte Versionen wurden übersprungen.' : '') +
     (scan.conflict ? ' Die Versionsnummern sind widersprüchlich.' : '');
 }
 function bind(id: string, operation: () => Promise<string>, event = 'click') {
@@ -349,13 +371,13 @@ async function connectResults(directory: Directory) {
   catch { return fail('Der Ergebnis-Rollenmarker ist nicht lesbar. Wählen Sie den freigegebenen Ergebnisordner; private Ordner werden nicht gelesen.'); }
   if (role !== roleText('results')) return fail('Wählen Sie den freigegebenen Ergebnisordner. Der private Datenordner darf nicht geöffnet werden.');
   const scope = await readScope(folder);
-  const scan = await releases(folder);
+  const scan = await releaseIndex(folder, current ? undefined : 'latest');
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   if (current && Boolean(current.pilot) !== Boolean(scope)) { current = undefined; byId('active').textContent = 'Noch keine Freigabe geöffnet.'; }
   reader = folder;
   readerPilot = Boolean(scope);
   folderHandle = directory;
-  if (!current && !scan.conflict && scan.versions[0]) show(scan.versions[0]);
+  if (!current && !scan.conflict && scan.selected) show(scan.selected);
   fill(scan);
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
 }
@@ -379,7 +401,7 @@ bind('remember-view', async () => {
 });
 bind('forget-view', async () => { await rememberFolders('viewer', null); return 'Gespeicherter Browserzugriff entfernt.'; });
 bind('refresh', async () => {
-  const scan = await releases(reader!);
+  const scan = await releaseIndex(reader!);
   fill(scan);
   const newest = scan.versions[0];
   return (newest && newest.id !== current?.id && !scan.conflict ?
@@ -388,8 +410,8 @@ bind('refresh', async () => {
 });
 bind('switch', async () => {
   const id = select.value;
-  const scan = await releases(reader!);
-  const chosen = scan.versions.find(release => release.id === id);
+  const scan = await releaseIndex(reader!, { id });
+  const chosen = scan.selected;
   fill(scan);
   if (!chosen || scan.conflict || Boolean(chosen.pilot) !== readerPilot) return fail('Die gewählte Version ist nicht eindeutig verfügbar.' + notices(scan));
   show(chosen);
@@ -420,7 +442,7 @@ window.addEventListener('focus', async () => {
   if (!reader || !current || busy || performance.now() - lastNotice < 3000) return;
   lastNotice = performance.now();
   try {
-    const scan = await releases(reader);
+    const scan = await releaseIndex(reader);
     const newest = scan.versions[0];
     if (newest && !scan.conflict && newest.id !== current.id && Boolean(newest.pilot) === readerPilot) {
       fill(scan);

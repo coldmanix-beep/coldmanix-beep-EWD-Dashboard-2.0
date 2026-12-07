@@ -1,3 +1,4 @@
+import { checkedSummary, type PublicSummary } from './public-contract';
 import { dayInBerlin } from '../locale';
 import { referenceFrom, lookupStatus, flagFields, threeState, type StatusLibrary } from './status-library';
 import { storageColumns, fieldAliases } from './structures';
@@ -51,6 +52,20 @@ export function resolvedOutcome(groups:Map<string,(Mapping|undefined)[]>){
   const winners=new Set(known.filter(m=>m.rank===rank).map(m=>m.outcome));results.add(winners.size===1?[...winners][0]:'ungeklärt');
  }return results.size===1?[...results][0]:'ungeklärt';
 }
+type MarketDecision = 'bestätigt' | 'abgelehnt';
+function reportedMarketDecision(kind: LwKind, child: PrivateChild): MarketDecision | null {
+  if ((kind !== 'LW_006' && kind !== 'LW_007') || !child.id || !child.role.endsWith('antwort')) return null;
+  const row = child.row;
+  const origin = at(kind,row,kind === 'LW_006' ? 'EBD_QUELLE' : 'EBD_TEXTQUELLE');
+  const checked = at(kind,row,'EBD_QUELLENPRUEFUNG').toLocaleUpperCase('de-DE');
+  const checkedCode = at(kind,row,'EBD_CODE_PRUEFUNG').toLocaleUpperCase('de-DE');
+  // Consume an expressly confirmed result supplied by the export. System flags,
+  // descriptions, provisional results and unverified code checks are independent.
+  if (!origin || checked !== 'BESTÄTIGT' || checkedCode !== 'BESTÄTIGT') return null;
+  const result = at(kind,row,'EBD_FACHLICHES_ERGEBNIS').toLocaleUpperCase('de-DE');
+  return result === 'ZUSTIMMUNG' ? 'bestätigt' : result === 'ABLEHNUNG' ? 'abgelehnt' : null;
+}
+
 export const dimensionFields:Record<LwKind,Record<string,string>>={
   LW_002:{shortLabel:'KURZBEZEICHNUNG',step:'PROZESSSCHRITT',communication:'KOMMUNIKATION',sector:'SPARTE',process:'FXPROZESSID',processGroup:'FXPROZESSGRUPPENID',status:'FXPROZESSSTATUSID',category:'NAKATEGORIE',reason:'NATRANSAKTIONSGRUND',reply:'NAANTWORTSTATUS',format:'PRUEFIDENT',formatVersion:'PID_VERSION',messageType:'UTILMD_TYP',sender:'SENDER',recipient:'EMPFAENGER',senderRole:'SENDER_ROLLE',recipientRole:'EMPFAENGER_ROLLE'},
   LW_003:{shortLabel:'KURZBEZEICHNUNG',step:'PROZESSSCHRITT',communication:'KOMMUNIKATION',sector:'SPARTE',process:'FXPROZESSID',processGroup:'FXPROZESSGRUPPENID',status:'FXPROZESSSTATUSID',category:'NAKATEGORIE',reason:'NATRANSAKTIONSGRUND',reply:'NAANTWORTSTATUS',format:'PRUEFIDENT',formatVersion:'PID_VERSION',messageType:'UTILMD_TYP',sender:'SENDER',recipient:'EMPFAENGER',senderRole:'SENDER_ROLLE',recipientRole:'EMPFAENGER_ROLLE'},
@@ -69,8 +84,7 @@ export type Facts={partnerRole?:string|null;partnerLabel?:string|null;cancellati
 export type Provenance={structureRevision?:number;nominalDates:string[];knownAt:string|null;unconfirmedSnapshots:string[];referenceRevision:string|null;window:'SNAPSHOT'|'ROLLING_21_DAYS'|'LEGACY_NOT_PROVEN'};
 export type State={facts?:Facts;facets?:RoleFacet[];observed:string;event:string|null;created:string|null;dims:Record<string,string[]>;processes:number;answers:number;hasRegistration:boolean;conflicts:number;dateQuality:Availability;statusSignature:number;processSignature:number;groupSignature:number};
 export type Cohort={count:number;states:number[]};
-type PrivateCohort={count:number;states:State[]};
-export type Source={provenance?:Provenance;observed:string[];states:State[];cohorts:Cohort[];rows:number;excluded:number;mappingRevision:number;completeness:'NOT_PROVEN'};
+export type Source={publicSummary?:PublicSummary;provenance?:Provenance;observed:string[];states:State[];cohorts:Cohort[];rows:number;excluded:number;mappingRevision:number;completeness:'NOT_PROVEN'};
 export type LwCube={version:1;calculation:typeof calculationVersion|'lw-050.1'|'lw-050.2'|'lw-050.3';sources:Partial<Record<LwKind,Source>>;overlap:ReturnType<typeof sourceOverlap>};
 type Entity={children:Map<string,PrivateChild>;states:State[];statusSignatures:string[];latestNominal?:string;latestRows?:Row[]};
 const at=(kind:LwKind,row:Row,field:string)=>cell(kind,row,field)?.trim()??'';
@@ -84,20 +98,114 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
   checkedMappings(mappings);
   const mappingIndex:MappingIndex=new Map();for(const m of mappings.filter(m=>m.approved)){let source=mappingIndex.get(m.source);if(!source)mappingIndex.set(m.source,source=new Map());const key=m.field+'\0'+m.domain;let field=source.get(key);if(!field)source.set(key,field=new Map());const rows=field.get(m.raw)??[];rows.push(m);field.set(m.raw,rows);}
   const strings=new Map<string,string>();const intern=(value:string)=>{const known=strings.get(value);if(known!==undefined)return known;if(strings.size>=50000)strings.delete(strings.keys().next().value!);strings.set(value,value);return value;};
-  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
+  const keep=new Set([...Object.values(dimensionFields).flatMap(d=>Object.values(d)),...Object.values(relationships).flatMap(r=>[r.parent,...r.children.flatMap(c=>[c.key,c.process??''])]),'TAG','DATUM','MONAT','JAHR','CRM_PROZESS','PROZESS_KUENDIGUNG_AUSGANG','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_ANTWORT','STATUS_KUENDIGUNG_ANTWORT','PROZESS_ANMELDUNG_AUSGANG','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_ANTWORT','STATUS_ANMELDUNG_ANTWORT','PROZESS_EINGEHEND','FXPROZESSID','FXPROZESSGRUPPENID','PROZESSGRUPPE','PROZESS_AUSGEHEND','PROZESSSTATUS_AUSGEHEND','PROZESSSTATUS_EINGEHEND','STATUS_ANTWORT','AA_STATUS_ID','AA_GEMELDETER_BEGINN','IST_KUENDIGUNG','ANTWORT_ENDE','EBD_FACHLICHES_ERGEBNIS','EBD_QUELLE','EBD_TEXTQUELLE','EBD_QUELLENPRUEFUNG','EBD_CODE_PRUEFUNG','EINGANG_PROZESSSTATUSID','CRM_STATUS_ID','K_STATUS_ID','KA_STATUS_ID','A_STATUS_ID','CRM_STATUSID','STATUSID_AUSGEHEND','STATUSID_EINGEHEND','PROZESS_STATUS','STATUS_EINGANG','PROZESS','ANTWORT_ANGELEGTAM','AA_ANGELEGTAM','KA_ANGELEGTAM','ANZAHL_REFERENZEN','ANZAHL_REFERENZMELDUNGEN','K_ANZAHL_REFERENZMELDUNGEN','A_ANZAHL_REFERENZMELDUNGEN','DQ_K_MEHRERE_REFERENZEN','DQ_A_MEHRERE_REFERENZEN','AUFTRAG_BIS_ANTWORT_STD','ANTWORTLAUFZEIT_STUNDEN','ANTWORTLAUFZEIT_STD','ANTWORT_VERSAND','AUSGANG_EXPORTAM','FRIST_UEBERSCHRITTEN','OFFENE_FRIST_UEBERSCHRITTEN']);
 
   type Context={entities:Map<string,Entity>;snapshotMembers:Map<string,{token:string;ids:Set<string>}>;original:Partition[];rowCount:number;excluded:number;last:string;statePool:Map<string,State>};
   const contexts=new Map<LwKind,Context>(),pending:Partition[]=[],proofParts:Partition[]=[];let reference:StatusLibrary|undefined,referenceToken='';
-  const project=(part:Partition):Partition=>part.kind==='REF_001'?part:{...part,rows:part.rows.map(row=>row.map((v,i)=>keep.has(storageColumns(part.kind as LwKind)[i])||/(WARTET|BEENDET|KLAERFALL|KRITISCH|VERWORFEN)/.test(storageColumns(part.kind as LwKind)[i])?v&&v.length>512?null:v&&storageColumns(part.kind as LwKind)[i]!==relationships[part.kind as LwKind].parent&&!relationships[part.kind as LwKind].children.some(c=>c.key===storageColumns(part.kind as LwKind)[i])?intern(v):v:null))};
+  const projection = new Map<LwKind, ('omit' | 'key' | 'label')[]>();
+  function project(part: Partition, kind: LwKind): Partition {
+    let columns = projection.get(kind);
+    if (!columns) {
+      const { parent, children } = relationships[kind];
+      const keys = new Set([parent, ...children.map(child => child.key)]);
+      columns = storageColumns(kind).map(field => {
+        if (keys.has(field)) return 'key';
+        if (keep.has(field) || /(WARTET|BEENDET|KLAERFALL|KRITISCH|VERWORFEN)/.test(field)) return 'label';
+        return 'omit';
+      });
+      projection.set(kind, columns);
+    }
+    return { ...part, rows: part.rows.map(row => row.map((value, i) => {
+      const field = columns[i];
+      if (!field || field === 'omit' || value && value.length > 512) return null;
+      return field === 'label' && value ? intern(value) : value;
+    })) };
+  }
   const knowledge=(part:Partition)=>!!part.source?.structure||part.knowledgePolicy==='IMPORT_TIME'||part.kind==='LW_002'&&!!part.knownAt&&(part.source?.dates.caseCreated?.future??0)>0;
   const knowledgeKey=(part:Partition)=>knowledge(part)?part.knownAt??part.execution:part.execution;
   const observation=(part:Partition)=>observations.findLast(o=>o.hash===part.provenanceHash&&(o.entry?o.entry===part.provenanceId:o.sourceAsOf?o.sourceAsOf===(part.source?.sourceAsOf??part.execution):false));
   const observed=(part:Partition)=>part.kind==='LW_002'&&observation(part)?.date|| (knowledge(part)&&part.knownAt?dayInBerlin(part.knownAt):part.execution);
   function consume(input:Partition){
-    const kind=input.kind as LwKind,part={...project(input),execution:observed(input)},key=knowledgeKey(input);
+    const kind=input.kind as LwKind,part={...project(input,kind),execution:observed(input)},key=knowledgeKey(input);
     let ctx=contexts.get(kind);if(!ctx){ctx={entities:new Map(),snapshotMembers:new Map(),original:[],rowCount:0,excluded:0,last:'',statePool:new Map()};contexts.set(kind,ctx);}if(ctx.last>key)fail('LW-Historie muss nach belegter Kenntnis sortiert verarbeitet werden.');ctx.last=key;ctx.original.push({...input,rows:[]});
     const {entities,snapshotMembers}=ctx;
-    const labelFor=(dim:string,field:string,raw:string,row:Row)=>{const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;if(part.source?.structure&&!part.source.structure.header.includes(actual))return unknown;const m=mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim));let label=m?.label??unknown;if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))label=raw;if(dim==='process'&&processLabels[raw])label=processLabels[raw];if(part.source?.structure&&!m&&['shortLabel','step','communication','tariff','version','company','operator','oldSupplier','format','reply','category','reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim)&&safeLabel(raw))label=raw;if(dim==='status'&&part.source?.structure&&!m){const resolved=lookupStatus(reference,raw,'',kind==='LW_002'||kind==='LW_003'?at(kind,row,'FXPROZESSID'):'');if(resolved&&safeLabel(resolved.name))label=resolved.name;}return label;};
+    const originalColumns = part.source?.structure && new Set(part.source.structure.header);
+    const sourceMappings = mappingIndex.has(kind);
+    const primaryReference = new WeakMap<Row, ReturnType<typeof lookupStatus>>();
+    const referenceLabels = (dimension: string, row: Row) => {
+      if (kind === 'LW_002' || kind === 'LW_003') {
+        if (dimension !== 'status' && dimension !== 'process' && dimension !== 'processGroup') return '';
+        let status = primaryReference.get(row);
+        if (reference && status === undefined) {
+          status = lookupStatus(reference,at(kind,row,'FXPROZESSSTATUSID'),at(kind,row,'PROZESS_STATUS'),at(kind,row,'FXPROZESSID'));
+          primaryReference.set(row,status);
+        }
+        if (dimension === 'status') return status?.name || at(kind,row,'PROZESS_STATUS');
+        if (dimension === 'process') return status?.processName || at(kind,row,'PROZESS');
+        if (dimension === 'processGroup') {
+          const supplied = at(kind,row,'FXPROZESSGRUPPENID');
+          if (status?.groupName && (!supplied || supplied === status.group)) return status.groupName;
+          return at(kind,row,'PROZESSGRUPPE');
+        }
+      }
+      if (kind === 'LW_005') {
+        const cancellation = dimension === 'cancelStatus' || dimension === 'cancelProcess';
+        const code = cancellation ? 'KA_STATUS_ID' : 'AA_STATUS_ID';
+        const original = cancellation ? 'STATUS_KUENDIGUNG_ANTWORT' : 'STATUS_ANMELDUNG_ANTWORT';
+        const processName = cancellation ? 'PROZESS_KUENDIGUNG_ANTWORT' : 'PROZESS_ANMELDUNG_ANTWORT';
+        if (['cancelStatus','status'].includes(dimension)) {
+          return lookupStatus(reference,at(kind,row,code),at(kind,row,original),at(kind,row,processName))?.name || at(kind,row,original);
+        }
+        if (dimension === 'process' || dimension === 'cancelProcess') {
+          const outgoing = cancellation ? ['K_STATUS_ID','STATUS_KUENDIGUNG_AUSGANG','PROZESS_KUENDIGUNG_AUSGANG'] :
+            ['A_STATUS_ID','STATUS_ANMELDUNG_AUSGANG','PROZESS_ANMELDUNG_AUSGANG'];
+          return lookupStatus(reference,at(kind,row,outgoing[0]),at(kind,row,outgoing[1]),at(kind,row,outgoing[2]))?.processName ||
+            at(kind,row,outgoing[2]);
+        }
+      }
+      if (kind === 'LW_006') {
+        if (dimension === 'status') return lookupStatus(reference,at(kind,row,'STATUSID_EINGEHEND'),
+          at(kind,row,'PROZESSSTATUS_EINGEHEND'),at(kind,row,'PROZESS_EINGEHEND'))?.name || at(kind,row,'PROZESSSTATUS_EINGEHEND');
+        if (dimension === 'process') return lookupStatus(reference,at(kind,row,'STATUSID_AUSGEHEND'),
+          at(kind,row,'PROZESSSTATUS_AUSGEHEND'),at(kind,row,'PROZESSID_AUSGEHEND'))?.processName || at(kind,row,'PROZESS_AUSGEHEND');
+      }
+      if (kind === 'LW_007') {
+        if (dimension === 'status') return lookupStatus(reference,at(kind,row,'ANTWORT_PROZESSSTATUSID'),at(kind,row,'STATUS_ANTWORT'))?.name ||
+          at(kind,row,'STATUS_ANTWORT');
+        if (dimension === 'inStatus' || dimension === 'process') {
+          const resolved = lookupStatus(reference,at(kind,row,'EINGANG_PROZESSSTATUSID'),at(kind,row,'STATUS_EINGANG'),at(kind,row,'PROZESS'));
+          return dimension === 'inStatus' ? resolved?.name || at(kind,row,'STATUS_EINGANG') : resolved?.processName || at(kind,row,'PROZESS');
+        }
+      }
+      return '';
+    };
+    const identifiers = [relationships[kind].parent, ...relationships[kind].children.map(child => child.key)];
+    const privateKeys = new WeakMap<Row, string[]>();
+    const publicLabel = (label: unknown, row: Row): label is string => {
+      if (!safeLabel(label)) return false;
+      let keys = privateKeys.get(row);
+      if (!keys) {
+        keys = identifiers.map(id => at(kind,row,id).toLowerCase()).filter(Boolean);
+        privateKeys.set(row, keys);
+      }
+      const normalized = label.trim().toLowerCase();
+      return !keys.some(key => normalized === key || key.length >= 5 && normalized.includes(key));
+    };
+    const labelFor = (dim:string,field:string,raw:string,row:Row) => {
+      const actual=kind==='LW_005'?(fieldAliases.LW_005?.[field]??field):field;
+      if(originalColumns&&!originalColumns.has(actual))return unknown;
+      const m=sourceMappings ? mapped(mappingIndex,kind,field,raw,part.execution,mappingContext(kind,row,field),mappingDomain(dim)) : undefined;
+      if(dim==='sector'&&['Strom','Gas','Wärme'].includes(raw))return raw;
+      if (m && publicLabel(m.label,row)) return m.label;
+      if (part.source?.structure) {
+        const label = referenceLabels(dim,row);
+        if (publicLabel(label,row)) return label;
+        if (['shortLabel','step','communication','tariff','version','company','operator','oldSupplier','format','reply','category',
+          'reason','move','sender','recipient','senderRole','recipientRole','direction','inStatus'].includes(dim) && publicLabel(raw,row)) return raw;
+      }
+      return dim==='process'&&processLabels[raw] ? processLabels[raw] : unknown;
+    };
+
 
     if(!knowledge(input)&&(kind==='LW_002'||kind==='LW_003')){const indices=['GPKUWECHSELID','FXPROZESSID','TAG'].map(f=>storageColumns(kind).indexOf(f));proofParts.push({...input,rows:input.rows.map(row=>storageColumns(kind).map((_,i)=>indices.includes(i)?row[i]??null:null))});}
 
@@ -131,7 +239,21 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
           }
           const processField=dimensionFields[kind].process;for(const row of roleRows(processField??'')){const context=at(kind,row,'FXPROZESSID')||at(kind,row,'PROZESSID_AUSGEHEND')||at(kind,row,'Prozess Anmeldung Ausgang')||at(kind,row,'PROZESS');for(const domain of ['processFamily','team']){const classification=processField?mapped(mappingIndex,kind,processField,at(kind,row,processField),part.execution,context,domain):undefined;add(domain,classification?.label??unknown);}}for(const domain of ['processFamily','team'])if(!dims[domain])add(domain,unknown);
           for(const dimension of Object.keys(dimensionFields[kind]))if(!dims[dimension])add(dimension,unknown);
-          add('outcome',kind==='LW_005'&&childRecords.some(c=>c.role==='Anmeldeantwort')&&childRecords.filter(c=>c.role==='Anmeldeantwort').every(c=>['11003237','11000480'].includes(at(kind,c.row,'AA_STATUS_ID')))?'bestätigt':resolvedOutcome(outcomes));
+          const mappedOutcome = resolvedOutcome(outcomes);
+          const isApplication = kind === 'LW_005' && childRecords.some(child => child.role === 'Anmeldeantwort') &&
+            childRecords.filter(child => child.role === 'Anmeldeantwort').every(child => ['11003237','11000480'].includes(at(kind,child.row,'AA_STATUS_ID')));
+          let outcome = isApplication ? 'bestätigt' : mappedOutcome;
+          if (kind === 'LW_006' || kind === 'LW_007') {
+            const answers = childRecords.filter(child => child.role.endsWith('antwort') && (kind === 'LW_007' || Boolean(child.process)));
+            const evidence = answers.map(child => reportedMarketDecision(kind, child));
+            const explicit = new Set(evidence.filter(value => value !== null));
+            if (explicit.size) {
+              const value = [...explicit][0];
+              const mappingConflict = ['bestätigt','abgelehnt'].includes(mappedOutcome) && mappedOutcome !== value;
+              outcome = explicit.size === 1 && evidence.every(item => item === value) && !mappingConflict ? value : 'ungeklärt';
+            }
+          }
+          add('outcome',outcome);
 
           const products=rows.flatMap(row=>{const raw=JSON.stringify(['TARIF','VERTRAGSVERSION','LIEFERANT','SPARTE'].map(f=>cell(kind,row,f)));const m=mapped(mappingIndex,kind,'$product',raw,part.execution,'','product');return m?[m]:[];});
           if(kind==='LW_005')for(const label of products.length?products.map(m=>m.label):[unknown])add('product',label);
@@ -186,9 +308,32 @@ export function lwSession(mappings:Mapping[]=[],mappingRevision=0,ordered=false,
     for(const kind of lwTypes){const ctx=contexts.get(kind);if(!ctx)continue;const {entities,snapshotMembers,rowCount,excluded,original}=ctx,history=original.map(p=>({...p,execution:observed(p)}));
 
       for(const [id,entity]of entities){if(kind==='LW_002')entity.states=entity.states.filter(state=>snapshotMembers.get(state.observed)?.ids.has(id));entity.states.sort((a,b)=>a.observed.localeCompare(b.observed));}
-      const cohorts=new Map<string,PrivateCohort>();
-      for(const entity of entities.values()){if(!entity.states.length)continue;const key=JSON.stringify(entity.states);const old=cohorts.get(key);if(old)old.count++;else cohorts.set(key,{count:1,states:entity.states});}
-      const states:State[]=[],stateIndex=new Map<string,number>();const counted:Cohort[]=[...cohorts.values()].map(c=>({count:c.count,states:c.states.map(s=>{const key=JSON.stringify(s);let i=stateIndex.get(key);if(i===undefined){i=states.length;states.push(s);stateIndex.set(key,i);}return i;})}));
+      const states: State[] = [];
+      const stateIndex = new Map<string, number>(), byObject = new WeakMap<State, number>();
+      const serialized = new WeakMap<State, string>();
+      for (const [encoding,state] of ctx.statePool) serialized.set(state,encoding);
+      const stateOrdinal = (state: State) => {
+        const existing = byObject.get(state);
+        if (existing !== undefined) return existing;
+        const encoding = serialized.get(state) ?? JSON.stringify(state);
+        let ordinal = stateIndex.get(encoding);
+        if (ordinal === undefined) {
+          ordinal = states.length;
+          states.push(state);
+          stateIndex.set(encoding,ordinal);
+        }
+        byObject.set(state,ordinal);
+        return ordinal;
+      };
+      const cohorts = new Map<string,Cohort>();
+      for (const entity of entities.values()) {
+        if (!entity.states.length) continue;
+        const ordinals = entity.states.map(stateOrdinal);
+        const key = JSON.stringify(ordinals), existing = cohorts.get(key);
+        if (existing) existing.count++;
+        else cohorts.set(key,{count:1,states:ordinals});
+      }
+      const counted = [...cohorts.values()];
       sources[kind]={...(original.some(knowledge)?{provenance:{structureRevision:original.some(p=>p.source?.structure)?2:1,nominalDates:[...new Set(original.map(p=>p.source?.sourceAsOf??p.execution))].sort(),knownAt:original.map(p=>p.knownAt??'').sort().at(-1)||null,unconfirmedSnapshots:kind==='LW_002'?[...new Set(history.filter(p=>knowledge(p)&&!observation(p)).map(p=>p.execution))]:[],referenceRevision:reference?.revision??null,window:kind==='LW_002'?'SNAPSHOT' as const:original.some(p=>p.source?.structure)?'ROLLING_21_DAYS' as const:'LEGACY_NOT_PROVEN' as const}}:{}),observed:[...new Set(history.map(p=>p.execution))].sort(),states,cohorts:counted,rows:rowCount,excluded,mappingRevision,completeness:'NOT_PROVEN'};
     }
     return checkedLwCube({version:1,calculation:calculationVersion,sources,overlap:sourceOverlap(proofParts)});
@@ -199,9 +344,10 @@ export function checkedLwCube(value:unknown):LwCube{
   if(!isRecord(value)||!hasKeys(value,['version','calculation','sources','overlap'])||value.version!==1||!['lw-050.1','lw-050.2','lw-050.3',calculationVersion].includes(String(value.calculation))||!isRecord(value.sources))fail('Unbekannter LW-Aggregatvertrag.');
   if(!Array.isArray(value.overlap)||value.overlap.some(o=>!isRecord(o)||!hasKeys(o,['snapshot','registerAsOf','population','matched','missing','processMismatch','timeMismatch'])||!calendarDate(String(o.snapshot))||!(o.registerAsOf===null||calendarDate(String(o.registerAsOf))&&String(o.registerAsOf)<=String(o.snapshot))||![o.population,o.matched,o.missing,o.processMismatch,o.timeMismatch].every(n=>n===null||Number.isSafeInteger(n)&&Number(n)>=0)||o.registerAsOf!==null&&Number(o.matched)+Number(o.missing)+Number(o.processMismatch)+Number(o.timeMismatch)!==o.population))fail('Ungültiger quellenübergreifender Nachweis.');
   for(const [kind,s] of Object.entries(value.sources)){
-    if(!lwTypes.includes(kind as LwKind)||!isRecord(s)||!hasKeys(s,['observed','states','cohorts','rows','excluded','mappingRevision','completeness',...(Object.hasOwn(s,'provenance')?['provenance']:[])])||s.completeness!=='NOT_PROVEN'||
+    if(!lwTypes.includes(kind as LwKind)||!isRecord(s)||!hasKeys(s,['observed','states','cohorts','rows','excluded','mappingRevision','completeness',...(Object.hasOwn(s,'publicSummary')?['publicSummary']:[]),...(Object.hasOwn(s,'provenance')?['provenance']:[])])||s.completeness!=='NOT_PROVEN'||
       !Array.isArray(s.observed)||!s.observed.length||s.observed.some((d,i)=>!calendarDate(d)||i>0&&(s.observed as string[])[i-1]>=d)||
       !Array.isArray(s.states)||s.states.length>1000000||!Array.isArray(s.cohorts)||s.cohorts.length>1000000||[s.rows,s.excluded,s.mappingRevision].some(n=>!Number.isSafeInteger(n)||Number(n)<0))fail('Ungültige LW-Quelle.');
+    if(s.publicSummary){checkedSummary(s.publicSummary,kind as LwKind);if(s.states.length||s.cohorts.length)fail('Öffentliche KPI-Projektion darf keine Detailkohorten enthalten.');}
     if(s.provenance){const p=s.provenance;if(!isRecord(p)||!hasKeys(p,[...(Object.hasOwn(p,'structureRevision')?['structureRevision']:[]),'nominalDates','knownAt','unconfirmedSnapshots','referenceRevision','window'])||!Array.isArray(p.nominalDates)||p.nominalDates.some(d=>typeof d!=='string'||!calendarDate(d))||!Array.isArray(p.unconfirmedSnapshots)||p.unconfirmedSnapshots.some(d=>!(s.observed as string[]).includes(d as string))||!(p.knownAt===null||typeof p.knownAt==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(p.knownAt))||!(p.referenceRevision===null||typeof p.referenceRevision==='string'&&/^(?:[a-f0-9]{64}|\d{4}-\d{2}-\d{2})$/.test(p.referenceRevision))||Object.hasOwn(p,'structureRevision')&&(!Number.isSafeInteger(p.structureRevision)||Number(p.structureRevision)<1||Number(p.structureRevision)>3)||!['SNAPSHOT','ROLLING_21_DAYS','LEGACY_NOT_PROVEN'].includes(String(p.window)))fail('Ungültige LW-Zeitprovenienz.');}
     for(const state of s.states){if(!isRecord(state)||!hasKeys(state,['observed','event','created','dims','processes','answers','hasRegistration','conflicts','dateQuality','statusSignature','processSignature','groupSignature',...(Object.hasOwn(state,'facts')?['facts']:[]),...(Object.hasOwn(state,'facets')?['facets']:[])])||
       !s.observed.includes(state.observed)||![state.event,state.created].every(d=>d===null||typeof d==='string'&&calendarDate(d))||!isRecord(state.dims)||

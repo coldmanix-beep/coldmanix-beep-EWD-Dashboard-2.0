@@ -72,11 +72,36 @@ export function calendarDate(value: string) {
   const time = Date.parse(value + 'T00:00:00Z');
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
+export function basePartIdentity(name: string) {
+  const match = /^LW_003_VERSORGERWECHSEL_BASE_(\d{4}-\d{2}-\d{2})_PART(\d{1,3})_OF(\d{1,3})(?: ?\(\d+\))?\.csv$/i.exec(name);
+  if (!match || !calendarDate(match[1])) return null;
+  const part = Number(match[2]), total = Number(match[3]);
+  if (total < 2 || total > 200 || part < 1 || part > total) return null;
+  return { execution: match[1], part, total };
+}
+
+export function referenceTimestamp(name: string | null | undefined) {
+  const match = /^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(name ?? '');
+  if (!match) return null;
+  const day = match[1] + '-' + match[2] + '-' + match[3];
+  if (!calendarDate(day) || Number(match[4]) > 23 || Number(match[5]) > 59 || Number(match[6]) > 59) return null;
+  return day + 'T' + match[4] + ':' + match[5] + ':' + match[6];
+}
+
+export function sameReferenceVersion(left: string | null | undefined, right: string | null | undefined) {
+  const a = referenceTimestamp(left), b = referenceTimestamp(right);
+  return a === null || b === null || a === b;
+}
+
 export function identifyExport(name: string, catalog: Record<string, ExportContract> = exportContracts) {
+  const multipart = basePartIdentity(name);
+  if (multipart && catalog.LW_003) {
+    return { id: 'LW_003', asOf: multipart.execution, filenameRole: 'BASE' as const, contract: catalog.LW_003 };
+  }
   const normalized=name.replace(/_\s+(?=(?:BASE_)?\d{4}-\d{2}-\d{2})/gi,'_').replace(/\s+(?=_(?:BASE_)?\d{4}-\d{2}-\d{2}|\.csv$)/gi,'').replace(/\s+(?=\(\d+\)\.csv$)/gi,' ');
   if(catalog.REF_001){const alias=/^REF_001(?:_PROZESS_STATUS)?_(BASE_)?(\d{4}-\d{2}-\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);if(alias&&calendarDate(alias[2]))return {id:'REF_001',asOf:alias[2],filenameRole:alias[1]?'BASE' as const:'REGULAR' as const,contract:catalog.REF_001};}
-  const ref=/^Prozess-Status_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})(?: ?\(\d+\))?\.csv$/i.exec(normalized);
-  if(ref&&catalog.REF_001){const day=ref[1]+'-'+ref[2]+'-'+ref[3];if(calendarDate(day)&&+ref[4]<24&&+ref[5]<60&&+ref[6]<60)return {id:'REF_001',asOf:day,filenameRole:'REGULAR' as const,contract:catalog.REF_001};}
+  const timestamp = referenceTimestamp(normalized);
+  if (timestamp && catalog.REF_001) return { id: 'REF_001', asOf: timestamp.slice(0, 10), filenameRole: 'REGULAR' as const, contract: catalog.REF_001 };
   for (const contract of Object.values(catalog)) {
     validateExportContract(contract);
     const match = new RegExp('^' + contract.exportName + '_(BASE_)?(\\d{4}-\\d{2}-\\d{2})(?: ?\\(\\d+\\))?\\.csv$', 'i').exec(normalized);
@@ -89,7 +114,7 @@ export type Delivery = { version: 1; contract: typeof exportContractVersion; ada
   originalName: string | null; filenameRole: 'BASE' | 'REGULAR' | null; role: 'BASE' | 'REGULAR' | 'LEGACY_BASE' | 'LEGACY_UNCLASSIFIED';
   sourceAsOf: string; baseAsOf: string | null; technicalExecutedAt: null;
   content: 'BASE' | 'DELTA' | 'SNAPSHOT' | 'EMPTY' | 'LEGACY_UNKNOWN';
-  dates: Record<string, DateRange>; completeness: 'NOT_PROVEN'; structure?:{revision:number;header:string[]} };
+  groupAssignment?:{asOf:string;reason:string;at:string};dates: Record<string, DateRange>; completeness: 'NOT_PROVEN'; structure?:{revision:number;header:string[]} };
 export function describeDelivery(contract: ExportContract, sourceAsOf: string, rows: readonly (readonly (string | null)[])[], originalName: string | null = null): Delivery {
   const identity = originalName ? identifyExport(originalName, { [contract.id]: contract }) : null;
   if (!calendarDate(sourceAsOf) || originalName && (!identity || identity.asOf !== sourceAsOf)) fail('Der Quellstichtag passt nicht zum Exportvertrag.');
@@ -119,18 +144,19 @@ export function describeDelivery(contract: ExportContract, sourceAsOf: string, r
     technicalExecutedAt: null, content, dates, completeness: 'NOT_PROVEN' };
 }
 export function checkedDelivery(value: unknown, contract: ExportContract, asOf: string): Delivery {
-  if (!isRecord(value) || !hasKeys(value, ['version', 'contract', 'adapter', 'revision', 'originalName', 'filenameRole', 'role', 'sourceAsOf', 'baseAsOf', 'technicalExecutedAt', 'content', 'dates', 'completeness',...(Object.hasOwn(value,'structure')?['structure']:[])]) ||
+  if (!isRecord(value) || !hasKeys(value, ['version', 'contract', 'adapter', 'revision', 'originalName', 'filenameRole', 'role', 'sourceAsOf', 'baseAsOf', 'technicalExecutedAt', 'content', 'dates', 'completeness',...(Object.hasOwn(value,'structure')?['structure']:[]),...(Object.hasOwn(value,'groupAssignment')?['groupAssignment']:[])]) ||
     value.version !== 1 || value.contract !== exportContractVersion || value.adapter !== contract.id || value.revision !== contract.revision || value.sourceAsOf !== asOf || !calendarDate(asOf) ||
     !(value.originalName === null || typeof value.originalName === 'string' && value.originalName.length <= 512 && !/[\/\\]/.test(value.originalName)) ||
     !['BASE', 'REGULAR', null].includes(value.filenameRole as string | null) || !['BASE','REGULAR','LEGACY_BASE','LEGACY_UNCLASSIFIED'].includes(String(value.role)) ||
     value.baseAsOf !== (value.role === 'BASE' || value.role === 'LEGACY_BASE' ? asOf : null) || value.technicalExecutedAt !== null ||
     !['BASE','DELTA','SNAPSHOT','EMPTY','LEGACY_UNKNOWN'].includes(String(value.content)) || value.completeness !== 'NOT_PROVEN' || !isRecord(value.dates) || !hasKeys(value.dates, Object.keys(contract.dateRoles))) fail('Der gespeicherte Exportbeleg ist ungültig.');
+  if(value.groupAssignment){const g=value.groupAssignment;if(contract.id!=='LW_003'||value.originalName!==null||value.filenameRole!==null||value.role!=='BASE'||!isRecord(g)||!hasKeys(g,['asOf','reason','at'])||g.asOf!==asOf||typeof g.reason!=='string'||g.reason.trim().length<8||g.reason.length>2000||typeof g.at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(g.at))fail('Ungültiger geprüfter BASE-Gruppenstichtag.');}
   if(value.structure){const st=value.structure;if(!contract.id.startsWith('LW_')||!isRecord(st)||!hasKeys(st,['revision','header'])||!Array.isArray(st.header))fail('Der Strukturbeleg ist ungültig.');const header=st.header as string[];if(!permittedHeaders(contract.id as LwKind).some(h=>h.length===header.length&&new Set(header).size===h.length&&h.every(c=>header.includes(c)))||st.revision!==structureRevision(contract.id as LwKind,header))fail('Der Strukturbeleg ist ungültig.');}
   if (value.originalName) {
     const identified = identifyExport(String(value.originalName), { [contract.id]: contract });
     if (!identified || identified.asOf !== asOf || identified.filenameRole !== value.filenameRole) fail('Dateiname und gespeicherter Exportbeleg widersprechen sich.');
   } else if (value.filenameRole !== null) fail('Ein Altbeleg darf keine unbewiesene Dateinamensrolle behaupten.');
-  if (value.role === 'BASE' && value.filenameRole !== 'BASE' || value.filenameRole === 'BASE' && value.role !== 'BASE' || value.role === 'LEGACY_BASE' && (value.content !== 'BASE' || value.filenameRole === 'BASE') || value.role === 'BASE' && contract.exportTypeColumn && value.content !== 'EMPTY' && value.content !== (contract.mode === 'DELTA_UPSERT' ? 'BASE' : 'SNAPSHOT')) fail('Lieferrolle und Exportinhalt widersprechen sich.');
+  if (value.role === 'BASE' && value.filenameRole !== 'BASE' && !value.groupAssignment || value.filenameRole === 'BASE' && value.role !== 'BASE' || value.role === 'LEGACY_BASE' && (value.content !== 'BASE' || value.filenameRole === 'BASE') || value.role === 'BASE' && contract.exportTypeColumn && value.content !== 'EMPTY' && value.content !== (contract.mode === 'DELTA_UPSERT' ? 'BASE' : 'SNAPSHOT')) fail('Lieferrolle und Exportinhalt widersprechen sich.');
   for (const [role, range] of Object.entries(value.dates)) {
     if (!isRecord(range) || !hasKeys(range, ['first','last','values','missing','invalid','future','unit']) || range.unit !== (role === 'planMonth' ? 'month' : 'day') ||
       [range.values,range.missing,range.invalid,range.future].some(n => typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) || Number(range.future) > Number(range.values) ||
@@ -144,7 +170,7 @@ export const deliveryLabels: Record<Delivery['role'], string> = { BASE: 'BASE-Au
 
 export type PublicCoverage = { contract: typeof exportContractVersion; revision: number; strategy: ImportStrategy;
   baseDates: string[]; legacyBaseDates: string[]; regularDates: string[]; unknownDates: string[];
-  dates: Record<string, DateRange>; completeness: 'NOT_PROVEN'; reconstructed: boolean };
+  groupAssignment?:{asOf:string;reason:string;at:string};dates: Record<string, DateRange>; completeness: 'NOT_PROVEN'; reconstructed: boolean };
 export function summarizeDeliveries(contract: ExportContract, deliveries: Delivery[]): PublicCoverage {
   const dates: Delivery['dates'] = {};
   for (const role of Object.keys(contract.dateRoles)) {

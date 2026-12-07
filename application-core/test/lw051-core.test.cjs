@@ -22,3 +22,150 @@ test('Windows1252-Abschnittsimport und Abbruch vor Indexaktivierung erhalten Ori
 test('Vollsicherung ignoriert nicht aktivierte verwaiste Programmabschnitte, ohne sie oder Originale zu löschen',async()=>{const folder=memory(),ledger=await new KaLedger(folder).open(),file=new File([csv('LW_003',[row('LW_003','SYN-BACKUP')])],name('LW_003')),p=await parseFile(file,(t,s)=>ledger.stage(t,s));await ledger.import(p.parsed,false,p.payload);const orphan='ka-part-'+'f'.repeat(64)+'.json';folder.files.set(orphan,'unvollständig');const target=memory();await out('full-backup').fullBackup(folder,undefined,target,'0.5.1');assert.ok(folder.files.has(orphan));assert.ok(![...target.files.keys()].some(n=>n.includes(orphan)));const restored=memory();await out('full-backup').fullRestore(target,restored);assert.equal((await new KaLedger(restored).open()).entries.length,1);});
 test('Quellvertrag unterscheidet fehlende Spalte, leeren Wert, ungültige Daten und deutsche Zahlen/Zeitstempel',async()=>{const p=(await parse('LW_005',[row('LW_005','SYN-TYPES',{AUFTRAG_BIS_ANTWORT_STD:'1.234,5',AA_GEMELDETER_BEGINN:'2027-01-01',CRM_ANGELEGTAM:'2026-11-01 10:30:00'})])).partition,{availability}=out('schema'),r=p.rows[0];assert.equal(cell('LW_005',r,'AUFTRAG_BIS_ANTWORT_STD'),'1234.5');assert.equal(cell('LW_005',r,'CRM_ANGELEGTAM'),'2026-11-01T10:30:00');assert.equal(availability(p,r,'AA_GEMELDETER_BEGINN'), 'VALID');assert.equal(availability(p,r,'A_VERSAND'),'EMPTY');assert.equal(availability(p,r,'UNBEKANNT'),'NOT_COLLECTED');assert.equal(availability(p,r,'AA_GEMELDETER_BEGINN',()=>false),'INVALID');});
 test('Negative belegte Dauern bleiben QS-Fehler statt Mittelwert; explizite Mehrfachreferenzflags bleiben sichtbar',async()=>{const p=known((await parse('LW_005',[row('LW_005','SYN-NEGATIVE',{AUFTRAG_BIS_ANTWORT_STD:'-12,5',DQ_A_MEHRERE_REFERENZEN:'True'})])).partition,'2026-12-09'),s=cube([p]).sources.LW_005,q=query(s,'LW_005');assert.equal(q.orderToAnswerHours,null);assert.equal(q.multipleReferences,1);assert.ok(q.conflicts>0);assert.equal(cell('LW_005',p.rows[0],'AUFTRAG_BIS_ANTWORT_STD'),'-12.5');});
+
+test('LW003: vollständig gequotete Kopfzeile und fehlerhafte Felder in späterem Abschnitt bleiben ungültig', async () => {
+  const fullHeader = headers003.join(';');
+  const basename = name('LW_003', '2026-12-07', true);
+  await assert.rejects(parseFile(new File(['"' + fullHeader + '";;\r\n'], basename), async () => {}),
+    /Zeile 1:.*Erwartet: 20 Felder; erkannt: 3/);
+
+  const firstRows = Array.from({length: 80}, (_, i) =>
+    row('LW_003', 'SYN-WRAPPED-' + i, { PROZESS: 'Zeile im Feld\r\n' + '.'.repeat(30_000) }));
+  const wrapped = '"' + headers003.map(key => row('LW_003','SYN-BROKEN')[key] ?? '').join(';') + '";;\r\n';
+  const file = new File([csv('LW_003', firstRows), wrapped], basename);
+  let staged = 0;
+  await assert.rejects(parseFile(file, async () => { staged++; }),
+    /Zeile 162:.*Erwartet: 20; erkannt: 3/);
+  assert.ok(staged > 0);
+});
+
+test('Statussuche wahrt Mehrdeutigkeit, Kontext und neueren Referenzstichtag bei Nachlieferung', async () => {
+  const { lookupStatus, referenceFrom } = out('lw-status-library');
+  const r = (id, name) => row('REF_001', id, { 'Prozess-Status_FS': name, Prozess_ID: 'SYN-PROC' });
+  const a = r('SYN-REF-A', 'Synthetischer Status');
+  const b = r('SYN-REF-B', 'Synthetischer Status');
+  await assert.rejects(parse('REF_001', [a, a]), /eindeutige ProzessStatus_ID/);
+  const recent = { ...(await parse('REF_001', [a, b], headers('REF_001'), '2026-12-07')).partition, knownAt: '2026-12-07T10:00:00.000Z' };
+  const late = { ...(await parse('REF_001', [r('SYN-REF-ALTE', 'Alt')], headers('REF_001'), '2026-12-06')).partition, knownAt: '2026-12-08T10:00:00.000Z' };
+  const library = referenceFrom([recent, late]);
+  assert.equal(library.revision, '2026-12-07');
+  assert.equal(lookupStatus(library, 'SYN-REF-A', '', 'SYN-PROC').id, 'SYN-REF-A');
+  assert.equal(lookupStatus(library, 'SYN-REF-A', '', 'SYN-ANDERER-PROZESS'), null);
+  assert.equal(lookupStatus(library, '', 'Synthetischer Status', 'SYN-PROC'), null);
+});
+
+test('Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen', () => {
+  const { supportTiming } = out('io-metrics');
+  const summary = supportTiming({
+    version: 1, program: '0.5.1', id: 'SYN-RUN', status: 'BLOCK', ms: 23.45, heartbeatMaxMs: null,
+    currentFile: 'SYN-PRIVAT.csv', note: 'SYN-PRIVAT', files: 90000, processed: 90000,
+    phases: [{ phase: 'SYN-PRIVAT', rows: 90000, readBytes: 80300 }],
+  });
+  assert.deepEqual(summary, {
+    schemaVersion: 1, programVersion: '0.5.1', status: 'BLOCK', durationMs: 23, maxHeartbeatDelayMs: null,
+    measurement: 'Zeitmessung der Anwendung im Browser; keine Speichermessung',
+  });
+});
+
+test('Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und prüft Konflikte', async () => {
+  const fs = require('node:fs/promises');
+  const { tmpdir } = require('node:os');
+  const { join } = require('node:path');
+  const { scratch } = require('./fs-scratch.cjs');
+  const target = await fs.mkdtemp(join(tmpdir(), 'ewd-spill-test-'));
+  try {
+    const k = 'LW_003';
+    const original = row(k, 'SYN-RERUN', { PROZESS: 'Synthetischer Vorgang' });
+    const filler = Array.from({ length: 95 }, (_, i) => row(k, 'SYN-' + i, { PROZESS: 'ä'.repeat(25_000) }));
+    const store = await new KaLedger(memory()).open();
+    const makeFile = last => new File([csv(k, [original, ...filler, last])], name(k));
+    const valid = await parseFile(makeFile(original), (text, segment) => store.stage(text, segment),
+      undefined, undefined, scratch(target));
+    assert.deepEqual(await fs.readdir(target), []);
+    assert.ok(valid.parsed.segments.length > 1);
+    assert.equal(valid.parsed.readRows, 97);
+    assert.equal(valid.parsed.storedRows, 96);
+    assert.equal(valid.parsed.duplicates, 1);
+    const imported = await store.import(valid.parsed, false, valid.payload);
+    await store.verify(imported.entry);
+
+    await assert.rejects(parseFile(makeFile({ ...original, SPARTE: 'Gas' }), async () => {},
+      undefined, undefined, scratch(target)), /Widersprüchliche Kernattribute/);
+    assert.equal(store.active().length, 1);
+    assert.deepEqual(await fs.readdir(target), []);
+  } finally { await fs.rm(target, { recursive: true, force: true }); }
+});
+
+test('Nur bestätigte EBD-Antworten begründen eine Marktentscheidung ohne manuelles Mapping', async () => {
+  const values = {
+    IST_KUENDIGUNG: '1', ANTWORT_ID: 'SYN-A1', ANTWORT_ENDE: '01.02.2027',
+    EBD_TEXTQUELLE: 'Synthetische Prüfquelle', EBD_FACHLICHES_ERGEBNIS: 'ZUSTIMMUNG',
+    EBD_QUELLENPRUEFUNG: 'BESTÄTIGT', EBD_CODE_PRUEFUNG: 'BESTÄTIGT',
+  };
+  const make = async rows => {
+    const input = known((await parse('LW_007', rows)).partition, '2026-12-09');
+    return query(cube([input]).sources.LW_007,'LW_007');
+  };
+  const agreed = await make([row('LW_007','SYN-ORDER',values)]);
+  assert.equal(agreed.confirmed, 1);
+  assert.equal(agreed.endEligible, 1);
+  const unsure = await make([row('LW_007','SYN-ORDER',{...values, EBD_CODE_PRUEFUNG:'offen'})]);
+  assert.equal(unsure.confirmed, 0);
+  assert.equal(unsure.endEligible, 0);
+  const conflict = await make([row('LW_007','SYN-ORDER',values),
+    row('LW_007','SYN-ORDER',{...values, ANTWORT_ID:'SYN-A2', EBD_FACHLICHES_ERGEBNIS:'ABLEHNUNG'})]);
+  assert.equal(conflict.confirmed, 0);
+  assert.equal(conflict.unclear, 1);
+});
+
+test('Ein in einem sichtbaren Originalfeld wiederholter privater Hauptschlüssel wird nicht offengelegt', async () => {
+  const id = 'SYN-VERTRAULICH-HAUPTOBJEKT';
+  const parsed = await parse('LW_003',[row('LW_003',id,{ SENDER:'Marktpartner ' + id, KURZBEZEICHNUNG:id })]);
+  const result = cube([known(parsed.partition,'2026-12-09')]);
+  assert.ok(!JSON.stringify(result).includes(id));
+  assert.equal(query(result.sources.LW_003,'LW_003').count,1);
+  const short = await parse('LW_003',[row('LW_003','XY7',{SENDER:'xy7',KURZBEZEICHNUNG:'XY7'})]);
+  const shortResult = cube([known(short.partition,'2026-12-09')]);
+  assert.doesNotMatch(JSON.stringify(shortResult), /\bxy7\b/i);
+  assert.equal(query(shortResult.sources.LW_003,'LW_003').count,1);
+});
+
+test('REF65 erkennt widersprüchliche Gruppenbezüge auch zwischen geprüften CSV-Abschnitten', async () => {
+  const rows = Array.from({length:92}, (_, i) => row('REF_001','SYN-STATUS-' + i,{
+    Prozess_ID:'SYN-PROZESS', 'Prozess':'Synthetischer Prozess',
+    ProzessGruppen_ID:i===91?'SYN-GRUPPE-B':'SYN-GRUPPE-A',
+    'Kurzbezeichnung':'.'.repeat(26000),
+  }));
+  const file = new File([csv('REF_001',rows)],'Prozess-Status_20261207_120000.csv');
+  assert.ok(file.size > 2 * 1024 * 1024);
+  await assert.rejects(parseFile(file,async()=>{}), /Widersprüchliche Prozess-, Gruppen- oder Tabellenzuordnung/);
+});
+
+test('Kombinierte synthetische Fachquellen nutzen passende REF-Rollen und geprüfte EBD-Antworten', async () => {
+  const fs = require('node:fs/promises');
+  const { join } = require('node:path');
+  const { tmpdir } = require('node:os');
+  const { generateMixed } = require('../scripts/fixtures-lw052-mixed.cjs');
+  const { companionSources } = require('../scripts/fixtures-lw052-volume.cjs');
+  const target = await fs.mkdtemp(join(tmpdir(),'ewd-linked-reference-'));
+  try {
+    const { files } = await generateMixed(target,18,{matchedReference:true});
+    const ref = companionSources().find(([name])=>name.startsWith('Prozess-Status_'));
+    const decode = async (name,text,day)=>known((await parseCSV(name,new TextEncoder().encode(text).buffer)).partition,day);
+    const parts = [await decode(...ref,'2026-12-07')];
+    for (const name of files) {
+      const readback=await fs.readFile(join(target,name),'utf8');
+      parts.push(await decode(name,readback,name.includes('_BASE_')?'2026-11-17':'2026-11-24'));
+    }
+    const report=cube(parts);
+    for (const source of ['LW_006','LW_007']) {
+      const values=query(report.sources[source],source);
+      assert.equal(values.count,18,source);
+      assert.equal(values.confirmed,6,source);
+      assert.equal(values.rejected,6,source);
+      assert.equal(values.unclear,6,source);
+      assert.equal(values.referenceMissing,0,source);
+    }
+    assert.ok(report.sources.LW_002.states.some(state=>state.dims.processGroup.includes('Synthetische Fachgruppe LW_002')));
+  } finally { await fs.rm(target,{recursive:true,force:true}); }
+});

@@ -19,7 +19,12 @@ const fixtureRoot = join(__dirname, '../fixtures/ka');
 const loopback = process.env.EWD_P31_MODE === 'loopback';
 
 async function environment() {
-  const profile = await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
+  const savedProfile = process.env.EWD_P31_RECOVERY_PROFILE;
+  const savedPort = Number(process.env.EWD_P31_RECOVERY_PORT ?? 0);
+  if (savedProfile && (!loopback || !Number.isInteger(savedPort) || savedPort < 1024 || savedPort > 65535)) {
+    throw new Error('Das synthetische Wiederanlaufprofil benötigt den ursprünglichen Loopback-Port.');
+  }
+  const profile = savedProfile ?? await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
   const programs = new Map([
     ['START_HIER.html', join(dist, 'START_HIER.html')], ['01_ADMIN/Admin.html', join(dist, '01_ADMIN/Admin.html')],
     ['04_RELEASE/Dashboard.html', join(dist, '04_RELEASE/Dashboard.html')],
@@ -43,14 +48,14 @@ async function environment() {
     });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
-      server.listen(0, '127.0.0.1', resolve);
+      server.listen(savedProfile ? savedPort : 0, '127.0.0.1', resolve);
     });
     base = 'http://127.0.0.1:' + server.address().port + '/';
   }
   let context;
   const external = [], errors = [];
   return {
-    url: file => new URL(file, base).href, external, errors,
+    url: file => new URL(file, base).href, external, errors, profile,
     async launch(locale = 'en-US') {
       context = await chromium.launchPersistentContext(profile, {
         executablePath: process.env.EWD_CHROMIUM ?? '/usr/bin/chromium',
@@ -84,7 +89,7 @@ async function environment() {
     async close() {
       await context?.close();
       if (server) await new Promise(resolve => server.close(resolve));
-      await fs.rm(profile, { recursive: true, force: true });
+      if (!savedProfile) await fs.rm(profile, { recursive: true, force: true });
     },
   };
 }
@@ -167,6 +172,29 @@ const prepare=async(page,root,files)=>page.evaluate(async({root,files})=>{
  }
  const folder=await base.getDirectoryHandle('02_IMPORT');for(const[name,text]of files){const w=await(await folder.getFileHandle(name,{create:true})).createWritable();await w.write(text);await w.close();}
 },{root,files});
+async function seedFromFiles(page, root, paths) {
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.id = 'fixture-transfer';
+    document.body.append(input);
+  });
+  const control = page.locator('#fixture-transfer');
+  await control.setInputFiles(paths);
+  return control.evaluate(async (input, rootName) => {
+    const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(rootName);
+    const inbox = await base.getDirectoryHandle('02_IMPORT');
+    let bytes = 0;
+    for (const file of input.files) {
+      const sink = await (await inbox.getFileHandle(file.name, { create: true })).createWritable();
+      await file.stream().pipeTo(sink);
+      bytes += file.size;
+    }
+    input.remove();
+    return bytes;
+  }, root);
+}
 const saved=async(page,root)=>page.evaluate(async root=>{
  let base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root),data=await base.getDirectoryHandle('03_DATA'),results=await base.getDirectoryHandle('04_RELEASE');
  const dump=async dir=>{const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push([name,await(await entry.getFile()).text()]);return out.sort(([a],[b])=>a.localeCompare(b));};
@@ -175,4 +203,4 @@ const saved=async(page,root)=>page.evaluate(async root=>{
 const {files:profileFiles}=require('../scripts/fixtures-profile.cjs');
 const orderFiles=profileFiles.map(([n,s])=>[n,s]);
 
-module.exports={environment,prepare,choose,click,status,panel,seed,saved,details};
+module.exports={environment,prepare,choose,click,status,panel,seed,saved,details,seedFromFiles};

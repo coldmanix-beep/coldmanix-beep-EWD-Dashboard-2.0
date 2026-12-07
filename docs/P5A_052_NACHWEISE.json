@@ -1,0 +1,189 @@
+{
+  "version": "0.5.2",
+  "issue": 38,
+  "pullRequest": 39,
+  "branch": "p5a/lieferantenwechsel-052",
+  "takeoverHead": "b931069f72cd4a0b0808ad7842d41fe4e04a53b8",
+  "programSourceCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+  "reproductionHarnessCommit": "8b8d39e85af11a4311ebab341475133d62986da2",
+  "combinedInitialHarnessCommit": "b58d4555785158c6c7a40261d4ab918d4d0774ac",
+  "programHashes": {
+    "START_HIER.html": "c8bc0ff6de8632170eff969467657550aee788c68472235f9ee52e1176b20813",
+    "01_ADMIN/Admin.html": "c0c472356598c55d6d9f4f86fc2bd61dbe6174e881e6462ef79d412462c6b776",
+    "01_ADMIN/P2-Admin.html": "23bd7199840c9235814560ed5259f03343c116179d829538341fbd92a764f38e",
+    "04_RELEASE/Dashboard.html": "147474c26a74c54cd4d69012463b08a8da98a93de6caa9b3c2b4ea1ab74f5c05",
+    "04_RELEASE/P2-Dashboard.html": "e6120536a1fd45896bfb09e1081a3c781d3fbb70109b5beb7a346546c5cad9f7"
+  },
+  "testArchiveProvenance": {
+    "reconstructedTestArchiveSha256": "6fd3f141fb9759125f61cfcd8af4ccc4e1ba38d25838b000722c7741f36fefa6",
+    "bytes": 17333680,
+    "checksummedMembers": 968,
+    "method": "Deterministische Rekonstruktion aus unverändert erhaltener entpackter Originaldateiliste einschließlich interner Hashprüfung; ursprüngliche Paketierer-Metadaten/Kompressionsparameter. Finale Programmbytegleichheit wird separat gegen das Liefer-ZIP geprüft."
+  },
+  "environment": {
+    "node": "v24.22.3",
+    "browser": "Chromium156.0.8078.79 Debian13 Linux",
+    "chromiumSandbox": true,
+    "mode": "Loopback mit nativen OPFS-Dateioperationen und Testadapter für Ordnerwahl",
+    "cpuQuota": 4,
+    "cgroupMemoryBytes": 34359738368,
+    "network": "Keine externen Laufzeitrequests in geprüften Abläufen",
+    "rssMethod": "ps-Abtastung alle15s; größter Renderer inklusive Worker; ausgewählte profilorientierte Chromium-Prozesssumme kann geteilten Speicher doppelt erfassen; keine separate Worker-Heap- oder Netzwerktransfermessung",
+    "concurrency": "Großlauf anfangs parallel zu Regressionen; kein isolierter SMB- oder Geschwindigkeitsvergleich"
+  },
+  "syntheticOnly": true,
+  "proofs": [
+    {
+      "id": "final-core",
+      "status": "PASS",
+      "logSha256": "a78b896c923e3791e1001b991d41b8cfc36b1cd11bc902cf4879ba4b7327364f",
+      "pass": 234,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-privacy-core",
+      "status": "PASS",
+      "logSha256": "1e8ab589ef8f3bc88fbb997a4f6a7d9fd8655ee1e708059276e12b521d18a528",
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lab-core",
+      "status": "PASS",
+      "logSha256": "2378f1cb3bf3adcfd7506e54adc85530c2c17dcbcdabbaab8df52a9e6ad8eaed",
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lw-clean",
+      "status": "PASS",
+      "logSha256": "1972f2f92f88014cb7afe016b08a2c6a467a9a24eaf37fbb8c62be5700c0e87b",
+      "pass": 16,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-ka-regression",
+      "status": "PASS",
+      "logSha256": "c34f08c45edb05ffcf0df1c8813f47b666fc34879ec141a36c050af31687b0d9",
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-p2-browser",
+      "status": "PASS",
+      "logSha256": "b8c792f137c6a6c6cbcd5c208a32f61ab5461d00f6e89e9700e69495db49b997",
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-lab-browser",
+      "status": "PASS",
+      "logSha256": "b41bb18c49442fca6b5a7bca40497c2b1532f0a6762856bde03971594449d1a2",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-ka-large-browser",
+      "status": "PASS",
+      "logSha256": "7f83158437f16f59f9973e24c15e5819028a22c8ee0f6be741cab54e77508e60",
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "id": "final-mixed-browser",
+      "status": "PASS",
+      "logSha256": "42f6c2c89ae1059d33c9bc87f461c6ca9118c24c61a578b3c67c0b06598cfc91",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-quarantine-retest",
+      "status": "PASS",
+      "logSha256": "4484943bdd41b40f7865e393f6818bb4a618e35081e422d66f2a35521cf2842d",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-rollback-retest",
+      "status": "PASS",
+      "logSha256": "dc243001ddbc33b495a6883029bd1363b0669cf5bd22b2f632800dfcc7245289",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-stale-retest",
+      "status": "PASS",
+      "logSha256": "2abb10807f0ad32c735042e280c6c3dc5baf29e92a31651daac401a7c6b34a28",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-slice-recovery-browser",
+      "status": "PASS",
+      "logSha256": "c64bc26c3f65b9c5d2689a03ed363966f1059bbef9bd9a91f8d3f3e40924d98b",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-phase-instrumentation",
+      "status": "PASS",
+      "logSha256": "d24e681d1f32ad985c76f5245682b852cabbfe60518b1bbc09d95ac2591ee8c9",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-combined-browser",
+      "status": "PASS",
+      "logSha256": "6b07942d43da9202e778de7a91a4e5f96735f1295c207c307e19ac8d305a3d0a",
+      "pass": 1,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "id": "final-file-boundary",
+      "status": "BLOCKED",
+      "reason": "ERR_BLOCKED_BY_ADMINISTRATOR vor Programmladen, keine Sicherheitsumgehung",
+      "logSha256": "32cb166b3d6c2745ea9c3a0fa4d0024c2960dd86151401b308b41a3947f93d2d",
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0
+    }
+  ],
+  "counting": "Keine globale Summe über wiederholte oder unterschiedlich parametrierte Fälle.78Widget-Sollwerte sind Assertions, keine78Browser-Testfälle. Bedingte SKIPs sind kein PASS.",
+  "historicalReuse": [
+    {
+      "proof": "G01,1.000.001LW003",
+      "status": "Historisch PASS, nicht erneut als Großprofil ausgeführt",
+      "reason": "LW-Parser-/Spill-/Identitätsalgorithmus unverändert, gezielte Kernregression und neuer3-Mio-Paketpfad prüfen Auswirkungen."
+    },
+    {
+      "proof": "G03,3-Mio-Dreiteilgruppe",
+      "commits": [
+        "0614acdbefadb32aba51d380c6c428b9ca5b304a",
+        "b3aee9664f14bd95a9c6e91f303de64bf76d5e83"
+      ],
+      "status": "Historisch PASS; aktuelle kleine Standard-/Zuordnungs-/Fehler-/Neustartfälle PASS",
+      "reason": "Keine grundlegende Änderung an globaler LW-Gruppenidentität; neue Zuordnung und öffentliche Projektion separat erneut geprüft."
+    },
+    {
+      "proof": "G06 kombinierte3-Mio-Zwei-Generationen",
+      "commit": "eddf7a3",
+      "status": "Historisch PASS; neue Mehrquellen-Generationen, Cachebindung, Altbytes und neuer3-Mio-Projektionspfad aktuell geprüft",
+      "reason": "Alte große öffentliche Feinkohorten sind nicht mehr der gewünschte Freigabevertrag."
+    }
+  ]
+}

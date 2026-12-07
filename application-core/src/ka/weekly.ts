@@ -1,3 +1,10 @@
+import { copyCubeBlocks } from './cube-blocks';
+import { matchAssignments } from './base-assignment';
+import { copySlices, readSlices, type SlicedSource } from '../lw/sliced-history';
+import type { LwKind } from '../lw/headers';
+import { applyBaseParts } from './base-parts';
+import { basePartIdentity, sameReferenceVersion } from '../export-contract';
+import type { ScratchFolder } from '../csv-spill';
 import { hashFile } from '../csv-stream';
 import { activeTrace, readBuffer } from '../io-metrics';
 import type { FrozenForecast } from './freeze';
@@ -9,7 +16,7 @@ import { BatchJournal, execute, queue, totals, type BatchSnapshot } from './batc
 import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
-import { checkedDraft, makeDraft, publish, releases, type Draft, type WeekRelease } from './publication';
+import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
 import { cell, csvLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
@@ -35,8 +42,8 @@ export function checkedPolicy(value: unknown): WeekPolicy {
     return fail('Die Lieferregel ist ungültig. Erlaubt sind 0 bis 6 Tage vor oder nach dem Quelltag.');
   }
   if (Object.hasOwn(value, 'limits') && (!isRecord(value.limits) || types.slice(0,4).some(kind=>!Object.hasOwn(value.limits as object,kind)) || Object.keys(value.limits).some(kind=>!types.includes(kind as Kind)) ||
-      Object.values(value.limits).some(bound => !isRecord(bound) || !hasKeys(bound, ['minimum', 'maximum']) ||
-        [bound.minimum, bound.maximum].some(n => n !== null && (!Number.isSafeInteger(n) || Number(n) < 0 || Number(n) > 1000000)) ||
+      Object.entries(value.limits).some(([kind, bound]) => !isRecord(bound) || !hasKeys(bound, ['minimum', 'maximum']) ||
+        [bound.minimum, bound.maximum].some(n => n !== null && (!Number.isSafeInteger(n) || Number(n) < 0 || kind.startsWith('KA_') && Number(n) > 1000000)) ||
         bound.minimum !== null && bound.maximum !== null && Number(bound.minimum) > Number(bound.maximum)))) {
     fail('Mindestens eine fachliche Mengengrenze ist ungültig. Leere Felder lassen die Grenze offen.');
   }
@@ -44,7 +51,10 @@ export function checkedPolicy(value: unknown): WeekPolicy {
 }
 
 const policyPattern = /^ka-week-policy-[0-9]{13}-[a-f0-9]{32}\.json$/;
-const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
+export const runPattern = /^ka-week-run-[0-9]{13}-[a-f0-9]{32}\.json$/;
+export const checkpointPattern = /^ka-week-checkpoint-([0-9]{13})-([a-f0-9]{32})-([1-5])\.json$/;
+const checkpointPhases = ['Import und Speicherung', 'Archivprüfung', 'Historie und Kennzahlen', 'Prüfung des Freigabeentwurfs', 'Schreiben und Prüfen des Freigabemarkers'] as const;
+type Checkpoint = { format: 1; id: string; started: string; stage: number; entries: number; previous: number | null };
 export async function savedPolicy(folder: FileWriter) {
   const names = (await folder.names()).filter(name => policyPattern.test(name)).sort();
   const newest = names.at(-1);
@@ -56,30 +66,49 @@ export async function saveWeeklyValue(folder: FileWriter, kind: 'policy' | 'run'
   if (await folder.read(name) !== text) fail('Ein Importlauf-Beleg ließ sich nicht verifizieren.');
 }
 export async function latestRun(folder: FileWriter) {
-  const name = (await folder.names()).filter(name => runPattern.test(name)).sort().at(-1);
-  return name ? await unseal(await folder.read(name)) as WeekRun : undefined;
+  for (const name of (await folder.names()).filter(name => runPattern.test(name)).sort().reverse()) {
+    const text = await folder.read(name);
+    if (text !== '') return await unseal(text) as WeekRun;
+  }
+}
+
+export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
+  for (const name of (await folder.names()).filter(item => checkpointPattern.test(item)).sort().reverse()) {
+    const [, stamp, id, stage] = checkpointPattern.exec(name)!;
+    if (latest && (latest.id === id || Number(stamp) < Date.parse(latest.at))) return;
+    const text = await folder.read(name,4096);
+    if (text === '') continue;
+    const value = await unseal(text);
+    if (!isRecord(value) || !hasKeys(value,['format','id','started','stage','entries','previous']) || value.format !== 1 ||
+        value.id !== id || value.stage !== Number(stage) || typeof value.started !== 'string' || Date.parse(value.started) !== Number(stamp) ||
+        !Number.isSafeInteger(value.entries) || Number(value.entries)<0 || !(value.previous === null || Number.isSafeInteger(value.previous) && Number(value.previous)>0)) {
+      fail('Ein privater Phasenbeleg des Importlaufs ist ungültig.');
+    }
+    return { ...value as Checkpoint, phase:checkpointPhases[Number(stage)-1] };
+  }
 }
 
 export type SourceFile = Intake;
-type Analysis = { audit: Audit; kpi: Calculation };
+type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
-  version: 1; at: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
+  version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
   sources: Partial<Record<Kind, string>>; status: 'PASS' | 'WARN' | 'BLOCK';
   notes: string[]; phase: string; steps: { phase: string; ms: number; read: number; written: number }[];
   ms: number; unknown: number; outside: number;
   previous: number | null; released: number | null; checkedKpis: number; batch: BatchSnapshot | null;
-  archive?: ArchiveResult[]; records?:IntakeRecord[];
+  archive?: ArchiveResult[]; records?:IntakeRecord[]; referenceOnly?: true; multipartOnly?: true;
 };
 type Setup = {
   ledger: KaLedger; workspace: FileWriter; results: FileWriter; scope: Scope | null;
   policy: WeekPolicy; files: SourceFile[]; layout: Draft['layout']; design: Design; staffPlans: StaffPlan[]; mappings?: Mapping[]; mappingRevision?: number;
   correction?: { name: string; path?:string; kind: Kind; execution: string; hash: string; previous: string | null }; rollbackResolution?: string;
-  signal: AbortSignal; frozen?: FrozenForecast[];
+  signal: AbortSignal; scratch?: ScratchFolder; frozen?: FrozenForecast[];
   parse(file: File, progress: Progress): Promise<{ parsed: Parsed; payload: string }>;
   analyze(cutoff: string, signal: AbortSignal): Promise<Analysis>;
   assertConfiguration(): Promise<void>;
   archive?(source: Intake, entry: Entry): Promise<ArchiveResult>;
+  archivePart?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   verifyPartition?(store: KaLedger, entry: Entry): Promise<void>;
   fileStatus?(file: File, state: string): void;
   progress(phase: string, step: number, done?: number, total?: number): void;
@@ -164,13 +193,67 @@ export function checkedBalances(analysis: Analysis) {
     definition.fields.some(([field]) => point.values[field] != null))).length;
 }
 
+const inputKey = (kind: Kind, day: string, hash: string) => kind + '/' + day + '/' + hash;
+type InputRecord = { kind: Kind; day: string; hash: string };
+const inputReceiptName = (hash: string) => 'ka-week-input-' + hash + '.json';
+export const inputReceiptPattern = /^ka-week-input-[a-f0-9]{64}\.json$/;
+
+async function saveInputReceipt(folder: FileWriter, fingerprint: string, inputs: InputRecord[]) {
+  const text = await seal({ version: 1, occurrence: newId(), fingerprint, inputs });
+  const sha = await digest(text), name = inputReceiptName(sha);
+  await folder.create(name, text);
+  if (await folder.read(name) !== text) fail('Die privaten Freigabe-Eingangsbelege konnten nicht bestätigt werden.');
+  return sha;
+}
+
+async function verifiedInputs(folder: FileWriter, weekly: WeekRelease | undefined) {
+  if (weekly?.rule !== 3) return [];
+  const text = await folder.read(inputReceiptName(weekly.receipt));
+  if (await digest(text) !== weekly.receipt) fail('Ein privater Eingangsbeleg zur Freigabe ist verändert.');
+  const receipt = await unseal(text);
+  if (!isRecord(receipt) || receipt.version !== 1 || receipt.fingerprint !== weekly.fingerprint ||
+      !Array.isArray(receipt.inputs) || !receipt.inputs.every(input => isRecord(input) &&
+        types.includes(input.kind as Kind) && isoDate(String(input.day)) && isHash(input.hash))) {
+    fail('Ein privater Eingangsbeleg stimmt nicht mit der Freigabe überein.');
+  }
+  return receipt.inputs as InputRecord[];
+}
+
 export async function runWeek(api: Setup): Promise<WeekRun> {
   const started = performance.now(), { ledger, files, policy, signal } = api;
-  const run: WeekRun = { version: 1, ...(activeTrace?{performanceId:activeTrace.value.id}:{}), at: new Date().toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
+  const id = newId(), startedAt = Date.now();
+  const run: WeekRun = { version: 1, id, ...(activeTrace?{performanceId:activeTrace.value.id}:{}), at: new Date(startedAt).toISOString(), mode: 'automatic', week: null, cutoff: null, sources: {},
     status: 'BLOCK', notes: [], phase: 'Dateien prüfen', steps: [], ms: 0, previous: null, released: null, checkedKpis: 0,
     unknown: 0, outside: 0, batch: null };
   const records=new Map(files.filter(s=>/\.csv$/i.test(s.file.name)).map(source=>[source.file,{name:source.file.name,path:source.relativePath??source.file.name,size:source.file.size,state:identity(source.file.name)?'In der Warteschlange':'Nicht unterstützt',archive:'Kein bestätigtes Archiv',publication:'Noch nicht bestätigt'}]));run.records=[...records.values()];
+  const verifiedSources = new Map<File, string>();
+  const unpublishedKinds = new Set<Kind>();
+  let publishedInputs = new Set<string>();
+  let publishedReceipt = false;
   const fileStatus=(file:File,state:string)=>{const record=records.get(file);if(record)record.state=state;api.fileStatus?.(file,state);};
+  const complete = async () => {
+    for (const [file, record] of records) {
+      if (['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state)) {
+        record.state = signal.aborted ? 'Abgebrochen' : 'Nicht verarbeitet';
+      }
+      const source = identity(file.name);
+      const hash = verifiedSources.get(file);
+      if (!source || !hash || !accepted.has(record.state) && !record.state.startsWith('BASE-Teil')) continue;
+      if (publishedInputs.has(inputKey(source.kind, source.execution, hash))) {
+        record.publication = 'Version ' + run.released + ' bestätigt';
+      } else if (run.referenceOnly && source.kind === 'REF_001') {
+        record.publication = 'Systemreferenz gespeichert · Fachfreigabe entfällt';
+      } else if (run.released === null || unpublishedKinds.has(source.kind)) {
+        record.publication = 'Gespeichert · Freigabe offen';
+      } else {
+        record.publication = publishedReceipt ? 'Gespeichert · keine aktive Revision dieser Freigabe' :
+          'Gespeichert · Altfreigabe ohne dateibezogenen Eingangsbeleg';
+      }
+    }
+    run.ms = performance.now() - started;
+    await saveWeeklyValue(api.workspace, 'run', run);
+    return run;
+  };
   let mark = started, io = { ...ledger.io };
   const measure = (phase: string) => {
     const now = performance.now();
@@ -183,16 +266,33 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     run.phase = name;if(step>=3&&activeTrace)activeTrace.value.currentFile='';
     api.progress(name, step);
   };
+  let lastCheckpoint = 0;
+  const checkpoint = async (stage: number) => {
+    if (stage <= lastCheckpoint) return;
+    signal.throwIfAborted();
+    const name = `ka-week-checkpoint-${startedAt}-${id}-${stage}.json`;
+    const value: Checkpoint = { format:1, id, started:run.at, stage, entries:ledger.active().length, previous:run.previous };
+    const content = await seal(value);
+    await api.workspace.create(name,content);
+    if (await api.workspace.read(name,4096) !== content) fail('Ein privater Phasenbeleg konnte nicht bestätigt werden.');
+    lastCheckpoint = stage;
+  };
   try {
     phase('Eingang und Lieferregeln prüfen', 1);
     checkedPolicy(policy);
     await ledger.assertUnchanged();
     await checkScope(api.workspace, api.scope);
     await checkScope(api.results, api.scope);
-    const old = await releases(api.results);
+    const old = await releaseIndex(api.results, 'latest');
     run.previous = old.versions[0]?.generation ?? null;
+    if (old.readLimit) fail(old.readLimit);
+    if (old.incomplete) run.notes.push('Leere Freigabedateien aus früheren Unterbrechungen bleiben erhalten. Nur vollständige geprüfte Marker gelten als veröffentlicht.');
     if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
+    const assignments=await matchAssignments(api.workspace,files.map(s=>s.file),signal);
+    const multipart = files.filter(source => assignments.has(source.file)||basePartIdentity(source.file.name));
     const known = files.flatMap(source => {
+      if (assignments.has(source.file)||basePartIdentity(source.file.name)) return [];
+
       const id = identity(source.file.name);
       if (!id) { run.unknown++; return []; }
       return [{ ...source, ...id }];
@@ -202,14 +302,36 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     if (run.unknown) run.notes.push(numberText(run.unknown) + ' nicht unterstützte Dateien wurden ignoriert.');
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
+    await checkpoint(1);
+    await ledger.finishPending();
+    let receivedPart = false;
+    if (api.scratch) {
+      phase('LW_003 BASE-Teile prüfen', 2);
+      const batch = await applyBaseParts(multipart, {
+        ledger, workspace: api.workspace, scratch: api.scratch, signal, assignments, correction: api.correction,
+        parse: api.parse, archivePart: api.archivePart && (async (source, entry) => {
+          await checkpoint(2);
+          return api.archivePart!(source,entry);
+        }),
+        progress: (name, done, total) => api.progress(name, 2, done, total),
+      });
+      run.notes.push(...batch.notes);
+      for (const [file, state] of batch.statuses) fileStatus(file, state);
+      for (const [file, hash] of batch.hashes) verifiedSources.set(file, hash);
+      for (const [file, state] of batch.archived) records.get(file)!.archive = state;
+      if (batch.archive.length) run.archive = batch.archive;
+      receivedPart = batch.received;
+    } else if (multipart.length) {
+      run.notes.push('Mehrteiliger BASE benötigt einen verbundenen privaten Datenordner.');
+    }
     const sources = new Map(selected.map(item => [item.file, item]));
-    const verifiedSources = new Map<File, string>();
     if (sources.size) {
       const items = queue(selected.map(item => item.file));
       const confirmations = new Map<File, { hash: string; correction: boolean }>();
-      if (api.correction) {
+      if (api.correction && !basePartIdentity(api.correction.name)) {
         const c = api.correction, chosen = items.find(item => item.file.name === c.name && item.meta.kind === c.kind && item.meta.execution === c.execution && (!c.path || sources.get(item.file)?.relativePath===c.path));
-        const prior = ledger.active().find(entry => entry.kind === c.kind && entry.execution === c.execution);
+        const prior = ledger.entries.findLast(entry => entry.kind === c.kind && entry.execution === c.execution &&
+          (c.kind !== 'REF_001' || sameReferenceVersion(entry.source?.originalName, c.name)));
         if (!chosen || (prior?.id ?? null) !== c.previous || await hashFile(chosen.file) !== c.hash) fail('Die gewählte Korrektur oder ihr Vorgänger wurde geändert. Prüfen Sie die Konfliktdatei erneut.');
         confirmations.set(chosen.file, { hash: c.hash, correction: Boolean(prior) });
         await saveWeeklyValue(api.workspace, 'review', { correction: c, at: new Date().toISOString() });
@@ -237,12 +359,14 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
-        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');api.progress(item.phase, 2, index, selected.length);},
+        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = item.phase === 'CSV-Abschnitte bestätigt' ? item.phase + ' (' + numberText(item.done) + ')' : item.phase;
+          api.progress(label, 2, index, selected.length);},
         result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);api.progress(run.phase, 2, index + 1, selected.length);}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
-        run.archive = [];
+        await checkpoint(2);
+        run.archive ??= [];
         await ledger.assertUnchanged();
         const reopened = await new KaLedger(api.workspace).open();
         reopened.assertReadableHistory();
@@ -255,7 +379,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           if (!entry) continue;
           if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
           try {
-            if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.load(entry);
+            if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.verify(entry);
             const archived=await api.archive(source,entry);run.archive.push(archived);const record=records.get(item.file);if(record)record.archive=archived.detail;
           } catch {
             run.archive.push({ kind: entry.kind, execution: entry.execution, state: 'open', detail: 'Historischer Inhalt konnte nicht geprüft werden.' });
@@ -270,9 +394,15 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         run.notes.push([result.kind, result.execution, result.state, result.detail].filter(Boolean).join(' · '));
       }
       if (run.batch.results.some(result => result.duplicates)) run.notes.push('Identische Zeilen innerhalb einer Datei wurden zusammengeführt.');
-      if (sum.successful === 0 && !sum.duplicate && !ledger.active().length) fail('Es gibt keine überprüfte Lieferung.');
+      if (sum.successful === 0 && !sum.duplicate && !ledger.active().length && !receivedPart) fail('Es gibt keine überprüfte Lieferung.');
     }
     const active = ledger.active();
+    if (!active.length && (receivedPart || multipart.length && run.notes.length)) {
+      run.multipartOnly = true;
+      run.status = receivedPart ? 'WARN' : 'BLOCK';
+      run.phase = 'BASE-Teile geprüft · vollständige Gruppe erforderlich';
+      return complete();
+    }
     if (!active.length) fail('Es gibt noch keinen gültigen Quellstand für eine Freigabe.');
     const coverage: Partial<Record<Kind, { first: string; count: number }>> = {};
     const countedSources=new Set<string>();
@@ -281,6 +411,31 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.sources[entry.kind] = entry.execution;
       const previous = coverage[entry.kind];
       coverage[entry.kind] = { first: previous?.first ?? entry.execution, count: (previous?.count ?? 0) + 1 };
+    }
+    const onlyReferenceFiles = selected.length > 0 && !multipart.length && !receivedPart &&
+      selected.every(source => source.kind === 'REF_001');
+    if (active.every(entry => entry.kind === 'REF_001') || onlyReferenceFiles) {
+      measure('Import und Kontrolllesen');
+      phase('Gespeicherte Systemreferenz prüfen', 3);
+      await checkpoint(3);
+      for (const entry of active.filter(entry => entry.kind === 'REF_001')) {
+        signal.throwIfAborted();
+        if (api.verifyPartition) await api.verifyPartition(ledger, entry);
+        else await ledger.verify(entry);
+      }
+      await ledger.assertUnchanged();
+      await api.assertConfiguration();
+      signal.throwIfAborted();
+      measure('Referenzprüfung');
+
+      run.referenceOnly = true;
+      run.status = run.notes.length ? 'WARN' : 'PASS';
+      run.phase = 'Systemreferenz gespeichert';
+      run.notes.push(active.some(entry => entry.kind !== 'REF_001') ?
+        'Systemreferenz gespeichert. Berechnung und Freigabe aus gespeicherten Daten können getrennt fortgesetzt werden.' :
+        'Es liegen nur Systemreferenzen vor. Eine Fachfreigabe ist noch nicht erforderlich.');
+      api.progress(run.phase, 6);
+      return complete();
     }
     run.cutoff = active.at(-1)!.execution;
     const target = week(run.cutoff);
@@ -294,7 +449,12 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     measure('Import und Kontrolllesen');
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
+    await checkpoint(3);
     const analysis = await api.analyze(run.cutoff, signal);
+    if (analysis.referenceDay) {
+      run.sources.REF_001 = analysis.referenceDay;
+      coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
+    }
     run.checkedKpis = checkedBalances(analysis);
     if (Object.values(analysis.audit.gaps).some(gaps => gaps.length)) run.notes.push('Fehlende historische Wochen bleiben als Lücken sichtbar.');
     if (analysis.audit.series.some(row => row.forecast && (row.forecast.openRows || row.forecast.infiniteRows))) {
@@ -305,6 +465,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     measure('Berechnung und Bilanzkontrolle');
     phase('Freigabeentwurf prüfen', 4);
+    await checkpoint(4);
     const checked = new Set(active.map(entry => entry.payloadHash));
     for (const entry of ledger.entries) {
       signal.throwIfAborted();
@@ -312,13 +473,61 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if(api.verifyPartition)await api.verifyPartition(ledger,entry);else await ledger.verify(entry);
       checked.add(entry.payloadHash);
     }
+    const slicedLw: SlicedSource[] = [];
+    const failedLw = new Set(analysis.failedLw);
+    for (const source of analysis.slicedLw ?? []) {
+      signal.throwIfAborted();
+      try {
+        slicedLw.push(await copySlices(api.workspace, api.results, source));
+      } catch (error) {
+        signal.throwIfAborted();
+        run.notes.push(source.source + ' · Ergebnisabschnitte konnten nicht bestätigt werden. ' + (error instanceof Error ? error.message : 'Ordnerzugriff prüfen.'));
+        failedLw.add(source.source);
+      }
+    }
+    if(analysis.kpi.report.cubeBlocks){const indexes={...analysis.kpi.report.cubeBlocks};for(const[k,index]of Object.entries(indexes))indexes[k as import('./schema').KaKind]=await copyCubeBlocks(api.workspace,api.results,index!);analysis.kpi.report={...analysis.kpi.report,cubeBlocks:indexes};}
+    const lwStatus: NonNullable<Draft['lwStatus']> = {};
+    for (const kind of failedLw) {
+      unpublishedKinds.add(kind);
+      const prior = old.selected;
+      const previousIndex = prior?.slicedLw?.find(index => index.source === kind);
+      let stale = false;
+      if (previousIndex) {
+        try {
+          for await (const _ of readSlices(api.results, previousIndex)) signal.throwIfAborted();
+          slicedLw.push(await copySlices(api.results,api.results,previousIndex));
+          stale = true;
+        } catch { signal.throwIfAborted(); }
+      } else {
+        const previousSource = prior?.kpi?.lw?.sources[kind];
+        if (previousSource) {
+          const lw = analysis.kpi.report.lw ??= { version: 1, calculation: 'lw-051.1', sources: {}, overlap: [] };
+          lw.sources[kind] = previousSource;
+          lw.overlap = [];
+          stale = true;
+        }
+      }
+      const previousSource = previousIndex?.metadata ?? prior?.kpi?.lw?.sources[kind];
+      const days = previousSource?.provenance?.nominalDates ?? previousSource?.observed;
+      if (stale && days?.length) {
+        run.sources[kind] = days.at(-1)!;
+        coverage[kind] = { first: days[0], count: days.length };
+      } else {
+        delete run.sources[kind];
+        delete coverage[kind];
+      }
+      lwStatus[kind] = stale ? 'stale' : 'missing';
+      run.notes.push(kind + ' · Neue Berechnung oder Freigabe fehlgeschlagen. ' +
+        (stale ? 'Letzter geprüfter Quellstand bleibt verfügbar.' : 'Kein freigegebener Quellstand verfügbar.'));
+    }
+    if (!Object.keys(run.sources).some(kind => kind !== 'REF_001')) fail('Keine gültige Fachquelle verfügbar. Gespeicherte Eingänge bleiben erhalten.');
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
+      ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}),
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
-    const checksum = await digest(json([content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
+    const checksum = await digest(json(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
       api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
-    const weekly: WeekRelease = { rule: 2, week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
+    const common = { week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
       program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };
-    const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
     const beforeCommit = async () => {
       signal.throwIfAborted();
       await ledger.assertUnchanged();
@@ -328,10 +537,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     };
     await beforeCommit();
     if (api.rollbackResolution?.trim() && old.versions[0]?.rollbackOf) await saveWeeklyValue(api.workspace, 'review', { rollback: old.versions[0].id, reason: api.rollbackResolution.trim(), at: new Date().toISOString(), fingerprint: checksum });
-    const previous = old.versions[0];
+    const previous = old.selected;
     const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
-      previous.weekly.policyHash === weekly.policyHash && previous.weekly.mappingRevision === weekly.mappingRevision &&
+      previous.weekly.policyHash === common.policyHash && previous.weekly.mappingRevision === common.mappingRevision &&
       previous.layout === api.layout && json(previous.design) === json(api.design) &&
       (previous.kpi?.series.invoiceStats?.at(-1)?.values.financeRevision ?? null) ===
         (analysis.kpi.report.series.invoiceStats?.at(-1)?.values.financeRevision ?? null) &&
@@ -339,17 +548,32 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       types.every(kind => previous.weekly?.sources[kind] === run.sources[kind] &&
         previous.rows.filter(row => (row.totals as Partial<Record<Kind,number|null>>)[kind] !== null).length === coverage[kind]?.count);
     if (!legacyUnchanged && previous?.weekly?.fingerprint !== checksum) {
+      const inputs = active.filter(entry => !unpublishedKinds.has(entry.kind) &&
+        (entry.kind !== 'REF_001' || !analysis.referenceId || entry.id === analysis.referenceId)).flatMap(entry =>
+        [entry.hash, ...entry.baseGroup?.parts ?? []].map(hash => ({ kind: entry.kind, day: entry.execution, hash })));
+      if (failedLw.size) {
+        const previousInputs = await verifiedInputs(api.workspace, previous?.weekly);
+        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale'));
+      }
+      const receipt = await saveInputReceipt(api.workspace, checksum, inputs);
+      const weekly: WeekRelease = { rule: 3, ...common, receipt };
+      const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
       const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
       const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });
       await api.workspace.create(draftName, text);
       if (await api.workspace.read(draftName) !== text) fail('Der Freigabeentwurf konnte nicht bestätigt werden.');
       measure('Freigabeentwurf');
       phase('Freigabe schreiben und prüfen', 5);
+      await checkpoint(5);
       const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });
       run.released = released!.generation;
+      publishedReceipt = released?.weekly?.rule === 3;
+      publishedInputs = new Set((await verifiedInputs(api.workspace, released?.weekly)).map(input => inputKey(input.kind, input.day, input.hash)));
       measure('Freigabe');
     } else {
       run.released = run.previous;
+      publishedReceipt = previous?.weekly?.rule === 3;
+      publishedInputs = new Set((await verifiedInputs(api.workspace, previous?.weekly)).map(input => inputKey(input.kind, input.day, input.hash)));
       run.notes.push('Unveränderter fachlicher Inhalt. Die bisherige Freigabe wurde beibehalten.');
       measure('Unveränderten Stand prüfen');
     }
@@ -362,10 +586,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       error instanceof Error ? error.message : 'Der Importlauf wurde angehalten.');
     measure(run.phase);run.phase=signal.aborted?'Abbruch bestätigt · Teilresultate erhalten':'Import angehalten · letzte Freigabe erhalten';
   }
-  for(const record of records.values()){if(['In der Warteschlange','Datei wird gelesen','Validierung','Speichern und rücklesen'].includes(record.state))record.state=signal.aborted?'Abgebrochen':'Nicht verarbeitet';record.publication=accepted.has(record.state)&&run.released!==null?(record.state==='Dublette'?'Bereits gespeichert; aktuelle Freigabe '+run.released+' · aktive Revision prüfen':'Version '+run.released+' bestätigt'):'Für diese Datei nicht bestätigt';}
-  run.ms = performance.now() - started;
-  await saveWeeklyValue(api.workspace, 'run', run);
-  return run;
+  return complete();
 }
 const numberText = (value: number) => new Intl.NumberFormat('de-DE').format(value);
 declare const __KA_VERSION__: string;

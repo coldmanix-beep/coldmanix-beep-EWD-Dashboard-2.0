@@ -1,3 +1,9 @@
+## Aktuell · 0.5.2 · Issue #38 / PR #39
+
+Technisch geprüfter **lokaler Abnahmekandidat** auf dem bestehenden Branch `p5a/lieferantenwechsel-052`. Datenschutzgrenze neuer LW-Dateien, kontrollierte BASE-Zuordnung und große KA-Transportpfade sind abgeschlossen. Der neue kombinierte Paketlauf mit drei Millionen Vorgängen bestätigt die exakten Mengen, keine öffentlichen Feinkohorten sowie vollständige Sicherung und Wiederherstellung. Alle 78 LW-Widgetbindungen und zwölf KA-/LW-Ansichten sind geprüft. [Abschlussbericht](P5A_052_ABSCHLUSS.md) · [Gate-Matrix](P5A_052_ANFORDERUNGSMATRIX.md). Lieferungen und externe Verification liegen unter `application-core/delivery/`.
+
+**G11 BLOCKED:** Der Cloud-Dateistart endet vor dem Programmladen mit `ERR_BLOCKED_BY_ADMINISTRATOR`. Firmen-Edge/Chrome, SMB, ACL und geschützte Echtdatenabnahme bleiben offen. Frühere feingranulare LW-Ergebnisse geschützt archivieren; neue Ergebnisse in einem getrennten sicheren Ziel bereitstellen. Keine pauschale Datenschutz- oder Produktivfreigabe. Kein Merge. P6/P5B/Designer und Geo-/Tarifmapping-Ausbau bleiben STOP. Die folgenden Versionstexte sind historisch.
+
 
 ## 0.5.1 – Issue #35 / PR #37, 06.12.2026
 
@@ -136,3 +142,19 @@ Eigener Folgebranch p5a/lieferantenwechsel-050, PR #34, keine Main-Änderung und
 30 von 78 LW-KPI-Definitionen enthalten Daten-/Regelabhängigkeiten; nicht als abgenommen gemeldet. Insbesondere neue Beginne/Enden, echte Eingangsarten, Status-/Partnerregeln und Fachkarten benötigen bestätigte Verträge und lokale Nachweise. Pflichtaktivierungen bleiben offen, keine eigenmächtige Streichung. Windows file://, native Dialoge/Zoom, SMB/ACL/Mehrleser, Schutzbedarf und Echtdatenabgleich extern. Anwender prüfen ausschließlich genehmigte Echtdaten im geschützten Firmenbereich. Nach konsistenter technischer Lieferung STOP zur gemeinsamen Abnahme; P6/P5B/Designer #28 bleiben gesperrt. Keine Produktivfreigabe und kein eigenständiger Merge.
 
 Abschließender synthetischer Prüfstand 0.5.0: Typprüfung und Build erfolgreich; 142 unterschiedliche automatisierte Testfälle bestanden (114 Anwendungskern, 6 Lab-Kern, 22 Browser-/Vergleichsfälle). Zwölf Ansichten mit 96 aktuellen Aufnahmen und Prüfung auf überstehende Kachelwerte; exaktes 0.4.10-Update mit erhaltenen Altbytes/Freigaben/Freeze geprüft. Drei Jahre LW-Historie: 156 Wochen / 156.000 Zeilen, 1.606.321 Byte Zustandsdaten; separater Browserlauf kalt rund 314 ms, Filter p95 rund 89 ms. Voll-/Update-ZIP mit sämtlichen Prüfsummen, Quellen und bytegleich geprüften Programmen; externe Verification.json dokumentiert den endgültigen Liefersatz. DATA-01–08 und lokale Fach-/Betriebsabnahme bleiben wie oben offen; #33 wird dadurch nicht geschlossen.
+
+## 0.5.2 · Entwicklungszwischenstand zu Issue #38
+
+Basis ist PR #37 bei `370fc33`. Die erste Diagnose- und Wiederanlaufänderung sowie die gezielten 0.5.1-Reproduktionen stehen im [Prüfstand](P5A_052_PRUEFSTAND.md). Technische Auslieferung und lokale Echtdatenabnahme sind offen.
+
+Der Folgebranch enthält zusätzlich die isolierte REF-Übernahme, eine getrennte Tarifoberfläche und einen Metadaten-Scan alter Freigaben. Der native Versuch mit drei Millionen synthetischen LW_003-Vorgängen endet weiterhin an der Zeilengrenze. Die neue Persistenz-, Berechnungs- und Freigabearchitektur und der Browser-Großnachweis bleiben offen.
+
+Die Fortsetzung auf PR #39 ersetzt im dateibasierten LW-/REF-Ordnerimport den globalen Zeilenindex durch einen privaten temporären Präfixabgleich mit überprüften Abschnittsdateien. Der Importpfad und die unveränderten kleinen Browserregressionen werden getrennt von der nachfolgenden historischen Berechnung geprüft.
+
+Die ungeteilte synthetische 1,45-GB-LW_003-Datei wurde im nativen Pfad mit 3.000.000 Vorgängen persistiert und rückgelesen. Drei historisierte BASE-Teile wurden nach Neustart im Chromium-Kleinfall als Gruppe mit fünf Hauptobjekten sichtbar. Der neue blockbasierte LW_003-Viewer wird separat im Browser geprüft. Auslieferungs- und Gate-Status bleiben bis zum Abschluss der Pflichtfälle offen.
+
+Der blockbasierte Routinepfad umfasst inzwischen alle fünf großen modernen LW-Quellen. Vier Quellen mit je 66.000 Hauptobjekten wurden auch bei fehlerhaftem LW_003 veröffentlicht, im Browser gefiltert und aus einer Sicherung gelesen. Im entpackten Testpaket wurden 78 Widget-IDs mit unabhängigen Sollwerten geprüft. Revisionsprüfung der FirstSale-Referenz und zehn parallele Leser wurden getrennt nachgewiesen. Die verwaltete Cloud-Richtlinie blockiert den direkten `file://`-Start. [Prüfstand](P5A_052_PRUEFSTAND.md) · [Lokale Wiederholung](P5A_052_ABNAHME_LOKAL.md).
+
+Die Paketbrowserläufe bestätigten den Grenzfall mit 1.000.001, den ungeteilten Import mit 3.000.000 und die Dreiteilgruppe mit 3.000.000 LW_003-Hauptobjekten jeweils bis zur sichtbaren Zahl und zum geprüften Gasfilter. Für die Dreiteilgruppe schloss der Browser die Neuberechnung nach dem Prozessabbruch aus dem bereits gespeicherten Bestand ab. Das Update aus dem entpackten 0.5.1-Paket erhielt die geprüften Altbytes und veröffentlichte einmal aus bereits archiviertem Bestand. [Messprotokoll](P5A_052_PERFORMANCE.md) · [Prüfstand](P5A_052_PRUEFSTAND.md)
+
+Der kombinierte synthetische Großbestand wurde im Browser bis zur sichtbaren Wiederherstellung und in zwei geprüften Freigabegenerationen nachvollzogen. Der Datenschutztest bestätigte die verbleibende Einzelkardinalität in veröffentlichten Kohorten. Der direkte `file://`-Start blieb unter der verwalteten Chromium-URL-Richtlinie blockiert. Der bisherige KA-Pfad bleibt bei sehr großen KA-Einzelbeständen durch seine vorhandenen Dateigrenzen begrenzt. Die technische Gesamtabnahme ist offen. [Prüfstand](P5A_052_PRUEFSTAND.md) · [Datenschutz](P5A_052_DATENSCHUTZ_INTEGRITAET.md)

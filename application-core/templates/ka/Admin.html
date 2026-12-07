@@ -9,14 +9,24 @@
 <nav id="admin-nav" aria-label="Administration">
 <div class="side-head"><a class="brand" href="#cockpit" aria-label="EWD Dashboard Cockpit"><span class="brand-mark" aria-hidden="true">ewd.</span><span class="nav-text"><strong>EWD Dashboard</strong><small>Administration</small></span></a></div>
 <div class="nav-links">
-<a href="#cockpit">Cockpit</a><a href="#import">Import Center</a><a href="#data">Data Manager</a>
-<a href="#analysis">KA-Validierung</a><a href="#performance">Performance Center</a><a href="#logs">Log Center</a>
-<a href="#layout">Boards und Layout</a><a href="#catalog">KPI-Katalog</a><a href="#platform">LW · Mappings · Geodaten · Themen</a></div>
+<div class="nav-group" role="group" aria-label="Steuerung"><span class="nav-text nav-group-label" aria-hidden="true">Steuerung</span>
+<a href="#cockpit">Cockpit</a><a href="#import">Import Center</a><a href="#data">Datenmanagement</a>
+<a href="#performance">Performance</a><a href="#release">Freigaben</a></div>
+<div class="nav-group" role="group" aria-label="Konfiguration"><span class="nav-text nav-group-label" aria-hidden="true">Konfiguration</span>
+<a href="#layout">Fachboards</a><a href="#tarifmapping">Tarifmapping</a><a href="#geodaten">Geodaten</a><a href="#themen">Themen</a></div>
+<div class="nav-group" role="group" aria-label="System"><span class="nav-text nav-group-label" aria-hidden="true">System</span>
+<a href="#sicherung">Sicherung</a><a href="#einstellungen">Einstellungen</a></div>
+</div>
 <div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
 </nav>
 <div class="main-frame">
 <header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><a href="../04_RELEASE/Dashboard.html#ka" target="_blank" rel="noopener">Anwenderdashboard öffnen</a><span class="version-label">{{VERSION}}</span></div></header>
-<div id="global-import" role="status" class="global-import">Kein Import aktiv</div><main id="content" tabindex="-1"><section id="platform" data-panel hidden><h1>Gemeinsame Fachplattform</h1><div id="platform-content"></div></section>
+<div id="global-import" role="status" class="global-import">Kein Import aktiv</div><main id="content" tabindex="-1"><section id="platform" data-panel hidden><h1>LW-Fachprüfung</h1><div id="platform-content"></div></section>
+<section id="tarifmapping" data-panel hidden><h1>Tarif- und Produktmapping</h1><div id="tariff-content"></div></section>
+<section id="geodaten" data-panel hidden><h1>Geodaten</h1><div id="geo-content"></div></section>
+<section id="themen" data-panel hidden><h1>Themen</h1><div id="topics-content"></div></section>
+<section id="einstellungen" data-panel hidden><h1>Einstellungen und technische Prüfung</h1>
+<ul><li><a href="#catalog">KPI-Katalog, KA-Zuordnungen und Betragsregeln</a></li><li><a href="#platform">LW-Katalog, Beobachtungsnachweise und technische Fachregeln</a></li><li><a href="#analysis">KA-Validierung</a></li><li><a href="#logs">Log Center</a></li></ul></section>
 <p id="status" class="status" role="status">Bereit. Wählen Sie den Dashboard-Stammordner.</p>
 <section id="cockpit" data-panel>
 <div class="hero"><div><p class="eyebrow">Kundenabrechnung und Lieferantenwechsel · <span id="profile-label"></span></p><h1>Ihr Arbeitsstand</h1><p>Importieren, prüfen und freigeben. Alle Arbeitsdaten bleiben in Ihren ausgewählten Ordnern.</p><a class="button-link" href="#import">Zum Import Center <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></div>
@@ -31,13 +41,23 @@
 <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
 </section>
 <section id="wochenlauf" data-panel hidden>
-<div class="page-head"><div><p class="eyebrow">Kundenabrechnung</p><h1>Import Center</h1><p class="lead">Ein Start prüft alle CSV-Dateien im Eingang. Gültige Änderungen werden im verbundenen Ergebnisordner veröffentlicht.</p></div></div>
+<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Start prüft alle CSV-Dateien im Eingang. Gültige Änderungen werden im verbundenen Ergebnisordner veröffentlicht.</p></div></div>
 <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
 <label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
 <p class="small">Ohne diese Bestätigung bleibt die verifizierte Archivkopie zusätzlich zum Eingang erhalten.</p>
 <div class="actions"><button id="week-run" class="primary">Import starten – prüfen und veröffentlichen</button>
+<button id="week-resume">Aus gespeicherten Daten neu berechnen und veröffentlichen</button>
 <button id="week-cancel" disabled>Import abbrechen</button></div>
 <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Ordnerimports"></progress>
+<details><summary>Anders datierte LW_003-BASE-Teile zuordnen</summary>
+<p>Nur verwenden, wenn die Dateien nachweislich Teile desselben vollständigen BASE sind. Originalnamen und Inhalte bleiben unverändert. Ohne diese bestätigte Zuordnung gelten sie als normale Lieferungen.</p>
+<label>Vorhandene LW_003-Originale auswählen <input id="base-assignment-files" type="file" accept=".csv" multiple></label>
+<label>Gemeinsame geprüfte Liefergrenze (TT.MM.JJJJ) <input id="base-assignment-date" placeholder="TT.MM.JJJJ"></label>
+<label>Prüfbegründung <input id="base-assignment-reason" maxlength="2000"></label>
+<div id="base-assignment-list" class="table-scroll"></div>
+<label><input id="base-assignment-confirm" type="checkbox"> Ich habe den gemeinsamen BASE-Stichtag und die gezeigten Teilnummern lokal geprüft.</label>
+<button id="base-assignment-save">Geprüfte BASE-Zuordnung speichern</button>
+<p>Wählen Sie zwei bis 200 verschiedene erkennbare LW_003-Dateien. Stellen Sie diese unveränderten Originale anschließend in02_IMPORT bereit und starten Sie den normalen Import. Nur die vollständige geprüfte Teilgruppe wird aktiv.</p></details>
 <details><summary>Posteingang ansehen</summary><button id="week-preview">Liste aktualisieren</button><label>Dateisuche <input id="intake-search" type="search"></label><p id="intake-count"></p><div class="table-scroll intake-scroll" id="week-intake"></div></details>
 <details><summary>Lieferhinweise und fachliche Prüfregeln</summary>
 <p>Der Lieferturnus dient der Anzeige. Die Zeilengrenzen werden je Datei geprüft.</p>
@@ -46,7 +66,8 @@
 <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
 <button id="week-save-policy">Lieferregel speichern</button>
 </details></div>
-<div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
+<div id="reference-content"></div>
+<div class="card"><h2>Letzter Laufbericht</h2><p id="week-interrupted" role="status"></p><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
 <div class="table-scroll" id="week-sources"></div>
 <details><summary>Dateiprüfung, Archiv und Laufzeit</summary><div class="table-scroll" id="week-archive"></div><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Importprotokoll speichern</button></details>
 <details id="correction-area"><summary>Konflikt gezielt prüfen und korrigieren</summary><p>Nur die ausdrücklich ausgewählte Datei wird korrigiert. Alle anderen gültigen Quellen durchlaufen dieselben Prüfungen. Frühere Stände bleiben erhalten.</p><button id="week-conflicts">Konfliktdateien erneut prüfen</button><label>Geprüfte Konfliktdatei <select id="week-correction"></select></label><p id="week-correction-proof"></p><label class="inline"><input id="week-correction-confirm" type="checkbox"> Quelle, Stichtag, Originalhash, Vorgänger und Vorschau geprüft; diesen Stand ausdrücklich korrigieren.</label><button id="week-correction-run">Gewählte Korrektur prüfen und veröffentlichen</button></details></div>
@@ -71,7 +92,7 @@
 <h1>Data Manager</h1><div class="card"><h2>Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
 <div class="card"><h2>Importverlauf</h2><p>Bei einer Korrektur bleibt der frühere Stand erhalten. Die Zeitangabe in der Datei gilt als Ausführungsdatum und dient bei Snapshots als Beobachtungsstichtag.</p>
 <div class="table-scroll" id="history"></div><div class="filters"><label>Stand für Vergleich <select id="entry"></select></label><button id="compare">Mit vorherigem Stand vergleichen</button></div><p id="comparison"></p></div>
-<div class="grid"><div class="card"><h2>Sicherung und Wiederherstellung</h2><p id="backup-freshness"></p><p>Die Sicherung enthält private Importdaten. Öffnen Sie zur Wiederherstellung einen getrennten, leeren Datenordner. Legen Sie die Sicherung geschützt unter 07_BACKUP ab.</p>
+<div class="grid"><div class="card" id="backup-area"><h2>Sicherung und Wiederherstellung</h2><p id="backup-freshness"></p><p>Die Sicherung enthält private Importdaten. Öffnen Sie zur Wiederherstellung einen getrennten, leeren Datenordner. Legen Sie die Sicherung geschützt unter 07_BACKUP ab.</p>
 <div class="actions"><button id="backup">Historie sichern</button><button id="system-backup">Vollständige Sicherung wählen</button><label>Sicherung wiederherstellen <input id="restore" type="file" accept=".json,application/json"></label></div>
 <details><summary>Vollständige Sicherung wiederherstellen</summary><p>Wählen Sie den Sicherungsordner und neue, vollständig leere Zielordner. Die Anwendung zeigt an, ob Sie einen Ergebnisordner benötigen.</p>
 <div class="actions"><button id="restore-source">1. Sicherungsordner</button><button id="restore-data">2. Leerer Datenordner</button><button id="restore-results">3. Leerer Ergebnisordner</button><button id="system-restore">Wiederherstellung starten</button></div></details></div>
@@ -125,7 +146,13 @@
 <h2>Freigabe und Rückfall</h2><div class="card"><h2>Synthetisches Ergebnispaket · technischer Ausnahmeweg</h2><p>Der normale Ablauf veröffentlicht ausschließlich über das Import Center. Dieser Ausnahmeweg dient nur synthetischen Testpaketen ohne Ordnerzugriff; Pilotdaten dürfen nicht heruntergeladen werden.</p>
 <div class="actions"><button id="draft">Entwurf speichern</button><button id="publish" class="primary">Entwurf veröffentlichen</button><button id="simulate">Veröffentlichung absichtlich unterbrechen</button><button id="manual">Ergebnispaket herunterladen</button></div>
 <p id="release-status"></p></div>
-<div class="card"><h2>Versionen im Ergebnisordner</h2><div class="actions"><button id="refresh">Versionen prüfen</button><label>Frühere Version <select id="versions"></select></label><label>Grund des Rückfalls <input id="rollback-reason" maxlength="240"></label><label class="inline"><input id="rollback-confirm" type="checkbox"> Frühere Freigabe geprüft und Rückfall bewusst bestätigen</label><button id="rollback">Rückfall veröffentlichen</button><p>Ein Rückfall korrigiert keine Quelldaten. Der nächste automatische Lauf bleibt bis zur dokumentierten Auflösung gesperrt.</p><label>Auflösung / geprüfte Datenkorrektur <input id="rollback-resolution" maxlength="240"></label><label class="inline"><input id="rollback-resolved" type="checkbox"> Ursache geprüft, Datenstand aufgelöst; nächste Neuberechnung ausdrücklich erlauben</label></div><div id="release-history" class="table-scroll"></div></div></section>
+<div class="card"><h2>Versionen im Ergebnisordner</h2><div class="actions"><button id="refresh">Versionen prüfen</button><label>Frühere Version <select id="versions"></select></label><label>Grund des Rückfalls <input id="rollback-reason" maxlength="240"></label><label class="inline"><input id="rollback-confirm" type="checkbox"> Frühere Freigabe geprüft und Rückfall bewusst bestätigen</label><button id="rollback">Rückfall veröffentlichen</button><p>Ein Rückfall korrigiert keine Quelldaten. Der nächste automatische Lauf bleibt bis zur dokumentierten Auflösung gesperrt.</p><label>Auflösung / geprüfte Datenkorrektur <input id="rollback-resolution" maxlength="240"></label><label class="inline"><input id="rollback-resolved" type="checkbox"> Ursache geprüft, Datenstand aufgelöst; nächste Neuberechnung ausdrücklich erlauben</label></div><div id="release-history" class="table-scroll"></div>
+<details><summary>Fehlerhaften Freigabemarker kennzeichnen</summary>
+<label>Geprüfter Marker <select id="rejected-version"></select></label>
+<label>Begründung <input id="quarantine-reason" maxlength="240"></label>
+<label class="inline"><input id="quarantine-confirm" type="checkbox"> Marker und vorherige gültige Freigabe geprüft</label>
+<button id="release-quarantine">Marker kennzeichnen</button>
+<p>Der Marker und die Ergebnisdateien bleiben erhalten. Die Kennzeichnung gilt ausschließlich für die geprüfte Fassung des fehlerhaften Markers.</p></details></div></section>
 <section id="layout" data-panel hidden>
 <h1>Boards und Layout</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
 <div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div>

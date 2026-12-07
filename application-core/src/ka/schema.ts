@@ -1,7 +1,7 @@
 import { temporalFields, storageColumns, permittedHeaders, toStorage, structureRevision } from '../lw/structures';
 import { normalizeRelations } from '../lw/relations';
 import type { LwKind } from '../lw/headers';
-import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
+import { contactAssignmentContract, backlogHeader, backlogStorage, sameHeader, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
 export const kaTypes = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
@@ -39,7 +39,7 @@ export function identity(name: string): { kind: Kind; execution: string; base?: 
   const found = identifyExport(name);
   return found ? { kind: found.id as Kind, execution: found.asOf, ...(found.filenameRole === 'BASE' ? { base: true as const } : {}) } : null;
 }
-export const columnsFor = (kind:Kind):readonly string[] => kind.startsWith('LW_')?storageColumns(kind as LwKind):adapters[kind].columns;
+export const columnsFor = (kind:Kind):readonly string[] => kind.startsWith('LW_')?storageColumns(kind as LwKind):kind==='KA_003'?backlogStorage:adapters[kind].columns;
 export const cell = (kind: Kind, row: Row, name: string) => row[columnsFor(kind).indexOf(name)] ?? null;
 const keyPositions = new Map<Kind, number[]>();
 export function rowKey(kind: Kind, row: Row): string {
@@ -112,6 +112,22 @@ function* records(text: string, columns: number, skippedLines: number) {
   if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: lineNumber(rowLine), offset: text.length };
 }
 
+// Parser contract for EWD_001 only. The P6 board and import registration
+// remain outside the approved scope.
+export function* contactAssignments(text: string) {
+  const csv = records(text, 6, 0);
+  const fields = csv.next().value?.fields;
+  const header = fields && contactAssignmentContract.headers.find(candidate => sameHeader(fields, candidate));
+  if (!header) return fail('EWD_001: Die Kopfzeile entspricht keiner bestätigten Revision.');
+  for (const { fields: row, line } of csv) {
+    if (row.length === 1 && row[0] === '') continue;
+    if (row.length !== header.length || !row[row.length - 1].trim()) {
+      fail('EWD_001: Feldanzahl oder KONTAKTID in Zeile ' + line + ' prüfen.');
+    }
+    yield Object.fromEntries(header.map((name, i) => [name, row[i] || null]));
+  }
+}
+
 function normalize(name: string, text: string, line: number): Cell {
   if (!text.length) return null;
   let normalized: Cell = text;
@@ -171,10 +187,11 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   const definition = adapters[id.kind];
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
   const lw=id.kind.startsWith('LW_');
-  const csv = records(text, lw?512:definition.columns.length, skippedLines);
+  const csv = records(text, lw?512:columnsFor(id.kind).length, skippedLines);
   const header = csv.next().value?.fields;
-  const selected=lw?permittedHeaders(id.kind as LwKind).find(h=>header&&h.length===header.length&&new Set(header).size===header.length&&h.every(c=>header.includes(c))):definition.columns;
-  if (!header || !selected || !lw&&(header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i]))) {
+  const extendedBacklog = id.kind === 'KA_003' && header && sameHeader(header, backlogHeader);
+  const selected=lw?permittedHeaders(id.kind as LwKind).find(h=>header&&h.length===header.length&&new Set(header).size===header.length&&h.every(c=>header.includes(c))):extendedBacklog?backlogHeader:definition.columns;
+  if (!header || !selected || !lw && !sameHeader(header, selected)) {
     const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
     const counts = id.kind === 'LW_003' && header ? ' Erwartet: 20 Felder; erkannt: ' + header.length + '.' : '';
     return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.' + counts + (counts ? ' Bei Teilung nur an CSV-Datensatzgrenzen trennen und die Originalfelder und Anführungszeichen unverändert lassen.' : ''));
@@ -192,7 +209,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
         fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder. Erwartet: ' + header.length + '; erkannt: ' + fields.length + '.' + hint);
       }
       const normalized=fields.map((value,i)=>lw?normalizeLw(header[i],value,line):id.kind==='REF_001'?(value.trim()||null):normalize(header[i],value,line));
-      const row=lw?toStorage(id.kind as LwKind,header,normalized):normalized;
+      const row=lw?toStorage(id.kind as LwKind,header,normalized):extendedBacklog?[...normalized.slice(0,4),...normalized.slice(5),normalized[4]]:normalized;
       if (id.kind === 'KA_001' && input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
         fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
       }
@@ -227,6 +244,7 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   }
   if(id.kind==='REF_001'){const {statusDefinitions}=await import('../lw/status-library');statusDefinitions(rows);}
   const source = describeDelivery(definition, id.execution, rows, name);
+  if(extendedBacklog)source.structure={revision:2,header:[...backlogHeader]};
   if(lw&&structureRevision(id.kind as LwKind,header)>1)source.structure={revision:structureRevision(id.kind as LwKind,header),header:header.map(h=>selected!.find(c=>c===h)!)};
   return { encoding, partition: { kind: id.kind, execution: id.execution, rows, source }, hash, bytes: input.byteLength, readRows, duplicates };
 }

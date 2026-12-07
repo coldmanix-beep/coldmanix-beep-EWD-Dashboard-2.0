@@ -84,3 +84,31 @@ test('0.4.7-Partition ohne Exportbeleg bleibt bytegleich und kann Legacy-BASE oh
  await ledger.import(parsed,false);const before=[...folder.files];const reopened=await new KaLedger(folder).open(),s=kpiSession();for(const e of reopened.active())s.add([await reopened.load(e)]);
  const r=s.finish().report;assert.deepEqual(r.cube.sources.KA_001.coverage.legacyBaseDates,['2028-01-03']);assert.deepEqual([...folder.files],before);assert.doesNotMatch(JSON.stringify(r),/\.csv|PRIVATE/);
 });
+
+test('KA_003 speichert die 18. Feldrevision positionssicher neben bestehenden 17-Feld-Daten',async()=>{
+ const {cell,availability}=out('schema');
+ const {backlogDeadline,backlogHeader}=out('export-contract');
+ const filename=name('KA_003','2026-12-07'), legacy=await parse('KA_003','2026-12-07',sample('KA_003'));
+ const valuesByName=sample('KA_003')[0];
+ const fields=backlogHeader.map(field=>field===backlogDeadline?'Turnus':valuesByName[field]??'');
+ const bytes=new TextEncoder().encode(backlogHeader.join(';')+'\r\n'+fields.join(';')).buffer;
+ const parsed=await parseCSV(filename,bytes),folder=memory(),ledger=await new KaLedger(folder).open();
+ await ledger.import(parsed,false);
+ const reopened=await new KaLedger(folder).open(),part=await reopened.load(reopened.active()[0]);
+ assert.deepEqual(part.rows[0].slice(0,17),legacy.partition.rows[0]);
+ assert.equal(cell('KA_003',part.rows[0],backlogDeadline),'Turnus');
+ assert.equal(availability(legacy.partition,legacy.partition.rows[0],backlogDeadline),'NOT_COLLECTED');
+ assert.equal(availability(part,part.rows[0],backlogDeadline),'VALID');
+});
+
+test('EWD_001 erkennt beide Kontaktverträge ohne P6-Registrierung',()=>{
+ const {contactAssignments}=out('schema');
+ const parse=text=>[...contactAssignments(text)];
+ const old='Anzahl;Fachbereich;ältester Vorgang;Prio;KONTAKTID';
+ const next='ANZAHL;Fachbereich;THEMENBEREICH;ältester Vorgang;Prio;KONTAKTID';
+ assert.equal(parse(old+'\n2;Test;;1;0007')[0].KONTAKTID,'0007');
+ assert.equal(parse(next+'\n2;"Test;Team";;;1;0008')[0].THEMENBEREICH,null);
+ assert.throws(()=>parse(next.replace('THEMENBEREICH','THEMA')+'\n2;Test;;;;0008'),/Kopfzeile/);
+ assert.throws(()=>parse(old+'\n2;Test;;1;'),/KONTAKTID/);
+ assert.equal(exportContracts.EWD_001,undefined);
+});

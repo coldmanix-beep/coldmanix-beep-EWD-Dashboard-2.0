@@ -24,6 +24,16 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 const validReleases = snapshot => snapshot.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name))
   .map(([,text])=>JSON.parse(text)).sort((a,b)=>a.generation-b.generation);
 
+function publishedSource(snapshot, release, kind) {
+  const descriptor = release.slicedLw.find(index => index.source === kind);
+  assert.equal(descriptor.projection, 'lw-fixed-kpi-1');
+  assert.equal(descriptor.slices.length, 1);
+  const piece = descriptor.slices[0];
+  const text = new Map(snapshot.results).get('ka-lw-slice-' + piece.hash + '.json');
+  assert.equal(hash(text), piece.hash);
+  return JSON.parse(text);
+}
+
 // Detailed join assertions belong to verified PRIVATE data. The public file must not carry these labels.
 async function privateReferenceSource(snapshot,referenceHash){
  const files=new Map(snapshot.data),reader={names:async()=>[...files.keys()],read:async name=>files.get(name)};
@@ -58,7 +68,7 @@ test('FirstSale-Revision auf bestehendem Fachstand ausdrücklich wählen und una
     await click(admin,'lw-reference-activate','Referenzrevision aktiviert.');
     await click(admin,'week-resume','Version 2 automatisch veröffentlicht');
     let latest = validReleases(await saved(admin,root)).at(-1);
-    let source = latest.kpi.lw.sources.LW_003;
+    let source = publishedSource(await saved(admin,root),latest,'LW_003');
     assert.equal(source.provenance.referenceRevision,hash(old[1]));
     assert.deepEqual(source.states,[]);assert.deepEqual(source.cohorts,[]);
     const privateOld=await privateReferenceSource(await saved(admin,root),hash(old[1]));
@@ -68,7 +78,7 @@ test('FirstSale-Revision auf bestehendem Fachstand ausdrücklich wählen und una
     await click(admin,'lw-reference-auto','Die neueste geprüfte Referenzrevision wird automatisch verwendet.');
     await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
     latest = validReleases(await saved(admin,root)).at(-1);
-    source = latest.kpi.lw.sources.LW_003;
+    source = publishedSource(await saved(admin,root),latest,'LW_003');
     assert.equal(source.provenance.referenceRevision,hash(current[1]));
     assert.deepEqual(source.states,[]);
     assert.equal((await privateReferenceSource(await saved(admin,root),hash(current[1]))).states[0].dims.status[0],'Synthetischer Neuestatus');
@@ -103,7 +113,7 @@ test('REF und EBD ergeben in einer frischen Freigabe sichtbare Marktwerte ohne v
     const ref=companions.find(([name])=>name.startsWith('Prozess-Status_'));
     assert.ok(release.weekly.sources.KA_001);
     for (const kind of ['LW_002','LW_005','LW_006','LW_007']) {
-      assert.equal(release.kpi.lw.sources[kind].provenance.referenceRevision,hash(ref[1]));
+      assert.equal(publishedSource(await saved(admin,root),release,kind).provenance.referenceRevision,hash(ref[1]));
     }
     const viewer=await context.newPage();
     await viewer.goto(env.url('04_RELEASE/Dashboard.html#lw-006'));

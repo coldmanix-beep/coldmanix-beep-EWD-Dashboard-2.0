@@ -23,6 +23,24 @@ const definitions = {
 } as const;
 
 
+const backlogLegacy = definitions.KA_003.columns;
+export const backlogDeadline = 'Endrechnungsfrist/Turnus';
+export const backlogHeader = [...backlogLegacy.slice(0, 4), backlogDeadline, ...backlogLegacy.slice(4)];
+// Append the new field in storage so every historical column index stays valid.
+export const backlogStorage = [...backlogLegacy, backlogDeadline];
+
+export const contactAssignmentContract = {
+  source: 'EWD_001', mode: 'SNAPSHOT', key: 'KONTAKTID',
+  headers: [
+    ['Anzahl', 'Fachbereich', 'ältester Vorgang', 'Prio', 'KONTAKTID'],
+    ['ANZAHL', 'Fachbereich', 'THEMENBEREICH', 'ältester Vorgang', 'Prio', 'KONTAKTID'],
+  ],
+} as const;
+
+export function sameHeader(header: readonly string[], expected: readonly string[]) {
+  return header.length === expected.length && expected.every((field, i) => field === header[i]);
+}
+
 export const exportContractVersion = 'ewd-export-1' as const;
 export const boardFamilies = ['KA', 'LW', 'MAKO', 'SDK', 'FM', 'NA', 'DA', 'SYSTEM'] as const;
 export type ImportStrategy = 'DELTA_UPSERT' | 'SNAPSHOT' | 'WEIGHTED_SNAPSHOT' | 'EVENT_HISTORY' | 'MULTI_SNAPSHOT';
@@ -151,7 +169,10 @@ export function checkedDelivery(value: unknown, contract: ExportContract, asOf: 
     value.baseAsOf !== (value.role === 'BASE' || value.role === 'LEGACY_BASE' ? asOf : null) || value.technicalExecutedAt !== null ||
     !['BASE','DELTA','SNAPSHOT','EMPTY','LEGACY_UNKNOWN'].includes(String(value.content)) || value.completeness !== 'NOT_PROVEN' || !isRecord(value.dates) || !hasKeys(value.dates, Object.keys(contract.dateRoles))) fail('Der gespeicherte Exportbeleg ist ungültig.');
   if(value.groupAssignment){const g=value.groupAssignment;if(contract.id!=='LW_003'||value.originalName!==null||value.filenameRole!==null||value.role!=='BASE'||!isRecord(g)||!hasKeys(g,['asOf','reason','at'])||g.asOf!==asOf||typeof g.reason!=='string'||g.reason.trim().length<8||g.reason.length>2000||typeof g.at!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(g.at))fail('Ungültiger geprüfter BASE-Gruppenstichtag.');}
-  if(value.structure){const st=value.structure;if(!contract.id.startsWith('LW_')||!isRecord(st)||!hasKeys(st,['revision','header'])||!Array.isArray(st.header))fail('Der Strukturbeleg ist ungültig.');const header=st.header as string[];if(!permittedHeaders(contract.id as LwKind).some(h=>h.length===header.length&&new Set(header).size===h.length&&h.every(c=>header.includes(c)))||st.revision!==structureRevision(contract.id as LwKind,header))fail('Der Strukturbeleg ist ungültig.');}
+  if(value.structure && contract.id==='KA_003'){
+    const st=value.structure;
+    if(!isRecord(st)||!hasKeys(st,['revision','header'])||st.revision!==2||!Array.isArray(st.header)||!sameHeader(st.header,backlogHeader))fail('Der KA_003-Strukturbeleg ist ungültig.');
+  } else if(value.structure){const st=value.structure;if(!contract.id.startsWith('LW_')||!isRecord(st)||!hasKeys(st,['revision','header'])||!Array.isArray(st.header))fail('Der Strukturbeleg ist ungültig.');const header=st.header as string[];if(!permittedHeaders(contract.id as LwKind).some(h=>h.length===header.length&&new Set(header).size===h.length&&h.every(c=>header.includes(c)))||st.revision!==structureRevision(contract.id as LwKind,header))fail('Der Strukturbeleg ist ungültig.');}
   if (value.originalName) {
     const identified = identifyExport(String(value.originalName), { [contract.id]: contract });
     if (!identified || identified.asOf !== asOf || identified.filenameRole !== value.filenameRole) fail('Dateiname und gespeicherter Exportbeleg widersprechen sich.');

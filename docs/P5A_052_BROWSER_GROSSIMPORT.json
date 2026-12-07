@@ -2975,8 +2975,7 @@
       "validation": {
         "backedUpAndRestored": true,
         "restoredLw003Visible": 3000000,
-        "measuredFromResumeMs": 2707966,
-        "remainingGate": "Unabhängige Prüfung beider kombinierten Generationen"
+        "measuredFromResumeMs": 2707966
       },
       "records": [
         {
@@ -4115,6 +4114,54 @@
           "storedSliceBytes": 178522896,
           "privateBytes": 315708594,
           "uniqueSlices": 4400
+        }
+      ]
+    },
+    "kombiniert-zwei-generationen": {
+      "commit": "eddf7a3008c53bdcbb756148cf181b26e27da804",
+      "packageSha256": "8aea214a30d992a3100e7c0572fbe0e9de09c9392da2031ff471276aba09dddc",
+      "status": "PASS",
+      "test": "application-core/test/lw052-volume-browser.test.cjs",
+      "mode": "combined-generations",
+      "profileBasedOn": "kombiniert-3m-wiederaufnahme-und-restore",
+      "generationOneBytesEqual": true,
+      "unchangedSourceBlocksEqual": true,
+      "emptyRerunIdempotent": true,
+      "totalMs": 448758,
+      "records": [
+        {
+          "checkpoint": "Zwei kombinierte Generationen geprüft",
+          "visibleLW006": {
+            "prior": 66000,
+            "current": 66001
+          },
+          "sources": [
+            {
+              "source": "LW_002",
+              "blocks": 16,
+              "maxBlockBytes": 2272
+            },
+            {
+              "source": "LW_003",
+              "blocks": 4096,
+              "maxBlockBytes": 47244
+            },
+            {
+              "source": "LW_005",
+              "blocks": 256,
+              "maxBlockBytes": 15504
+            },
+            {
+              "source": "LW_006",
+              "blocks": 16,
+              "maxBlockBytes": 5012
+            },
+            {
+              "source": "LW_007",
+              "blocks": 16,
+              "maxBlockBytes": 4444
+            }
+          ]
         }
       ]
     }

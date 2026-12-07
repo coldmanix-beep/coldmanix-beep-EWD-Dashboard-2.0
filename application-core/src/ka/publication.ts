@@ -1,3 +1,6 @@
+import { projectSmall } from '../lw/public-projection';
+import { copySlices } from '../lw/sliced-history';
+import type { LwKind } from '../lw/headers';
 import { checkedSlicedSource, readSlices, sliceName, verifySliceHashes, type SlicedSource } from '../lw/sliced-history';
 import { FileReadLimitError } from '../files';
 import { checkedFrozen, type FrozenForecast } from './freeze';
@@ -241,6 +244,7 @@ export function fitsViewPackage(payload: string, marker: Marker, limit = 64 * 10
 
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);
+  if(draft.slicedLw?.some(s=>!s.projection)||Object.values(draft.kpi?.lw?.sources??{}).some(s=>s&&!s.publicSummary))fail('Private LW-Kohorten dürfen nicht veröffentlicht werden. Geprüfte KPI-Projektion erforderlich.');
   const release: Release = { ...draft, schema: draft.slicedLw ? 'ewd-ka-release-2' : 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
   const payload = json(release);
   const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
@@ -252,6 +256,11 @@ export async function prepare(draft: Draft, generation: number, rollbackOf: stri
 }
 type CommitCheck = { expected: number; beforeCommit(): Promise<void>; strict: boolean };
 export async function publish(folder: FileWriter, draft: Draft, simulate = false, rollbackOf: string | null = null, check?: CommitCheck) {
+  // Enforce the data boundary for every publishing path, including rollback/manual imports.
+  const slicedLw=[];
+  for(const index of draft.slicedLw??[])slicedLw.push(await copySlices(folder,folder,index));
+  if(draft.kpi?.lw){const sources={...draft.kpi.lw.sources};for(const kind of Object.keys(sources) as LwKind[])sources[kind]=await projectSmall(kind,sources[kind]!);draft={...draft,kpi:{...draft.kpi,lw:{...draft.kpi.lw,sources,overlap:[]}}};}
+  if(slicedLw.length)draft={...draft,slicedLw};
   const scan = await releaseIndex(folder);
   if (scan.conflict || check && (scan.highest !== check.expected || check.strict && scan.rejected)) {
     fail('Versionskonflikt. Die bisherige Freigabe bleibt erhalten.');

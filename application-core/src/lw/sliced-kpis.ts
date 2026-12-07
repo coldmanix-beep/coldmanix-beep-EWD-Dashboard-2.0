@@ -1,4 +1,5 @@
 import { mean, quantile, ratio } from '../kpi-operators';
+import { summaryMetric, type PublicSummary } from './public-contract';
 import { fail } from '../contracts';
 import type { LwKind } from './headers';
 import type { Source } from './model';
@@ -9,6 +10,7 @@ type MetricRecord = Record<string, number | null>;
 const countLimit = 200_000;
 
 export function sliceKpis(kind: LwKind, q: Query) {
+  let published:PublicSummary|undefined,sourceLatest:string|undefined;
   const values: MetricRecord = {}, trends: MetricRecord = {};
   const histogram = new Map<number, number>();
   let period: ReturnType<typeof registerPeriods> = null;
@@ -16,6 +18,8 @@ export function sliceKpis(kind: LwKind, q: Query) {
   const eligible: Record<string, number> = { requestOutcome: 0, cancellationSupplier: 0, requestOperator: 0, operatorRole: 0 };
   return {
     add(source: Source) {
+      if(source.publicSummary){if(published)fail('Öffentliche KPI-Projektion mehrfach vorhanden.');published=source.publicSummary;sourceLatest=source.observed.at(-1);return;}
+
       for (const [field, value] of Object.entries(query(source, kind, q, 'sums'))) {
         values[field] ??= null;
         if (value !== null) values[field] = (values[field] ?? 0) + value;
@@ -56,6 +60,7 @@ export function sliceKpis(kind: LwKind, q: Query) {
       }
     },
     finish() {
+      if(published){const snapshot=published;return {values:{count:summaryMetric(snapshot,kind,'LW'+Number(kind.slice(3))+'-K01',sourceLatest!,q)} as MetricRecord,trends:{} as MetricRecord,period:null,value(d:KpiDefinition):number|null{return summaryMetric(snapshot,kind,d.id,sourceLatest!,q);}};}
       const ages = [...histogram];
       values.mean = mean(ages);
       values.median = quantile(ages,.5);

@@ -1,3 +1,4 @@
+import { privacyReason } from './public-contract';
 import type { FileReader } from '../contracts';
 import { date, number, time } from '../locale';
 import { element, options, smartTable as table } from '../ui';
@@ -40,6 +41,8 @@ async function summarize(folder: FileReader, index: SlicedSource, q: Query, deta
   for await (const source of readSlices(folder, index)) {
     if (!alive()) return;
     currentKpis.add(source);
+    if(source.publicSummary){const sector=Object.keys(source.publicSummary.sectors);if(sector.length)values.set('sector',new Set(sector));for(const dimension of dimensionsForGroups)unavailableGroups.add(dimension);formerKpis?.add(source);continue;}
+
     formerKpis?.add(source);
     if (detailed && !savedChoices) for (const { state } of population(source, kind, { asOf: q.asOf })) {
       for (const dimension of dimensions) {
@@ -77,7 +80,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
   const source = index.metadata;
   const latest = source.observed.at(-1)!;
   const query: Query = { asOf: latest, before: comparisonDay(source as Source, latest), filters: {} };
-  const fullDimensions = compatibleDimensions(kind);
+  const fullDimensions = index.projection?['sector']:compatibleDimensions(kind);
   const primaryDimensions = lwKpis.filter(kpi => kpi.source === kind && kpi.method.startsWith('group:'))
     .map(kpi => kpi.method.slice(6));
   const controls = element('div', '', 'filters');
@@ -87,7 +90,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
   host.replaceChildren(element('h2', lwBoards.find(board => board.source === kind)!.label),
     element('p', 'Letzter belegter Kenntnisstand: ' + time(source.provenance?.knownAt) + ' · Quelle ' +
       date(source.provenance?.nominalDates.at(-1)) + ' · Vollständigkeit des Registers nicht bestätigt.'),
-    controls, status, output);
+    ...(index.projection?[element('p',privacyReason,'notice')]:[]),controls, status, output);
 
   let generation = 0;
   let latestChoices: { day: string | undefined; options: FilterChoices } | undefined;
@@ -104,7 +107,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
       const result = await summarize(folder, index, request, !overview, fullDimensions, primaryDimensions, alive, savedChoices);
       if (!result || !alive()) return;
       latestChoices = {day:request.asOf,options:result.choices};
-      status.textContent = '';
+      status.textContent = index.projection&&((query.from||query.to)||Object.values(query.filters??{}).some(v=>v?.length))?privacyReason:'';
       if (!overview) {
         const quality = element('details');
         quality.append(element('summary', 'Systemstatus und Datenqualität'),
@@ -121,7 +124,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         const dates = element('label', 'Quellstand');
         const pick = element('select');
         pick.setAttribute('aria-label', 'Quellstand');
-        options(pick, source.observed.map(day => [day, date(day)]), query.asOf);
+        options(pick, (index.projection?[latest]:source.observed).map(day => [day, date(day)]), query.asOf);
         pick.addEventListener('change', () => {
           query.asOf = pick.value;
           query.before = comparisonDay(source as Source, pick.value);
@@ -149,7 +152,7 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         for (const dimension of fullDimensions) {
           const label = labels[dimension] ?? dimension;
           if (result.choices.unavailableFilters.has(dimension)) {
-            filter.append(element('p', label + ' · Die Zahl der verfügbaren Filterwerte überschreitet das Anzeigebudget.'));
+            filter.append(element('p', label + ' · Nicht verfügbar: Datenschutz- oder Ressourcenbegrenzung.'));
             continue;
           }
           filter.append(multiSelect('lw-slice-' + dimension, label, [...result.choices.values.get(dimension) ?? []].sort(),
@@ -173,12 +176,12 @@ export function renderSlicedLw(folder: FileReader, index: SlicedSource, host: HT
         const method = kpi.method, value = result.current.value(kpi), former = result.before?.value(kpi) ?? null;
         if (method === 'unavailable' || method.startsWith('group:') && value === null) {
           contents.append(element('p', 'Nicht verfügbar', 'lw-kpi-value'),
-            element('p', unavailableReasons[kpi.id] ?? 'Für diese Auswertung fehlt eine bestätigte fachliche Zuordnung.'));
+            element('p', unavailableReasons[kpi.id] ?? (index.projection?privacyReason:'Für diese Auswertung fehlt eine bestätigte fachliche Zuordnung.')));
         } else if (method.startsWith('group:')) {
           contents.append(element('p', 'Gefilterte Hauptobjekte: ' + number(value), 'lw-kpi-value'));
           const dimension = method.slice(6);
           if (result.unavailableGroups.has(dimension)) {
-            contents.append(element('p', 'Die vollständige Verteilung überschreitet das Anzeigebudget. Grenzen Sie den Zeitraum oder die Fachfilter ein.'));
+            contents.append(element('p', index.projection?privacyReason:'Die vollständige Verteilung überschreitet das Anzeigebudget. Grenzen Sie den Zeitraum oder die Fachfilter ein.'));
             output.append(box);
             continue;
           }

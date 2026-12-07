@@ -643,20 +643,21 @@ test('Beschädigter LW-Block bleibt im Ordner und ein neuer Marker nutzt die gep
   const original = { source: kind, metadata, slices: [{ hash, bytes: Buffer.byteLength(body) }] };
   await privateFolder.create(name, body);
   const draft = makeDraft(calculate(parts, '2026-11'), 'wide');
-  await publish(publicFolder, { ...draft, slicedLw: [await copySlices(privateFolder, publicFolder, original)] });
-  publicFolder.files.set(name, 'synthetisch beschädigt');
+  const protectedIndex=await copySlices(privateFolder, publicFolder, original),publicName=sliceName(protectedIndex.slices[0].hash),publicBody=publicFolder.files.get(publicName);
+  await publish(publicFolder, { ...draft, slicedLw: [protectedIndex] });
+  publicFolder.files.set(publicName, 'synthetisch beschädigt');
   const audit = await releaseIndex(publicFolder, undefined, true);
   assert.equal(audit.rejected, 1);
   await quarantineRelease(publicFolder, audit.invalidMarkers[0]);
   const replacement = await copySlices(privateFolder, publicFolder, original);
-  assert.notEqual(replacement.slices[0].hash, hash);
-  assert.equal(publicFolder.files.get(name), 'synthetisch beschädigt');
+  assert.notEqual(replacement.slices[0].hash, protectedIndex.slices[0].hash);
+  assert.equal(publicFolder.files.get(publicName), 'synthetisch beschädigt');
   const release = await publish(publicFolder, { ...draft, slicedLw: [replacement] });
   assert.equal(release.generation, 2);
-  assert.deepEqual(await Array.fromAsync(readSlices(publicFolder, replacement)), [source]);
+  const projected=await Array.fromAsync(readSlices(publicFolder,replacement));assert.equal(projected[0].publicSummary.metrics['LW3-K01'],6);assert.deepEqual(projected[0].cohorts,[]);assert.deepEqual(projected[0].states,[]);
   assert.deepEqual(await copySlices(privateFolder, publicFolder, original), replacement);
   assert.equal((await releaseIndex(publicFolder)).quarantined, 1);
-  publicFolder.files.set(name, body);
+  publicFolder.files.set(publicName, publicBody);
   assert.deepEqual((await releaseIndex(publicFolder)).versions.map(item => item.generation), [2, 1]);
 });
 
@@ -703,7 +704,7 @@ test('Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die B
     assert.equal(subsequent.released,2,subsequent.notes.join(' '));
     const published = await releases(state.results);
     const latest = published.versions.find(version=>version.generation===subsequent.released).kpi.lw.sources.LW_003;
-    assert.equal(latest.cohorts.reduce((sum, cohort)=>sum+cohort.count,0),3);
+    assert.equal(latest.publicSummary.metrics['LW3-K01'],3);
     assert.deepEqual(latest.provenance.nominalDates,['2026-12-07','2026-12-09']);
     assert.equal((await run([])).released,2);
 
@@ -714,6 +715,6 @@ test('Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die B
     assert.equal(later.released,3,later.notes.join(' '));
     const latestAgain = (await releases(state.results)).versions.find(version=>version.generation===later.released).kpi.lw.sources.LW_003;
     assert.deepEqual(latestAgain.provenance.nominalDates,['2026-12-07','2026-12-09',laterDay]);
-    assert.equal(latestAgain.cohorts.reduce((sum, cohort)=>sum+cohort.count,0),3);
+    assert.equal(latestAgain.publicSummary.metrics['LW3-K01'],3);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });

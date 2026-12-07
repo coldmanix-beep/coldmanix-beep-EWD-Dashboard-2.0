@@ -1,3 +1,5 @@
+import { summaryMetric } from './public-contract';
+import { lwKpis } from './registry';
 import { fail } from '../contracts';
 import { mean, quantile, ratio } from '../kpi-operators';
 import { completedPeriod, periodEnd } from '../ka/operational';
@@ -29,12 +31,13 @@ export function comparisonDay(source:Source,asOf:string,mode:'previous'|'week'|'
   const floor=mode==='week'?week(asOf):mode==='month'?asOf.slice(0,7)+'-01':asOf;
   return source.observed.findLast(d=>d<floor);
 }
-export function population(source:Source,kind:LwKind,q:Query={}){if(unsupportedDimensions(kind,q).length)fail('Diese Quelle unterstützt einen ausgewählten Fachfilter nicht. Bitte die kompatible Auswahl prüfen.');return cached(source,'population:'+queryKey(kind,q),()=>{
+export function population(source:Source,kind:LwKind,q:Query={}){if(source.publicSummary)fail('Detailpopulation ist aus Datenschutzgründen nicht veröffentlicht.');if(unsupportedDimensions(kind,q).length)fail('Diese Quelle unterstützt einen ausgewählten Fachfilter nicht. Bitte die kompatible Auswahl prüfen.');return cached(source,'population:'+queryKey(kind,q),()=>{
   const day=q.asOf??source.observed.at(-1)!;
   const filtered=Boolean(q.from||q.to||Object.values(q.filters??{}).some(values=>values.length));
   return source.cohorts.flatMap(c=>{const state=stateAt(source,c.states,day,kind==='LW_002');return state&&(!filtered||matches(state,q,kind))?[{state,count:c.count}]:[];});
 });}
 export function query(source:Source,kind:LwKind,q:Query={},form:'full'|'sums'='full'){return cached(source,'query:'+form+':'+queryKey(kind,q),()=>{
+  if(source.publicSummary)return Object.fromEntries(lwKpis.filter(k=>k.source===kind&&!k.method.startsWith('group:')).map(k=>[k.method,summaryMetric(source.publicSummary!,kind,k.id,source.observed.at(-1)!,q)]));
   const p=population(source,kind,q),count=p.reduce((n,x)=>n+x.count,0),day=q.asOf??source.observed.at(-1)!;
   const countIf=(fn:(s:State)=>boolean)=>p.reduce((n,x)=>n+(fn(x.state)?x.count:0),0);
   const quantity=(suffix:string,field:'processes'|'answers')=>{let total=0;for(const x of p){const n=childQuantity(x.state,kind,q,suffix,x.state[field]);if(n===null)return null;total+=n*x.count;}return total;};

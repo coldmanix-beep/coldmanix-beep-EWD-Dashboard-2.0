@@ -7,7 +7,7 @@ const { golden, expected } = require('./lw052-kpi-fixture.cjs');
 const { environment, prepare, choose, click } = require('./browser-harness.cjs');
 const { analysisSession } = require('../dist/ka/test/analysis.cjs');
 const { makeDraft, publish } = require('../dist/ka/test/publication.cjs');
-const { sliceName } = require('../dist/ka/test/lw-sliced-history.cjs');
+const { copySlices, sliceName } = require('../dist/ka/test/lw-sliced-history.cjs');
 
 const fmt = new Intl.NumberFormat('de-DE',{minimumFractionDigits:0,maximumFractionDigits:2});
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -29,9 +29,10 @@ test('Alle 78 gebundenen Widgets im echten Viewer zeigen unabhängige Sollwerte 
   }
   const audit = analysisSession('2026-11');
   audit.add([{kind:'LW_003',execution:'2026-11-30',rows:[]}]);
+  const privateFiles=new Map(files);files.clear();const privateFolder={names:async()=>[...privateFiles.keys()],read:async name=>privateFiles.get(name)};
   const folder = { names:async()=>[...files.keys()], read:async name=>files.get(name),
     create:async (name,body)=> { assert.ok(!files.has(name)); files.set(name,body); } };
-  await publish(folder,{...makeDraft(audit.finish(),'wide',{version:1,series:{}}),slicedLw});
+  await publish(folder,{...makeDraft(audit.finish(),'wide',{version:1,series:{}}),slicedLw:await Promise.all(slicedLw.map(index=>copySlices(privateFolder,folder,index)))});
   const env = await environment();
   try {
     const context = await env.launch('de-DE'), viewer = context.pages()[0], root = 'SYN-052-WIDGETS';

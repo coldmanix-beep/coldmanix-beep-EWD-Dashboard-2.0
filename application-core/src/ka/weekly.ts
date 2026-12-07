@@ -491,7 +491,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (previousIndex) {
         try {
           for await (const _ of readSlices(api.results, previousIndex)) signal.throwIfAborted();
-          slicedLw.push(previousIndex);
+          slicedLw.push(await copySlices(api.results,api.results,previousIndex));
           stale = true;
         } catch { signal.throwIfAborted(); }
       } else {
@@ -520,7 +520,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
       ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}),
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
-    const checksum = await digest(json([content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
+    const checksum = await digest(json(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
       api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
     const common = { week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
       program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };

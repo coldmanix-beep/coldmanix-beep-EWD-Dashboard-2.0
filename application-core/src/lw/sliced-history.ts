@@ -28,7 +28,8 @@ const maximumSlices = 8192;
 export type SliceDescriptor = { hash: string; bytes: number; encoding?: 'gzip' };
 export type SlicedSource = {
   source: LwKind;
-  metadata: Omit<Source, 'states' | 'cohorts'>;
+  metadata: Omit<Source, 'states' | 'cohorts' | 'publicSummary'>;
+  projection?: 'lw-fixed-kpi-1';
   slices: SliceDescriptor[];
 };
 export const sliceName = (hash: string) => 'ka-lw-slice-' + hash + '.json';
@@ -45,13 +46,14 @@ function checkedSource(source: LwKind, value: unknown): Source {
 }
 
 export function checkedSlicedSource(value: unknown): SlicedSource {
-  if (!isRecord(value) || !hasKeys(value, ['source', 'metadata', 'slices']) || !lwTypes.includes(value.source as LwKind) ||
-      !isRecord(value.metadata) || Object.hasOwn(value.metadata, 'states') || Object.hasOwn(value.metadata, 'cohorts') ||
+  if (!isRecord(value) || !hasKeys(value, ['source', 'metadata', 'slices', ...(Object.hasOwn(value,'projection')?['projection']:[])]) || !lwTypes.includes(value.source as LwKind) ||
+      (Object.hasOwn(value,'projection')&&value.projection!=='lw-fixed-kpi-1')||!isRecord(value.metadata) || Object.hasOwn(value.metadata, 'states') || Object.hasOwn(value.metadata, 'cohorts') ||
       !Array.isArray(value.slices) || !value.slices.length || value.slices.length > maximumSlices ||
       !value.slices.every(slice => isRecord(slice) && hasKeys(slice, ['hash', 'bytes', ...(Object.hasOwn(slice,'encoding') ? ['encoding'] : [])]) && isHash(slice.hash) &&
         Number.isSafeInteger(slice.bytes) && Number(slice.bytes) > 0 && Number(slice.bytes) <= sliceBytes && (!Object.hasOwn(slice,'encoding') || slice.encoding === 'gzip'))) {
     return fail('Das Verzeichnis der LW-Ergebnisabschnitte ist ungültig.');
   }
+  if(value.projection&&value.slices.length!==1)fail('Öffentliche KPI-Projektion muss genau einen geprüften Block besitzen.');
   checkedSource(value.source as LwKind, { ...value.metadata, states: [], cohorts: [] });
   return value as SlicedSource;
 }
@@ -61,6 +63,7 @@ async function decodeSlice(text: string, index: SlicedSource, descriptor: SliceD
     new TextDecoder('utf-8', { fatal: true }).decode(await boundedCompression(
       fromBase64(text), 'decompress', sliceBytes)) : text;
   const source = checkedSource(index.source, JSON.parse(serialized));
+  if(Boolean(index.projection)!==Boolean(source.publicSummary))fail('Öffentlicher Projektionsvertrag widerspricht dem Ergebnisabschnitt.');
   if (json(source.provenance) !== json(index.metadata.provenance) || json(source.observed) !== json(index.metadata.observed) ||
       source.mappingRevision !== index.metadata.mappingRevision) fail('Ein LW-Ergebnisabschnitt gehört zu einer abweichenden Freigabe.');
   return source;
@@ -86,7 +89,7 @@ export async function* readSlices(reader: FileReader, index: SlicedSource) {
   }
 }
 
-export async function copySlices(reader: FileReader, target: FileWriter, index: SlicedSource) {
+export async function copyVerifiedSlices(reader: FileReader, target: FileWriter, index: SlicedSource) {
   const names = new Set(await target.names());
   const slices: SliceDescriptor[] = [];
   let rows = 0, excluded = 0;
@@ -114,6 +117,8 @@ export async function copySlices(reader: FileReader, target: FileWriter, index: 
   if (rows !== index.metadata.rows || excluded !== index.metadata.excluded) fail('Die geprüften Quellmengen stimmen nicht überein.');
   return { ...index, slices };
 }
+
+export async function copySlices(reader:FileReader,target:FileWriter,index:SlicedSource){return (await import('./public-projection')).projectSlices(reader,target,index);}
 
 export async function verifySliceHashes(folder: FileReader, index: SlicedSource) {
   for (const piece of index.slices) await verifiedText(folder, piece);

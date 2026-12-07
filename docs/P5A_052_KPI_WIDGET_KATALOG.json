@@ -1,0 +1,3068 @@
+{
+  "version": "0.5.2",
+  "calculation": "lw-051.1",
+  "definitions": [
+    {
+      "id": "LW2-K01",
+      "label": "Gesamtbestand",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "count",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "backlog",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W01",
+        "kpi": "LW2-K01",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K01",
+        "widget": "LW2-W01",
+        "source": "LW_002",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K02",
+      "label": "Operativer Bestand",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "operational",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "backlog",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W02",
+        "kpi": "LW2-K02",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K02",
+        "widget": "LW2-W02",
+        "source": "LW_002",
+        "expected": 5,
+        "actual": 5,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K03",
+      "label": "Technischer Bestand",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "technical",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W03",
+        "kpi": "LW2-K03",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K03",
+        "widget": "LW2-W03",
+        "source": "LW_002",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K04",
+      "label": "Zugänge",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "incoming",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "backlog",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W04",
+        "kpi": "LW2-K04",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K04",
+        "widget": "LW2-W04",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K05",
+      "label": "Abgänge – kein Erledigungsbeweis",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "outgoing",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W05",
+        "kpi": "LW2-K05",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K05",
+        "widget": "LW2-W05",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K06",
+      "label": "Nettobewegung",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "net",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [
+        "percent"
+      ],
+      "direction": "backlog",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W06",
+        "kpi": "LW2-K06",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K06",
+        "widget": "LW2-W06",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K07",
+      "label": "Verblieben",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "retained",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W07",
+        "kpi": "LW2-K07",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K07",
+        "widget": "LW2-W07",
+        "source": "LW_002",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K08",
+      "label": "Wiederkehrer",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "reentry",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W08",
+        "kpi": "LW2-K08",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K08",
+        "widget": "LW2-W08",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K09",
+      "label": "Durchschnittliches Vorgangsalter",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Tage",
+      "method": "mean",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W09",
+        "kpi": "LW2-K09",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K09",
+        "widget": "LW2-W09",
+        "source": "LW_002",
+        "expected": 29,
+        "actual": 29,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K10",
+      "label": "Median / Maximum des Vorgangsalters",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Tage",
+      "method": "median",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [
+        "max"
+      ],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W10",
+        "kpi": "LW2-K10",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K10",
+        "widget": "LW2-W10",
+        "source": "LW_002",
+        "expected": 29,
+        "actual": 29,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K11",
+      "label": "Altbestand über 90 Tage",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "older",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [
+        "olderShare"
+      ],
+      "direction": "backlog",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W11",
+        "kpi": "LW2-K11",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K11",
+        "widget": "LW2-W11",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K12",
+      "label": "Beobachtete Statuswechsel",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "status",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W12",
+        "kpi": "LW2-K12",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K12",
+        "widget": "LW2-W12",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K13",
+      "label": "Prozess- und Gruppenwechsel",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "process",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [
+        "group"
+      ],
+      "direction": "neutral",
+      "definition": "Eindeutige Vorgänge am tatsächlich beobachteten Stichtag. Alter ab TAG, Abgänge sind kein Erledigungsbeweis.",
+      "widget": {
+        "id": "LW2-W13",
+        "kpi": "LW2-K13",
+        "board": "lw-002",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K13",
+        "widget": "LW2-W13",
+        "source": "LW_002",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW2-K14",
+      "label": "Datenclearing aktiv / passiv",
+      "source": "LW_002",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:process",
+      "timeRole": "Beobachteter Stichtag",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW2-W14",
+        "kpi": "LW2-K14",
+        "board": "lw-002",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW2-K14",
+        "widget": "LW2-W14",
+        "source": "LW_002",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K01",
+      "label": "Vorgänge im aktuellen Register",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "count",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW3-W01",
+        "kpi": "LW3-K01",
+        "board": "lw-003",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K01",
+        "widget": "LW3-W01",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K02",
+      "label": "Aufkommen Tag / Woche / Monat",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:day",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W02",
+        "kpi": "LW3-K02",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K02",
+        "widget": "LW3-W02",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K03",
+      "label": "Vergleich abgeschlossener Perioden",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "period",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW3-W03",
+        "kpi": "LW3-K03",
+        "board": "lw-003",
+        "type": "period",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K03",
+        "widget": "LW3-W03",
+        "source": "LW_003",
+        "expected": -1,
+        "actual": -1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K04",
+      "label": "Sparten",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:sector",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W04",
+        "kpi": "LW3-K04",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K04",
+        "widget": "LW3-W04",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K05",
+      "label": "Prozessstatus",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:status",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W05",
+        "kpi": "LW3-K05",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K05",
+        "widget": "LW3-W05",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K06",
+      "label": "Prozessgruppen",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:processGroup",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W06",
+        "kpi": "LW3-K06",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K06",
+        "widget": "LW3-W06",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K07",
+      "label": "Fachliche Ergebnisse",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:outcome",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W07",
+        "kpi": "LW3-K07",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K07",
+        "widget": "LW3-W07",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K08",
+      "label": "Prüfident / Kommunikation / Prozessschritt",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:format",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W08",
+        "kpi": "LW3-K08",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K08",
+        "widget": "LW3-W08",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K09",
+      "label": "Kategorie / Transaktionsgrund",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:category",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W09",
+        "kpi": "LW3-K09",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K09",
+        "widget": "LW3-W09",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K10",
+      "label": "Antwortstatus",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:reply",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W10",
+        "kpi": "LW3-K10",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K10",
+        "widget": "LW3-W10",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K11",
+      "label": "Marktpartner / Rollen / Richtung",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:sender",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W11",
+        "kpi": "LW3-K11",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K11",
+        "widget": "LW3-W11",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K12",
+      "label": "Beobachtete Statusänderungen",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "status",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW3-W12",
+        "kpi": "LW3-K12",
+        "board": "lw-003",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K12",
+        "widget": "LW3-W12",
+        "source": "LW_003",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K13",
+      "label": "Spitzen / Wochentage",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:weekday",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW3-W13",
+        "kpi": "LW3-K13",
+        "board": "lw-003",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K13",
+        "widget": "LW3-W13",
+        "source": "LW_003",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW3-K14",
+      "label": "Rechnerischer Bearbeitungsbedarf",
+      "source": "LW_003",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "unavailable",
+      "timeRole": "TAG – Vorgangsentstehung",
+      "dependency": "DATA-08",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW3-W14",
+        "kpi": "LW3-K14",
+        "board": "lw-003",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW3-K14",
+        "widget": "LW3-W14",
+        "source": "LW_003",
+        "expected": null,
+        "actual": null,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "TS-Folgephase gesperrt",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K01",
+      "label": "Eindeutige Aufträge",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "count",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W01",
+        "kpi": "LW5-K01",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K01",
+        "widget": "LW5-W01",
+        "source": "LW_005",
+        "expected": 8,
+        "actual": 8,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K02",
+      "label": "Mit Anmeldeprozess",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "withRegistration",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W02",
+        "kpi": "LW5-K02",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K02",
+        "widget": "LW5-W02",
+        "source": "LW_005",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K03",
+      "label": "Ohne Anmeldeprozessnachweis",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "withoutRegistration",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W03",
+        "kpi": "LW5-K03",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K03",
+        "widget": "LW5-W03",
+        "source": "LW_005",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K04",
+      "label": "Bestätigte Anmeldungen",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "confirmed",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-02 / DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W04",
+        "kpi": "LW5-K04",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K04",
+        "widget": "LW5-W04",
+        "source": "LW_005",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K05",
+      "label": "Abgelehnte Anmeldungen",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "rejected",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W05",
+        "kpi": "LW5-K05",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K05",
+        "widget": "LW5-W05",
+        "source": "LW_005",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K06",
+      "label": "Offene Anmeldungen",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "open",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W06",
+        "kpi": "LW5-K06",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K06",
+        "widget": "LW5-W06",
+        "source": "LW_005",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K07",
+      "label": "Technische Ergebnisse",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "technicalOutcome",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W07",
+        "kpi": "LW5-K07",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K07",
+        "widget": "LW5-W07",
+        "source": "LW_005",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K08",
+      "label": "Ungeklärte Ergebnisse",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "unclear",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W08",
+        "kpi": "LW5-K08",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K08",
+        "widget": "LW5-W08",
+        "source": "LW_005",
+        "expected": 4,
+        "actual": 4,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K09",
+      "label": "Bestätigungsquote mit explizitem Nenner",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Prozent",
+      "method": "confirmationRatio",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-02 / DATA-06",
+      "revision": 2,
+      "details": [
+        "confirmationDecided",
+        "decided",
+        "unclear",
+        "open"
+      ],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W09",
+        "kpi": "LW5-K09",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K09",
+        "widget": "LW5-W09",
+        "source": "LW_005",
+        "expected": 25,
+        "actual": 25,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K10",
+      "label": "Gemeldeter Lieferbeginn erreicht",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "beginReached",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W10",
+        "kpi": "LW5-K10",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K10",
+        "widget": "LW5-W10",
+        "source": "LW_005",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K11",
+      "label": "Gemeldeter Lieferbeginn zukünftig",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "beginFuture",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W11",
+        "kpi": "LW5-K11",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K11",
+        "widget": "LW5-W11",
+        "source": "LW_005",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K12",
+      "label": "Lieferbeginnplanung Woche / Monat",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:reportedBeginMonth",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW5-W12",
+        "kpi": "LW5-K12",
+        "board": "lw-005",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K12",
+        "widget": "LW5-W12",
+        "source": "LW_005",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K13",
+      "label": "Originaltarif / Vertragsversion – Produktmapping zurückgestellt",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:tariff",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW5-W13",
+        "kpi": "LW5-K13",
+        "board": "lw-005",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K13",
+        "widget": "LW5-W13",
+        "source": "LW_005",
+        "expected": 8,
+        "actual": 8,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K14",
+      "label": "Bisheriger Lieferant / Netzbetreiber",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:oldSupplier",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW5-W14",
+        "kpi": "LW5-K14",
+        "board": "lw-005",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K14",
+        "widget": "LW5-W14",
+        "source": "LW_005",
+        "expected": 8,
+        "actual": 8,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K15",
+      "label": "Auftragskohorten / Auftragseingang",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:month",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW5-W15",
+        "kpi": "LW5-K15",
+        "board": "lw-005",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K15",
+        "widget": "LW5-W15",
+        "source": "LW_005",
+        "expected": 8,
+        "actual": 8,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K16",
+      "label": "Umzugsart / Transaktionsgrund",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:move",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW5-W16",
+        "kpi": "LW5-K16",
+        "board": "lw-005",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K16",
+        "widget": "LW5-W16",
+        "source": "LW_005",
+        "expected": 8,
+        "actual": 8,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K17",
+      "label": "Kündigungs- und Anmeldeantworten",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "answers",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige typisierte Antworten je Hauptobjekt; keine Vervielfachung der Auftragsmenge.",
+      "widget": {
+        "id": "LW5-W17",
+        "kpi": "LW5-K17",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K17",
+        "widget": "LW5-W17",
+        "source": "LW_005",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW5-K18",
+      "label": "Regionale Verteilung",
+      "source": "LW_005",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "unavailable",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-02 / DATA-07",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW5-W18",
+        "kpi": "LW5-K18",
+        "board": "lw-005",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW5-K18",
+        "widget": "LW5-W18",
+        "source": "LW_005",
+        "expected": null,
+        "actual": null,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Ausdrücklich zurückgestellt: Geomapping",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K01",
+      "label": "CRM-Kündigungsaufträge E02",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "count",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W01",
+        "kpi": "LW6-K01",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K01",
+        "widget": "LW6-W01",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K02",
+      "label": "Kündigungsprozesse",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "processes",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W02",
+        "kpi": "LW6-K02",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K02",
+        "widget": "LW6-W02",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K03",
+      "label": "Bestätigte Ergebnisse",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "confirmed",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W03",
+        "kpi": "LW6-K03",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K03",
+        "widget": "LW6-W03",
+        "source": "LW_006",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K04",
+      "label": "Abgelehnte Ergebnisse",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "rejected",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W04",
+        "kpi": "LW6-K04",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K04",
+        "widget": "LW6-W04",
+        "source": "LW_006",
+        "expected": 4,
+        "actual": 4,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K05",
+      "label": "Offene Ergebnisse",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "open",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W05",
+        "kpi": "LW6-K05",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K05",
+        "widget": "LW6-W05",
+        "source": "LW_006",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K06",
+      "label": "Technische / ungeklärte Ergebnisse",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "technicalUnclear",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W06",
+        "kpi": "LW6-K06",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K06",
+        "widget": "LW6-W06",
+        "source": "LW_006",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K07",
+      "label": "Ergebnisquoten mit Nenner",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Prozent",
+      "method": "confirmationRatio",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [
+        "confirmationDecided",
+        "decided",
+        "unclear",
+        "open"
+      ],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W07",
+        "kpi": "LW6-K07",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K07",
+        "widget": "LW6-W07",
+        "source": "LW_006",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K08",
+      "label": "Gesellschaft / Sparte",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:sector",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW6-W08",
+        "kpi": "LW6-K08",
+        "board": "lw-006",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K08",
+        "widget": "LW6-W08",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K09",
+      "label": "Netzbetreiber nach Rollenregel",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:operatorRole",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Marktpartnerrolle",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW6-W09",
+        "kpi": "LW6-K09",
+        "board": "lw-006",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K09",
+        "widget": "LW6-W09",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K10",
+      "label": "Transaktions- / Antwortgründe",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:reason",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW6-W10",
+        "kpi": "LW6-K10",
+        "board": "lw-006",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K10",
+        "widget": "LW6-W10",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K11",
+      "label": "Aufkommen Woche / Monat",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "group:week",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW6-W11",
+        "kpi": "LW6-K11",
+        "board": "lw-006",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K11",
+        "widget": "LW6-W11",
+        "source": "LW_006",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K12",
+      "label": "Beobachtete Statusänderungen",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "status",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W12",
+        "kpi": "LW6-K12",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K12",
+        "widget": "LW6-W12",
+        "source": "LW_006",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K13",
+      "label": "Regionale Verteilung",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "unavailable",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-03 / DATA-07",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W13",
+        "kpi": "LW6-K13",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K13",
+        "widget": "LW6-W13",
+        "source": "LW_006",
+        "expected": null,
+        "actual": null,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Ausdrücklich zurückgestellt: Geomapping",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW6-K14",
+      "label": "Gemeldetes Lieferende",
+      "source": "LW_006",
+      "object": "Auftrag",
+      "unit": "Anzahl",
+      "method": "unavailable",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-03",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW6-W14",
+        "kpi": "LW6-K14",
+        "board": "lw-006",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW6-K14",
+        "widget": "LW6-W14",
+        "source": "LW_006",
+        "expected": null,
+        "actual": null,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Nicht beauftragt: kein LW_006-Lieferende",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K01",
+      "label": "Eindeutige Eingänge",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "count",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W01",
+        "kpi": "LW7-K01",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K01",
+        "widget": "LW7-W01",
+        "source": "LW_007",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K02",
+      "label": "Echte Kündigungen",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "cancellations",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W02",
+        "kpi": "LW7-K02",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K02",
+        "widget": "LW7-W02",
+        "source": "LW_007",
+        "expected": 3,
+        "actual": 3,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K03",
+      "label": "Abmeldungsanfragen",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "requests",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Eingangstyp",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W03",
+        "kpi": "LW7-K03",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K03",
+        "widget": "LW7-W03",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K04",
+      "label": "Informationen",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "information",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Eingangstyp",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W04",
+        "kpi": "LW7-K04",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K04",
+        "widget": "LW7-W04",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K05",
+      "label": "Stornos / weitere Eingänge",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "otherInputs",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Eingangstyp",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W05",
+        "kpi": "LW7-K05",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K05",
+        "widget": "LW7-W05",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K06",
+      "label": "Bestätigte Ergebnisse",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "confirmed",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W06",
+        "kpi": "LW7-K06",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K06",
+        "widget": "LW7-W06",
+        "source": "LW_007",
+        "expected": 4,
+        "actual": 4,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K07",
+      "label": "Abgelehnte Ergebnisse",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "rejected",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-06",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W07",
+        "kpi": "LW7-K07",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K07",
+        "widget": "LW7-W07",
+        "source": "LW_007",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K08",
+      "label": "Antwortpflichtig ohne Nachweis",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "replyMissing",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Antwortpflicht",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W08",
+        "kpi": "LW7-K08",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K08",
+        "widget": "LW7-W08",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K09",
+      "label": "Anfrageergebnisse",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:requestOutcome",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Eingangstyp",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W09",
+        "kpi": "LW7-K09",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K09",
+        "widget": "LW7-W09",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K10",
+      "label": "Ungeklärte / technische Ergebnisse",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "unclear",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W10",
+        "kpi": "LW7-K10",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K10",
+        "widget": "LW7-W10",
+        "source": "LW_007",
+        "expected": 2,
+        "actual": 2,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K11",
+      "label": "Kündigungen nach neuem Lieferanten",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:cancellationSupplier",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Marktpartnerrolle",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W11",
+        "kpi": "LW7-K11",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K11",
+        "widget": "LW7-W11",
+        "source": "LW_007",
+        "expected": 3,
+        "actual": 3,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K12",
+      "label": "Anfragen nach Netzbetreiber",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:requestOperator",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Marktpartnerrolle und Eingangstyp",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W12",
+        "kpi": "LW7-K12",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K12",
+        "widget": "LW7-W12",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K13",
+      "label": "Gesellschaft / Sparte / Kategorie / Grund",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:sector",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W13",
+        "kpi": "LW7-K13",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K13",
+        "widget": "LW7-W13",
+        "source": "LW_007",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K14",
+      "label": "Prüfident / Antwortcodes",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:format",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W14",
+        "kpi": "LW7-K14",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K14",
+        "widget": "LW7-W14",
+        "source": "LW_007",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K15",
+      "label": "Aufkommen Woche / Monat",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "group:week",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte je tatsächlich passender Kategorie; Mehrfachzuordnungen sind überlappend und dürfen nicht addiert werden.",
+      "widget": {
+        "id": "LW7-W15",
+        "kpi": "LW7-K15",
+        "board": "lw-007",
+        "type": "distribution",
+        "minWidth": 360,
+        "span": 6,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K15",
+        "widget": "LW7-W15",
+        "source": "LW_007",
+        "expected": 6,
+        "actual": 6,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K16",
+      "label": "Beobachtete Statusentwicklung",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "status",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": null,
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W16",
+        "kpi": "LW7-K16",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K16",
+        "widget": "LW7-W16",
+        "source": "LW_007",
+        "expected": 0,
+        "actual": 0,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K17",
+      "label": "Regionale Verteilung",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "unavailable",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "DATA-04 / DATA-07",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W17",
+        "kpi": "LW7-K17",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K17",
+        "widget": "LW7-W17",
+        "source": "LW_007",
+        "expected": null,
+        "actual": null,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Ausdrücklich zurückgestellt: Geomapping",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    },
+    {
+      "id": "LW7-K18",
+      "label": "Bestätigtes Lieferende",
+      "source": "LW_007",
+      "object": "Vorgang",
+      "unit": "Anzahl",
+      "method": "endEligible",
+      "timeRole": "DATUM – Auftrag / Eingang",
+      "dependency": "FACHREGEL Marktzustimmung",
+      "revision": 2,
+      "details": [],
+      "direction": "neutral",
+      "definition": "Eindeutige Hauptobjekte aus dem bis zum Quellstand bekannten Register; fehlende IDs einer Folgelieferung löschen nichts.",
+      "widget": {
+        "id": "LW7-W18",
+        "kpi": "LW7-K18",
+        "board": "lw-007",
+        "type": "metric",
+        "minWidth": 200,
+        "span": 3,
+        "revision": 2
+      },
+      "proof": {
+        "id": "LW7-K18",
+        "widget": "LW7-W18",
+        "source": "LW_007",
+        "expected": 1,
+        "actual": 1,
+        "ruleScope": "Unabhängige synthetische Sollwerte; feste öffentliche Projektion 0.5.2. Keine Betriebsstandardregel."
+      },
+      "status": "Implementiert und mit unabhängigem synthetischem Sollwert geprüft",
+      "runtimeQualification": "Unbestätigte Markt-, Eingangsart-, Antwortpflicht- und Rollenregeln bleiben lokal ungeklärt; technische Statusflags ersetzen keine Fachfreigabe.",
+      "publicQualification": {
+        "exactGlobal": true,
+        "sectorFilter": "Nur K01 (Hauptmenge), komplette Partition nur ohne Einzelzelle/Einzelrest.",
+        "otherDetails": "Nicht veröffentlicht: freie Zeitfilter, Status-/Prozess-/Partner-/Tarifkombinationen und zusätzliche Differenzabfragen. n/a statt Null.",
+        "legalApproval": "Keine betriebliche Datenschutzfreigabe abgeleitet."
+      }
+    }
+  ],
+  "publicPolicy": "lw-fixed-kpi-1",
+  "proofScope": "78 unabhängige Sollwerte im Kern und im tatsächlichen Viewer; Betriebsregeln nur aus bestätigten Quellen, keine Testmappings als Standard."
+}

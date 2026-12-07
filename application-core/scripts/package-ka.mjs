@@ -192,9 +192,10 @@ if(['0.5.1','0.5.2'].includes(version)){
  for(const name of (await readdir(join(root,'../docs'))).filter(n=>/^P5A_051_.*\.(md|json|txt|html)$/.test(n)))inputs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);
  for(const name of(await readdir(join(root,'../docs/P5A_051_SCREENSHOTS'))).filter(n=>/\.(png|jpg)$/.test(n)))inputs['08_DOKUMENTATION/P5A_051_SCREENSHOTS/'+name]=join(root,'../docs/P5A_051_SCREENSHOTS',name);
  for await(const path of find(join(root,'fixtures/lw051')))inputs['08_DOKUMENTATION/Testdaten/Lieferantenwechsel-051/'+relative(join(root,'fixtures/lw051'),path).replaceAll('\\','/')]=path;
- for(const key of Object.keys(inputs))if(/SCREENSHOTS\//.test(key)&&!key.includes('P5A_051_SCREENSHOTS/'))delete inputs[key];
+ for(const key of Object.keys(inputs))if(/SCREENSHOTS\//.test(key)&&!key.includes('P5A_051_SCREENSHOTS/')&&!key.includes('P5A_052_SCREENSHOTS/'))delete inputs[key];
  inputs['08_DOKUMENTATION/LIZENZEN/noble-hashes-LICENSE.txt']=join(root,'node_modules/@noble/hashes/LICENSE');
 }
+if(version==='0.5.2'){for(const name of(await readdir(join(root,'../docs/P5A_052_SCREENSHOTS'))).filter(n=>/\.(png|jpg)$/.test(n)))inputs['08_DOKUMENTATION/P5A_052_SCREENSHOTS/'+name]=join(root,'../docs/P5A_052_SCREENSHOTS',name);}
 for (const [component, file] of [['echarts', 'LICENSE'], ['echarts', 'NOTICE'], ['zrender', 'LICENSE'], ['tslib', 'LICENSE.txt']]) {
   inputs['08_DOKUMENTATION/LIZENZEN/' + component + '-' + file + '.txt'] = join(root, 'node_modules', component, file);
 }

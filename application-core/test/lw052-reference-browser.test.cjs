@@ -24,6 +24,15 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 const validReleases = snapshot => snapshot.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name))
   .map(([,text])=>JSON.parse(text)).sort((a,b)=>a.generation-b.generation);
 
+// Detailed join assertions belong to verified PRIVATE data. The public file must not carry these labels.
+async function privateReferenceSource(snapshot,referenceHash){
+ const files=new Map(snapshot.data),reader={names:async()=>[...files.keys()],read:async name=>files.get(name)};
+ const {KaLedger}=require('../dist/ka/test/ledger.cjs'),{lwSession}=require('../dist/ka/test/lw-model.cjs'),ledger=await new KaLedger(reader).open(),session=lwSession();
+ const ref=ledger.entries.find(e=>e.kind==='REF_001'&&e.hash===referenceHash);assert.ok(ref,'Private geprüfte Referenz fehlt');
+ session.add([await ledger.load(ref)]);for(const entry of ledger.active().filter(e=>e.kind==='LW_003'))session.add([await ledger.load(entry)]);
+ return session.finish().sources.LW_003;
+}
+
 test('FirstSale-Revision auf bestehendem Fachstand ausdrücklich wählen und unabhängig veröffentlichen', {timeout:200_000}, async () => {
   const env = await environment();
   try {
@@ -51,15 +60,18 @@ test('FirstSale-Revision auf bestehendem Fachstand ausdrücklich wählen und una
     let latest = validReleases(await saved(admin,root)).at(-1);
     let source = latest.kpi.lw.sources.LW_003;
     assert.equal(source.provenance.referenceRevision,hash(old[1]));
-    assert.equal(source.states[0].dims.outcome[0],'ungeklärt');
-    assert.equal(source.states[0].dims.processGroup[0],'Synthetische Prozessgruppe');
+    assert.deepEqual(source.states,[]);assert.deepEqual(source.cohorts,[]);
+    const privateOld=await privateReferenceSource(await saved(admin,root),hash(old[1]));
+    assert.equal(privateOld.states[0].dims.outcome[0],'ungeklärt');
+    assert.equal(privateOld.states[0].dims.processGroup[0],'Synthetische Prozessgruppe');
 
     await click(admin,'lw-reference-auto','Die neueste geprüfte Referenzrevision wird automatisch verwendet.');
     await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
     latest = validReleases(await saved(admin,root)).at(-1);
     source = latest.kpi.lw.sources.LW_003;
     assert.equal(source.provenance.referenceRevision,hash(current[1]));
-    assert.equal(source.states[0].dims.status[0],'Synthetischer Neuestatus');
+    assert.deepEqual(source.states,[]);
+    assert.equal((await privateReferenceSource(await saved(admin,root),hash(current[1]))).states[0].dims.status[0],'Synthetischer Neuestatus');
     await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
     await prepare(admin,root,[current,['Prozess-Status_20261207_130000.csv','Kein gültiger Referenzheader\r\n']]);
     await click(admin,'week-run','Systemreferenz gespeichert');
@@ -100,7 +112,7 @@ test('REF und EBD ergeben in einer frischen Freigabe sichtbare Marktwerte ohne v
     for (const [route,widgets] of [['lw-006',['LW6-W03','LW6-W04','LW6-W06']],['lw-007',['LW7-W06','LW7-W07','LW7-W10']]]) {
       if (route!=='lw-006') await viewer.locator(`#board nav a[href="#${route}"]`).click();
       for (const id of widgets) {
-        const value=viewer.locator(`[data-widget="${id}"] .ka-metric strong`);
+        const value=viewer.locator(`[data-widget="${id}"] .lw-kpi-value`);
         await value.waitFor();
         assert.equal(await value.innerText(),'6',id);
       }

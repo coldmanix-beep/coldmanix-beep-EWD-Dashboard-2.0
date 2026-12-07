@@ -54,3 +54,9 @@ Keine Echtdaten in Cloud oder GitHub. Kein Testpaket zur betrieblichen Abnahme f
 TypeScript-Prüfung und Build erfolgreich. 238 Kernregressionen bestanden. Vier gezielte Browsertests aus dem gebauten Programm bestanden, mit synthetischen Daten, lokaler Testseite und aktiver Chromium-Sandbox. Diese Nachweise beziehen sich auf den Ergänzungsauftrag. Der oben dokumentierte T02-Fehler und die offenen Großprüfungen stehen einer Auslieferung von 0.5.3 weiterhin entgegen.
 
 Ein fünfter Chromium-Regressionstest unterbrach das Schreiben und Schließen eines Importabschnitts. Der Test bestätigte den Erhalt des Originals und der vorherigen Freigabe sowie die einmalige Veröffentlichung beim Wiederanlauf.
+
+## P0 · Freigabe bei KA-Berechnungsfehler
+
+Wenn die separate KA-Berechnung fehlschlägt, kann der Wochenlauf gültige LW-Ergebnisse veröffentlichen. Die betroffenen KA-Dateien bleiben gespeichert und im Laufbericht als offen gekennzeichnet. Die neue Freigabe führt für KA keine aktuellen Quellstichtage oder Bestandszahlen. Die vorherige Freigabe bleibt als eigene Version erhalten. Ein synthetischer Test des Wochenlaufs bestätigt die Freigabe und die fehlenden KA-Bestandszahlen bei einem gezielt ausgelösten Berechnungsfehler.
+
+Die speicherbegrenzte KA-Berechnung, die Isolation von KA-Schreibfehlern bei der Veröffentlichung und die Großabnahme bleiben offen. T02 bleibt fehlgeschlagen. Der neue Test ersetzt keinen Pflichtfall T01–T12.

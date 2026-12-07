@@ -757,3 +757,28 @@ test('Übergroßer 0.5.2-Entwurf bleibt privat und ist bytegenau in geprüften T
   await assert.rejects(fullRestore(backup,empty),/Prüfsumme/);
   assert.equal(empty.files.size,0);
 });
+
+test('KA-Berechnungsfehler lässt geprüfte LW-Ergebnisse zur Freigabe zu', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw],{
+    async analyze(cutoff) {
+      const session = kpiSession({}, {asOf:cutoff});
+      const parts = [];
+      for (const entry of state.ledger.active().filter(entry => entry.kind === 'LW_003')) {
+        parts.push(await state.ledger.load(entry));
+      }
+      session.add(parts);
+      if (!parts.some(part => part.execution === cutoff)) parts.push({kind:'LW_003',execution:cutoff,rows:[]});
+
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),kaFailure:'Synthetischer Analysefehler'};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.deepEqual(Object.keys(result.sources),['LW_003']);
+  assert.ok(result.records.filter(file => file.name.startsWith('KA_')).every(file => file.publication === 'Gespeichert · Freigabe offen'));
+  const published = (await releases(state.results)).versions[0];
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row => row.totals.KA_001 === null));
+});

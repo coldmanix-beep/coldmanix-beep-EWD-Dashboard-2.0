@@ -19,7 +19,7 @@ import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
 import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
-import { limitMessage, cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
+import { kaTypes, limitMessage, cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
 import type { StaffPlan } from './planning';
@@ -91,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; referenceDay?: string; referenceId?: string };
+type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -461,6 +461,15 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
     }
     run.checkedKpis = checkedBalances(analysis);
+    if (analysis.kaFailure) {
+      for (const kind of kaTypes) {
+        unpublishedKinds.add(kind);
+        delete run.sources[kind];
+        delete coverage[kind];
+      }
+      run.notes.push('Kundenabrechnung · Freigabe offen. ' + analysis.kaFailure);
+    }
+
     if (Object.values(analysis.audit.gaps).some(gaps => gaps.length)) run.notes.push('Fehlende historische Wochen bleiben als Lücken sichtbar.');
     if (analysis.audit.series.some(row => row.forecast && (row.forecast.openRows || row.forecast.infiniteRows))) {
       run.notes.push('Nicht terminierbare oder unendliche Fristen sind getrennt ausgewiesen.');
@@ -543,7 +552,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     await beforeCommit();
     if (api.rollbackResolution?.trim() && old.versions[0]?.rollbackOf) await saveWeeklyValue(api.workspace, 'review', { rollback: old.versions[0].id, reason: api.rollbackResolution.trim(), at: new Date().toISOString(), fingerprint: checksum });
     const previous = old.selected;
-    const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
+    const legacyUnchanged = !analysis.kaFailure && previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
       previous.weekly.policyHash === common.policyHash && previous.weekly.mappingRevision === common.mappingRevision &&
       previous.layout === api.layout && json(previous.design) === json(api.design) &&

@@ -971,12 +971,19 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const work = active.filter(entry => !(entry.kind.startsWith('KA_') && cachedKa) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
   let result: Computed;
+  let kaFailure: string | undefined;
   try {
     result = await runWorker(work);
   } catch (error) {
     signal?.throwIfAborted();
     if (!publishSlices) throw error;
-    result = await runWorker(work.filter(entry => entry.kind.startsWith('KA_')));
+    try {
+      result = await runWorker(work.filter(entry => entry.kind.startsWith('KA_')));
+    } catch (kaError) {
+      signal?.throwIfAborted();
+      kaFailure = userError(kaError);
+      result = await runWorker([]);
+    }
     const sources: import('../lw/model').LwCube['sources'] = {};
     for (const kind of lwTypes) {
       const deliveries = work.filter(entry => entry.kind === kind);
@@ -997,13 +1004,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
   pairAggregateCache={key:pairKey,overlap};
   const {lw:_lw,...kaReport}=result.kpi.report;
-  if(!cachedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
-  const base=cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+  if(!cachedKa && !kaFailure)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+  const base=kaFailure ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
   result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, slicedLw, failedLw, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 

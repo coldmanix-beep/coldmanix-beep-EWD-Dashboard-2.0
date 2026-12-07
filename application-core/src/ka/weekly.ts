@@ -91,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
+type Analysis = { syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -456,6 +456,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
     await checkpoint(3);
     const analysis = await api.analyze(run.cutoff, signal);
+    if (analysis.syntheticDevelopment) {
+      if (api.scope) fail('Entwicklungsauswertungen sind im Pilotprofil gesperrt.');
+      run.notes.push('Synthetische Entwicklungsfreigabe. Finanzwerte, Fachfilter und Quellverknüpfungen werden hier noch nicht berechnet.');
+    }
     if (analysis.referenceDay) {
       run.sources.REF_001 = analysis.referenceDay;
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };

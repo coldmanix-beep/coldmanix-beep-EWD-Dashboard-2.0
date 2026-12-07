@@ -1,3 +1,5 @@
+import { invoiceVersions } from './invoice-history-spill';
+import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
 import { localDate } from './schema';
 import { activeReference } from '../lw/status-library';
@@ -895,6 +897,42 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (reference) active.push(reference);
   active.sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
+  const experimental = location.hostname === '127.0.0.1' &&
+    new URLSearchParams(location.search).get('synthetic-ka001-spill') === '1';
+  if (experimental) {
+    if (profile() !== 'synthetic' || pilotScope || !publishSlices || !privateHandle ||
+        active.length !== 1 || active[0].kind !== 'KA_001' || active[0].source?.content !== 'BASE') {
+      return fail('Der synthetische Entwicklungsweg unterstützt genau eine KA_001-BASE im Testordner.');
+    }
+    const entry = active[0], output = new Map<string,number>();
+    let rows = 0, confirmedOutput = 0;
+    for await (const {current,previous} of invoiceVersions([entry],store,privateHandle,signal)) {
+      if (previous || !cell('KA_001',current.row,'RECHNUNGSID')?.startsWith('SYN-')) {
+        return fail('Der Entwicklungsweg benötigt eindeutige synthetische Rechnungen mit SYN-Präfix.');
+      }
+      const day = dateOnly(cell('KA_001',current.row,'RECHNUNGSDATUM'));
+      if (day && day <= entry.execution && cell('KA_001',current.row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht') {
+        confirmedOutput++;
+        output.set(day,(output.get(day) ?? 0)+1);
+      }
+      rows++;
+      if (rows % 2048 === 0) progress?.(rows,entry.rows,'KA_001 · Synthetischer Rechnungsindex');
+    }
+    if (rows !== entry.rows) return fail('Der synthetische Rechnungsindex ist unvollständig.');
+    const empty = analysisSession(period,filter,model.openEnd);
+    empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+    const audit = empty.finish();
+    audit.series[0].totals.KA_001 = rows;
+    audit.series[0].deltaStock = rows;
+    const kpi: Calculation = {
+      report: checkedReport({version:1,series:{
+        invoiceStats:[{date:entry.execution,values:{invoiceStock:rows,confirmedOutput,baseFiles:1}}],
+        output:[...output].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})),
+      }}), training:null, groups:[], dimensions:{},
+    };
+    await store.assertUnchanged();
+    return {audit,kpi,slicedLw:[],failedLw:[],syntheticDevelopment:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};
+  }
   const slicedLw: SlicedSource[] = [];
   const failedLw: import('../lw/headers').LwKind[] = [];
   const slicedKinds = new Set<string>();

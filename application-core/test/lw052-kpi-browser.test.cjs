@@ -71,6 +71,17 @@ test('Alle 78 gebundenen Widgets im echten Viewer zeigen unabhängige Sollwerte 
         }
         else { assert.equal(text.replace(/^Gefilterte Hauptobjekte: /,''),fmt.format(value),binding); ready++; }
       }
+      for (const width of [1366,1920]) for (const zoom of [1,1.25]) {
+        await viewer.setViewportSize({width,height:900});
+        const layout = await viewer.evaluate(async zoom => {
+          document.body.style.zoom=String(zoom);
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return {pageOverflows:document.documentElement.scrollWidth>document.documentElement.clientWidth+2,
+            clipped:[...document.querySelectorAll('#board .lw-kpi-value')].filter(cell=>cell.scrollWidth>cell.clientWidth+2).length};
+        },zoom);
+        assert.deepEqual(layout,{pageOverflows:false,clipped:0},`${board}, Breite ${width}, Zoom ${zoom}`);
+      }
+      await viewer.locator('body').evaluate(body=>{body.style.zoom='1';});
     }
     assert.equal(ready,73);
     assert.equal(unavailable,5);

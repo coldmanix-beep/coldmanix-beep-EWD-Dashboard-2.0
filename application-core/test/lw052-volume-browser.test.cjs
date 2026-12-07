@@ -371,6 +371,9 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
         localized(expected.rows), {timeout:950_000});
       console.log(JSON.stringify({checkpoint:'Wiederhergestellte Kennzahl sichtbar',rows:expected.rows}));
     }
+    // Read the application's sealed phase metrics for reproducible future profiles.
+    const phaseMetrics=await admin.evaluate(async root=>{const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root),data=await base.getDirectoryHandle('03_DATA'),runs=[];for await(const[name,handle]of data.entries())if(/^ka-performance-.*-end\.json$/.test(name)){const envelope=JSON.parse(await(await handle.getFile()).text()),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(envelope.payload))),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==envelope.sha256)throw Error('Phasenmessung verändert');runs.push({sha256:hash,metric:JSON.parse(envelope.payload)});}return runs;},root);
+    console.log(JSON.stringify({checkpoint:'Persistierte Anwendungsphasen',phaseMetrics}));
     assert.deepEqual(env.errors, []);
     assert.deepEqual(env.external, []);
     console.log(JSON.stringify({ rows, inputBytes: bytes, releaseMs: releasedMs, viewerMs, manifestBytes: index.manifestBytes,

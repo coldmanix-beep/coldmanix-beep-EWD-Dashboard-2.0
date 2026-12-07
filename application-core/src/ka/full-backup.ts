@@ -3,7 +3,7 @@ import { slicePattern } from '../lw/sliced-history';
 import { basePartPattern, multipartReceipts } from './base-parts';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
 import { roleFile, roleText } from '../files';
-import { KaLedger, seal, unseal } from './ledger';
+import { KaLedger, seal, txPattern, txPreparedPattern, unseal } from './ledger';
 import { quarantinePattern, releaseIndex } from './publication';
 
 type Role = 'workspace' | 'results';
@@ -17,7 +17,7 @@ const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
 const archiveReceipt = /^ka-archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)\.json$/;
 const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) ||
-  role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name)) ||
+  role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name) || txPreparedPattern.test(name)) ||
   role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
 const managed = (role: Role, files: string[]) => files.filter(name => knownFile(role, name)).sort();
 type Progress = (done: number, total: number) => void;
@@ -74,8 +74,9 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
     for (const file of files) {
       progress(count++, total);
       const text = await folder.read(file);
-      // An interrupted archive receipt may exist before its first write. Keep its bytes as an attempt.
-      if (role === 'workspace' && !file.startsWith('ka-part-') && (text !== '' || !archiveReceipt.test(file))) await unseal(text);
+      // verifiedHistory already checks that each empty register entry has an intact prepared record.
+      const emptyAttempt = text === '' && (archiveReceipt.test(file) || txPreparedPattern.test(file) || txPattern.test(file));
+      if (role === 'workspace' && !file.startsWith('ka-part-') && !emptyAttempt) await unseal(text);
       const sha256 = await digest(text), name = segment(role, file);
       if (file.startsWith('ka-part-') && !file.endsWith(sha256 + '.json')) fail('Eine gespeicherte Partition ist beschädigt.');
       await target.create(name, text);

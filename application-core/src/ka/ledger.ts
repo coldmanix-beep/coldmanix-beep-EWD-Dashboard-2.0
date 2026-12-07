@@ -13,7 +13,9 @@ export type Entry = {
 type Transaction = { schema: 'ewd-ka-registry-1' | 'ewd-ka-registry-2' | 'ewd-ka-registry-3'; sequence: number; entries: Entry[] };
 export type Log = { id: string; time: string; phase: string; ms: number; read: number; written: number; rows: number; outcome: 'Info' | 'Warnung' | 'Fehler'; message: string };
 export type Policy = { kind: Kind; weeks: number; granularity: 'source' | 'weekly' };
-const txPattern = /^ka-index-(\d{7})-[a-f0-9]{32}\.json$/;
+export const txPattern = /^ka-index-(\d{7})-[a-f0-9]{32}\.json$/;
+export const txPreparedPattern = /^ka-index-(\d{7})-[a-f0-9]{32}\.prepared\.json$/;
+const preparedName = (name: string) => name.replace(/\.json$/, '.prepared.json');
 const logPattern = /^ka-log-[a-f0-9]{32}\.json$/;
 const settingsPattern = /^ka-policy-(\d{7})-[a-f0-9]{32}\.json$/;
 const payloadName = (hash: string) => 'ka-part-' + hash + '.json';
@@ -106,12 +108,14 @@ export class KaLedger {
   private sequence = 0;
   private known: string[] = [];
   private objects = new Set<string>();
+  private readonly pending = new Map<string,{ text: string; entries: Entry[] }>();
   constructor(private folder: FileWriter) {}
 
   async open() {
     this.entries = [];
     this.rejected = 0;
     this.sequence = 0;
+    this.pending.clear();
     this.objects = new Set(await this.folder.names());
     this.known = [...this.objects].filter(name => txPattern.test(name)).sort();
     const counts = new Map<number, number>();
@@ -125,8 +129,12 @@ export class KaLedger {
       this.sequence = number;
       if (counts.get(number)! !== 1) { this.rejected++; continue; }
       try {
-        const tx = decodeTransaction(await unseal(await this.read(name)), number, this.entries);
+        const marker = await this.read(name);
+        const recovered = marker === '' && this.objects.has(preparedName(name));
+        const text = recovered ? await this.read(preparedName(name)) : marker;
+        const tx = decodeTransaction(await unseal(text), number, this.entries);
         if (tx.entries.some(entry => !this.objects.has(payloadName(entry.payloadHash)))) fail('Mindestens eine Partition fehlt.');
+        if (recovered) this.pending.set(name,{text,entries:tx.entries});
         this.entries.push(...tx.entries);
       } catch { this.rejected++; }
     }
@@ -190,6 +198,22 @@ export class KaLedger {
     if (this.rejected) fail('Das Importregister ist unvollständig. Prüfen Sie eine Sicherung, bevor Sie neu auswerten, sichern oder freigeben.');
   }
 
+  async finishPending() {
+    this.assertReadableHistory();
+    if (!this.pending.size) return;
+    if (!this.folder.completeEmpty) fail('Ein unterbrochener Importbeleg benötigt Schreibzugriff auf den Datenordner.');
+    for (const [name,{ text, entries }] of this.pending) {
+      if (await this.read(preparedName(name)) !== text) fail('Der vorbereitete Importbeleg wurde seit dem Öffnen verändert.');
+      if (await this.read(name) === '') {
+        for (const entry of entries) await this.verify(entry);
+        await this.folder.completeEmpty(name,text);
+        this.io.written += bytes(text);
+      }
+      if (await this.read(name) !== text) fail('Der wiederaufgenommene Importbeleg konnte nicht bestätigt werden.');
+      this.pending.delete(name);
+    }
+  }
+
   async assertUnchanged() {
     this.assertReadableHistory();
     const names = new Set(await this.folder.names());
@@ -216,11 +240,15 @@ export class KaLedger {
     if (json((await this.folder.names()).filter(name => txPattern.test(name)).sort()) !== json(this.known)) {
       fail('Die Historie wurde in einer anderen Sitzung verändert. Öffnen Sie den Datenordner erneut.');
     }
+    await this.finishPending();
     checkEntries(incoming, this.entries);
     for (const [hash, text] of payloads) await this.storePart(hash,text);
     const next = this.sequence + 1;
     const name = 'ka-index-' + String(next).padStart(7, '0') + '-' + newId() + '.json';
     const marker = await seal({ schema: incoming.some(entry => entry.segmentCount || entry.knowledgePolicy || entry.encoding) ? 'ewd-ka-registry-3' : incoming.some(entry => entry.source) ? 'ewd-ka-registry-2' : 'ewd-ka-registry-1', sequence: next, entries: incoming });
+    const prepared = preparedName(name);
+    await this.write(prepared,marker);
+    if (await this.read(prepared) !== marker) fail('Der vorbereitete Registereintrag konnte nicht bestätigt werden.');
     await this.write(name, marker);
     if (await this.read(name) !== marker) fail('Der neue Registereintrag konnte nicht bestätigt werden.');
     this.known.push(name);

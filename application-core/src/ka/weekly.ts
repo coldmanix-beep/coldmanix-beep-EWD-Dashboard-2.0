@@ -296,6 +296,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     measure('Bestandsprüfung und Eingang');
     phase('CSV prüfen und speichern', 2);
     await checkpoint(1);
+    await ledger.finishPending();
     let receivedPart = false;
     if (api.scratch) {
       phase('LW_003 BASE-Teile prüfen', 2);

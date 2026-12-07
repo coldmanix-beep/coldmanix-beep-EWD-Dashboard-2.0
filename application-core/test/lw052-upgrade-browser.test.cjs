@@ -78,6 +78,7 @@ test('0.5.1 gespeichert ohne Marker → 0.5.2 Wiederanlauf, Sicherung und getren
 
 for (const scenario of [
   { boundary:'beim Speichern eines Importabschnitts', file:'^ka-part-', stage:'Import und Speicherung', generation:2, inputRemains:true },
+  { boundary:'beim Commit des privaten Importregisters', file:'^ka-index-\\d{7}-[a-f0-9]{32}\\.json$', registerCommit:true, stage:'Import und Speicherung', generation:2, inputRemains:true },
   { boundary:'beim Speichern des Archivbelegs', file:'^ka-archive-.*-prepared\\.json$', stage:'Archivprüfung', generation:2, inputRemains:true },
   { boundary:'bei der Worker-Berechnung', stage:'Historie und Kennzahlen', generation:2, inputRemains:false },
   { boundary:'vor dem Markerschreiben', file:'^ka-view-0000002-.*\\.ok\\.json$', stage:'Schreiben und Prüfen des Freigabemarkers', generation:3, inputRemains:false },
@@ -143,6 +144,13 @@ for (const scenario of [
     const after = await saved(admin,root);
     for (const [name,text] of prior.results) assert.equal(after.results.find(([item])=>item===name)?.[1],text);
     assert.equal(after.results.filter(([name,text])=>name.endsWith('.ok.json')&&text).length,2);
+    if (scenario.registerCommit) {
+      const previousFiles = new Set(prior.data.map(([name])=>name));
+      const history = after.data.filter(([name])=>name.startsWith('ka-index-')&&!previousFiles.has(name));
+      assert.equal(history.length,2);
+      assert.equal(history[0][1],history[1][1]);
+      assert.match(history[0][1],/LW_003/);
+    }
     if (scenario.stage === 'Archivprüfung') {
       const archive = after.data.filter(([name])=>name.startsWith('ka-archive-'));
       assert.ok(archive.some(([name,text])=>name.endsWith('-prepared.json')&&text===''));

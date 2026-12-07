@@ -54,6 +54,35 @@ test('Nur ein leerer privater Abschnitt lässt sich aus identischen geprüften B
   assert.equal(workspace.files.get(key),'verändert');
 });
 
+test('Leerer Registerbeleg benötigt die geprüfte Vorbereitung für denselben Commit', async () => {
+  const { txPattern, txPreparedPattern } = out('ledger');
+  const workspace = memory({beforeWrite(name, _text, files) {
+    if (txPattern.test(name)) {
+      files.set(name,'');
+      throw new Error('simulierter Prozessabbruch');
+    }
+  }});
+  const [filename,text] = groups[0][0];
+  const parsed = await parseCSV(filename,Buffer.from(text));
+  await assert.rejects((await new KaLedger(workspace).open()).import(parsed,false),/Prozessabbruch/);
+  const reopened = await new KaLedger(workspace).open();
+  reopened.assertReadableHistory();
+  assert.equal(reopened.entries.length,1);
+  const [marker] = [...workspace.files.keys()].filter(name=>txPattern.test(name));
+  const [prepared] = [...workspace.files.keys()].filter(name=>txPreparedPattern.test(name));
+  const backup = memory(), restored = memory();
+  await fullBackup(workspace,undefined,backup,'0.5.2');
+  await fullRestore(backup,restored);
+  assert.deepEqual((await new KaLedger(restored).open()).entries,reopened.entries);
+  const preparedText = workspace.files.get(prepared);
+  workspace.files.set(prepared,'');
+  const damaged = await new KaLedger(workspace).open();
+  assert.throws(() => damaged.assertReadableHistory(),/unvollständig/);
+  assert.equal(damaged.entries.length,0);
+  assert.equal(workspace.files.get(marker),'');
+  assert.equal(restored.files.get(prepared),preparedText);
+});
+
 const source = entries => entries.map(([name, text]) => ({
   file: new File([text], name, { lastModified: 1 }),
   async reread() { return new File([text], name, { lastModified: 1 }); },

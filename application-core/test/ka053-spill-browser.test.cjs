@@ -3,12 +3,18 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {environment,prepare,choose,click,panel,saved}=require('./browser-harness.cjs');
 const fs=require('node:fs/promises');
+const {execFileSync}=require('node:child_process');
 const {seedFromFiles}=require('./browser-harness.cjs');
 const scale=process.env.EWD_LP1_SCALE;
 const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
 
 test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den Viewer',{timeout:scale?1800000:60000},async()=>{
   const env=await environment();
+  let peakChromiumRss=0;
+  const sampler=scale?setInterval(()=>{
+    const rss=execFileSync('ps',['-eo','rss,comm'],{encoding:'utf8'}).split('\n').filter(line=>/chromium/.test(line)).reduce((sum,line)=>sum+Number(line.trim().split(/\s+/)[0])*1024,0);
+    peakChromiumRss=Math.max(peakChromiumRss,rss);
+  },2000):undefined;
   try{
     const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-KA053-SPILL';
     const rows=Array.from({length:123},(_,i)=>values.invoice('SYN-E2E-'+i,'SYN-A-'+i,'SYN-V-'+i,'02.11.2026',{
@@ -45,6 +51,15 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const release=JSON.parse(files.get('ka-view-'+marker.id+'.json'));
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
     assert.deepEqual(Object.keys(release.kpi.series),['invoiceStats','output']);
+    if(scale){
+      const daily=new Map();
+      for(let index=0;index<456704;index++){
+        const id=(index*65537+385053)%1000003;
+        const day='2026-11-'+String(1+id%28).padStart(2,'0');
+        daily.set(day,(daily.get(day)??0)+1);
+      }
+      assert.deepEqual(release.kpi.series.output,[...daily].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})));
+    }
     assert.equal(release.kpi.series.output.reduce((sum,p)=>sum+p.values.issued,0),expected);
     const viewer=await context.newPage();
     await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
@@ -52,5 +67,5 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await viewer.getByText(new Intl.NumberFormat('de-DE').format(expected),{exact:true}).first().waitFor({timeout:8000});
     assert.deepEqual(env.errors,[]);
-  }finally{await env.close();}
+  }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}
 });

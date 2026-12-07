@@ -241,11 +241,12 @@ export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cu
     for await (const invoice of invoices) {
       signal?.throwIfAborted();
       if (!invoice.booked || !invoice.date || invoice.knownAt > cutoff || invoice.date > cutoff) continue;
+      const encoded = JSON.stringify(invoice, (_, value) =>
+        typeof value === 'bigint' ? {exactCents: value.toString()} : value);
       const dates = [week(invoice.date),invoice.date.slice(0,7)+'-01',invoice.date.slice(0,4)+'-01-01'];
       for (const [i,period] of outputPeriodKinds.entries()) {
         for (const prefix of ['',...invoice.facets.map(([dimension,code])=>facetField(dimension,code,''))]) {
           const key = JSON.stringify([period,dates[i],prefix]);
-          const encoded=JSON.stringify(invoice,(_,value)=>typeof value==='bigint'?{exactCents:value.toString()}:value);
           await groups.add(key,[key,encoded]);
           if(invoice.contract) {
             const membership=JSON.stringify([invoice.contract,key]);
@@ -296,7 +297,9 @@ export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cu
     }
     const result=Object.fromEntries(outputPeriodKinds.map(period=>[period,[...datesByPeriod.get(period)!.values()].sort((a,b)=>a.date.localeCompare(b.date))])) as Record<OutputPeriod,Point[]>;
     return result;
-  } finally {await Promise.all([memberships.close(),groups.close()]);}
+  } finally {
+    await Promise.all([memberships.close(), groups.close()]);
+  }
 }
 
 export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {

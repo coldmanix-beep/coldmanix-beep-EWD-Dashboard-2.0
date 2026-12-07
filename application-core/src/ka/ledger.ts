@@ -138,7 +138,30 @@ export class KaLedger {
       .sort((a, b) => a.execution.localeCompare(b.execution) || a.kind.localeCompare(b.kind));
   }
 
-  async stage(payload:string,segment:Segment){const name=payloadName(segment.payloadHash);if(await digest(payload)!==segment.payloadHash||bytes(payload)!==segment.storedBytes)fail('Abschnittsprüfsumme ungültig.');if(this.objects.has(name)){if(await this.read(name)!==payload)fail('Abschnittskollision.');}else{await this.write(name,payload);this.objects.add(name);if(await this.read(name)!==payload)fail('Abschnitt konnte nicht rückgelesen werden.');}}
+  async stage(payload: string, segment: Segment) {
+    if (await digest(payload) !== segment.payloadHash || bytes(payload) !== segment.storedBytes) fail('Abschnittsprüfsumme ungültig.');
+    await this.storePart(segment.payloadHash,payload);
+  }
+
+  private async storePart(hash: string, text: string) {
+    const name = payloadName(hash);
+    if (this.objects.has(name)) {
+      const existing = await this.read(name);
+      if (existing === text) return;
+      if (existing !== '' || !this.folder.completeEmpty || await digest(text) !== hash) fail('Eine vorhandene Partition stimmt nicht mit der geprüften Fassung überein.');
+      await this.folder.completeEmpty(name,text);
+      this.io.written += bytes(text);
+    } else {
+      try { await this.write(name,text); }
+      catch (error) {
+        const names = await this.folder.names().catch((): string[] => []);
+        if (names.includes(name)) this.objects.add(name);
+        throw error;
+      }
+      this.objects.add(name);
+    }
+    if (await this.read(name) !== text) fail('Die neue Partition konnte beim Wiederlesen nicht bestätigt werden.');
+  }
   async import(parsed: Parsed, correction: boolean, prepared?: string) {
     const { kind, execution, rows } = parsed.partition;
     const multipart = basePartIdentity(parsed.partition.source?.originalName ?? '');
@@ -194,16 +217,7 @@ export class KaLedger {
       fail('Die Historie wurde in einer anderen Sitzung verändert. Öffnen Sie den Datenordner erneut.');
     }
     checkEntries(incoming, this.entries);
-    for (const [hash, text] of payloads) {
-      const name = payloadName(hash);
-      if (this.objects.has(name)) {
-        if (await this.read(name) !== text) fail('Eine vorhandene Partition stimmt nicht mit der Sicherung überein.');
-      } else {
-        await this.write(name, text);
-        this.objects.add(name);
-        if (await this.read(name) !== text) fail('Die neue Partition konnte beim Wiederlesen nicht bestätigt werden.');
-      }
-    }
+    for (const [hash, text] of payloads) await this.storePart(hash,text);
     const next = this.sequence + 1;
     const name = 'ka-index-' + String(next).padStart(7, '0') + '-' + newId() + '.json';
     const marker = await seal({ schema: incoming.some(entry => entry.segmentCount || entry.knowledgePolicy || entry.encoding) ? 'ewd-ka-registry-3' : incoming.some(entry => entry.source) ? 'ewd-ka-registry-2' : 'ewd-ka-registry-1', sequence: next, entries: incoming });

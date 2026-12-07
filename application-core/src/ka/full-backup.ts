@@ -15,6 +15,7 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
+const archiveReceipt = /^ka-archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)\.json$/;
 const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) ||
   role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name)) ||
   role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
@@ -73,7 +74,8 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
     for (const file of files) {
       progress(count++, total);
       const text = await folder.read(file);
-      if (role === 'workspace' && !file.startsWith('ka-part-')) await unseal(text);
+      // An interrupted archive receipt may exist before its first write. Keep its bytes as an attempt.
+      if (role === 'workspace' && !file.startsWith('ka-part-') && (text !== '' || !archiveReceipt.test(file))) await unseal(text);
       const sha256 = await digest(text), name = segment(role, file);
       if (file.startsWith('ka-part-') && !file.endsWith(sha256 + '.json')) fail('Eine gespeicherte Partition ist beschädigt.');
       await target.create(name, text);

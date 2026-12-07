@@ -33,7 +33,10 @@ export type FileReader = {
   names(): Promise<string[]>;
   read(name: string, limitBytes?: number): Promise<string>;
 };
-export type FileWriter = FileReader & { create(name: string, value: string): Promise<void> };
+export type FileWriter = FileReader & {
+  create(name: string, value: string): Promise<void>;
+  completeEmpty?(name: string, value: string): Promise<void>;
+};
 export function fail(message: string): never { throw new Error(message); }
 export function isDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(value)) return false;

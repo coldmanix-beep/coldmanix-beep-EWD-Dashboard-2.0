@@ -77,8 +77,10 @@ test('0.5.1 gespeichert ohne Marker → 0.5.2 Wiederanlauf, Sicherung und getren
   });
 
 for (const scenario of [
-  { boundary:'bei der Worker-Berechnung', markerCreated:false, stage:'Historie und Kennzahlen', generation:2 },
-  { boundary:'vor dem Markerschreiben', markerCreated:true, stage:'Schreiben und Prüfen des Freigabemarkers', generation:3 },
+  { boundary:'beim Speichern eines Importabschnitts', file:'^ka-part-', stage:'Import und Speicherung', generation:2, inputRemains:true },
+  { boundary:'beim Speichern des Archivbelegs', file:'^ka-archive-.*-prepared\\.json$', stage:'Archivprüfung', generation:2, inputRemains:true },
+  { boundary:'bei der Worker-Berechnung', stage:'Historie und Kennzahlen', generation:2, inputRemains:false },
+  { boundary:'vor dem Markerschreiben', file:'^ka-view-0000002-.*\\.ok\\.json$', stage:'Schreiben und Prüfen des Freigabemarkers', generation:3, inputRemains:false },
 ]) test('Browserneustart zeigt den privaten Phasenbeleg ' + scenario.boundary, {timeout:180_000}, async () => {
   const env = await environment();
   try {
@@ -96,9 +98,10 @@ for (const scenario of [
     await admin.locator('#archive-exclusive').check();
     await click(admin,'week-run','Version 1 automatisch veröffentlicht');
     const prior = await saved(admin,root);
-    await prepare(admin,root,Object.entries(fixtures()).filter(([name])=>name.startsWith('LW_003')).slice(0,1));
-    await admin.evaluate(markerCreated => {
-      if (!markerCreated) {
+    const [input] = Object.entries(fixtures()).filter(([name])=>name.startsWith('LW_003'));
+    await prepare(admin,root,[input]);
+    await admin.evaluate(file => {
+      if (!file) {
         const post = Worker.prototype.postMessage;
         Worker.prototype.postMessage = function(task, ...args) {
           if (task.finish === true) {
@@ -109,34 +112,45 @@ for (const scenario of [
         };
         return;
       }
+      const target = new RegExp(file);
       const create = FileSystemFileHandle.prototype.createWritable;
       FileSystemFileHandle.prototype.createWritable = function(options) {
-        if (this.name.startsWith('ka-view-0000002-') && this.name.endsWith('.ok.json')) {
+        if (target.test(this.name)) {
           window.interruptedRelease = true;
           return new Promise(() => {});
         }
         return create.call(this,options);
       };
-    },scenario.markerCreated);
+    },scenario.file);
     await admin.locator('#week-run').click();
     await admin.waitForFunction(()=>window.interruptedRelease === true);
     const originals = await admin.evaluate(async root => {
       const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
-      return Array.fromAsync((await base.getDirectoryHandle('02_IMPORT')).keys());
+      const inbox = await base.getDirectoryHandle('02_IMPORT');
+      return Array.fromAsync(inbox.values(),async file=>[file.name,await (await file.getFile()).text()]);
     },root);
-    assert.deepEqual(originals,[]);
+    assert.deepEqual(originals,scenario.inputRemains ? [input] : []);
     context = await env.restart('de-DE');
     admin = context.pages()[0];
     await connect();
     const checkpoint = await admin.locator('#week-interrupted').innerText();
     assert.match(checkpoint,/Unterbrochener Lauf/);
     assert.ok(checkpoint.includes(scenario.stage),checkpoint);
-    await click(admin,'week-resume',`Version ${scenario.generation} automatisch veröffentlicht`);
+    if (scenario.inputRemains) await admin.locator('#archive-exclusive').check();
+    await click(admin,scenario.inputRemains?'week-run':'week-resume',`Version ${scenario.generation} automatisch veröffentlicht`);
     assert.equal(await admin.locator('#week-interrupted').innerText(),'');
     await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
     const after = await saved(admin,root);
     for (const [name,text] of prior.results) assert.equal(after.results.find(([item])=>item===name)?.[1],text);
     assert.equal(after.results.filter(([name,text])=>name.endsWith('.ok.json')&&text).length,2);
+    if (scenario.stage === 'Archivprüfung') {
+      const archive = after.data.filter(([name])=>name.startsWith('ka-archive-'));
+      assert.ok(archive.some(([name,text])=>name.endsWith('-prepared.json')&&text===''));
+      assert.ok(archive.some(([name,text])=>name.endsWith('-removed.json')&&text.includes(input[0])));
+      await admin.locator('.nav-links a[href="#sicherung"]').click();
+      await choose(admin,'SYN-052-RECOVERED-ARCHIVE-BACKUP');
+      await click(admin,'system-backup','Sicherungsteile geprüft');
+    }
     assert.deepEqual(env.errors,[]);
     assert.deepEqual(env.external,[]);
   } finally { await env.close(); }

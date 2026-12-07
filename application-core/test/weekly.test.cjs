@@ -33,6 +33,27 @@ const memory = (options = {}) => {
       files.set(name, text);
     } };
 };
+
+test('Nur ein leerer privater Abschnitt lässt sich aus identischen geprüften Bytes fortsetzen', async () => {
+  const { createHash } = require('node:crypto');
+  const workspace = memory();
+  const text = '{"synthetic":true}';
+  const payloadHash = createHash('sha256').update(text).digest('hex');
+  const key = 'ka-part-' + payloadHash + '.json';
+  workspace.completeEmpty = async (name, value) => {
+    assert.equal(workspace.files.get(name),'');
+    workspace.files.set(name,value);
+  };
+  const segment = {payloadHash,storedBytes:Buffer.byteLength(text),rows:1};
+  workspace.files.set(key,'');
+  const ledger = await new KaLedger(workspace).open();
+  await ledger.stage(text,segment);
+  assert.equal(workspace.files.get(key),text);
+  workspace.files.set(key,'verändert');
+  await assert.rejects(ledger.stage(text,segment),/vorhandene Partition/);
+  assert.equal(workspace.files.get(key),'verändert');
+});
+
 const source = entries => entries.map(([name, text]) => ({
   file: new File([text], name, { lastModified: 1 }),
   async reread() { return new File([text], name, { lastModified: 1 }); },

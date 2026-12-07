@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { fail, digest } from './contracts';
 import { createCsvSpill, type CsvSpill, type ScratchFolder } from './csv-spill';
 import { describeDelivery, exportContracts } from './export-contract';
-import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, csvLimit,adapters, type Parsed, type Progress, type Row } from './ka/schema';
+import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, csvLimit, streamInputLimit, adapters, type Parsed, type Progress, type Row } from './ka/schema';
 import { encodePartition, type Segment } from './ka/ledger';
 const blockBytes=2*1024*1024;
 export async function* fileChunks(file:Blob,signal?:AbortSignal,onRead?:(ms:number,bytes:number)=>void){for(let offset=0;offset<file.size;offset+=blockBytes){signal?.throwIfAborted();const part=new File([file.slice(offset,offset+blockBytes)],file instanceof File?file.name:'CSV-Abschnitt'),started=performance.now(),buffer=await readBuffer(part);onRead?.(performance.now()-started,buffer.byteLength);yield new Uint8Array(buffer);}}
@@ -43,7 +43,9 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     progress('Dateiabschnitte gelesen', totalRead, file.size * 2);
   };
   if (!file.size) fail('Die CSV ist leer.');
-  const fileKind=identity(file.name)?.kind;if(file.size>csvLimit(fileKind??null))fail('CSV überschreitet ihre bestehende Quellgrenze. Original bleibt erhalten.');
+  const fileKind=identity(file.name)?.kind ?? null;
+  const limit = spill ? streamInputLimit(fileKind) : csvLimit(fileKind);
+  if(file.size>limit)fail('CSV überschreitet ihre bestehende Quellgrenze. Original bleibt erhalten.');
   const original = sha256.create(), utf8 = new TextDecoder('utf-8', { fatal: true });
   let utfValid = true, done = 0, bom = false, looksUtf8 = false;
   for await (const chunk of fileChunks(file, undefined, measuredRead)) {
@@ -118,6 +120,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   }
   if (header && (body || !example)) await flush();
   if (!example) return fail('CSV-Kopfzeile fehlt.');
+  if (fileKind === 'KA_001' && file.size > 64*1024*1024 && contentRole !== 'BASE') fail('Eine große KA_001-Datei benötigt bestätigte BASE-Datenzeilen.');
   if (spill) {
     duplicates += await drainRows(spill, example, sink);
   }

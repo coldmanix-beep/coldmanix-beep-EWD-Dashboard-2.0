@@ -884,7 +884,7 @@ async function verifyEncodedPiece(entry:import('./ledger').Entry,text:string){
  await worker({verifyPart:{entry,text}},()=>{});if(verifiedPieces.size>=10000)verifiedPieces.clear();verifiedPieces.add(key);
 }
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
-    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void, publishSlices = false) {
+    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number, label?: string) => void, publishSlices = false) {
   const started = performance.now(), read = store.io.read;
   await store.assertUnchanged();
   const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
@@ -910,7 +910,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
             mappings: platform.value.mappings,
             mappingRevision: model.lwMappingRevision ?? 0,
             observations: platform.value.observations,
-          }, signal, progress);
+          }, signal, (done,total) => progress?.(done,total,kind+' · Datensätze in den Berechnungsschritten'));
         slicedLw.push(index);
       } catch {
         signal.throwIfAborted();
@@ -951,9 +951,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const encodedParts: {entry: import('./ledger').Entry;text:string;original?:boolean}[]=[];
         const readStarted = performance.now();let workerWait=0;
         while (entries[index]?.execution === execution) {
-          progress?.(index + 1, entries.length);
           const entry = entries[index++];
-          if(entry.kind.startsWith('KA_')&&entry.segmentCount){let pieceIndex=0;for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();await send({kaChunk:{root:entry,entry:piece.entry,text:piece.text,last:++pieceIndex===entry.segmentCount}});}}else if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
+          progress?.(index - 1, entries.length, entry.kind + ' · Lieferungen zur Analyse einlesen');
+          if(entry.kind.startsWith('KA_')&&entry.segmentCount){let pieceIndex=0;for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();await send({kaChunk:{root:entry,entry:piece.entry,text:piece.text,last:++pieceIndex===entry.segmentCount}});progress?.(pieceIndex,entry.segmentCount,entry.kind+' · Abschnitte im Hintergrund eingelesen');}}else if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
           signal?.throwIfAborted();
           const first = firstPlan.get(execution);
           if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id){if(first.segmentCount){let i=0;for await(const piece of store.encodedParts(first))await send({kaChunk:{root:first,entry:piece.entry,text:piece.text,last:++i===first.segmentCount,original:true}});}else encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});}
@@ -1575,7 +1575,13 @@ async function launchWeek(resume = false) {
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
-          (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }, true),
+          (done, total, label) => {
+            trace.lastProgress = performance.now();
+            if (total > 0) { bar.max = total; bar.value = done; }
+            else bar.removeAttribute('value');
+            byId('week-progress-label').textContent = (label ?? 'Lieferungen auswerten') +
+              (total > 0 ? ' · ' + number(done) + ' / ' + number(total) : '');
+          }, true),
       });
       interruptedRun = undefined;
       trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releaseIndex(results);
@@ -1589,7 +1595,14 @@ async function launchWeek(resume = false) {
       return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
-    } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);await persistMetric(workspace,trace.end(traceStatus,traceNote),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
+    } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);
+      if (traceStatus === 'BLOCK' || traceStatus === 'Abgebrochen') {
+        const bar = byId<HTMLProgressElement>('week-progress');
+        bar.max = 1;
+        bar.value = 0;
+        byId('week-progress-label').textContent = traceStatus === 'Abgebrochen' ? 'Lauf abgebrochen.' : 'Lauf angehalten. Details im Laufbericht.';
+      }
+      await persistMetric(workspace,trace.end(traceStatus,traceNote),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
   };
   if (!navigator.locks) return execution();
   return navigator.locks.request(writerLock(), { ifAvailable: true },

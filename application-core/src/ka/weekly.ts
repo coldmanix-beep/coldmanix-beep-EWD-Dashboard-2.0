@@ -18,7 +18,7 @@ import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
 import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
-import { cell, csvLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
+import { cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
 import type { StaffPlan } from './planning';
@@ -340,13 +340,13 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.batch = await execute(items, 'Ordner', {
         ledger, journal: new BatchJournal(api.workspace),
         parse: async (file, progress) => {
-          if (!file.size || file.size > csvLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
+          if (!file.size || file.size > streamInputLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
           const result = await api.parse(file, (name, done, total) => progress({ phase: name, done, total }));
           signal.throwIfAborted();
           progress({ phase: 'Original rücklesen', done: 0, total: file.size });
           const again = await sources.get(file)!.reread();
           if(again.size!==file.size||again.lastModified!==file.lastModified)fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
-          const originalHash=await hashFile(again,(_,done,total)=>progress({phase:'Original rücklesen',done,total}));progress({phase:'Original rückgelesen',done:again.size,total:again.size});
+          const originalHash=await hashFile(again,(_,done,total)=>progress({phase:'Original rücklesen',done,total}),signal);progress({phase:'Original rückgelesen',done:again.size,total:again.size});
           if (originalHash !== result.parsed.hash) {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }

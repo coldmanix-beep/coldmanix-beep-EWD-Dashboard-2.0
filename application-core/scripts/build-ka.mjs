@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.5.2';
+export const version = '0.5.3';
 const buildHash=createHash('sha256');
 async function fingerprintSources(directory){for(const e of(await readdir(join(root,directory),{withFileTypes:true})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){const name=directory+'/'+e.name;if(e.isDirectory())await fingerprintSources(name);else if(/\.(ts|json)$/.test(e.name)){buildHash.update(name+'\0');buildHash.update(await readFile(join(root,name)));}}}
 await fingerprintSources('src');buildHash.update(await readFile(join(root,'package-lock.json')));

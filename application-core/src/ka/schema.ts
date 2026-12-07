@@ -16,6 +16,9 @@ export type Encoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
 export type Parsed = { encoding: Encoding; partition: Partition; hash: string; bytes: number; readRows: number; duplicates: number;knowledgePolicy?:'IMPORT_TIME';originalModified?:number; storedRows?:number;segments?:import('./ledger').Segment[];baseGroup?:import('./base-parts').BaseGroup };
 const mib = 1024 * 1024;
 export const csvLimit = (kind:Kind|null):number=>kind?(exportContracts[kind].maxBytes??Number.POSITIVE_INFINITY):64*mib;
+// Disk-backed KA_001 BASE imports validate EXPORT_TYP in every CSV chunk.
+export const streamInputLimit = (kind: Kind | null) =>
+  kind === 'KA_001' ? Number.POSITIVE_INFINITY : csvLimit(kind);
 export type Progress = (phase: string, done: number, total: number) => void;
 
 export const adapters = exportContracts;

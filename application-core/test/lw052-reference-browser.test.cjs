@@ -24,15 +24,7 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 const validReleases = snapshot => snapshot.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name))
   .map(([,text])=>JSON.parse(text)).sort((a,b)=>a.generation-b.generation);
 
-function publishedSource(snapshot, release, kind) {
-  const descriptor = release.slicedLw.find(index => index.source === kind);
-  assert.equal(descriptor.projection, 'lw-fixed-kpi-1');
-  assert.equal(descriptor.slices.length, 1);
-  const piece = descriptor.slices[0];
-  const text = new Map(snapshot.results).get('ka-lw-slice-' + piece.hash + '.json');
-  assert.equal(hash(text), piece.hash);
-  return JSON.parse(text);
-}
+const { publishedSource } = require('./published-lw.cjs');
 
 // Detailed join assertions belong to verified PRIVATE data. The public file must not carry these labels.
 async function privateReferenceSource(snapshot,referenceHash){

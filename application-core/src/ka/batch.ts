@@ -4,7 +4,7 @@ import { readBuffer } from '../io-metrics';
 import { checkedDelivery, exportContracts, type Delivery } from '../export-contract';
 import { digest, fail, isId, isRecord, json, newId, type FileWriter } from '../contracts';
 import { seal, unseal, type KaLedger } from './ledger';
-import { csvLimit, identity, isoDate, sourceTypes as types, type Encoding, type Kind, type Parsed } from './schema';
+import { streamInputLimit, identity, isoDate, sourceTypes as types, type Encoding, type Kind, type Parsed } from './schema';
 
 export const states = ['Offen', 'Läuft', 'Übernommen', 'Verspätet übernommen', 'Korrektur übernommen',
   'Dublette', 'Nicht unterstützt', 'Konflikt', 'Fehler', 'Abgebrochen', 'Speicherung prüfen', 'Nicht verarbeitet'] as const;
@@ -158,7 +158,7 @@ export async function execute(items: Item[], source: BatchInfo['source'], api: D
   api.begun(info);
   const groups = new Map<string, number[]>();
   items.forEach((item, index) => {
-    if (!item.meta.kind || !item.file.size || item.file.size > csvLimit(item.meta.kind)) return;
+    if (!item.meta.kind || !item.file.size || item.file.size > streamInputLimit(item.meta.kind)) return;
     const group = key(item.meta);
     const members = groups.get(group);
     if (members) members.push(index);

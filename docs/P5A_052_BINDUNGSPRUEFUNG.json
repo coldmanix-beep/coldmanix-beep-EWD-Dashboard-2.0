@@ -1,0 +1,10 @@
+{
+  "version": "0.5.2",
+  "proof": "actual-browser-DOM-plus-existing-contracts",
+  "views": 12,
+  "lwBindings": 78,
+  "kaPanels": 86,
+  "kaStableViewIds": 83,
+  "missingBindings": [],
+  "note": "KA-Panels verwenden den bestehenden Cube-Bereichsvertrag. Keine Behauptung, dass historische specification_seed-Widgets neu implementiert wurden."
+}

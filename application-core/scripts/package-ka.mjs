@@ -60,7 +60,7 @@ const verification=join(dist,'Verification.json');
 if(version==='0.5.2'){
  let acceptance={status:'DEVELOPMENT_TEST_PACKAGE',internalTechnical:'PENDING',G11:'BLOCKED'};
  try{acceptance=JSON.parse(await readFile(join(root,'../docs/P5A_052_VERIFICATION.json'),'utf8'));}catch{}
- const programHashes={};for(const[name,path]of Object.entries(programInputs))programHashes[name]=hash(await readFile(path));
+ const programHashes={};for(const[name,path]of Object.entries({...programInputs,'08_DOKUMENTATION/UPDATE.html':updateDoc,'08_DOKUMENTATION/P4_PRUEFUNG.html':guide}))programHashes[name]=hash(await readFile(path));
  await writeFile(verification,JSON.stringify({version,kind:'program-and-source-verification-1',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),sourceDirty:Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()),calculationSourceFingerprint:fingerprint,syntheticOnly:true,acceptance,programHashes,note:'Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.'},null,2)+'\n');
 }
 const fixtures = join(root, 'fixtures/ka');

@@ -1,4 +1,5 @@
-import { outputDateAccumulator, invoiceRegister, streamedOutputPeriods } from './output';
+import { stagePeriodGroups } from './cube-blocks';
+import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
@@ -950,11 +951,10 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         for(const invoice of register.rows()){ daily.add(invoice); yield invoice; }
       }
     }
-    const periods=await streamedOutputPeriods(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal);
+    const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
     const invoice=daily.finish();
     const kpi: Calculation = {
-      report: checkedReport({version:1,series:{
-        ...periods,
+      report: checkedReport({version:1,periodBlocks,series:{
         invoiceStats:[{date:entry.execution,values:{
           invoiceStock:rows,confirmedOutput,baseFiles:active.filter(e=>e.source?.content==='BASE').length,
           deltaFiles:active.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,

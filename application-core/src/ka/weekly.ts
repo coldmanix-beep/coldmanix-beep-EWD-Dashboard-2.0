@@ -1,6 +1,6 @@
 import { filenameDiagnostic } from '../export-contract';
 import { jsonFingerprint } from './json-fingerprint';
-import { copyCubeBlocks } from './cube-blocks';
+import { copyPeriodBlocks, copyCubeBlocks } from './cube-blocks';
 import { matchAssignments } from './base-assignment';
 import { copySlices, readSlices, type SlicedSource } from '../lw/sliced-history';
 import type { LwKind } from '../lw/headers';
@@ -505,6 +505,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
+    if (analysis.kpi.report.periodBlocks) analysis.kpi.report.periodBlocks = await copyPeriodBlocks(api.workspace,api.results,analysis.kpi.report.periodBlocks);
     if (analysis.kpi.report.cubeBlocks) {
       try {
         const indexes = {...analysis.kpi.report.cubeBlocks};

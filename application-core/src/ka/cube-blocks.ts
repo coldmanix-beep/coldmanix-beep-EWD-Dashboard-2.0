@@ -1,6 +1,6 @@
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
 import { checkedCube, cubeQueryAccumulator, profile, type Query, type SourceCube } from './cube';
-import type { Report } from './kpi';
+import { checkedReport, type Report } from './kpi';
 import type { KaKind } from './schema';
 const fields=['cells','contracts','entities','weights'] as const;
 export const cubeBlockBytes=8*1024*1024;
@@ -111,4 +111,62 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
     return count;
   }
   return aggregate.finish(await count('contracts'),await count('weights'));
+}
+
+export type PeriodGroup = {period: import('./output').OutputPeriod; date:string; prefix:string; values:import('./kpi').Point['values']};
+export type PeriodIndex = {format:'ka-period-blocks-1'; blocks:Block[]};
+
+export function checkedPeriodIndex(value:unknown): PeriodIndex {
+  if(!isRecord(value)||!hasKeys(value,['format','blocks'])||value.format!=='ka-period-blocks-1'||
+      !Array.isArray(value.blocks)||value.blocks.length>32768) return fail('Ungültiger KA-Zeitreihenindex.');
+  for(const block of value.blocks){
+    if(!isRecord(block)||!hasKeys(block,['hash','bytes','count'])||!isHash(block.hash)||
+       !Number.isSafeInteger(block.bytes)||Number(block.bytes)<1||Number(block.bytes)>cubeBlockBytes||
+       !Number.isSafeInteger(block.count)||Number(block.count)<1) fail('Ungültiger KA-Zeitreihenblock.');
+  }
+  return value as PeriodIndex;
+}
+
+function checkedPeriodGroup(value:unknown):PeriodGroup {
+  if(!isRecord(value)||!hasKeys(value,['period','date','prefix','values'])||
+      !['outputWeek','outputMonth','outputYear'].includes(String(value.period))||
+      typeof value.prefix!=='string'||!isRecord(value.values))return fail('Ungültige KA-Periodengruppe.');
+  checkedReport({version:1,series:{[String(value.period)]:[{date:value.date,
+    values:Object.fromEntries(Object.entries(value.values).map(([field,amount])=>[value.prefix+field,amount]))}]}});
+  return value as PeriodGroup;
+}
+
+export async function stagePeriodGroups(groups: AsyncIterable<PeriodGroup>, target:FileWriter):Promise<PeriodIndex> {
+  const names=new Set(await target.names()), encoder=new TextEncoder(), blocks:Block[]=[];
+  let items:string[]=[], bytes=64;
+  async function flush(){
+    if(!items.length)return;
+    blocks.push(await storeBlock(target,names,'{"format":"ka-cube-block-1","items":['+items.join(',')+']}',items.length));
+    items=[];bytes=64;
+  }
+  for await(const group of groups){
+    const text=json(checkedPeriodGroup(group)), size=encoder.encode(text).length+1;
+    if(size+64>cubeBlockBytes)fail('Eine KA-Periodengruppe überschreitet das Blockbudget.');
+    if(bytes+size>cubeBlockBytes)await flush();
+    items.push(text);bytes+=size;
+  }
+  await flush();
+  return checkedPeriodIndex({format:'ka-period-blocks-1',blocks});
+}
+
+export async function* readPeriodGroups(reader:FileReader,index:PeriodIndex){
+  for(const block of checkedPeriodIndex(index).blocks){
+    const {items}=await readBlock(reader,block);
+    for(const item of items)yield checkedPeriodGroup(item);
+  }
+}
+
+export async function copyPeriodBlocks(reader:FileReader,target:FileWriter,index:PeriodIndex):Promise<PeriodIndex>{
+  const names=new Set(await target.names()), blocks:Block[]=[];
+  for(const block of checkedPeriodIndex(index).blocks){
+    const {text,items}=await readBlock(reader,block);
+    for(const item of items)checkedPeriodGroup(item);
+    blocks.push(await storeBlock(target,names,text,block.count));
+  }
+  return {...index,blocks};
 }

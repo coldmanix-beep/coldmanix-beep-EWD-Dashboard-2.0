@@ -49,8 +49,15 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const files=new Map(snapshot.results);
     const marker=JSON.parse([...files].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(files.get('ka-view-'+marker.id+'.json'));
+    assert.equal(release.kpi.periodBlocks.format,'ka-period-blocks-1');
+    const {readPeriodGroups}=require('../dist/ka/test/cube-blocks.cjs');
+    const reader={read:async name=>files.get(name)};
+    const groups=await Array.fromAsync(readPeriodGroups(reader,release.kpi.periodBlocks));
+    const year=groups.find(group=>group.period==='outputYear'&&group.prefix==='');
+    assert.equal(year.values.issued,expected);
+    assert.equal(year.values.contracts,scale?376245:123);
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
-    assert.deepEqual(Object.keys(release.kpi.series).sort(),['created','invoiceStats','output','outputMonth','outputWeek','outputYear'].sort());
+    assert.deepEqual(Object.keys(release.kpi.series).sort(),['created','invoiceStats','output'].sort());
     if(scale){
       const daily=new Map();
       for(let index=0;index<456704;index++){

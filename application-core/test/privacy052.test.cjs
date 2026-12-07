@@ -14,3 +14,15 @@ test('P052-05: kleine Sparten und ableitbare Restzellen werden als vollständige
 test('P052-05: verschiedene private Merkmalskorrelationen sind aus gleichen öffentlichen Gesamtwerten nicht unterscheidbar',async()=>{const {cube}=await golden(),kind='LW_003',a=structuredClone(cube.sources[kind]),b=structuredClone(a);for(const [i,s]of a.states.entries())s.dims.sender=['Nicht veröffentlichen Partner '+i];for(const [i,s]of b.states.entries())s.dims.sender=['Andere geheime Zuordnung '+(b.states.length-i)];const x=await projected(kind,a),y=await projected(kind,b);assert.deepEqual(x.index,y.index);assert.deepEqual([...x.publicFolder.files],[...y.publicFolder.files]);});
 
 test('P052-05: neue Veröffentlichungswege können rohe Kohorten und manipulierte Schutzverträge nicht umgehen',async()=>{const {cube,parts}=await golden(),{makeDraft,prepare,publish}=out('publication'),audit=out('analysis').analysisSession('2026-11');audit.add([{kind:'LW_003',execution:'2026-11-30',rows:[]}]);const draft=makeDraft(audit.finish(),'wide',{version:1,series:{},lw:cube});await assert.rejects(prepare(draft,1),/Kohorten/);const target=memory(),release=await publish(target,draft);for(const source of Object.values(release.kpi.lw.sources)){assert.ok(source.publicSummary);assert.deepEqual(source.states,[]);assert.deepEqual(source.cohorts,[]);}const s=release.kpi.lw.sources.LW_003;assert.throws(()=>checkedSummary({...s.publicSummary,privateRows:['SECRET']},'LW_003'));assert.throws(()=>checkedLwCube({...cube,sources:{LW_003:{...s,states:[cube.sources.LW_003.states[0]]}}}));assert.deepEqual(parts.length>0,true);});
+
+test('P052-05: privater Projektionscache spart Neuberechnung, aber ein veränderter öffentlicher Block wird nie vertraut',async()=>{
+ const {cube}=await golden(),kind='LW_003',p=await projected(kind,cube.sources[kind]),names=await p.privateFolder.names();
+ assert.ok(names.some(n=>n.startsWith('ka-lw-public-cache-')));
+ const read=p.privateFolder.read,original=await read(names.find(n=>n.startsWith('ka-lw-slice-'))),input={source:kind,metadata:p.index.metadata,slices:[{hash:createHash('sha256').update(original).digest('hex'),bytes:Buffer.byteLength(original)}]};
+ p.privateFolder.read=async n=>{assert.ok(!n.startsWith('ka-lw-slice-'),'Cache sollte private Großblöcke nicht erneut laden');return read(n);};
+ assert.deepEqual(await projectSlices(p.privateFolder,p.publicFolder,input),p.index);
+ p.privateFolder.read=read;const address=[...p.publicFolder.files.keys()][0];p.publicFolder.files.set(address,'beschädigter Beleg bleibt erhalten');
+ const recovered=await projectSlices(p.privateFolder,p.publicFolder,input);
+ assert.notDeepEqual(recovered,p.index);assert.equal(p.publicFolder.files.get(address),'beschädigter Beleg bleibt erhalten');
+ assert.equal((await Array.fromAsync(readSlices(p.publicFolder,recovered)))[0].publicSummary.metrics['LW3-K01'],6);
+});

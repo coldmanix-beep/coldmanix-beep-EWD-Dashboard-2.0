@@ -1,3 +1,5 @@
+declare const __KA_BUILD__:string;
+import { seal,unseal } from '../ka/ledger';
 import { digest, fail, json, type FileReader, type FileWriter } from '../contracts';
 import { lwKpis } from './registry';
 import { checkedLwCube, type Source } from './model';
@@ -22,6 +24,8 @@ export async function summarizePublic(kind:LwKind,metadata:SlicedSource['metadat
  return checkedLwCube({version:1,calculation:'lw-051.1',sources:{[kind]:{...metadata,states:[],cohorts:[],publicSummary}},overlap:[]}).sources[kind]!;
 }
 export async function projectSlices(reader:FileReader,target:FileWriter,index:SlicedSource):Promise<SlicedSource>{
+ const key=!index.projection&&reader!==target?await digest(json(['public-projection-052-20261207.1',__KA_BUILD__,index])):undefined;
+ if(key){for(const name of(await reader.names()).filter(n=>n.startsWith('ka-lw-public-cache-'+key+'-')&&n.endsWith('.json'))){try{const cached=await unseal(await reader.read(name,256*1024)) as {key:string;index:SlicedSource};if(cached.key!==key||!cached.index?.projection||cached.index.source!==index.source||json(cached.index.metadata)!==json(index.metadata))continue;for await(const s of readSlices(target,cached.index)){if(!s.publicSummary)fail('Projektionscache fehlt.');}return cached.index;}catch{/* Derived cache is optional; normalized history remains authoritative. */}}}
  let projected:Source;
  if(index.projection){const pieces=[];for await(const s of readSlices(reader,index))pieces.push(s);if(pieces.length!==1||!pieces[0].publicSummary)fail('Ungültige öffentliche KPI-Projektion.');projected=pieces[0];}
  else projected=await summarizePublic(index.source,index.metadata,readSlices(reader,index));
@@ -32,6 +36,8 @@ export async function projectSlices(reader:FileReader,target:FileWriter,index:Sl
  for(let attempt=0;names.has(sliceName(descriptor.hash))&&await target.read(sliceName(descriptor.hash),256*1024)!==stored;attempt++){if(attempt>=32)fail('Öffentliche Projektion konnte nicht bestätigt werden.');stored+='\n';descriptor={hash:await digest(stored),bytes:bytes+attempt+1};}
  if(!names.has(sliceName(descriptor.hash)))await target.create(sliceName(descriptor.hash),stored);
  if(await target.read(sliceName(descriptor.hash),256*1024)!==stored)fail('Öffentliche Projektion konnte nicht rückgelesen werden.');
- return checkedSlicedSource({source:index.source,metadata:index.metadata,projection:publicPolicy,slices:[descriptor]});
+ const result=checkedSlicedSource({source:index.source,metadata:index.metadata,projection:publicPolicy,slices:[descriptor]});
+ if(key&&'create'in reader){const name='ka-lw-public-cache-'+key+'-'+descriptor.hash+'.json';try{if(!(await reader.names()).includes(name)){const text=await seal({key,index:result});await(reader as FileWriter).create(name,text);if(await reader.read(name,256*1024)!==text)fail('Abgeleiteter Projektionsbeleg nicht bestätigt.');}}catch{/* Publication only trusts the verified public block, never an unfinished cache. */}}
+ return result;
 }
 export async function projectSmall(kind:LwKind,source:Source):Promise<Source>{const {states,cohorts,publicSummary,...metadata}=source;if(publicSummary)return source;return summarizePublic(kind,metadata,(async function*(){yield source;})());}

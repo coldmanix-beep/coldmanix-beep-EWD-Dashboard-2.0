@@ -67,10 +67,10 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
     },root);
     if (rows >= 66_000) {
       assert.deepEqual(Object.keys(output).sort(),Object.keys(mainWidget));
-      assert.ok(Object.values(output).every(source=>source.cohorts >= 30_000));
-      assert.ok(Object.values(output).reduce((total,source)=>total+source.rawBytes,0) > 64*1024**2);
+      assert.ok(Object.values(output).every(source=>source.cohorts === 0));
+      assert.ok(Object.values(output).reduce((total,source)=>total+source.rawBytes,0) < 256*1024);
     }
-    console.log(JSON.stringify({checkpoint:'Öffentliche Zustandsvielfalt geprüft',output}));
+    console.log(JSON.stringify({checkpoint:'Datenschutzbegrenzte öffentliche Projektionen geprüft',output}));
     const viewer = await context.newPage();
     const waitMetric = async (widget, value) => viewer.waitForFunction(({widget,value})=>
       document.querySelector(`[data-binding="${widget}"] .lw-kpi-value`)?.textContent === value,

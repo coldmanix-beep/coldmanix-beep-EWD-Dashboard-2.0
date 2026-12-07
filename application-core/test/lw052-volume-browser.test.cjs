@@ -41,10 +41,12 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
     let bytes;
+    const partFiles = multipart ? [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv'))) : [];
     if (resume) {
       assert.ok(['stored','inbox','released'].includes(resume));
       assert.ok(supplied && process.env.EWD_P31_RECOVERY_PROFILE);
-      bytes = (await fs.stat(file)).size;
+      bytes = 0;
+      for (const original of partFiles.length ? partFiles : [file]) bytes += (await fs.stat(original)).size;
       const state = await admin.evaluate(async root => {
         const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
         const collect = async (name, pattern) => [...await Array.fromAsync((await base.getDirectoryHandle(name)).keys())].filter(key=>pattern.test(key)).length;
@@ -61,8 +63,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       console.log(JSON.stringify({checkpoint:'Synthetischen Browserbestand nach Prozessende wieder geöffnet',mode:resume,...state}));
     } else if (multipart) {
       assert.ok(!combined && !mixed);
-      const parts = [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv')));
-      bytes = await seedFromFiles(admin, root, [parts[2],parts[0]]);
+      bytes = await seedFromFiles(admin, root, [partFiles[2],partFiles[0]]);
       await choose(admin, root);
       await click(admin,'dashboard-root','Stammordner verbunden');
       await panel(admin,'wochenlauf');
@@ -77,7 +78,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       context=await env.restart('de-DE');
       admin=context.pages()[0];
       await admin.goto(env.url('01_ADMIN/Admin.html'));
-      bytes += await seedFromFiles(admin,root,[parts[1]]);
+      bytes += await seedFromFiles(admin,root,[partFiles[1]]);
       console.log(JSON.stringify({checkpoint:'Unvollständige BASE-Gruppe bis zum Browserverlassen ohne Marker',inputBytes:bytes}));
     } else bytes = await seedFromFiles(admin, root, [file]);
     if (rows >= 3_000_000) assert.ok(bytes >= 1024 ** 3);

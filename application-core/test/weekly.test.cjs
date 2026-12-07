@@ -589,18 +589,18 @@ test('Beschädigter LW-Block bleibt im Ordner und ein neuer Marker nutzt die gep
   assert.deepEqual((await releaseIndex(publicFolder)).versions.map(item => item.generation), [2, 1]);
 });
 
-test('Falscher Stichtag und fehlerhafte Struktur verhindern die BASE-Aktivierung bis zum geprüften Ersatz', async () => {
+test('Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die BASE-Gruppe bis zur Korrektur zurück', async () => {
   const fs = require('node:fs/promises');
   const { join } = require('node:path');
   const { tmpdir } = require('node:os');
   const { scratch } = require('./fs-scratch.cjs');
   const { parseFile } = out('csv-stream');
-  const { csv, row } = require('../scripts/fixtures-lw051.cjs');
+  const { csv, name, row } = require('../scripts/fixtures-lw051.cjs');
   const dir = await fs.mkdtemp(join(tmpdir(),'ewd-base-date-'));
   const state = await setup();
   const partName = (day,index) => 'LW_003_VERSORGERWECHSEL_BASE_' + day + '_PART0' + index + '_OF03.csv';
   const content = value => csv('LW_003',[row('LW_003',value)]);
-  const run = files => state.run(files, { scratch:scratch(dir),
+  const run = (files, correction) => state.run(files, { scratch:scratch(dir), correction,
     parse:(file,progress) => parseFile(file,(text,segment)=>state.ledger.stage(text,segment),progress,undefined,scratch(dir)) });
   try {
     const invalid = await run([
@@ -612,9 +612,37 @@ test('Falscher Stichtag und fehlerhafte Struktur verhindern die BASE-Aktivierung
     assert.equal(state.ledger.active().length,0);
     await run([[partName('2026-12-07',3),content(2)]]);
     assert.equal(state.ledger.active().length,0);
-    const complete = await run([[partName('2026-12-07',2),content(1)]]);
+    const replacementName = partName('2026-12-07',2);
+    const conflicting = csv('LW_003',[{ ...row('LW_003',0), SPARTE:'Gas' }]);
+    const contradictory = await run([[replacementName,conflicting]]);
+    assert.ok(contradictory.notes.some(note=>note.includes('Widersprüchliche Kernattribute')));
+    assert.equal(state.ledger.active().length,0);
+    assert.equal((await releases(state.results)).versions.length,0);
+
+    const corrected = content(1);
+    const hash = require('node:crypto').createHash('sha256').update(corrected).digest('hex');
+    const complete = await run([[replacementName,corrected]], {
+      name:replacementName, hash, previous:null, kind:'LW_003', execution:'2026-12-07',
+    });
     assert.equal(complete.released,1,complete.notes.join(' '));
     assert.deepEqual(state.ledger.active().map(entry=>[entry.execution,entry.rows]),[['2026-12-07',3]]);
     assert.ok(complete.notes.some(note=>note.includes('2026-12-08') && note.includes('Fehlende')));
+
+    const subsequent = await run([[name('LW_003','2026-12-09'),content(0)]]);
+    assert.equal(subsequent.released,2,subsequent.notes.join(' '));
+    const published = await releases(state.results);
+    const latest = published.versions.find(version=>version.generation===subsequent.released).kpi.lw.sources.LW_003;
+    assert.equal(latest.cohorts.reduce((sum, cohort)=>sum+cohort.count,0),3);
+    assert.deepEqual(latest.provenance.nominalDates,['2026-12-07','2026-12-09']);
+    assert.equal((await run([])).released,2);
+
+    const laterDay = '2026-12-10';
+    const repeatedPart = await run([[partName(laterDay,2),corrected]]);
+    assert.equal(repeatedPart.released,2);
+    const later = await run([[partName(laterDay,3),content(2)],[partName(laterDay,1),content(0)]]);
+    assert.equal(later.released,3,later.notes.join(' '));
+    const latestAgain = (await releases(state.results)).versions.find(version=>version.generation===later.released).kpi.lw.sources.LW_003;
+    assert.deepEqual(latestAgain.provenance.nominalDates,['2026-12-07','2026-12-09',laterDay]);
+    assert.equal(latestAgain.cohorts.reduce((sum, cohort)=>sum+cohort.count,0),3);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });

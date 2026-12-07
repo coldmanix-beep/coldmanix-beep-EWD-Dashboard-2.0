@@ -1563,6 +1563,1324 @@
           "peakRss": 999657472
         }
       ]
+    },
+    "dreiteilig-3m-wiederanlauf": {
+      "status": "PASS",
+      "test": "application-core/test/lw052-volume-browser.test.cjs",
+      "fixture": {
+        "matchedFirstSale": true,
+        "nominalDay": "2026-12-07",
+        "inputBytes": 1334087045,
+        "expectedDistinctRows": 3000000,
+        "expectedGas": 1000062,
+        "partSha256": [
+          "dce4050c1913584ad30c56b8509ebb72ee7340a5e327ba74a11a25226c4bdae1",
+          "58358a12daf612616ed7da880967e0f74e4eab7676ea5e41b7915d4bff0f2606",
+          "54f25986ca82b596dd32f3e2a0ff9afcafe4ed77d27ad7d9953f5d14cd42ef65"
+        ]
+      },
+      "intake": {
+        "commit": "0614acdbefadb32aba51d380c6c428b9ca5b304a",
+        "packageSha256": "de23f4e7f16c4afe219eae196c64176c6f38ffa3ea0a2950aabd4a81d4886b30",
+        "status": "INTERRUPTED_AFTER_GROUP_ACTIVATED",
+        "records": [
+          {
+            "checkpoint": "Unvollständige BASE-Gruppe bis zum Browserverlassen ohne Marker",
+            "inputBytes": 1334087045
+          },
+          {
+            "elapsedMs": 15076,
+            "phase": "Original prüfen · 327.155.712 / 444.701.909",
+            "peakRenderer": 166752256,
+            "peakRss": 763117568
+          },
+          {
+            "elapsedMs": 30068,
+            "phase": "Dateiabschnitte gelesen · 253.755.392 / 889.358.160",
+            "peakRenderer": 166752256,
+            "peakRss": 763117568
+          },
+          {
+            "elapsedMs": 45150,
+            "phase": "Dateiabschnitte gelesen · 478.233.512 / 889.358.160",
+            "peakRenderer": 244539392,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 60119,
+            "phase": "Dateiabschnitte gelesen · 528.565.160 / 889.358.160",
+            "peakRenderer": 244539392,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 75145,
+            "phase": "Dateiabschnitte gelesen · 604.062.632 / 889.358.160",
+            "peakRenderer": 244539392,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 90149,
+            "phase": "Dateiabschnitte gelesen · 664.880.040 / 889.358.160",
+            "peakRenderer": 244539392,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 105151,
+            "phase": "Dateiabschnitte gelesen · 740.377.512 / 889.358.160",
+            "peakRenderer": 246386688,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 120137,
+            "phase": "Dateiabschnitte gelesen · 811.680.680 / 889.358.160",
+            "peakRenderer": 246386688,
+            "peakRss": 833736704
+          },
+          {
+            "elapsedMs": 135211,
+            "phase": "Dateiabschnitte gelesen · 889.358.160 / 889.358.160",
+            "peakRenderer": 252416000,
+            "peakRss": 836468736
+          },
+          {
+            "elapsedMs": 150201,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 276148224,
+            "peakRss": 860274688
+          },
+          {
+            "elapsedMs": 165201,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 276148224,
+            "peakRss": 860274688
+          },
+          {
+            "elapsedMs": 180259,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 276148224,
+            "peakRss": 860274688
+          },
+          {
+            "elapsedMs": 195173,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 281759744,
+            "peakRss": 863907840
+          },
+          {
+            "elapsedMs": 210185,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 281759744,
+            "peakRss": 863907840
+          },
+          {
+            "elapsedMs": 225236,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 240220,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 255224,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 270231,
+            "phase": "Original prüfen · 299.892.736 / 444.679.080",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 285257,
+            "phase": "Original prüfen · 444.679.080 / 444.679.080",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 300237,
+            "phase": "Original prüfen · 444.706.056 / 444.706.056",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 315304,
+            "phase": "Original prüfen · 444.706.056 / 444.706.056",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 330306,
+            "phase": "Original prüfen · 444.706.056 / 444.706.056",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 345271,
+            "phase": "Original prüfen · 444.706.056 / 444.706.056",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 360337,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 1 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 375311,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 1 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 390332,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 1 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 405351,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 1 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 420347,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 2 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 435325,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 2 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 450380,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 2 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 465401,
+            "phase": "Geprüfte BASE-Teile zusammenführen · 2 / 3",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 480780,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 495350,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 510401,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 525411,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 293478400,
+            "peakRss": 878452736
+          },
+          {
+            "elapsedMs": 540514,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 555810,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 570428,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 585450,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 600437,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 615548,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 630473,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 645499,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 660526,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 675544,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 690521,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 705613,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 720546,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 735543,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 750588,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 765567,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 780584,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 795572,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 810582,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 825641,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 840617,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 855702,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 870644,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 885661,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 900635,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 915638,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 930651,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 945666,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 960676,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 975692,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 990698,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1005720,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1020717,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1035743,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1050724,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1065746,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1080744,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1095782,
+            "phase": "CSV-Abschnitte bestätigt",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1110807,
+            "phase": "Verifizierte Partitionen auswerten · 207.914 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1125821,
+            "phase": "Verifizierte Partitionen auswerten · 564.369 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1140791,
+            "phase": "Verifizierte Partitionen auswerten · 908.101 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1155871,
+            "phase": "Verifizierte Partitionen auswerten · 1.209.394 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1170803,
+            "phase": "Verifizierte Partitionen auswerten · 1.565.862 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1185845,
+            "phase": "Verifizierte Partitionen auswerten · 1.968.995 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1200838,
+            "phase": "Verifizierte Partitionen auswerten · 2.359.402 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1215839,
+            "phase": "Verifizierte Partitionen auswerten · 2.749.814 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1230873,
+            "phase": "Verifizierte Partitionen auswerten · 3.000.000 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1246050,
+            "phase": "Verifizierte Partitionen auswerten · 3.042.156 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1260939,
+            "phase": "Verifizierte Partitionen auswerten · 3.095.583 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1275927,
+            "phase": "Verifizierte Partitionen auswerten · 3.139.533 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1291047,
+            "phase": "Verifizierte Partitionen auswerten · 3.181.027 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1305997,
+            "phase": "Verifizierte Partitionen auswerten · 3.198.513 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1320989,
+            "phase": "Verifizierte Partitionen auswerten · 3.247.110 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1335930,
+            "phase": "Verifizierte Partitionen auswerten · 3.295.974 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1351349,
+            "phase": "Verifizierte Partitionen auswerten · 3.344.585 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1366235,
+            "phase": "Verifizierte Partitionen auswerten · 3.379.770 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1381633,
+            "phase": "Verifizierte Partitionen auswerten · 3.435.794 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1396069,
+            "phase": "Verifizierte Partitionen auswerten · 3.501.194 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1411052,
+            "phase": "Verifizierte Partitionen auswerten · 3.561.313 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1426061,
+            "phase": "Verifizierte Partitionen auswerten · 3.607.881 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1441151,
+            "phase": "Verifizierte Partitionen auswerten · 3.675.670 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1456047,
+            "phase": "Verifizierte Partitionen auswerten · 3.736.176 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1471070,
+            "phase": "Verifizierte Partitionen auswerten · 3.764.808 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1486169,
+            "phase": "Verifizierte Partitionen auswerten · 3.821.397 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1501145,
+            "phase": "Verifizierte Partitionen auswerten · 3.883.549 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1516083,
+            "phase": "Verifizierte Partitionen auswerten · 3.935.760 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1531133,
+            "phase": "Verifizierte Partitionen auswerten · 3.986.556 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1546193,
+            "phase": "Verifizierte Partitionen auswerten · 4.049.446 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1561138,
+            "phase": "Verifizierte Partitionen auswerten · 4.113.784 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1576139,
+            "phase": "Verifizierte Partitionen auswerten · 4.146.540 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1591232,
+            "phase": "Verifizierte Partitionen auswerten · 4.212.562 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1606174,
+            "phase": "Verifizierte Partitionen auswerten · 4.277.232 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1621295,
+            "phase": "Verifizierte Partitionen auswerten · 4.317.033 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1636276,
+            "phase": "Verifizierte Partitionen auswerten · 4.384.285 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1651198,
+            "phase": "Verifizierte Partitionen auswerten · 4.451.018 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1666194,
+            "phase": "Verifizierte Partitionen auswerten · 4.497.947 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1681259,
+            "phase": "Verifizierte Partitionen auswerten · 4.550.433 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1696228,
+            "phase": "Verifizierte Partitionen auswerten · 4.615.086 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1711323,
+            "phase": "Verifizierte Partitionen auswerten · 4.677.108 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1726234,
+            "phase": "Verifizierte Partitionen auswerten · 4.720.485 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1741294,
+            "phase": "Verifizierte Partitionen auswerten · 4.790.705 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          },
+          {
+            "elapsedMs": 1756267,
+            "phase": "Verifizierte Partitionen auswerten · 4.861.262 / 6.000.000",
+            "peakRenderer": 412971008,
+            "peakRss": 1006903296
+          }
+        ]
+      },
+      "resume": {
+        "commit": "b3aee9664f14bd95a9c6e91f303de64bf76d5e83",
+        "packageSha256": "4eaf0c523b9a2973e5863714ccbb744e1304e0e44791524a347a2773619eca17",
+        "reportedInputBytes": "Das unveränderte Messprotokoll nennt hier die Bytezahl des ungeteilten Ausgangsfixtures. Maßgeblich für den Teileimport ist fixture.inputBytes.",
+        "records": [
+          {
+            "checkpoint": "Synthetischen Browserbestand nach Prozessende wieder geöffnet",
+            "mode": "stored",
+            "ledgers": 1,
+            "incoming": 3,
+            "markers": 0
+          },
+          {
+            "elapsedMs": 15034,
+            "phase": "Verifizierte Partitionen auswerten · 441.311 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 30023,
+            "phase": "Verifizierte Partitionen auswerten · 959.028 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 45032,
+            "phase": "Verifizierte Partitionen auswerten · 1.472.489 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 60042,
+            "phase": "Verifizierte Partitionen auswerten · 1.960.509 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 75053,
+            "phase": "Verifizierte Partitionen auswerten · 2.431.551 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 90057,
+            "phase": "Verifizierte Partitionen auswerten · 2.932.276 / 6.000.000",
+            "peakRenderer": 312954880,
+            "peakRss": 1064546304
+          },
+          {
+            "elapsedMs": 105117,
+            "phase": "Verifizierte Partitionen auswerten · 3.044.465 / 6.000.000",
+            "peakRenderer": 337281024,
+            "peakRss": 1066889216
+          },
+          {
+            "elapsedMs": 120140,
+            "phase": "Verifizierte Partitionen auswerten · 3.126.360 / 6.000.000",
+            "peakRenderer": 337281024,
+            "peakRss": 1066889216
+          },
+          {
+            "elapsedMs": 135058,
+            "phase": "Verifizierte Partitionen auswerten · 3.186.873 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 150127,
+            "phase": "Verifizierte Partitionen auswerten · 3.265.441 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 165102,
+            "phase": "Verifizierte Partitionen auswerten · 3.347.406 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 180152,
+            "phase": "Verifizierte Partitionen auswerten · 3.407.828 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 195183,
+            "phase": "Verifizierte Partitionen auswerten · 3.467.990 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 210096,
+            "phase": "Verifizierte Partitionen auswerten · 3.526.270 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 225109,
+            "phase": "Verifizierte Partitionen auswerten · 3.562.023 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 240137,
+            "phase": "Verifizierte Partitionen auswerten · 3.627.697 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 255143,
+            "phase": "Verifizierte Partitionen auswerten · 3.709.188 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 270138,
+            "phase": "Verifizierte Partitionen auswerten · 3.761.861 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 285140,
+            "phase": "Verifizierte Partitionen auswerten · 3.841.885 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 300351,
+            "phase": "Verifizierte Partitionen auswerten · 3.908.335 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 315173,
+            "phase": "Verifizierte Partitionen auswerten · 3.954.176 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 330186,
+            "phase": "Verifizierte Partitionen auswerten · 4.020.176 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 345231,
+            "phase": "Verifizierte Partitionen auswerten · 4.096.348 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 360175,
+            "phase": "Verifizierte Partitionen auswerten · 4.146.540 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 375228,
+            "phase": "Verifizierte Partitionen auswerten · 4.235.422 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 390187,
+            "phase": "Verifizierte Partitionen auswerten · 4.310.401 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 405196,
+            "phase": "Verifizierte Partitionen auswerten · 4.359.404 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 420221,
+            "phase": "Verifizierte Partitionen auswerten · 4.437.823 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 435224,
+            "phase": "Verifizierte Partitionen auswerten · 4.497.947 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 450250,
+            "phase": "Verifizierte Partitionen auswerten · 4.564.278 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 465249,
+            "phase": "Verifizierte Partitionen auswerten · 4.631.098 / 6.000.000",
+            "peakRenderer": 379695104,
+            "peakRss": 1104347136
+          },
+          {
+            "elapsedMs": 480237,
+            "phase": "Verifizierte Partitionen auswerten · 4.685.268 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 495389,
+            "phase": "Verifizierte Partitionen auswerten · 4.755.947 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 510255,
+            "phase": "Verifizierte Partitionen auswerten · 4.830.411 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 525389,
+            "phase": "Verifizierte Partitionen auswerten · 4.876.791 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 540270,
+            "phase": "Verifizierte Partitionen auswerten · 4.937.226 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 555302,
+            "phase": "Verifizierte Partitionen auswerten · 5.010.588 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 570310,
+            "phase": "Verifizierte Partitionen auswerten · 5.062.264 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 585369,
+            "phase": "Verifizierte Partitionen auswerten · 5.127.116 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 600695,
+            "phase": "Verifizierte Partitionen auswerten · 5.189.903 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 615311,
+            "phase": "Verifizierte Partitionen auswerten · 5.237.620 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 630406,
+            "phase": "Verifizierte Partitionen auswerten · 5.254.630 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 645337,
+            "phase": "Verifizierte Partitionen auswerten · 5.320.092 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 660330,
+            "phase": "Verifizierte Partitionen auswerten · 5.389.732 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 675356,
+            "phase": "Verifizierte Partitionen auswerten · 5.440.758 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 690421,
+            "phase": "Verifizierte Partitionen auswerten · 5.510.390 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 705360,
+            "phase": "Verifizierte Partitionen auswerten · 5.590.847 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 720365,
+            "phase": "Verifizierte Partitionen auswerten · 5.640.013 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 735454,
+            "phase": "Verifizierte Partitionen auswerten · 5.720.852 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 750436,
+            "phase": "Verifizierte Partitionen auswerten · 5.806.162 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 765452,
+            "phase": "Verifizierte Partitionen auswerten · 5.859.751 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 780420,
+            "phase": "Verifizierte Partitionen auswerten · 5.941.611 / 6.000.000",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 795421,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 810412,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 825419,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 840420,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 855452,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 870452,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 885452,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 900468,
+            "phase": "Freigabeentwurf prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 915470,
+            "phase": "Freigabe schreiben und prüfen",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "checkpoint": "Marker geprüft",
+            "releaseMs": 920781,
+            "manifestBytes": 444103,
+            "sources": [
+              "LW_003"
+            ]
+          },
+          {
+            "elapsedMs": 930469,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "elapsedMs": 945475,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1119932416
+          },
+          {
+            "checkpoint": "Blockgrößen geprüft",
+            "rawSliceBytes": 5274520423,
+            "storedSliceBytes": 182372944,
+            "privateBytes": 433492020,
+            "uniqueSlices": 4096
+          },
+          {
+            "elapsedMs": 960474,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 975485,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 990486,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1005493,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1020491,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1035546,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1050532,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1065526,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1080543,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1095517,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1110522,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1125518,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1140520,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1155545,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "checkpoint": "Gesamtmenge im Viewer sichtbar",
+            "viewerMs": 238781,
+            "rows": 3000000
+          },
+          {
+            "elapsedMs": 1170552,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1185564,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1200573,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1215582,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1230585,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1245588,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1260592,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1275625,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1290615,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1305626,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1320633,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "elapsedMs": 1335639,
+            "phase": "Freigabe bestätigt",
+            "peakRenderer": 382283776,
+            "peakRss": 1363824640
+          },
+          {
+            "checkpoint": "Gasfilter im Viewer geprüft",
+            "gas": 1000062
+          },
+          {
+            "rows": 3000000,
+            "inputBytes": 1334085178,
+            "releaseMs": 920781,
+            "viewerMs": 238781,
+            "manifestBytes": 444103,
+            "blocks": 4096,
+            "maxBlockBytes": 48544,
+            "all": 3000000,
+            "gas": 1000062,
+            "peakRss": 1363824640,
+            "peakRenderer": 382283776,
+            "rawSliceBytes": 5274520423,
+            "storedSliceBytes": 182372944,
+            "privateBytes": 433492020,
+            "uniqueSlices": 4096
+          }
+        ]
+      }
     }
   }
 }

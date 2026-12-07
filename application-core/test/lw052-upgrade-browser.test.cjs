@@ -76,7 +76,10 @@ test('0.5.1 gespeichert ohne Marker → 0.5.2 Wiederanlauf, Sicherung und getren
     } finally { await env.close(); }
   });
 
-test('Browserneustart zeigt den privaten Phasenbeleg nach Unterbrechung vor dem Marker', {timeout:180_000}, async () => {
+for (const scenario of [
+  { boundary:'bei der Worker-Berechnung', markerCreated:false, stage:'Historie und Kennzahlen', generation:2 },
+  { boundary:'vor dem Markerschreiben', markerCreated:true, stage:'Schreiben und Prüfen des Freigabemarkers', generation:3 },
+]) test('Browserneustart zeigt den privaten Phasenbeleg ' + scenario.boundary, {timeout:180_000}, async () => {
   const env = await environment();
   try {
     let context = await env.launch('de-DE'), admin = context.pages()[0];
@@ -94,18 +97,29 @@ test('Browserneustart zeigt den privaten Phasenbeleg nach Unterbrechung vor dem 
     await click(admin,'week-run','Version 1 automatisch veröffentlicht');
     const prior = await saved(admin,root);
     await prepare(admin,root,Object.entries(fixtures()).filter(([name])=>name.startsWith('LW_003')).slice(0,1));
-    await admin.evaluate(() => {
+    await admin.evaluate(markerCreated => {
+      if (!markerCreated) {
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function(task, ...args) {
+          if (task.finish === true) {
+            window.interruptedRelease = true;
+            return;
+          }
+          return post.call(this,task,...args);
+        };
+        return;
+      }
       const create = FileSystemFileHandle.prototype.createWritable;
       FileSystemFileHandle.prototype.createWritable = function(options) {
         if (this.name.startsWith('ka-view-0000002-') && this.name.endsWith('.ok.json')) {
-          window.interruptedMarker = true;
+          window.interruptedRelease = true;
           return new Promise(() => {});
         }
         return create.call(this,options);
       };
-    });
+    },scenario.markerCreated);
     await admin.locator('#week-run').click();
-    await admin.waitForFunction(()=>window.interruptedMarker === true);
+    await admin.waitForFunction(()=>window.interruptedRelease === true);
     const originals = await admin.evaluate(async root => {
       const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
       return Array.fromAsync((await base.getDirectoryHandle('02_IMPORT')).keys());
@@ -114,12 +128,15 @@ test('Browserneustart zeigt den privaten Phasenbeleg nach Unterbrechung vor dem 
     context = await env.restart('de-DE');
     admin = context.pages()[0];
     await connect();
-    assert.match(await admin.locator('#week-interrupted').innerText(),/Unterbrochener Lauf.*Freigabemarkers/);
-    await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
+    const checkpoint = await admin.locator('#week-interrupted').innerText();
+    assert.match(checkpoint,/Unterbrochener Lauf/);
+    assert.ok(checkpoint.includes(scenario.stage),checkpoint);
+    await click(admin,'week-resume',`Version ${scenario.generation} automatisch veröffentlicht`);
     assert.equal(await admin.locator('#week-interrupted').innerText(),'');
     await click(admin,'week-resume','Die aktuelle Freigabe ist bereits vorhanden.');
     const after = await saved(admin,root);
     for (const [name,text] of prior.results) assert.equal(after.results.find(([item])=>item===name)?.[1],text);
+    assert.equal(after.results.filter(([name,text])=>name.endsWith('.ok.json')&&text).length,2);
     assert.deepEqual(env.errors,[]);
     assert.deepEqual(env.external,[]);
   } finally { await env.close(); }

@@ -1,3 +1,5 @@
+import { hydrateCube } from './cube-blocks';
+import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
 import { helpContext } from './help';
@@ -30,6 +32,7 @@ let lastNotice = 0;
 let comparisonDay = '';
 let current: Release | undefined;
 let busy = false;
+let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailable=new Set<string>();
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -124,6 +127,17 @@ function render() {
     }
     return;
   } }
+  const cubes=current?.kpi?.cubeBlocks;
+  const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  if(current?.kpi?.cube&&cubes){
+    for(const kind of Object.keys(cubes) as KaKind[])if(kind!==wanted)delete current.kpi.cube.sources[kind];
+    const index=cubes[wanted],key=current.id+'/'+wanted;
+    if(index&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
+      container.replaceChildren(element('p','Geprüfte KA-Ergebnisblöcke für diese Ansicht laden …','card'));
+      if(cubeLoading!==key){const selected=current,folder=reader;cubeLoading=key;cubeQueue=cubeQueue.catch(()=>{}).then(async()=>{try{if(current?.id!==selected.id)return;const source=await hydrateCube(folder,index);if(current?.id===selected.id){for(const kind of Object.keys(cubes) as KaKind[])delete current.kpi!.cube!.sources[kind];current.kpi!.cube!.sources[wanted]=source;}}catch(error){cubeUnavailable.add(key);status(userError(error),true);}finally{if(cubeLoading===key)cubeLoading=undefined;render();}});}return;
+    }
+    if(index&&cubeUnavailable.has(key))container.replaceChildren(element('p','KA-Details konnten nicht innerhalb des geprüften Arbeitsbudgets geladen werden. Die exakten KPI-Zeitreihen bleiben verfügbar.','notice'));
+  }
   const stockView = section === 'backlog' || section === 'booking';
   byId('stock-grain-field').hidden = !stockView || !current;
   byId('stock-compare-field').hidden = true;
@@ -133,7 +147,7 @@ function render() {
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
-  if (underKa && !requested.startsWith('registry-') && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
+  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
   calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();
   if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
@@ -292,7 +306,7 @@ function render() {
 function show(release: Release) {
   if (current?.id !== release.id) resetCubeState();resetLwState();
   if (!location.hash || location.hash === '#main') location.hash = '#ka';
-  current = release;
+  current = release;cubeUnavailable.clear();cubeLoading=undefined;
   calendarChoices(release);
   const releases = new Set(Object.values(release.kpi?.series ?? {}).flatMap(points => points.flatMap(point =>
     Object.keys(point.values).filter(field => field.startsWith('m_')).map(field => field.split('_').slice(1, 3).join('/')))));

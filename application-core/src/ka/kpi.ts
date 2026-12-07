@@ -1,3 +1,4 @@
+import { checkedCubeIndex,type CubeSourceIndex } from './cube-blocks';
 import { lwSession, checkedLwCube, type LwCube } from '../lw/model';
 import { cubeSession, checkedCube, profile, queryCube, histogram, type Cube } from './cube';
 import { facetField, targets, mappingFields, type Dimension } from './mappings';
@@ -12,7 +13,7 @@ import { isoDate, type Partition } from './schema';
 
 export type Point = { date: string; values: Measures };
 export const datasets: readonly Dataset[] = ['backlog', 'booking', 'output', 'created', 'invoiceStats', 'forecast', 'scenario', 'joins', 'orderLinks', 'bookingLinks', 'terms', 'forecastStats', 'outlook', 'backlogWeekly', 'bookingWeekly', 'bookingLinksWeekly', ...outputPeriodKinds];
-export type Report = { version: 1 | 2; series: Partial<Record<Dataset, Point[]>>; profile?: typeof profile; cube?: Cube; lw?:LwCube };
+export type Report = { version: 1 | 2; series: Partial<Record<Dataset, Point[]>>; profile?: typeof profile; cube?: Cube;cubeBlocks?:Partial<Record<import('./schema').KaKind,CubeSourceIndex>>; lw?:LwCube };
 export const kpis: Readonly<Record<string, Kpi>> = { ...referenceKpis, ...businessKpis };
 
 export type Facet = { dimension: Dimension; code: string };
@@ -49,10 +50,11 @@ export function publicSeries(dataset: Dataset, series: Point[]): Point[] {
 }
 
 export function checkedReport(value: unknown): Report {
-  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube', ...(Object.hasOwn(value,'lw')?['lw']:[])] : ['version', 'series', ...(Object.hasOwn(value,'lw')?['lw']:[])]) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
+  if (!isRecord(value) || !hasKeys(value, value.version === 2 ? ['version', 'series', 'profile', 'cube',...(Object.hasOwn(value,'cubeBlocks')?['cubeBlocks']:[]), ...(Object.hasOwn(value,'lw')?['lw']:[])] : ['version', 'series', ...(Object.hasOwn(value,'lw')?['lw']:[])]) || (value.version !== 1 && value.version !== 2) || !isRecord(value.series)) {
     return fail('Das veröffentlichte KPI-Format ist ungültig.');
   }
   if(Object.hasOwn(value,'lw'))checkedLwCube(value.lw);
+  if(value.cubeBlocks){if(!isRecord(value.cubeBlocks)||!Object.keys(value.cubeBlocks).length||Object.keys(value.cubeBlocks).length>4)fail('Ungültige KA-Quellgliederung.');for(const[k,index]of Object.entries(value.cubeBlocks)){const checked=checkedCubeIndex(index);if(k!==checked.kind||(value.cube as Cube)?.sources[k as import('./schema').KaKind])fail('Doppelte oder abweichende KA-Quelle.');}}
   if (value.version === 2) { if (value.profile !== profile) fail('Unbekanntes Fachprofil.'); checkedCube(value.cube); }
   for (const [dataset, points] of Object.entries(value.series)) {
     if (!Object.hasOwn(dataKeys, dataset) || !Array.isArray(points) || points.length > 10000) {

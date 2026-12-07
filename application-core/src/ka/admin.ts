@@ -1,3 +1,5 @@
+import { saveAssignments,type BaseAssignment } from './base-assignment';
+import { localDate } from './schema';
 import { activeReference } from '../lw/status-library';
 import { lwTypes } from '../lw/headers';
 import { calculateOrReuseSlices, type SlicedSource } from '../lw/sliced-history';
@@ -936,13 +938,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const interrupt = () => reject(signal!.reason);
         signal?.addEventListener('abort', interrupt, { once: true });
         const cleanup = () => signal?.removeEventListener('abort', interrupt);
-        instance!.onmessage = ({ data }) => {if(data.taskPhase){if(activeTrace){if(data.stage==='start')activeTrace.phase(data.taskPhase);else {activeTrace.current.workerMs=data.ms;activeTrace.phase('Berechnungsergebnis validieren und übergeben');}}return;} if(data.workerMs!==undefined&&activeTrace)activeTrace.current.workerMs=(activeTrace.current.workerMs??0)+data.workerMs; cleanup(); data.error ? reject(new Error(data.error)) : resolve(data.result); };
+        instance!.onmessage = ({ data }) => {if(data.io){if(activeTrace)activeTrace.record(activeTrace.current,data.io.name,data.io.ms,data.io.read??0,data.io.written??0);return;}if(data.taskPhase){if(activeTrace){if(data.stage==='start')activeTrace.phase(data.taskPhase);else {activeTrace.current.workerMs=data.ms;activeTrace.phase('Berechnungsergebnis validieren und übergeben');}}return;} if(data.workerMs!==undefined&&activeTrace)activeTrace.current.workerMs=(activeTrace.current.workerMs??0)+data.workerMs; cleanup(); data.error ? reject(new Error(data.error)) : resolve(data.result); };
         instance!.onerror = () => { cleanup(); reject(new Error('Die Analyse im Hintergrund wurde unterbrochen.')); };
         instance!.postMessage(task);
       });
       const firstPlan = new Map(store.entries.filter(entry => entry.kind === 'KA_005' && entry.previous === null)
         .map(entry => [entry.execution, entry]));
-      await send({ month: period, filter, referenceFilter, model });
+      await send({ month: period, filter, referenceFilter, model,...(publishSlices&&privateHandle?{cubeScratch:privateHandle}:{}) });
       while (index < entries.length) {
         signal?.throwIfAborted();
         const execution = entries[index].execution;
@@ -951,13 +953,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         while (entries[index]?.execution === execution) {
           progress?.(index + 1, entries.length);
           const entry = entries[index++];
-          if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
+          if(entry.kind.startsWith('KA_')&&entry.segmentCount){let pieceIndex=0;for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();await send({kaChunk:{root:entry,entry:piece.entry,text:piece.text,last:++pieceIndex===entry.segmentCount}});}}else if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
           signal?.throwIfAborted();
           const first = firstPlan.get(execution);
-          if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id) encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});
+          if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id){if(first.segmentCount){let i=0;for await(const piece of store.encodedParts(first))await send({kaChunk:{root:first,entry:piece.entry,text:piece.text,last:++i===first.segmentCount,original:true}});}else encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});}
         }
         readMs += performance.now() - readStarted-workerWait;
-        await send({encodedParts});
+        await send({encodedParts,finalDate:true});
       }
       return await send<Computed>({ finish: true });
     } finally {
@@ -1593,6 +1595,8 @@ async function launchWeek(resume = false) {
   return navigator.locks.request(writerLock(), { ifAvailable: true },
     lock => lock ? execution() : fail('Ein anderes Fenster bearbeitet diesen Arbeitsstand. Versuchen Sie es nach Abschluss erneut.'));
 }
+input('base-assignment-files').addEventListener('change',()=>{const files=Array.from(input('base-assignment-files').files??[]),list=byId('base-assignment-list');list.replaceChildren();input('base-assignment-confirm').checked=false;for(const[fileIndex,file]of files.entries()){const label=element('label',file.name+' · Teilnummer '),part=element('input');part.type='number';part.min='1';part.max=String(files.length);part.value=String(fileIndex+1);part.dataset.baseAssignmentPart=String(fileIndex);label.append(part);list.append(label);}});
+action('base-assignment-save','BASE-Teile lokal zuordnen',async()=>{if(!privateFolder)fail('Bitte zuerst den Stammordner verbinden.');if(!input('base-assignment-confirm').checked)fail('Bestätigen Sie zuerst den geprüften gemeinsamen BASE-Stichtag und die Teilfolge.');const files=Array.from(input('base-assignment-files').files??[]),execution=localDate(input('base-assignment-date').value.trim()),reason=input('base-assignment-reason').value.trim();if(!execution||execution.length!==10||files.length<2||files.length>200)fail('Zwei bis200 LW_003-Originale und eine gültige deutsche Liefergrenze angeben.');const at=new Date().toISOString(),values:BaseAssignment[]=[];for(const[i,file]of files.entries()){if(identity(file.name)?.kind!=='LW_003')fail('Es werden nur erkennbare LW_003-Originaldateien mit unverändertem20-Spaltenvertrag zugeordnet.');const part=Number(byId('base-assignment-list').querySelector<HTMLInputElement>('[data-base-assignment-part="'+i+'"]')!.value);status('Original prüfen: '+file.name);values.push({format:1,name:file.name,hash:await hashFile(file),execution,part,total:files.length,reason,at});}await saveAssignments(privateFolder,values);input('base-assignment-confirm').checked=false;return 'BASE-Zuordnung geprüft gespeichert. Unveränderte Originale in02_IMPORT bereitstellen und normalen Import starten.';});
 action('week-run', 'EWD-Import', () => launchWeek(), 'click', false);
 action('week-resume', 'Gespeicherten Stand veröffentlichen', () => launchWeek(true), 'click', false);
 action('week-preview', 'Posteingang prüfen', async () => {

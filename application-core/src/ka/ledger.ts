@@ -38,7 +38,7 @@ const partitionLimit = 192 * 1024 * 1024;
 
 export async function encodePartition(partition: Partition) {
   const normalized = new TextEncoder().encode(json(partition));
-  if (normalized.length > partitionLimit) throw new PartitionCapacityError('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden. Die Quelle bleibt erhalten. Verwenden Sie einen fachlich vereinbarten kleineren Exportumfang.');
+  if (normalized.length > partitionLimit) throw new PartitionCapacityError('Die normalisierte Partition ist zu groß und könnte nicht wiederhergestellt werden. Die Quelle bleibt erhalten. Verwenden Sie den abschnittsweisen normalen Ordnerimport. Es wurde keine Teilmenge aktiviert.');
   const compressed = await boundedCompression(normalized, 'compress', partitionLimit);
   let binary = '';
   for (let i = 0; i < compressed.length; i += 32768) binary += String.fromCharCode(...compressed.subarray(i, i + 32768));
@@ -58,7 +58,8 @@ export async function decodePartition(text: string, entry: Entry): Promise<Parti
         row.every(value => value === null || typeof value === 'string'))) return fail('Die historische Partition hat ein ungültiges Schema.');
   if (Object.hasOwn(decoded, 'source')) {
     const source = checkedDelivery(decoded.source, adapters[entry.kind], entry.execution);
-    if (json({...source,structure:undefined}) !== json(describeDelivery(adapters[entry.kind], entry.execution, decoded.rows as Partition['rows'], source.originalName)) || entry.source && json(source) !== json(entry.source)) fail('Exportbeleg und normalisierte Daten widersprechen sich.');
+    const expected=describeDelivery(adapters[entry.kind], entry.execution, decoded.rows as Partition['rows'], source.originalName);if(source.groupAssignment){expected.groupAssignment=source.groupAssignment;expected.role='BASE';expected.baseAsOf=entry.execution;expected.content=(decoded.rows as unknown[]).length?'BASE':'EMPTY';}
+    if (json({...source,structure:undefined}) !== json(expected) || entry.source && json(source) !== json(entry.source)) fail('Exportbeleg und normalisierte Daten widersprechen sich.');
   } else if (entry.source) fail('Die Partition hat ihren Exportbeleg verloren.');
   return {...decoded as Partition,...(entry.kind.startsWith('LW_')||entry.kind==='REF_001'?{...(entry.knowledgePolicy?{knowledgePolicy:entry.knowledgePolicy}:{}),knownAt:entry.importedAt,provenanceHash:entry.hash,provenanceId:entry.id}:{})};
 }

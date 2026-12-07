@@ -60,7 +60,7 @@ export function sliceKpis(kind: LwKind, q: Query) {
       }
     },
     finish() {
-      if(published){const snapshot=published;return {values:{count:summaryMetric(snapshot,kind,'LW'+Number(kind.slice(3))+'-K01',sourceLatest!,q)} as MetricRecord,trends:{} as MetricRecord,period:null,value(d:KpiDefinition):number|null{return summaryMetric(snapshot,kind,d.id,sourceLatest!,q);}};}
+      if(published){const snapshot=published;return {values:{...(!Object.values(q.filters??{}).some(v=>v?.length)&&!q.from&&!q.to?snapshot.totals:{}),count:summaryMetric(snapshot,kind,'LW'+Number(kind.slice(3))+'-K01',sourceLatest!,q)} as MetricRecord,trends:{} as MetricRecord,period:null,value(d:KpiDefinition):number|null{return summaryMetric(snapshot,kind,d.id,sourceLatest!,q);}};}
       const ages = [...histogram];
       values.mean = mean(ages);
       values.median = quantile(ages,.5);

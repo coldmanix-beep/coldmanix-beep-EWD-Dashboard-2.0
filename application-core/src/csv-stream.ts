@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { fail, digest } from './contracts';
 import { createCsvSpill, type CsvSpill, type ScratchFolder } from './csv-spill';
 import { describeDelivery, exportContracts } from './export-contract';
-import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, adapters, type Parsed, type Progress, type Row } from './ka/schema';
+import { identity, parseCSV, rowKey, columnsFor, resemblesUtf8, csvLimit,adapters, type Parsed, type Progress, type Row } from './ka/schema';
 import { encodePartition, type Segment } from './ka/ledger';
 const blockBytes=2*1024*1024;
 export async function* fileChunks(file:Blob,signal?:AbortSignal,onRead?:(ms:number,bytes:number)=>void){for(let offset=0;offset<file.size;offset+=blockBytes){signal?.throwIfAborted();const part=new File([file.slice(offset,offset+blockBytes)],file instanceof File?file.name:'CSV-Abschnitt'),started=performance.now(),buffer=await readBuffer(part);onRead?.(performance.now()-started,buffer.byteLength);yield new Uint8Array(buffer);}}
@@ -23,7 +23,7 @@ export async function parseFile(file: File, onSegment: Stager, progress: Progres
     onRead?: ReaderMetric, scratch?: ScratchFolder) {
   const kind = identity(file.name)?.kind;
   const geoColumns = kind === 'LW_007' ? columnsFor(kind).map(column => /^(CRM|MAKO|LIEFERSTELLE)_(PLZ|ORT)$/.test(column)) : undefined;
-  const spill = scratch && (kind?.startsWith('LW_') || kind === 'REF_001') ? await createCsvSpill(scratch, {
+  const spill = scratch && Boolean(kind) ? await createCsvSpill(scratch, {
     uniqueOnly: kind === 'REF_001',
     core: geoColumns && (row => JSON.stringify(row.map((value, i) => geoColumns[i] ? null : value))),
   }) : undefined;
@@ -43,6 +43,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     progress('Dateiabschnitte gelesen', totalRead, file.size * 2);
   };
   if (!file.size) fail('Die CSV ist leer.');
+  const fileKind=identity(file.name)?.kind;if(file.size>csvLimit(fileKind??null))fail('CSV überschreitet ihre bestehende Quellgrenze. Original bleibt erhalten.');
   const original = sha256.create(), utf8 = new TextDecoder('utf-8', { fatal: true });
   let utfValid = true, done = 0, bom = false, looksUtf8 = false;
   for await (const chunk of fileChunks(file, undefined, measuredRead)) {
@@ -59,6 +60,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   const seen = new Map<string, string>(), seenGeo = new Set<string>();
   const encoder = new TextEncoder();
   let header = '', body = '', readRows = 0, duplicates = 0;
+  let contentRole:string|undefined;
   let example: Parsed['partition'] | undefined, skippedLines = 0, bodyLines = 0;
 
   const referenceValidator = identity(file.name)?.kind === 'REF_001' ? await import('./lw/status-library') : undefined;
@@ -70,9 +72,10 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
     skippedLines += bodyLines;
     bodyLines = 0;
     body = '';
+    if(parsed.partition.kind==='KA_001'&&parsed.readRows){const content=parsed.partition.source!.content;if(contentRole&&contentRole!==content)fail('BASE und DELTA sind in derselben Datei gemischt. Original bleibt erhalten.');contentRole=content;if(file.size>64*1024*1024&&content!=='BASE')fail('Dateien über64MiB sind ausschließlich als KA_001 BASE zulässig. Original bleibt erhalten.');}
     example = { ...parsed.partition, rows: [] };
     readRows += parsed.readRows;
-    if (!spill && readRows > adapters[parsed.partition.kind].maxRows) {
+    if ((!spill||parsed.partition.kind.startsWith('KA_')) && readRows > adapters[parsed.partition.kind].maxRows) {
       fail('Die Datei überschreitet die sichere Grenze von einer Million logischen Datensätzen. Quelle bleibt erhalten.');
     }
     duplicates += parsed.duplicates;
@@ -129,7 +132,7 @@ async function parseIntoSegments(file: File, onSegment: Stager, progress: Progre
   return { metrics: { readMs, waitMs, parseMs, compressionMs }, parsed, payload };
 }
 
-export function segmentSink(originalName: string, onSegment: Stager, progress: Progress = () => {}) {
+export function segmentSink(originalName: string|null, onSegment: Stager, progress: Progress = () => {}) {
   const segments: Segment[] = [];
   let rows = 0, waitMs = 0, compressionMs = 0;
   return {
@@ -138,6 +141,7 @@ export function segmentSink(originalName: string, onSegment: Stager, progress: P
       const { kind, execution } = template;
       const source = describeDelivery(exportContracts[kind], execution, data, originalName);
       if (template.source?.structure) source.structure = template.source.structure;
+      if(template.source?.groupAssignment){source.groupAssignment=template.source.groupAssignment;source.role='BASE';source.filenameRole=null;source.baseAsOf=execution;source.content=data.length?'BASE':'EMPTY';}
       const start = performance.now();
       const payload = await encodePartition({ kind, execution, rows: data, source });
       const segment = { payloadHash: await digest(payload), storedBytes: new TextEncoder().encode(payload).length, rows: data.length, source };

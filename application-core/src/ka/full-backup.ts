@@ -1,3 +1,5 @@
+import { cubeBlockPattern } from './cube-blocks';
+import { assignmentPattern } from './base-assignment';
 import { checkpointPattern, inputReceiptPattern, runPattern } from './weekly';
 import { slicePattern } from '../lw/sliced-history';
 import { basePartPattern, multipartReceipts } from './base-parts';
@@ -19,8 +21,8 @@ const memberLimit = 200_000;
 const archiveReceipt = /^ka-archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)\.json$/;
 const emptyAttemptPatterns = [archiveReceipt, txPreparedPattern, txPattern, checkpointPattern, runPattern, metricPattern];
 const knownFile = (role: Role, name: string) => roleFilePatterns[role].test(name) ||
-  role === 'workspace' && (basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name) || txPreparedPattern.test(name)) ||
-  role === 'results' && (slicePattern.test(name) || quarantinePattern.test(name));
+  role === 'workspace' && (assignmentPattern.test(name)||basePartPattern.test(name) || inputReceiptPattern.test(name) || checkpointPattern.test(name) || txPreparedPattern.test(name)) ||
+  role === 'results' && (cubeBlockPattern.test(name)||slicePattern.test(name) || quarantinePattern.test(name));
 const managed = (role: Role, files: string[]) => files.filter(name => knownFile(role, name)).sort();
 type Progress = (done: number, total: number) => void;
 

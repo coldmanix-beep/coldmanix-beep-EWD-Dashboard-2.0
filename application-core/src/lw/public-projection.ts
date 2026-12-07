@@ -3,7 +3,7 @@ import { lwKpis } from './registry';
 import { checkedLwCube, type Source } from './model';
 import { sliceKpis } from './sliced-kpis';
 import { comparisonDay, population } from './query';
-import { publicPolicy, type PublicSummary } from './public-contract';
+import { publicTotalKeys,publicPolicy, type PublicSummary } from './public-contract';
 import { checkedSlicedSource, readSlices, sliceName, type SlicedSource } from './sliced-history';
 import type { LwKind } from './headers';
 
@@ -18,7 +18,7 @@ export async function summarizePublic(kind:LwKind,metadata:SlicedSource['metadat
  const total=[...sectors.values()].reduce((a,b)=>a+b,0);
  // No partially suppressed partition: totals would reveal its small complement.
  const safe=[...sectors.values()].every(n=>n>=2&&(n===total||total-n>=2));
- const publicSummary:PublicSummary={policy:publicPolicy,comparison,metrics:Object.fromEntries(definitions.map(k=>[k.id,current.value(k)])),withoutComparison:Object.fromEntries(definitions.map(k=>[k.id,plain.value(k)])),sectors:safe?Object.fromEntries(sectors):{}};
+ const publicSummary:PublicSummary={totals:Object.fromEntries(publicTotalKeys.map(k=>[k,current.values[k]??null])) as PublicSummary['totals'],policy:publicPolicy,comparison,metrics:Object.fromEntries(definitions.map(k=>[k.id,current.value(k)])),withoutComparison:Object.fromEntries(definitions.map(k=>[k.id,plain.value(k)])),sectors:safe?Object.fromEntries(sectors):{}};
  return checkedLwCube({version:1,calculation:'lw-051.1',sources:{[kind]:{...metadata,states:[],cohorts:[],publicSummary}},overlap:[]}).sources[kind]!;
 }
 export async function projectSlices(reader:FileReader,target:FileWriter,index:SlicedSource):Promise<SlicedSource>{

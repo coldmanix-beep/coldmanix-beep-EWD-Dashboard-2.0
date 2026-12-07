@@ -49,6 +49,15 @@
 <button id="week-resume">Aus gespeicherten Daten neu berechnen und veröffentlichen</button>
 <button id="week-cancel" disabled>Import abbrechen</button></div>
 <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Ordnerimports"></progress>
+<details><summary>Anders datierte LW_003-BASE-Teile zuordnen</summary>
+<p>Nur verwenden, wenn die Dateien nachweislich Teile desselben vollständigen BASE sind. Originalnamen und Inhalte bleiben unverändert. Ohne diese bestätigte Zuordnung gelten sie als normale Lieferungen.</p>
+<label>Vorhandene LW_003-Originale auswählen <input id="base-assignment-files" type="file" accept=".csv" multiple></label>
+<label>Gemeinsame geprüfte Liefergrenze (TT.MM.JJJJ) <input id="base-assignment-date" placeholder="TT.MM.JJJJ"></label>
+<label>Prüfbegründung <input id="base-assignment-reason" maxlength="2000"></label>
+<div id="base-assignment-list" class="table-scroll"></div>
+<label><input id="base-assignment-confirm" type="checkbox"> Ich habe den gemeinsamen BASE-Stichtag und die gezeigten Teilnummern lokal geprüft.</label>
+<button id="base-assignment-save">Geprüfte BASE-Zuordnung speichern</button>
+<p>Wählen Sie zwei bis 200 verschiedene erkennbare LW_003-Dateien. Stellen Sie diese unveränderten Originale anschließend in02_IMPORT bereit und starten Sie den normalen Import. Nur die vollständige geprüfte Teilgruppe wird aktiv.</p></details>
 <details><summary>Posteingang ansehen</summary><button id="week-preview">Liste aktualisieren</button><label>Dateisuche <input id="intake-search" type="search"></label><p id="intake-count"></p><div class="table-scroll intake-scroll" id="week-intake"></div></details>
 <details><summary>Lieferhinweise und fachliche Prüfregeln</summary>
 <p>Der Lieferturnus dient der Anzeige. Die Zeilengrenzen werden je Datei geprüft.</p>

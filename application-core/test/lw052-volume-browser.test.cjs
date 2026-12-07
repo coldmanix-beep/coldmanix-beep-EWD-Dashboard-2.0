@@ -175,7 +175,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     console.log(JSON.stringify({checkpoint:'Marker geprüft',releaseMs:releasedMs,manifestBytes:index.manifestBytes,sources:index.sources}));
     if (combined) assert.ok(['REF_001','LW_002','LW_003','LW_005','LW_006','LW_007','KA_001'].every(source=>index.sources.includes(source)));
     assert.equal(index.index.metadata.rows, expected.rows);
-    assert.ok(index.index.slices.length > 1);
+    assert.equal(index.index.projection,'lw-fixed-kpi-1');assert.equal(index.index.slices.length,1);
     assert.ok(index.index.slices.every(block => block.bytes <= 8 * 1024 ** 2));
     const stored = await admin.evaluate(async ({root, indexes, auditCohorts}) => {
       const base = await (await navigator.storage.getDirectory()).getDirectoryHandle(root);
@@ -226,7 +226,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     console.log(JSON.stringify({checkpoint:'Blockgrößen geprüft', ...stored}));
     if (mixed && rows >= 3_000_000) {
       assert.equal(index.indexes.length,5);
-      assert.ok(stored.rawSliceBytes > 64 * 1024 ** 2);
+      assert.ok(stored.rawSliceBytes < 256 * 1024); // Fine private results no longer cross the release boundary.
       assert.ok(stored.privateBytes > 192 * 1024 ** 2);
     }
 

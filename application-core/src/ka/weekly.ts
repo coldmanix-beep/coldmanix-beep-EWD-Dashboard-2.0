@@ -1,3 +1,5 @@
+import { copyCubeBlocks } from './cube-blocks';
+import { matchAssignments } from './base-assignment';
 import { copySlices, readSlices, type SlicedSource } from '../lw/sliced-history';
 import type { LwKind } from '../lw/headers';
 import { applyBaseParts } from './base-parts';
@@ -286,9 +288,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     if (old.readLimit) fail(old.readLimit);
     if (old.incomplete) run.notes.push('Leere Freigabedateien aus früheren Unterbrechungen bleiben erhalten. Nur vollständige geprüfte Marker gelten als veröffentlicht.');
     if (old.versions.some(version => Boolean(version.pilot) !== Boolean(api.scope)) || old.conflict || old.rejected) fail('Der Ergebnisordner enthält widersprüchliche oder beschädigte Freigaben. Prüfen Sie ihn unter Freigabe und Rückfall.');
-    const multipart = files.filter(source => basePartIdentity(source.file.name));
+    const assignments=await matchAssignments(api.workspace,files.map(s=>s.file),signal);
+    const multipart = files.filter(source => assignments.has(source.file)||basePartIdentity(source.file.name));
     const known = files.flatMap(source => {
-      if (basePartIdentity(source.file.name)) return [];
+      if (assignments.has(source.file)||basePartIdentity(source.file.name)) return [];
 
       const id = identity(source.file.name);
       if (!id) { run.unknown++; return []; }
@@ -305,7 +308,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     if (api.scratch) {
       phase('LW_003 BASE-Teile prüfen', 2);
       const batch = await applyBaseParts(multipart, {
-        ledger, workspace: api.workspace, scratch: api.scratch, signal, correction: api.correction,
+        ledger, workspace: api.workspace, scratch: api.scratch, signal, assignments, correction: api.correction,
         parse: api.parse, archivePart: api.archivePart && (async (source, entry) => {
           await checkpoint(2);
           return api.archivePart!(source,entry);
@@ -482,6 +485,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
+    if(analysis.kpi.report.cubeBlocks){const indexes={...analysis.kpi.report.cubeBlocks};for(const[k,index]of Object.entries(indexes))indexes[k as import('./schema').KaKind]=await copyCubeBlocks(api.workspace,api.results,index!);analysis.kpi.report={...analysis.kpi.report,cubeBlocks:indexes};}
     const lwStatus: NonNullable<Draft['lwStatus']> = {};
     for (const kind of failedLw) {
       unpublishedKinds.add(kind);

@@ -1,3 +1,4 @@
+import { checkedAssignment,type BaseAssignment } from './base-assignment';
 import { basePartIdentity } from '../export-contract';
 import { createCsvSpill, type ScratchFolder } from '../csv-spill';
 import { drainRows, hashFile, segmentSink } from '../csv-stream';
@@ -17,6 +18,7 @@ type PartReceipt = {
   sequence: number;
   selected: boolean;
   entry: Entry;
+  assignment?:BaseAssignment;
 };
 export type BaseGroup = { parts: string[] };
 
@@ -26,14 +28,15 @@ export async function multipartReceipts(folder: FileWriter) {
   const receipts: PartReceipt[] = [];
   for (const name of (await folder.names()).filter(name => basePartPattern.test(name))) {
     const value = await unseal(await folder.read(name));
-    if (!isRecord(value) || !hasKeys(value, ['version','name','part','total','readRows','sequence','selected','entry']) ||
+    if (!isRecord(value) || !hasKeys(value, ['version','name','part','total','readRows','sequence','selected','entry',...(Object.hasOwn(value,'assignment')?['assignment']:[])]) ||
         value.version !== 1 || typeof value.name !== 'string' || typeof value.selected !== 'boolean' ||
         !validCount(value.readRows) || !validCount(value.sequence) || !isRecord(value.entry)) {
       fail('Ein privater BASE-Teilbeleg ist ungültig.');
     }
-    const identity = basePartIdentity(value.name), entry = value.entry;
+    const assignment=value.assignment?checkedAssignment(value.assignment):undefined;
+    const identity = assignment??basePartIdentity(value.name), entry = value.entry;
     if (!identity || identity.part !== value.part || identity.total !== value.total || entry.kind !== 'LW_003' ||
-        entry.execution !== identity.execution || !isId(entry.id) || !isHash(entry.hash) || !isHash(entry.payloadHash) ||
+        (!assignment&&entry.execution !== identity.execution)||assignment&&(assignment.name!==value.name||assignment.hash!==entry.hash)|| !isId(entry.id) || !isHash(entry.hash) || !isHash(entry.payloadHash) ||
         !validCount(entry.bytes) || !validCount(entry.rows) || !validCount(entry.duplicates) || !validCount(entry.storedBytes) ||
         !isRecord(entry.source) || entry.source.originalName !== value.name ||
         !validCount(entry.segmentCount) || entry.segmentCount === 0 || typeof entry.importedAt !== 'string' ||
@@ -58,11 +61,12 @@ type Controls = {
   progress: Progress;
   signal: AbortSignal;
   archivePart?(source: Intake, entry: Entry): Promise<ArchiveResult>;
+  assignments?:Map<File,BaseAssignment>;
   correction?: { name: string; path?: string; hash: string; previous: string | null };
 };
 
 function sameSlot(receipt: PartReceipt, spec: NonNullable<ReturnType<typeof basePartIdentity>>) {
-  return receipt.entry.execution === spec.execution && receipt.part === spec.part && receipt.total === spec.total;
+  return (receipt.assignment?.execution??receipt.entry.execution) === spec.execution && receipt.part === spec.part && receipt.total === spec.total;
 }
 
 async function saveReceipt(folder: FileWriter, receipt: PartReceipt) {
@@ -90,7 +94,7 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
   let received = false;
   for (const source of incoming) {
     signal.throwIfAborted();
-    const file = source.file, spec = basePartIdentity(file.name)!;
+    const file = source.file, assignment=controls.assignments?.get(file),spec = assignment??basePartIdentity(file.name)!;
     try {
       const explicit = correction?.name === file.name && (!correction.path || correction.path === source.relativePath);
       const old = receipts.filter(receipt => sameSlot(receipt, spec));
@@ -117,13 +121,13 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
       const again = await source.reread();
       if (again.size !== file.size || again.lastModified !== file.lastModified ||
           await hashFile(again, progress, signal) !== parsed.hash || hash && hash !== parsed.hash ||
-          parsed.partition.kind !== 'LW_003' || parsed.partition.execution !== spec.execution ||
+          parsed.partition.kind !== 'LW_003' || (!assignment&&parsed.partition.execution !== spec.execution)||assignment&&parsed.hash!==assignment.hash||
           parsed.partition.source?.originalName !== file.name || !parsed.segments?.length) {
         fail('Original oder Struktur des BASE-Teils konnte nicht bestätigt werden.');
       }
       const payloadHash = await digest(payload);
       const entry: Entry = {
-        id: newId(), kind: 'LW_003', execution: spec.execution, importedAt: new Date().toISOString(),
+        id: newId(), kind: 'LW_003', execution: parsed.partition.execution, importedAt: new Date().toISOString(),
         reportPeriod: null, previous: null, hash: parsed.hash, payloadHash, bytes: parsed.bytes,
         storedBytes: new TextEncoder().encode(payload).byteLength, rows: parsed.storedRows!,
         duplicates: parsed.duplicates, encoding: parsed.encoding, originalModified: parsed.originalModified,
@@ -132,7 +136,7 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
       await ledger.stage(payload, { payloadHash, storedBytes: entry.storedBytes, rows: entry.rows });
       await ledger.verify(entry);
       const receipt: PartReceipt = { version: 1, name: file.name, part: spec.part, total: spec.total, readRows: parsed.readRows,
-        sequence: (receipts.at(-1)?.sequence ?? 0) + 1, selected: Boolean(explicit), entry };
+        sequence: (receipts.at(-1)?.sequence ?? 0) + 1, selected: Boolean(explicit), entry,...(assignment?{assignment}:{}) };
       await saveReceipt(workspace, receipt);
       receipts.push(receipt);
       received = true;
@@ -147,10 +151,10 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
     }
   }
 
-  for (const execution of [...new Set(receipts.map(receipt => receipt.entry.execution))].sort()) {
+  for (const execution of [...new Set(receipts.map(receipt => receipt.assignment?.execution??receipt.entry.execution))].sort()) {
     signal.throwIfAborted();
     if (blocked.has(execution)) continue;
-    const available = receipts.filter(receipt => receipt.entry.execution === execution);
+    const available = receipts.filter(receipt => (receipt.assignment?.execution??receipt.entry.execution) === execution);
     const totals = new Set(available.map(receipt => receipt.total));
     if (totals.size !== 1) {
       notes.push('LW_003 BASE ' + execution + ' · Unterschiedliche Teilanzahl gemeldet. Keine neue Gruppe aktiviert.');
@@ -173,8 +177,10 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
       const spill = await createCsvSpill(scratch);
       try {
         const { entry } = parts[0];
-        const template = { kind: entry.kind, execution, rows: [], source: entry.source };
-        const sink = segmentSink(parts[0].name, (payload, segment) => ledger.stage(payload, segment), progress);
+        const assigned=parts.find(p=>p.assignment)?.assignment;
+        const source=assigned?{...entry.source!,originalName:null,filenameRole:null,role:'BASE' as const,sourceAsOf:execution,baseAsOf:execution,groupAssignment:{asOf:execution,reason:assigned.reason,at:assigned.at}}:entry.source;
+        const template = { kind: entry.kind, execution, rows: [], source };
+        const sink = segmentSink(assigned?null:parts[0].name, (payload, segment) => ledger.stage(payload, segment), progress);
         for (const part of parts) {
           signal.throwIfAborted();
           for await (const { partition } of ledger.parts(part.entry)) {
@@ -208,8 +214,8 @@ export async function applyBaseParts(incoming: Intake[], controls: Controls) {
   if (controls.archivePart) {
     for (const [file, { source, entry }] of originals) {
       signal.throwIfAborted();
-      const activeGroup = ledger.active().find(item => item.kind === 'LW_003' && item.execution === entry.execution &&
-        item.baseGroup?.parts[basePartIdentity(file.name)!.part - 1] === entry.hash);
+      const activeGroup = ledger.active().find(item => item.kind === 'LW_003' && item.execution === (controls.assignments?.get(file)?.execution??entry.execution) &&
+        item.baseGroup?.parts[(controls.assignments?.get(file)??basePartIdentity(file.name)!).part - 1] === entry.hash);
       if (!activeGroup) continue;
       await ledger.verify(entry);
       const result = await controls.archivePart(source, entry);

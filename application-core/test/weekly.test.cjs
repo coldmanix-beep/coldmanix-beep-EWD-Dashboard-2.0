@@ -718,3 +718,12 @@ test('Falscher Stichtag, Schema und widersprüchliche Kernattribute halten die B
     assert.equal(latestAgain.publicSummary.metrics['LW3-K01'],3);
   } finally { await fs.rm(dir,{recursive:true,force:true}); }
 });
+
+test('Explizite geprüfte Zuordnung anders datierter LW003-Originale behält Namen und Rohstichtage; gemeinsame BASE erst vollständig aktiv',async()=>{
+ const fs=require('node:fs/promises'),{join}=require('node:path'),{tmpdir}=require('node:os'),{scratch}=require('./fs-scratch.cjs'),{parseFile}=out('csv-stream'),{saveAssignments,readAssignments}=out('base-assignment'),{csv,name,row}=require('../scripts/fixtures-lw051.cjs'),dir=await fs.mkdtemp(join(tmpdir(),'ewd-assigned-')),state=await setup();
+ const files=['2026-12-01','2026-12-02','2026-12-03'].map((day,i)=>[name('LW_003',day,true),csv('LW_003',[row('LW_003',i),...(i===2?[row('LW_003',0)]:[])])]);
+ const assignments=files.map(([name,body],i)=>({format:1,name,hash:require('node:crypto').createHash('sha256').update(body).digest('hex'),execution:'2026-12-07',part:i+1,total:3,reason:'Synthetisch lokal belegte gemeinsame BASE-Liefergrenze',at:'2026-12-07T10:00:00.000Z'}));
+ const run=files=>state.run(files,{scratch:scratch(dir),parse:(file,progress)=>parseFile(file,(text,s)=>state.ledger.stage(text,s),progress,undefined,scratch(dir))});
+ try{await saveAssignments(state.workspace,assignments);const partial=await run([files[2],files[0]]);assert.equal(partial.released,null);assert.equal(state.ledger.active().length,0);const complete=await run([files[1]]);assert.equal(complete.released,1,complete.notes.join(' '));const entry=state.ledger.active()[0];assert.equal(entry.execution,'2026-12-07');assert.equal(entry.rows,3);assert.equal(entry.source.originalName,null);assert.equal(entry.source.role,'BASE');assert.equal(entry.source.groupAssignment.reason,assignments[0].reason);assert.deepEqual((await readAssignments(state.workspace)).map(a=>a.name),files.map(f=>f[0]));assert.equal((await run(files)).released,1);const backup=memory();await out('full-backup').fullBackup(state.workspace,state.results,backup,'0.5.2');const restored=memory(),results=memory();await out('full-backup').fullRestore(backup,restored,results);assert.equal((await readAssignments(restored)).length,3);assert.equal((await new KaLedger(restored).open()).active()[0].rows,3);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

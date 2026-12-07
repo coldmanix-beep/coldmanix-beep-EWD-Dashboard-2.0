@@ -50,7 +50,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const marker=JSON.parse([...files].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(files.get('ka-view-'+marker.id+'.json'));
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
-    assert.deepEqual(Object.keys(release.kpi.series).sort(),['invoiceStats','output','outputMonth','outputWeek','outputYear'].sort());
+    assert.deepEqual(Object.keys(release.kpi.series).sort(),['created','invoiceStats','output','outputMonth','outputWeek','outputYear'].sort());
     if(scale){
       const daily=new Map();
       for(let index=0;index<456704;index++){
@@ -58,7 +58,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
         const day='2026-11-'+String(1+id%28).padStart(2,'0');
         daily.set(day,(daily.get(day)??0)+1);
       }
-      assert.deepEqual(release.kpi.series.output,[...daily].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})));
+      assert.deepEqual(release.kpi.series.output.map(p=>({date:p.date,values:{issued:p.values.issued}})),[...daily].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})));
     }
     assert.equal(release.kpi.series.output.reduce((sum,p)=>sum+p.values.issued,0),expected);
     const viewer=await context.newPage();

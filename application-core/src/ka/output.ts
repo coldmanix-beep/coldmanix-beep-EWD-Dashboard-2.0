@@ -49,7 +49,7 @@ export function invoiceRegister(mappings: Mapping[] = [], finance?: Finance) {
   };
 }
 
-export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
+export function outputDateAccumulator(cutoff: string) {
   const dates = new Map<string, Record<string, number>>();
   const cohort = new Map<string, number>();
   const created = new Map<string, number>();
@@ -57,13 +57,13 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
   let stock = 0, future = 0, missingDate = 0, missingBis = 0, negativeLag = 0, lagMismatch = 0;
   const lagGroups = Array.from({ length: 5 }, () => new Map<number, number>());
   const lagBins = [0, 0, 0, 0, 0, 0];
-  for (const invoice of invoices) {
+  function add(invoice: Invoice) {
     if (invoice.knownAt > cutoff) throw new Error('Die Rechnungsversion liegt nach dem Auswertungsstichtag.');
     stock++;
     if (invoice.created && invoice.created <= cutoff) created.set(invoice.created, (created.get(invoice.created) ?? 0) + 1);
-    if (!invoice.booked) continue;
-    if (!invoice.date) { missingDate++; continue; }
-    if (invoice.date > cutoff) { future++; continue; }
+    if (!invoice.booked) return;
+    if (!invoice.date) { missingDate++; return; }
+    if (invoice.date > cutoff) { future++; return; }
     const group = dates.get(invoice.date) ?? { issued: 0 };
     group.issued++;
     for (const [dimension, code] of invoice.facets) {
@@ -73,23 +73,32 @@ export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
     const type = 'type' + invoice.invoiceType;
     group[type] = (group[type] ?? 0) + 1;
     dates.set(invoice.date, group);
-    if (!invoice.bis) { missingBis++; continue; }
+    if (!invoice.bis) { missingBis++; return; }
     const month = monthKey(invoice.bis);
     cohort.set(month, (cohort.get(month) ?? 0) + 1);
     const lag = days(invoice.date, invoice.bis);
     if (invoice.originalLag !== null && invoice.originalLag !== lag) lagMismatch++;
-    if (lag < 0) { negativeLag++; lagBins[0]++; continue; }
+    if (lag < 0) { negativeLag++; lagBins[0]++; return; }
     sample.set(lag, (sample.get(lag) ?? 0) + 1);
     const groupLag = lagGroups[invoice.invoiceType];
     groupLag.set(lag, (groupLag.get(lag) ?? 0) + 1);
     lagBins[lag <= 7 ? 1 : lag <= 28 ? 2 : lag <= 60 ? 3 : lag <= 90 ? 4 : 5]++;
   }
+  function finish() {
   const latency = distributionFromCounts(sample);
   const groupLatency = lagGroups.flatMap((group, i) => {
     const result = distributionFromCounts(group);
     return [['sample' + i, result.count], ['p50_' + i, result.p50], ['p75_' + i, result.p75], ['p90_' + i, result.p90]] as const;
   });
   return { dates, created, cohort, stock, future, missingDate, missingBis, negativeLag, lagMismatch, latency, groupLatency, lagBins };
+  }
+  return {add,finish};
+}
+
+export function outputByDate(invoices: Iterable<Invoice>, cutoff: string) {
+  const aggregate=outputDateAccumulator(cutoff);
+  for(const invoice of invoices)aggregate.add(invoice);
+  return aggregate.finish();
 }
 
 export const outputPeriodKinds = ['outputWeek', 'outputMonth', 'outputYear'] as const;

@@ -1,4 +1,4 @@
-import { invoiceRegister, streamedOutputPeriods } from './output';
+import { outputDateAccumulator, invoiceRegister, streamedOutputPeriods } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
@@ -942,20 +942,31 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       row.deltaStock=stock;
     }
     const dataFolder=privateHandle;
+    const daily=outputDateAccumulator(entry.execution);
     async function* latestInvoices() {
       for await(const {current} of invoiceVersions(active,store,dataFolder!,signal,undefined,undefined,true)){
         const register=invoiceRegister(model.mappings,model.finance);
         register.add({kind:'KA_001',execution:active[current.ordinal].execution,rows:[current.row]});
-        yield* register.rows();
+        for(const invoice of register.rows()){ daily.add(invoice); yield invoice; }
       }
     }
     const periods=await streamedOutputPeriods(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal);
+    const invoice=daily.finish();
     const kpi: Calculation = {
       report: checkedReport({version:1,series:{
         ...periods,
-        invoiceStats:[{date:entry.execution,values:{invoiceStock:rows,confirmedOutput,baseFiles:1}}],
-        output:[...output].sort(([a],[b])=>a.localeCompare(b)).map(([date,issued])=>({date,values:{issued}})),
-      }}), training:null, groups:[], dimensions:{},
+        invoiceStats:[{date:entry.execution,values:{
+          invoiceStock:rows,confirmedOutput,baseFiles:active.filter(e=>e.source?.content==='BASE').length,
+          deltaFiles:active.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,
+          future:invoice.future,missingDate:invoice.missingDate,missingBis:invoice.missingBis,
+          negativeLag:invoice.negativeLag,lagMismatch:invoice.lagMismatch,
+          p50:invoice.latency.p50,p75:invoice.latency.p75,p90:invoice.latency.p90,mean:invoice.latency.mean,samples:invoice.latency.count,
+          ...Object.fromEntries(invoice.lagBins.map((count,i)=>['lag'+i,count])),
+          ...Object.fromEntries(invoice.groupLatency),
+        }}],
+        created:[...invoice.created].sort(([a],[b])=>a.localeCompare(b)).map(([date,created])=>({date,values:{created}})),
+        output:[...invoice.dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values:{type0:0,type1:0,type2:0,type3:0,type4:0,...values}})),
+      }}), training:invoice.latency, groups:[], dimensions:{},
     };
     await store.assertUnchanged();
     return {audit,kpi,slicedLw:[],failedLw:[],syntheticDevelopment:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};

@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {environment,prepare,choose,click,panel}=require('./browser-harness.cjs');
+const {environment,prepare,choose,click,panel,saved}=require('./browser-harness.cjs');
 const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
 
 test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte',{timeout:240000},async()=>{
@@ -17,17 +17,28 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
       invoice('R3','V2','Belief_G','SR','300','04.11.2026','BASE'),
       invoice('R4','V3','Belief_S','SR','400','05.11.2026','BASE')];
     await admin.goto(env.url('01_ADMIN/Admin.html'));
-    await admin.evaluate(()=>{history.replaceState(null,'','?synthetic-ka001-spill=1');
+    await admin.evaluate(()=>{history.replaceState(null,'','?synthetic-ka001-spill=1&synthetic-cube-block-bytes=512');
       const post=Worker.prototype.postMessage;
       Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task)throw Error('Alt-Analyseworker unerwartet');return post.call(this,task,...args);};});
     await prepare(admin,root,[[name('KA_001','2026-12-07'),csv('KA_001',base)]]);
     await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
     await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const snapshot=new Map((await saved(admin,root)).results);
+    const marker=JSON.parse([...snapshot].find(([name])=>name.endsWith('.ok.json'))[1]);
+    const release=JSON.parse(snapshot.get('ka-view-'+marker.id+'.json'));
+    const index=release.kpi.cubeBlocks.KA_001, blocks=index.root.arrays.cells;
+    assert.ok(blocks.length>=2);
+    const positions=[]; let offset=0;
+    for (const block of blocks) {positions.push([offset,offset+block.count]);offset+=block.count;}
+    const memberships=index.root.arrays.contracts.flatMap(block=>JSON.parse(snapshot.get('ka-cube-block-'+block.hash+'.json')).items);
+    assert.ok(memberships.some(group=>positions.filter(([start,end])=>group.cells.some(id=>id>=start&&id<end)).length>=2));
     const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
     await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
-    const metric=async (field,expected)=>assert.match((await viewer.locator('[data-measure="'+field+'"]').innerText()).replace(/\u00a0/g,' '),expected);
+    const metric=async (field,expected)=>{
+      await viewer.waitForFunction(({field,pattern})=>new RegExp(pattern).test(document.querySelector('[data-measure="'+field+'"]')?.innerText.replace(/\u00a0/g,' ')??''),{field,pattern:expected.source});
+    };
     await metric('count',/4/);await metric('contracts',/3/);await metric('volume',/1\.000,00/);
-    await viewer.locator('#ka-filter-panel summary').click();
+    await viewer.locator('#ka-filter-panel > summary').click();
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
@@ -37,12 +48,27 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await click(admin,'week-run','Version 2 automatisch veröffentlicht');
     await viewer.reload();await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await metric('count',/5/);await metric('contracts',/3/);await metric('volume',/1\.100,00/);
-    await viewer.locator('#ka-filter-panel summary').click();
+    await viewer.locator('#ka-filter-panel > summary').click();
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/150,00/);
     await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
     await metric('volume',/300,00/);
+    await admin.locator('.nav-links a[href="#sicherung"]').click();
+    await choose(admin,'SYN-KA053-CORRELATED-BACKUP');
+    await click(admin,'system-backup','Sicherungsteile geprüft');
+    await click(admin,'restore-source','Sicherung gewählt');
+    await choose(admin,'SYN-KA053-CORRELATED-DATA');
+    await click(admin,'restore-data','Leerer Datenordner gewählt');
+    await choose(admin,'SYN-KA053-CORRELATED-RESULTS');
+    await click(admin,'restore-results','Leerer Ergebnisordner gewählt');
+    admin.once('dialog',dialog=>dialog.accept());
+    await click(admin,'system-restore','Teile wiederhergestellt');
+    const restored=await context.newPage();
+    await restored.goto(env.url('04_RELEASE/Dashboard.html#output'));
+    await choose(restored,'SYN-KA053-CORRELATED-RESULTS');
+    await click(restored,'folder','Freigaben geprüft');
+    await restored.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='5');
     assert.deepEqual(env.errors,[]);
   } finally {await env.close();}
 });

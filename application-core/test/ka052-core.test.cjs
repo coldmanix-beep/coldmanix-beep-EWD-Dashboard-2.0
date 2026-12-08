@@ -125,3 +125,20 @@ test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korre
   for(const text of folder.files.values()) assert.doesNotMatch(text,/SYN-(?:R\d|V\d)/);
  } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('Gestreamter Rechnungs-Cube erhält viele Zellbezüge eines Vertrags exakt',async()=>{
+ const dir=await fs.mkdtemp(join(tmpdir(),'ewd-invoice-membership-'));
+ try {
+  const rows=Array.from({length:4100},(_,i)=>values.invoice('SYN-LARGE-'+i,'SYN-ORDER-'+i,'SYN-ONE-CONTRACT','02.11.2026',{
+   EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:'Belief_S',LIEFERANT:'Synthetische Gesellschaft '+i,RECHNUNGSART:'JVA',
+  }));
+  const day='2026-12-07', parsed=await parseCSV(name('KA_001',day),new TextEncoder().encode(csv('KA_001',rows)).buffer);
+  const entry={kind:'KA_001',execution:day,source:parsed.partition.source};
+  const ledger={async *parts(){yield {partition:parsed.partition};}},folder=memory();
+  const index=await out('ka001-cube-stream').stageInvoiceCube([entry],ledger,scratch(dir),folder,[]);
+  const result=await out('cube-blocks').queryCubeBlocks(folder,index);
+  assert.equal(result.count,4100);assert.equal(result.contracts,1);
+  assert.ok(index.root.arrays.cells.reduce((sum,block)=>sum+block.count,0)>4096);
+  for(const text of folder.files.values())assert.ok(!text.includes('SYN-ONE-CONTRACT'));
+ } finally {await fs.rm(dir,{recursive:true,force:true});}
+});

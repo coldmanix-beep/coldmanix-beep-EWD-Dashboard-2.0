@@ -1,4 +1,6 @@
-import { hydrateCube, readPeriodGroups } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { multiSelect } from './multi-select';
+import { labels as cubeLabels } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
 import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
@@ -20,7 +22,7 @@ import { asReader, directoryPicker, readText, roleFile, roleText, type Directory
 import { byId, element, options, status, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releaseIndex, type Release } from './publication';
-import { date, isoWeek, month, number, time } from '../locale';
+import { date, euroCents, isoWeek, month, number, time } from '../locale';
 import { plusDays, shiftMonth } from './planning';
 import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
@@ -37,6 +39,51 @@ let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailab
 let periodsLoading: string | undefined;
 let periodsSelection: string | undefined;
 const periodsUnavailable = new Set<string>();
+let invoiceBlockState: {id:string; filters:Record<string,string[]>; origin:string} | undefined;
+
+function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release: Release) {
+  if (invoiceBlockState?.id !== release.id) invoiceBlockState = {id:release.id,filters:{},origin:''};
+  const state = invoiceBlockState;
+  const host = element('section','','card');
+  const filter = element('details'); filter.id = 'ka-filter-panel';
+  filter.append(element('summary','Filter und Gruppierung'));
+  const dateLabel = element('label','Quellstand');
+  const day = element('select'); day.setAttribute('aria-label','Quellstand');
+  options(day,[['','Aktueller Stand'],...index.root.meta.observed.map(value=>[value,date(value)] as [string,string])],state.origin);
+  dateLabel.append(day); filter.append(dateLabel);
+  const output = element('div'); host.append(filter,output);
+  const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
+  notice.hidden = true;
+  host.append(notice);
+  let generation = 0;
+  const draw = async () => {
+    const turn = ++generation;
+    const filtered = Boolean(state.origin || Object.values(state.filters).some(values=>values.length));
+    notice.hidden = !filtered;
+    for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
+    output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
+    try {
+      const value = await queryCubeBlocks(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current');
+      if (turn !== generation || !host.isConnected || !value) return;
+      output.replaceChildren(...(['count','contracts','volume'] as const).map(field=>{
+        const box=element('div','','ka-metric'); box.dataset.measure=field;
+        box.append(element('span',field==='count'?'Gebuchte Rechnungen':field==='contracts'?'Eindeutige Verträge':'Rechnungsvolumen'),
+          element('strong',field==='volume'?euroCents(value.volume):number(value[field])));
+        return box;
+      }));
+    } catch (error) { if(turn===generation) output.replaceChildren(element('p',userError(error),'notice')); }
+  };
+  day.addEventListener('change',()=>{state.origin=day.value;void draw();});
+  void (async()=>{
+    try {
+      const dimensions=await cubeBlockDimensions(folder,index);
+      if (!host.isConnected) return;
+      for (const [dimension,values] of Object.entries(dimensions)) filter.append(multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{state.filters[dimension]=selected;void draw();}));
+      await draw();
+    } catch(error) { output.replaceChildren(element('p',userError(error),'notice')); }
+  })();
+  return host;
+}
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -133,10 +180,11 @@ function render() {
   } }
   const cubes=current?.kpi?.cubeBlocks;
   const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  const streamedInvoice = wanted === 'KA_001' && Boolean(current?.kpi?.periodBlocks && cubes?.KA_001);
   if(current?.kpi?.cube&&cubes){
     for(const kind of Object.keys(cubes) as KaKind[])if(kind!==wanted)delete current.kpi.cube.sources[kind];
     const index=cubes[wanted],key=current.id+'/'+wanted;
-    if(index&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
+    if(index&&!streamedInvoice&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
       container.replaceChildren(element('p','Geprüfte KA-Ergebnisblöcke für diese Ansicht laden …','card'));
       if(cubeLoading!==key){const selected=current,folder=reader;cubeLoading=key;cubeQueue=cubeQueue.catch(()=>{}).then(async()=>{try{if(current?.id!==selected.id)return;const source=await hydrateCube(folder,index);if(current?.id===selected.id){for(const kind of Object.keys(cubes) as KaKind[])delete current.kpi!.cube!.sources[kind];current.kpi!.cube!.sources[wanted]=source;}}catch(error){cubeUnavailable.add(key);status(userError(error),true);}finally{if(cubeLoading===key)cubeLoading=undefined;render();}});}return;
     }
@@ -194,7 +242,7 @@ function render() {
     }
     return;
   }
-  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
+  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||streamedInvoice||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
   calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();
   if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
@@ -312,7 +360,7 @@ function render() {
     more.addEventListener('toggle', () => {
       if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
-    container.replaceChildren(...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     if (projection && openProjection) {
       openProjection = false;
       projection.tabIndex = -1;

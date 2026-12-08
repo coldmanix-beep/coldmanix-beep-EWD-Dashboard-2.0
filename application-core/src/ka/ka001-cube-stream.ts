@@ -11,7 +11,7 @@ import { exportContracts, summarizeDeliveries } from '../export-contract';
 
 /** Writes private invoice membership to temporary partitions and publishes only aggregates. */
 export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<KaLedger,'parts'>,
-    workspace: ScratchFolder, target: FileWriter, mappings: Mapping[], signal?: AbortSignal) {
+    workspace: ScratchFolder, target: FileWriter, mappings: Mapping[], signal?: AbortSignal, blockBytes?: number) {
   const observed = entries.map(entry=>entry.execution);
   const cutoff = observed.at(-1);
   if (!cutoff) return fail('Für die Rechnungsanalyse fehlt ein Quellstand.');
@@ -52,8 +52,8 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
     async function node(spill: typeof current, historical = false) {
       const memberships = await createHistorySpill(workspace,undefined,true);
       temporary.push(memberships);
+      let cellCount = 0;
       async function* cells(): AsyncGenerator<CubeCell> {
-        let ordinal = 0;
         for await (const leaf of spill.leaves()) {
           const groups = new Map<string,{ value: CubeCell; ordinal: number }>();
           for await (const line of leaf) {
@@ -62,7 +62,8 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
             let group = groups.get(key);
             if (!group) {
               const [date,origin,dims,until] = JSON.parse(key);
-              group = {value:{date,origin,dims,sums:{},hist:{},...(until?{until}:{})},ordinal:ordinal++};
+              if (cellCount >= 250000) fail('Die exakte Filtergrundlage überschreitet das zulässige Zellbudget.');
+              group = {value:{date,origin,dims,sums:{},hist:{},...(until?{until}:{})},ordinal:cellCount++};
               groups.set(key,group);
             }
             addInvoiceMeasures(group.value,row);
@@ -76,15 +77,25 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
         const patterns = await createHistorySpill(workspace,undefined,true);
         temporary.push(patterns);
         for await (const leaf of memberships.leaves()) {
-          const members = new Map<string,Set<number>>();
+          const members = new Map<string,Set<number>|Uint8Array>();
           for await (const line of leaf) {
+            signal?.throwIfAborted();
             const [, [id,index]] = JSON.parse(line) as [string,[string,number]];
-            const set = members.get(id) ?? new Set<number>();
-            set.add(index); members.set(id,set);
-            if (set.size > 200000) fail('Ein Vertrag überschreitet das begrenzte Mitgliedschaftsbudget.');
+            let member = members.get(id) ?? new Set<number>();
+            if (member instanceof Set) {
+              member.add(index);
+              if (member.size > 4096) {
+                const bits = new Uint8Array(Math.ceil(cellCount/8));
+                for (const cell of member) bits[cell >> 3] |= 1 << (cell & 7);
+                member = bits;
+              }
+            } else member[index >> 3] |= 1 << (index & 7);
+            members.set(id,member);
           }
-          for (const set of members.values()) {
-            const pattern = JSON.stringify([...set].sort((a,b)=>a-b));
+          for (const member of members.values()) {
+            const cells = member instanceof Set ? [...member].sort((a,b)=>a-b) :
+              Array.from({length:cellCount},(_,index)=>index).filter(index=>member[index >> 3] & (1 << (index & 7)));
+            const pattern = JSON.stringify(cells);
             await patterns.add(pattern,pattern);
           }
         }
@@ -119,6 +130,6 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       }
     }
     return await stageCubeStreams('KA_001',{...root,history:historical,
-      changes:{meta:{observed,future:0,horizons:{},coverage},arrays:{cells:changeCells(),contracts:[],entities:[],weights:[]}}},target);
+      changes:{meta:{observed,future:0,horizons:{},coverage},arrays:{cells:changeCells(),contracts:[],entities:[],weights:[]}}},target,blockBytes);
   } finally { for (const spill of temporary) await spill.close(); }
 }

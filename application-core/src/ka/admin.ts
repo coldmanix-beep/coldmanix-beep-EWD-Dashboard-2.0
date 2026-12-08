@@ -1,4 +1,5 @@
 import { stagePeriodGroups } from './cube-blocks';
+import { stageInvoiceCube } from './ka001-cube-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { dateOnly } from './snapshots';
@@ -952,9 +953,12 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       }
     }
     const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
+    const testBlockSize = new URLSearchParams(location.search).get('synthetic-cube-block-bytes');
+    const invoiceCube = await stageInvoiceCube(active,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
+      testBlockSize ? Number(testBlockSize) : undefined);
     const invoice=daily.finish();
     const kpi: Calculation = {
-      report: checkedReport({version:1,periodBlocks,series:{
+      report: checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},cubeBlocks:{KA_001:invoiceCube},periodBlocks,series:{
         invoiceStats:[{date:entry.execution,values:{
           invoiceStock:rows,confirmedOutput,baseFiles:active.filter(e=>e.source?.content==='BASE').length,
           deltaFiles:active.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,

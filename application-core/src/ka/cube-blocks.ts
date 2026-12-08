@@ -20,6 +20,22 @@ export function checkedCubeIndex(value:unknown):CubeSourceIndex{
 export function* cubeBlocks(index:CubeSourceIndex):Generator<Block>{function* walk(n:Node):Generator<Block>{for(const f of fields)yield* n.arrays[f];if(n.history)yield*walk(n.history);if(n.changes)yield*walk(n.changes);}yield*walk(checkedCubeIndex(index).root);}
 async function readBlock(reader:FileReader,b:Block){const text=await reader.read(cubeBlockName(b.hash),cubeBlockBytes);if(new TextEncoder().encode(text).length!==b.bytes||await digest(text)!==b.hash)fail('KA-Ergebnisblock fehlt oder wurde verändert.');const value=JSON.parse(text);if(!isRecord(value)||!hasKeys(value,['format','items'])||value.format!=='ka-cube-block-1'||!Array.isArray(value.items)||value.items.length!==b.count)fail('Ungültiges KA-Blockformat.');return {text,items:value.items};}
 export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){for(const b of cubeBlocks(index))await readBlock(reader,b);}
+export async function cubeBlockDimensions(reader: FileReader, index: CubeSourceIndex, signal?: AbortSignal) {
+  const {root,kind} = checkedCubeIndex(index);
+  const result = new Map<string,Set<string>>();
+  for (const block of root.arrays.cells) {
+    signal?.throwIfAborted();
+    const {items} = await readBlock(reader,block);
+    checkedCube({version:4,profile,sources:{[kind]:{...root.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    for (const item of items as SourceCube['cells']) for (const [dimension,value] of Object.entries(item.dims)) {
+      const values = result.get(dimension) ?? new Set<string>();
+      values.add(value);
+      if (values.size > 20000) fail('Die Filterauswahl überschreitet das begrenzte Anzeigebudget.');
+      result.set(dimension,values);
+    }
+  }
+  return Object.fromEntries([...result].map(([key,values])=>[key,[...values].sort()]));
+}
 async function storeBlock(target:FileWriter,names:Set<string>,body:string,count:number):Promise<Block>{let text=body;for(let attempt=0;attempt<32;attempt++){const hash=await digest(text),bytes=new TextEncoder().encode(text).length,name=cubeBlockName(hash);if(bytes>cubeBlockBytes)fail('Kein Platz für eine sichere KA-Ersatzadresse.');if(!names.has(name)){await target.create(name,text);names.add(name);}else{const previous=await target.read(name,cubeBlockBytes);if(previous===''&&target.completeEmpty)await target.completeEmpty(name,text);else if(previous!==text){text+='\n';continue;}}const b={hash,bytes,count};await readBlock(target,b);return b;}return fail('Abweichende KA-Ergebnisblöcke bleiben erhalten. Bitte Freigaben prüfen.');}
 export async function copyCubeBlocks(reader:FileReader,target:FileWriter,index:CubeSourceIndex){const names=new Set(await target.names());let totalBytes=0;async function copy(n:Node):Promise<Node>{const arrays={} as Node['arrays'];for(const f of fields){arrays[f]=[];for(const b of n.arrays[f]){const{text}=await readBlock(reader,b),next=await storeBlock(target,names,text,b.count);arrays[f].push(next);totalBytes+=next.bytes;}}return{meta:n.meta,arrays,...(n.history?{history:await copy(n.history)}:{}),...(n.changes?{changes:await copy(n.changes)}:{})};}const root=await copy(checkedCubeIndex(index).root);return checkedCubeIndex({...index,root,totalBytes});}
 type CubeStreams = {
@@ -29,7 +45,8 @@ type CubeStreams = {
   changes?: CubeStreams;
 };
 
-export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target: FileWriter): Promise<CubeSourceIndex> {
+export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target: FileWriter, blockBytes = cubeBlockBytes): Promise<CubeSourceIndex> {
+  if (!Number.isSafeInteger(blockBytes) || blockBytes < 512 || blockBytes > cubeBlockBytes) fail('Ungültiges KA-Blockbudget.');
   const names = new Set(await target.names());
   const encoder = new TextEncoder();
   let totalBytes = 0;
@@ -49,8 +66,8 @@ export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target
       }
       for await (const item of streams.arrays[field]) {
         const text = json(item), bytes = encoder.encode(text).length;
-        if (bytes+64 > cubeBlockBytes) fail('Ein KA-Einzelaggregat überschreitet das sichere Blockbudget.');
-        if (items.length && size+bytes+1 > cubeBlockBytes) await flush();
+        if (bytes+64 > blockBytes) fail('Ein KA-Einzelaggregat überschreitet das sichere Blockbudget.');
+        if (items.length && size+bytes+1 > blockBytes) await flush();
         items.push(text);
         size += bytes+1;
       }

@@ -97,6 +97,35 @@ test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinc
   }
 });
 
+test('KA001 Blockabfragen zählen über 250000 verschiedene Zellen und gemeinsame Verträge exakt',async()=>{
+  const {source}=await cubeSource();
+  const {cells:_cells,contracts:_contracts,entities:_entities,weights:_weights,history:_history,changes:_changes,...meta}=source;
+  const example=source.cells[0], size=250001, folder=memory();
+  async function* cells(){
+    for(let i=0;i<size;i++) yield {...example,dims:{...example.dims,company:'SYN Firma '+i,sector:i%2?'Gas':'Strom'},sums:{count:1,volume:100,volumeCount:1},hist:{}};
+  }
+  const {stageCubeStreams,queryCubeBlocks,queryInvoiceGroups}=out('cube-blocks');
+  const index=await stageCubeStreams('KA_001',{meta,arrays:{cells:cells(),contracts:[{cells:[0,1,size-1],count:1},{cells:[2,size-2],count:1}],entities:[],weights:[]}},folder,1024*1024);
+  assert.ok(index.root.arrays.cells.length>1);
+  const all=await queryCubeBlocks(folder,index);
+  assert.deepEqual([all.count,all.contracts,all.volume],[size,2,size*100]);
+  const groups=await queryInvoiceGroups(folder,index,{},['sector']);
+  assert.deepEqual(groups.map(group=>[group.labels[0],group.values.count,group.values.contracts,group.values.volume]).sort(),[
+    ['Gas',125000,2,12500000],['Strom',125001,2,12500100],
+  ]);
+  // Repeat the same immutable blocks to exceed the compact bitset budget;
+  // the cohort joins ordinals at opposite ends and must still count once.
+  const large=structuredClone(index), count=size*5;
+  large.root.arrays.cells=Array.from({length:5},()=>index.root.arrays.cells).flat();
+  const body=JSON.stringify({format:'ka-cube-block-1',items:[{cells:[0,count-1],count:1}]});
+  const hash=require('node:crypto').createHash('sha256').update(body).digest('hex');
+  folder.files.set(out('cube-blocks').cubeBlockName(hash),body);
+  large.root.arrays.contracts=[{hash,bytes:Buffer.byteLength(body),count:1}];
+  large.totalBytes=Object.values(large.root.arrays).flat().reduce((sum,block)=>sum+block.bytes,0);
+  const fallback=await queryCubeBlocks(folder,large);
+  assert.deepEqual([fallback.count,fallback.contracts,fallback.volume],[count,1,count*100]);
+});
+
 test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korrekturen',async()=>{
  const dir=await fs.mkdtemp(join(tmpdir(),'ewd-invoice-cube-'));
  try {

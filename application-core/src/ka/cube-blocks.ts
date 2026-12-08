@@ -94,6 +94,32 @@ export async function hydrateCube(reader:FileReader,index:CubeSourceIndex):Promi
 export function largeCube(source:SourceCube){let bytes=0;function test(s:SourceCube):boolean{for(const f of fields)for(const item of s[f]){bytes+=new TextEncoder().encode(json(item)).length;if(bytes>8*1024*1024)return true;}return Boolean(s.history&&test(s.history)||s.changes&&test(s.changes));}return test(source);}
 export async function stageReportCubes(report:Report,target:FileWriter):Promise<Report>{if(!report.cube||report.cube.version!==4)return report;const sources={...report.cube.sources},cubeBlocks={...report.cubeBlocks};for(const kind of Object.keys(sources) as KaKind[]){if(largeCube(sources[kind]!)){cubeBlocks[kind]=await stageCubeSource(kind,sources[kind]!,target);delete sources[kind];}}return{...report,cube:{...report.cube,sources},...(Object.keys(cubeBlocks).length?{cubeBlocks}:{})};}
 
+// For large indexes, retain only one validated result block while looking up
+// cohort ordinals. This avoids an allocation proportional to all source cells.
+async function cellLookup(reader: FileReader, node: Node, kind: KaKind, signal?: AbortSignal) {
+  const starts: number[] = [];
+  let total = 0;
+  for (const block of node.arrays.cells) {
+    starts.push(total);
+    total += block.count;
+    if (!Number.isSafeInteger(total)) fail('Ungültige KA-Zellzahl.');
+  }
+  let cached = -1, cells: SourceCube['cells'] = [];
+  return async (ordinal: number) => {
+    signal?.throwIfAborted();
+    if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= total) fail('Ungültige KA-Zellzuordnung.');
+    let low = 0, high = starts.length;
+    while (low + 1 < high) { const mid = Math.floor((low + high) / 2); if (starts[mid] <= ordinal) low = mid; else high = mid; }
+    if (cached !== low) {
+      const {items} = await readBlock(reader,node.arrays.cells[low]);
+      checkedCube({version:4,profile,sources:{[kind]:{...node.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+      cells = items as SourceCube['cells']; cached = low;
+    }
+    return cells[ordinal-starts[low]];
+  };
+}
+const querySelectionBytes = 128 * 1024;
+
 /** Global cell ordinals remain unchanged across blocks. Each cohort contributes once. */
 export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex, query: Query = {},
     view: 'current'|'history'|'changes' = 'current', signal?: AbortSignal) {
@@ -101,8 +127,9 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
   const node = view === 'current' ? root : root[view];
   if (!node) return null;
   const cellCount=node.arrays.cells.reduce((sum,block)=>sum+block.count,0);
-  if (!Number.isSafeInteger(cellCount)||cellCount>250000) fail('KA-Ergebnis überschreitet die zulässige Zellzahl.');
-  const selected=new Uint8Array(Math.ceil(cellCount/8));
+  if (!Number.isSafeInteger(cellCount)) fail('Ungültige KA-Zellzahl.');
+  const selected=Math.ceil(cellCount/8)<=querySelectionBytes ? new Uint8Array(Math.ceil(cellCount/8)) : undefined;
+  const lookup = selected ? undefined : await cellLookup(reader,node,kind,signal);
   const aggregate=cubeQueryAccumulator(node.meta,query);
   let ordinal=0;
   for (const block of node.arrays.cells) {
@@ -110,7 +137,7 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
     const {items}=await readBlock(reader,block);
     checkedCube({version:4,profile,sources:{[kind]:{...node.meta,cells:items,contracts:[],entities:[],weights:[]}}});
     for (const item of items as SourceCube['cells']) {
-      if (aggregate.add(item)) selected[ordinal>>3]|=1<<(ordinal&7);
+      if (aggregate.add(item) && selected) selected[Math.floor(ordinal/8)]|=1<<(ordinal%8);
       ordinal++;
     }
   }
@@ -123,7 +150,11 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
         if (!isRecord(item)||!hasKeys(item,['cells','count'])||!Array.isArray(item.cells)||!item.cells.length||
             !Number.isSafeInteger(item.count)||Number(item.count)<1||
             item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=cellCount||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
-        if (item.cells.some(id=>selected[id>>3]&(1<<(id&7)))) {
+        let matches = false;
+        for (const id of item.cells) {
+          if (selected ? Boolean(selected[Math.floor(id/8)]&(1<<(id%8))) : matchesCubeCell(await lookup!(id),node!.meta.mode,query)) { matches = true; break; }
+        }
+        if (matches) {
           count+=Number(item.count);
           if (!Number.isSafeInteger(count)) fail('Die Mitgliedschaftszahl überschreitet den sicheren Zahlenbereich.');
         }
@@ -141,8 +172,9 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
   const selectedNode = view === 'history' ? checkedCubeIndex(index).root.history : checkedCubeIndex(index).root;
   if (!selectedNode) return [];
   const count = selectedNode.arrays.cells.reduce((sum,block)=>sum+block.count,0);
-  if (!Number.isSafeInteger(count) || count > 250000) fail('KA-Ergebnis überschreitet die zulässige Zellzahl.');
-  const memberships = new Int32Array(count).fill(-1);
+  if (!Number.isSafeInteger(count)) fail('Ungültige KA-Zellzahl.');
+  const memberships = count*4<=querySelectionBytes ? new Int32Array(count).fill(-1) : undefined;
+  const lookup = memberships ? undefined : await cellLookup(reader,selectedNode,'KA_001',signal);
   type Group = {labels:string[]; count:number; volume:number; volumeCount:number; contracts:number; index:number};
   const groups = new Map<string,Group>();
   const ordered: Group[] = [];
@@ -167,7 +199,7 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
         if (!Number.isSafeInteger(total)) fail('Die Gruppensumme überschreitet den sicheren Zahlenbereich.');
         group[field] = total;
       }
-      memberships[ordinal] = group.index;
+      if (memberships) memberships[ordinal] = group.index;
       ordinal++;
     }
   }
@@ -178,7 +210,16 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
       if (!isRecord(item) || !hasKeys(item,['cells','count']) || !Array.isArray(item.cells) || !item.cells.length ||
           !Number.isSafeInteger(item.count) || Number(item.count)<1 || item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=count||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
       const seen = new Set<number>();
-      for (const id of item.cells) if (memberships[id] >= 0) seen.add(memberships[id]);
+      for (const id of item.cells) {
+        if (memberships) { if (memberships[id] >= 0) seen.add(memberships[id]); }
+        else {
+          const cell = await lookup!(id);
+          if (!matchesCubeCell(cell,selectedNode.meta.mode,query)) continue;
+          const group = groups.get(JSON.stringify(dimensions.map(dimension=>cell.dims[dimension])));
+          if (!group) fail('Die KA-Gruppierung stimmt nicht mit den Ergebnisblöcken überein.');
+          seen.add(group.index);
+        }
+      }
       for (const id of seen) {
         const total = ordered[id].contracts + Number(item.count);
         if (!Number.isSafeInteger(total)) fail('Die Vertragsanzahl überschreitet den sicheren Zahlenbereich.');

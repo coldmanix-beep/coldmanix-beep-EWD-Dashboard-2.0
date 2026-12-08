@@ -955,7 +955,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
     const testBlockSize = new URLSearchParams(location.search).get('synthetic-cube-block-bytes');
     const invoiceCube = await stageInvoiceCube(active,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
-      testBlockSize ? Number(testBlockSize) : undefined);
+      testBlockSize ? Number(testBlockSize) : undefined,(phase,done)=>progress?.(done,0,'KA_001 · '+phase+' · Datensätze'));
     const invoice=daily.finish();
     const kpi: Calculation = {
       report: checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},cubeBlocks:{KA_001:invoiceCube},periodBlocks,series:{

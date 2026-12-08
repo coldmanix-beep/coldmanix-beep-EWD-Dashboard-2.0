@@ -124,6 +124,10 @@ test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korre
   assert.deepEqual([filtered.count,filtered.contracts,filtered.volume],[2,1,15000]);
   assert.deepEqual([former.count,former.contracts,former.volume],[2,1,30000]);
   assert.deepEqual([changes.newIds,changes.updatedIds,changes.unchangedIds],[1,1,0]);
+  const grouped=await out('cube-blocks').queryInvoiceGroups(folder,index,{filters:{sector:['Strom']}},['invoice']);
+  assert.deepEqual(grouped.map(item=>[item.labels[0],item.values.count,item.values.contracts,item.values.volume]).sort(),[
+   ['Schlussrechnung',2,2,65000],['Turnusrechnung',2,1,15000],
+  ]);
   for(const text of folder.files.values()) assert.doesNotMatch(text,/SYN-(?:R\d|V\d)/);
  } finally {await fs.rm(dir,{recursive:true,force:true});}
 });

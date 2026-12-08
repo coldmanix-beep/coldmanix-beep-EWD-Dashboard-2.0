@@ -11,7 +11,8 @@ import { exportContracts, summarizeDeliveries } from '../export-contract';
 
 /** Writes private invoice membership to temporary partitions and publishes only aggregates. */
 export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<KaLedger,'parts'>,
-    workspace: ScratchFolder, target: FileWriter, mappings: Mapping[], signal?: AbortSignal, blockBytes?: number) {
+    workspace: ScratchFolder, target: FileWriter, mappings: Mapping[], signal?: AbortSignal, blockBytes?: number,
+    progress: (phase:string,done:number)=>void = () => {}) {
   const observed = entries.map(entry=>entry.execution);
   const cutoff = observed.at(-1);
   if (!cutoff) return fail('Für die Rechnungsanalyse fehlt ein Quellstand.');
@@ -35,7 +36,8 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       const key = JSON.stringify([date,origin,dimensions('KA_001',row,cutoff!,mappings),until ?? null]);
       await spill.add(key,[key,row]);
     }
-    for await (const {current: revision,previous} of invoiceVersions(entries,ledger,workspace,signal)) {
+    for await (const {current: revision,previous} of invoiceVersions(entries,ledger,workspace,signal,undefined,
+        event=>progress('Rechnungshistorie · '+event.phase,event.rows))) {
       if (previous) await add(history,previous.row,observed[previous.ordinal],observed[revision.ordinal]);
       const day = observed[revision.ordinal];
       const key = JSON.stringify([day,dimensions('KA_001',revision.row,day,mappings)]);
@@ -43,7 +45,8 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       const field = !previous ? 'newIds' : JSON.stringify(business(revision.row)) === JSON.stringify(business(previous.row)) ? 'unchangedIds' : 'updatedIds';
       await changes.add(key,[key,field]);
     }
-    for await (const {current: revision} of invoiceVersions(entries,ledger,workspace,signal,undefined,undefined,true)) {
+    for await (const {current: revision} of invoiceVersions(entries,ledger,workspace,signal,undefined,
+        event=>progress('Aktuelle Rechnungen · '+event.phase,event.rows),true)) {
       const day = dateOnly(cell('KA_001',revision.row,'RECHNUNGSDATUM'));
       if (cell('KA_001',revision.row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht' && day && day > cutoff) future++;
       await add(current,revision.row,'');

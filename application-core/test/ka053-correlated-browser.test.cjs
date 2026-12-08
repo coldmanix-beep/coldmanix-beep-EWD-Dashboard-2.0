@@ -42,6 +42,9 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
+    await viewer.locator('#ka-block-grouping > summary').click();
+    await viewer.locator('#ka-block-grouping select').selectOption('invoice');
+    await viewer.locator('#ka-block-grouping tr').filter({hasText:'Turnusrechnung'}).getByText('300,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Schlussrechnung',{exact:true}).check();
     await metric('count',/3/);await metric('contracts',/2/);await metric('volume',/700,00/);
     await viewer.getByLabel('Schlussrechnung',{exact:true}).uncheck();
@@ -56,6 +59,7 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/150,00/);
+    await viewer.locator('#board tr').filter({hasText:'Rechnungsvolumen'}).getByText('−150,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
     await metric('volume',/300,00/);
     await admin.locator('.nav-links a[href="#sicherung"]').click();

@@ -1,4 +1,4 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryInvoiceGroups, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
@@ -19,7 +19,7 @@ import { renderGrid, renderWidget, type ChoosePeriod, type Granularity } from '.
 import { defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
-import { byId, element, options, status, userError } from '../ui';
+import { byId, element, options, status, table, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releaseIndex, type Release } from './publication';
 import { date, euroCents, isoWeek, month, number, time } from '../locale';
@@ -52,6 +52,9 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   options(day,[['','Aktueller Stand'],...index.root.meta.observed.map(value=>[value,date(value)] as [string,string])],state.origin);
   dateLabel.append(day); filter.append(dateLabel);
   const output = element('div'); host.append(filter,output);
+  const grouping = element('details'); grouping.id='ka-block-grouping'; grouping.append(element('summary','Gruppierung'));
+  const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div');
+  groupLabel.append(groupSelect); grouping.append(groupLabel,groupOutput); host.append(grouping);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -74,13 +77,36 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
           ['volume','average','receivable','credit'].includes(field)?euroCents(value[field]):number(value[field])));
         return box;
       }));
+      const currentDay = state.origin || index.root.meta.observed.at(-1);
+      const previousDay = index.root.meta.observed.findLast(day=>currentDay && day<currentDay);
+      if (previousDay && index.root.history) {
+        const previous = await queryCubeBlocks(folder,index,{filters:{...state.filters},origin:previousDay},'history');
+        if (turn !== generation || !host.isConnected || !previous) return;
+        const difference = element('div');
+        table(difference,['Kennzahl',date(previousDay),date(currentDay),'Differenz'],[
+          ['Rechnungen',number(previous.count),number(value.count),number(value.count-previous.count)],
+          ['Verträge',number(previous.contracts),number(value.contracts),number(value.contracts-previous.contracts)],
+          ['Rechnungsvolumen',euroCents(previous.volume),euroCents(value.volume),
+            euroCents(previous.volume===null||value.volume===null?null:value.volume-previous.volume)],
+        ],'Kein Vergleichsstand vorhanden.');
+        output.append(difference);
+      }
+      if (grouping.open && groupSelect.value) {
+        const groups = await queryInvoiceGroups(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},[groupSelect.value],state.origin?'history':'current');
+        if (turn !== generation || !host.isConnected) return;
+        groupOutput.replaceChildren();
+        table(groupOutput,['Gruppe','Rechnungen','Verträge','Rechnungsvolumen'],groups.map(group=>[group.labels[0],number(group.values.count),number(group.values.contracts),euroCents(group.values.volume)]),'Keine passenden Gruppen.');
+      }
     } catch (error) { if(turn===generation) output.replaceChildren(element('p',userError(error),'notice')); }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
+  grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
+  groupSelect.addEventListener('change',()=>{void draw();});
   void (async()=>{
     try {
       const dimensions=await cubeBlockDimensions(folder,index);
       if (!host.isConnected) return;
+      options(groupSelect,Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string]));
       for (const [dimension,values] of Object.entries(dimensions)) {
         const makeControl = (): HTMLDetailsElement => {
           const control = multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{

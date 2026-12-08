@@ -131,6 +131,51 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
   return aggregate.finish(await count('contracts'),await count('weights'));
 }
 
+/** Groups KA_001 cells while counting each contract once per selected group. */
+export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIndex, query: Query,
+    dimensions: string[], view: 'current'|'history' = 'current', signal?: AbortSignal) {
+  if (index.kind !== 'KA_001' || dimensions.length < 1 || dimensions.length > 2 || new Set(dimensions).size !== dimensions.length) fail('Ungültige Rechnungsgruppierung.');
+  const selectedNode = view === 'history' ? checkedCubeIndex(index).root.history : checkedCubeIndex(index).root;
+  if (!selectedNode) return [];
+  const count = selectedNode.arrays.cells.reduce((sum,block)=>sum+block.count,0);
+  if (count > 250000) fail('KA-Ergebnis überschreitet die zulässige Zellzahl.');
+  const memberships = new Int32Array(count).fill(-1);
+  type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; index:number; matched:boolean};
+  const groups = new Map<string,Group>();
+  const ordered: Group[] = [];
+  let ordinal = 0;
+  for (const block of selectedNode.arrays.cells) {
+    signal?.throwIfAborted();
+    const {items} = await readBlock(reader,block);
+    checkedCube({version:4,profile,sources:{KA_001:{...selectedNode.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    for (const cell of items as SourceCube['cells']) {
+      const labels = dimensions.map(dimension=>cell.dims[dimension]);
+      if (labels.some(label=>label===undefined)) fail('Die gewählte Gruppierung ist für die Quelle nicht verfügbar.');
+      const key = JSON.stringify(labels);
+      let group = groups.get(key);
+      if (!group) {
+        if (groups.size >= 20000) fail('Die Gruppierung überschreitet das begrenzte Anzeigebudget.');
+        group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,index:ordered.length,matched:false};
+        groups.set(key,group); ordered.push(group);
+      }
+      if (group.aggregate.add(cell)) { memberships[ordinal] = group.index; group.matched = true; }
+      ordinal++;
+    }
+  }
+  for (const block of selectedNode.arrays.contracts) {
+    signal?.throwIfAborted();
+    const {items} = await readBlock(reader,block);
+    for (const item of items) {
+      if (!isRecord(item) || !hasKeys(item,['cells','count']) || !Array.isArray(item.cells) || !item.cells.length ||
+          !Number.isSafeInteger(item.count) || Number(item.count)<1 || item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=count||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
+      const seen = new Set<number>();
+      for (const id of item.cells) if (memberships[id] >= 0) seen.add(memberships[id]);
+      for (const id of seen) ordered[id].contracts += Number(item.count);
+    }
+  }
+  return ordered.filter(group=>group.matched).map(group=>({labels:group.labels,values:group.aggregate.finish(group.contracts,0)}));
+}
+
 export type PeriodGroup = {period: import('./output').OutputPeriod; date:string; prefix:string; values:import('./kpi').Point['values']};
 export type PeriodIndex = {format:'ka-period-blocks-1'; blocks:Block[]};
 

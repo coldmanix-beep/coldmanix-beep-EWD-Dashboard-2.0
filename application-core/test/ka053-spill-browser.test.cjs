@@ -60,6 +60,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const year=groups.find(group=>group.period==='outputYear'&&group.prefix==='');
     assert.equal(year.values.issued,expected);
     assert.equal(year.values.contracts,scale?376245:123);
+    if (scale) assert.equal(year.values.volumeCents,26717377467);
     if (!scale) {
       assert.equal(year.values.volumeCents,15187425);
       assert.equal(year.values.receivableCents,0);
@@ -83,6 +84,15 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await choose(viewer,root);
     await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await viewer.getByText(new Intl.NumberFormat('de-DE').format(expected),{exact:true}).first().waitFor({timeout:8000});
+    if (scale) {
+      await viewer.waitForFunction(rows=>document.querySelector('[data-measure="count"] strong')?.textContent===new Intl.NumberFormat('de-DE').format(rows),expected,{timeout:120000});
+      assert.equal(await viewer.locator('[data-measure="contracts"] strong').innerText(),'376.245');
+      assert.match((await viewer.locator('[data-measure="volume"] strong').innerText()).replace(/\u00a0/g,' '),/267\.173\.774,67/);
+      await viewer.locator('#ka-filter-panel > summary').click();
+      await viewer.locator('[data-dimension="sector"] summary').click();
+      await viewer.getByLabel('Gas',{exact:true}).check();
+      await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='152.237',undefined,{timeout:120000});
+    }
     if (!scale) {
       for (const cadence of ['week','month','year']) {
         await viewer.locator('#output-cadence').selectOption(cadence);

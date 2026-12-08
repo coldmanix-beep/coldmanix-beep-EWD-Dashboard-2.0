@@ -125,3 +125,55 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     assert.deepEqual(env.errors,[]);
   }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}
 });
+
+test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{timeout:180000},async()=>{
+  const env=await environment();
+  try{
+    const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-KA053-PERIODS';
+    // Independent oracle. Two invoices share A in 2025, two share B in January.
+    const specification=[
+      ['1','A','29.12.2025','28.12.2025','100,00'],
+      ['2','A','31.12.2025','28.12.2025','200,00'],
+      ['3','B','05.01.2026','31.12.2025','300,00'],
+      ['4','B','08.01.2026','01.01.2026','400,00'],
+      ['5','C','02.02.2026','24.01.2026','500,00'],
+      ['6','D','09.02.2026','29.01.2026','600,00'],
+    ];
+    const rows=specification.map(([id,contract,day,bis,amount])=>values.invoice('SYN-P-'+id,'SYN-A-'+id,'SYN-V-'+contract,day,{
+      BIS:bis,EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',GESAMTRECHNUNG:amount,RESTBETRAG:'0,00',
+    }));
+    await admin.goto(env.url('01_ADMIN/Admin.html'));
+    await admin.evaluate(()=>{
+      history.replaceState(null,'','?synthetic-ka001-spill=1');
+      const send=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(task,...args){
+        if(task && 'month' in task)throw Error('Alt-Analyseworker unerwartet');
+        return send.call(this,task,...args);
+      };
+    });
+    await prepare(admin,root,[[name('KA_001','2026-12-07'),csv('KA_001',rows)]]);
+    await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
+    await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const viewer=await context.newPage();
+    await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
+    await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+    const cases=[
+      {cadence:'week',from:'02.02.2026',to:'08.02.2026',count:'1',contracts:'1',volume:'500,00 €',median:'9'},
+      {cadence:'month',from:'01.02.2026',to:'28.02.2026',count:'2',contracts:'2',volume:'1.100,00 €',median:'10'},
+      {cadence:'year',from:'01.01.2026',to:'31.12.2026',count:'4',contracts:'3',volume:'1.800,00 €',median:'8'},
+      {cadence:'year',from:'01.01.2025',to:'31.12.2025',count:'2',contracts:'1',volume:'300,00 €',median:'2'},
+    ];
+    for(const selection of cases){
+      await viewer.locator('#output-cadence').selectOption(selection.cadence);
+      await viewer.locator('#from').fill(selection.from);
+      await viewer.locator('#to').fill(selection.to);
+      for(const field of ['count','contracts','volume','median']){
+        await viewer.waitForFunction(({field,expected})=>{
+          const node=document.querySelector('[data-measure="'+field+'"] strong');
+          return node?.textContent.replace(/\u00a0/g,' ').trim()===expected;
+        },{field,expected:selection[field]});
+      }
+    }
+    assert.deepEqual(env.errors,[]);
+  }finally{await env.close();}
+});

@@ -112,6 +112,30 @@ test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinc
   }
 });
 
+test('Segmentierte Vertragsmuster zählen über Blöcke einmal und prüfen die Reihenfolge',async()=>{
+ const {source}=await cubeSource(12,true);
+ const {cells,contracts,entities,weights,history,changes,...meta}=source;
+ assert.ok(cells.length>=3);
+ const {stageCubeStreams,queryCubeBlocks,queryInvoiceGroups}=out('cube-blocks'),folder=memory();
+ const segments=cells.map((_,i)=>({format:'ka-contract-segment-1',pattern:0,segment:i,cells:[i],...(i===cells.length-1?{weight:2}:{})}));
+ const index=await stageCubeStreams('KA_001',{meta,arrays:{cells,contracts:segments,entities:[],weights:[]}},folder,512);
+ const name=out('cube-blocks').cubeBlockName;
+ index.root.arrays.contracts=segments.map(item=>{const body=JSON.stringify({format:'ka-cube-block-1',items:[item]});const hash=require('node:crypto').createHash('sha256').update(body).digest('hex');folder.files.set(name(hash),body);return {hash,bytes:Buffer.byteLength(body),count:1};});
+ index.totalBytes=Object.values(index.root.arrays).flat().reduce((sum,block)=>sum+block.bytes,0);
+ assert.ok(index.root.arrays.contracts.length>1);
+ const result=await queryCubeBlocks(folder,index);
+ assert.equal(result.contracts,2);
+ const grouped=await queryInvoiceGroups(folder,index,{},['sector']);
+ for(const group of grouped)assert.equal(group.values.contracts,2);
+ const bad=await stageCubeStreams('KA_001',{meta,arrays:{cells,contracts:[segments[0],segments[2]],entities:[],weights:[]}},folder,512);
+ await assert.rejects(queryCubeBlocks(folder,bad),/Vertragssegment/);
+ const truncated=await stageCubeStreams('KA_001',{meta,arrays:{cells,contracts:[segments[0]],entities:[],weights:[]}},folder,512);
+ await assert.rejects(queryInvoiceGroups(folder,truncated,{},['sector']),/unvollständig/);
+ await assert.rejects(out('cube-blocks').verifyCubeBlocks(folder,truncated),/unvollständig/);
+ const duplicate=await stageCubeStreams('KA_001',{meta,arrays:{cells,contracts:[segments[0],segments[0],...segments.slice(1)],entities:[],weights:[]}},folder,512);
+ await assert.rejects(queryCubeBlocks(folder,duplicate),/Vertragssegment/);
+});
+
 test('KA001 Blockabfragen zählen über 250000 verschiedene Zellen und gemeinsame Verträge exakt',async()=>{
   const {source}=await cubeSource();
   const {cells:_cells,contracts:_contracts,entities:_entities,weights:_weights,history:_history,changes:_changes,...meta}=source;
@@ -184,6 +208,34 @@ test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korre
   ]);
   for(const text of folder.files.values()) assert.doesNotMatch(text,/SYN-(?:R\d|V\d)/);
  } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('Gleiche große Vertragsmuster werden exakt einmal segmentiert und gewichtet',async()=>{
+ const dir=await fs.mkdtemp(join(tmpdir(),'ewd-pattern-segments-'));
+ try{
+  const day='2026-12-07',rows=[];
+  for(let i=0;i<56;i++)for(let contract=0;contract<2;contract++)rows.push(values.invoice('SYN-R-'+i+'-'+contract,'SYN-A-'+i+'-'+contract,'SYN-V-'+contract,String(i%28+1).padStart(2,'0')+(i<28?'.10.2026':'.11.2026'),{
+   EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:'Belief_S',RECHNUNGSART:'JVA',GESAMTRECHNUNG:'1,00',RESTBETRAG:'0,00'}));
+  const parsed=await parseCSV(name('KA_001',day),new TextEncoder().encode(csv('KA_001',rows)).buffer);
+  const entry={kind:'KA_001',execution:day,source:parsed.partition.source},ledger={async *parts(){yield {partition:parsed.partition};}},folder=memory();
+  const index=await out('ka001-cube-stream').stageInvoiceCube([entry],ledger,scratch(dir),folder,[],undefined,512);
+  const blocks=index.root.arrays.contracts;
+  assert.ok(blocks.length>1);
+  const segments=blocks.flatMap(block=>JSON.parse(folder.files.get(out('cube-blocks').cubeBlockName(block.hash))).items);
+  assert.ok(segments.length>=3);assert.equal(new Set(segments.map(item=>item.pattern)).size,1);
+  assert.deepEqual(segments.filter(item=>item.weight!==undefined).map(item=>item.weight),[2]);
+  const query=out('cube-blocks').queryCubeBlocks;
+  assert.deepEqual([(await query(folder,index)).count,(await query(folder,index)).contracts],[112,2]);
+  const filtered=await query(folder,index,{from:'2026-11-20'});
+  assert.deepEqual([filtered.count,filtered.contracts,filtered.volume],[18,2,1800]);
+  const grouped=await out('cube-blocks').queryInvoiceGroups(folder,index,{},['sector']);
+  assert.deepEqual(grouped.map(item=>[item.labels[0],item.values.count,item.values.contracts]),[['Strom',112,2]]);
+  assert.deepEqual(await fs.readdir(dir),[]);
+  const broken=memory(),create=broken.create;
+  broken.create=async(name,text)=>{if(text.includes('ka-contract-segment-1'))throw Error('SYN Schreibabbruch');return create(name,text);};
+  await assert.rejects(out('ka001-cube-stream').stageInvoiceCube([entry],ledger,scratch(dir),broken,[],undefined,512),/SYN Schreibabbruch/);
+  assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
 
 test('Gestreamter Rechnungs-Cube erhält viele Zellbezüge eines Vertrags exakt',async()=>{

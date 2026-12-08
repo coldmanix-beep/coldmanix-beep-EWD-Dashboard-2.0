@@ -1,7 +1,8 @@
 import { fail, type FileWriter } from '../contracts';
 import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { createContractPairSort } from './contract-pair-sort';
-import { addInvoiceMeasures, dimensions, type CubeCell, type Cohort } from './cube';
+import { contractPatternSegments } from './contract-pattern-stream';
+import { addInvoiceMeasures, dimensions, type CubeCell } from './cube';
 import { stageCubeStreams } from './cube-blocks';
 import { invoiceVersions } from './invoice-history-spill';
 import type { Entry, KaLedger } from './ledger';
@@ -69,7 +70,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
             let group = groups.get(key);
             if (!group) {
               const [date,origin,dims,until] = JSON.parse(key);
-              if (cellCount >= 250000) fail('Die exakte Filtergrundlage überschreitet das zulässige Zellbudget.');
+              if (!Number.isSafeInteger(cellCount+1)) fail('Die Zahl der Filterzellen überschreitet den sicheren Zahlenbereich.');
               group = {value:{date,origin,dims,sums:{},hist:{},...(until?{until}:{})},ordinal:cellCount++};
               groups.set(key,group);
             }
@@ -81,41 +82,10 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
           progress((historical?'Historische':'Aktuelle')+' Filterzellen · Blatt '+leafIndex+' bestätigt',rows);
         }
       }
-      async function* contracts(): AsyncGenerator<Cohort> {
-        const patterns = await createHistorySpill(workspace,undefined,true);
-        temporary.push(patterns);
-        let rows = 0, leafIndex = 0, lastId: string | undefined;
-        let cells: number[] = [];
-        async function flushMember() {
-          if (!cells.length) return;
-          const pattern = JSON.stringify(cells);
-          await patterns.add(pattern,pattern);
-          cells = [];
-        }
-        for await (const [id,index] of memberships.pairs()) {
-          signal?.throwIfAborted();
-          if (lastId !== undefined && id !== lastId) await flushMember();
-          lastId = id;
-          cells.push(index);
-          if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · sortieren',rows);
-        }
-        await flushMember();
-        if (rows) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · bestätigt',rows);
-        rows = 0; leafIndex = 0;
-        for await (const leaf of patterns.leaves()) {
-          leafIndex++;
-          const counts = new Map<string,number>();
-          for await (const line of leaf) {
-            signal?.throwIfAborted();
-            if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt '+leafIndex,rows);
-            const [,pattern] = JSON.parse(line) as [string,string];
-            const count = (counts.get(pattern)??0)+1;
-            if (!Number.isSafeInteger(count)) fail('Die Mitgliedschaftszahl überschreitet den sicheren Zahlenbereich.');
-            counts.set(pattern,count);
-          }
-          for (const [pattern,count] of counts) yield {cells:JSON.parse(pattern),count};
-          progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt '+leafIndex+' bestätigt',rows);
-        }
+      async function* contracts() {
+        let rows=0;
+        yield* contractPatternSegments(memberships.pairs(),workspace,signal,done=>{rows=done;progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt bestätigt',done);});
+        if(rows)progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt bestätigt',rows);
       }
       return {meta:{observed,future:historical?historicalFuture:future,horizons:{},coverage,...(historical?{mode:'register-history' as const}:{})},
         arrays:{cells:cells(),contracts:contracts(),entities:[],weights:[]}};

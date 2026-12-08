@@ -2,6 +2,7 @@ import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type Fi
 import { checkedCube, cubeQueryAccumulator, matchesCubeCell, profile, type Query, type SourceCube } from './cube';
 import { checkedReport, type Report } from './kpi';
 import type { KaKind } from './schema';
+import type { ContractSegment } from './contract-pattern-stream';
 const fields=['cells','contracts','entities','weights'] as const;
 export const cubeBlockBytes=8*1024*1024;
 export const cubeHydrationBudget=128*1024*1024;
@@ -19,7 +20,17 @@ export function checkedCubeIndex(value:unknown):CubeSourceIndex{
 }
 export function* cubeBlocks(index:CubeSourceIndex):Generator<Block>{function* walk(n:Node):Generator<Block>{for(const f of fields)yield* n.arrays[f];if(n.history)yield*walk(n.history);if(n.changes)yield*walk(n.changes);}yield*walk(checkedCubeIndex(index).root);}
 async function readBlock(reader:FileReader,b:Block){const text=await reader.read(cubeBlockName(b.hash),cubeBlockBytes);if(new TextEncoder().encode(text).length!==b.bytes||await digest(text)!==b.hash)fail('KA-Ergebnisblock fehlt oder wurde verändert.');const value=JSON.parse(text);if(!isRecord(value)||!hasKeys(value,['format','items'])||value.format!=='ka-cube-block-1'||!Array.isArray(value.items)||value.items.length!==b.count)fail('Ungültiges KA-Blockformat.');return {text,items:value.items};}
-export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){for(const b of cubeBlocks(index))await readBlock(reader,b);}
+export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){
+  for(const b of cubeBlocks(index))await readBlock(reader,b);
+  async function verify(n:Node):Promise<void>{
+    const cellCount=n.arrays.cells.reduce((sum,block)=>sum+block.count,0);
+    if(!Number.isSafeInteger(cellCount))fail('Ungültige KA-Zellzahl.');
+    for(const field of ['contracts','weights'] as const)for await(const _ of cohortSegments(reader,n.arrays[field],cellCount)) { /* validate sequence */ }
+    if(n.history)await verify(n.history);
+    if(n.changes)await verify(n.changes);
+  }
+  await verify(checkedCubeIndex(index).root);
+}
 export async function cubeBlockDimensions(reader: FileReader, index: CubeSourceIndex, signal?: AbortSignal) {
   const {root,kind} = checkedCubeIndex(index);
   const result = new Map<string,Set<string>>();
@@ -41,7 +52,7 @@ async function storeBlock(target:FileWriter,names:Set<string>,body:string,count:
 export async function copyCubeBlocks(reader:FileReader,target:FileWriter,index:CubeSourceIndex){const names=new Set(await target.names());let totalBytes=0;async function copy(n:Node):Promise<Node>{const arrays={} as Node['arrays'];for(const f of fields){arrays[f]=[];for(const b of n.arrays[f]){const{text}=await readBlock(reader,b),next=await storeBlock(target,names,text,b.count);arrays[f].push(next);totalBytes+=next.bytes;}}return{meta:n.meta,arrays,...(n.history?{history:await copy(n.history)}:{}),...(n.changes?{changes:await copy(n.changes)}:{})};}const root=await copy(checkedCubeIndex(index).root);return checkedCubeIndex({...index,root,totalBytes});}
 type CubeStreams = {
   meta: Node['meta'];
-  arrays: {[Field in typeof fields[number]]: Iterable<SourceCube[Field][number]> | AsyncIterable<SourceCube[Field][number]>};
+  arrays: {[Field in typeof fields[number]]: Iterable<SourceCube[Field][number] | (Field extends 'contracts' ? ContractSegment : never)> | AsyncIterable<SourceCube[Field][number] | (Field extends 'contracts' ? ContractSegment : never)>};
   history?: CubeStreams;
   changes?: CubeStreams;
 };
@@ -120,6 +131,31 @@ async function cellLookup(reader: FileReader, node: Node, kind: KaKind, signal?:
 }
 const querySelectionBytes = 128 * 1024;
 
+/** Segment boundaries may cross files; a weight closes exactly one pattern. */
+async function* cohortSegments(reader:FileReader, blocks:Block[], cellCount:number, signal?:AbortSignal):AsyncGenerator<{cells:number[]; weight?:number}> {
+  let mode:'legacy'|'segmented'|undefined, pattern=0, segment=0, previous=-1, open=false;
+  for (const block of blocks) {
+    signal?.throwIfAborted();
+    const {items}=await readBlock(reader,block);
+    for (const item of items) {
+      if (!isRecord(item) || !Array.isArray(item.cells) || !item.cells.length ||
+          item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=cellCount||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
+      if (hasKeys(item,['cells','count'])) {
+        if (mode==='segmented'||!Number.isSafeInteger(item.count)||Number(item.count)<1) fail('Ungültiges KA-Vertragsmuster.');
+        mode='legacy'; yield {cells:item.cells,weight:Number(item.count)}; continue;
+      }
+      const last=Object.hasOwn(item,'weight');
+      if (mode==='legacy'||!hasKeys(item,['format','pattern','segment','cells',...(last?['weight']:[])])||
+          item.format!=='ka-contract-segment-1'||item.pattern!==pattern||item.segment!==segment||
+          item.cells[0]<=previous||(last&&(!Number.isSafeInteger(item.weight)||Number(item.weight)<1))) fail('Ungültiges oder unvollständiges KA-Vertragssegment.');
+      mode='segmented';open=true;previous=item.cells.at(-1);segment++;
+      yield {cells:item.cells,...(last?{weight:Number(item.weight)}:{})};
+      if(last){pattern++;segment=0;previous=-1;open=false;}
+    }
+  }
+  if(open)fail('Das letzte KA-Vertragsmuster ist unvollständig.');
+}
+
 /** Global cell ordinals remain unchanged across blocks. Each cohort contributes once. */
 export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex, query: Query = {},
     view: 'current'|'history'|'changes' = 'current', signal?: AbortSignal) {
@@ -142,22 +178,15 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
     }
   }
   async function count(field: 'contracts'|'weights') {
-    let count=0;
-    for (const block of node!.arrays[field]) {
-      signal?.throwIfAborted();
-      const {items}=await readBlock(reader,block);
-      for (const item of items) {
-        if (!isRecord(item)||!hasKeys(item,['cells','count'])||!Array.isArray(item.cells)||!item.cells.length||
-            !Number.isSafeInteger(item.count)||Number(item.count)<1||
-            item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=cellCount||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
-        let matches = false;
-        for (const id of item.cells) {
-          if (selected ? Boolean(selected[Math.floor(id/8)]&(1<<(id%8))) : matchesCubeCell(await lookup!(id),node!.meta.mode,query)) { matches = true; break; }
-        }
-        if (matches) {
-          count+=Number(item.count);
-          if (!Number.isSafeInteger(count)) fail('Die Mitgliedschaftszahl überschreitet den sicheren Zahlenbereich.');
-        }
+    let count=0, matches=false;
+    for await (const item of cohortSegments(reader,node!.arrays[field],cellCount,signal)) {
+      if (!matches) for (const id of item.cells) {
+        if (selected ? Boolean(selected[Math.floor(id/8)]&(1<<(id%8))) : matchesCubeCell(await lookup!(id),node!.meta.mode,query)) { matches = true; break; }
+      }
+      if (item.weight!==undefined) {
+        if(matches) count+=item.weight;
+        if (!Number.isSafeInteger(count)) fail('Die Mitgliedschaftszahl überschreitet den sicheren Zahlenbereich.');
+        matches=false;
       }
     }
     return count;
@@ -203,13 +232,8 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
       ordinal++;
     }
   }
-  for (const block of selectedNode.arrays.contracts) {
-    signal?.throwIfAborted();
-    const {items} = await readBlock(reader,block);
-    for (const item of items) {
-      if (!isRecord(item) || !hasKeys(item,['cells','count']) || !Array.isArray(item.cells) || !item.cells.length ||
-          !Number.isSafeInteger(item.count) || Number(item.count)<1 || item.cells.some((id,i,all)=>!Number.isSafeInteger(id)||id<0||id>=count||(i>0&&id<=all[i-1]))) fail('Ungültige KA-Zellzuordnung.');
-      const seen = new Set<number>();
+  let seen = new Set<number>();
+  for await (const item of cohortSegments(reader,selectedNode.arrays.contracts,count,signal)) {
       for (const id of item.cells) {
         if (memberships) { if (memberships[id] >= 0) seen.add(memberships[id]); }
         else {
@@ -220,11 +244,13 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
           seen.add(group.index);
         }
       }
+    if(item.weight!==undefined){
       for (const id of seen) {
-        const total = ordered[id].contracts + Number(item.count);
+        const total = ordered[id].contracts + item.weight;
         if (!Number.isSafeInteger(total)) fail('Die Vertragsanzahl überschreitet den sicheren Zahlenbereich.');
         ordered[id].contracts = total;
       }
+      seen = new Set<number>();
     }
   }
   return ordered.map(group=>({labels:group.labels,values:{count:group.count,contracts:group.contracts,volume:group.volumeCount?group.volume:null}}));

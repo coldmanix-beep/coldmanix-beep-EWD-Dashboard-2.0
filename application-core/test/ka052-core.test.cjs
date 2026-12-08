@@ -254,3 +254,27 @@ test('Gestreamter Rechnungs-Cube erhält viele Zellbezüge eines Vertrags exakt'
   for(const text of folder.files.values())assert.ok(!text.includes('SYN-ONE-CONTRACT'));
  } finally {await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('Viele kurze Vertragsmuster benötigen keine private Datei je Vertrag',async()=>{
+ const directory=await fs.mkdtemp(join(tmpdir(),'ewd-inline-patterns-'));
+ let patternFiles=0;
+ function observe(folder){
+   return {...folder,
+     async getDirectoryHandle(...args){return observe(await folder.getDirectoryHandle(...args));},
+     async getFileHandle(name,...args){if(name.startsWith('pattern-'))patternFiles++;return folder.getFileHandle(name,...args);},
+   };
+ }
+ try{
+   const rows=Array.from({length:2000},(_,i)=>values.invoice('SYN-R-'+i,'SYN-A-'+i,'SYN-V-'+i,'02.11.2026',{
+     EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:'Belief_S',RECHNUNGSART:'JVA',GESAMTRECHNUNG:'1,00',RESTBETRAG:'0,00',
+   }));
+   const day='2026-12-07',parsed=await parseCSV(name('KA_001',day),new TextEncoder().encode(csv('KA_001',rows)).buffer);
+   const entry={kind:'KA_001',execution:day,source:parsed.partition.source};
+   const ledger={async *parts(){yield {partition:parsed.partition};}},folder=memory();
+   const index=await out('ka001-cube-stream').stageInvoiceCube([entry],ledger,observe(scratch(directory)),folder,[]);
+   assert.equal(patternFiles,0);
+   const result=await out('cube-blocks').queryCubeBlocks(folder,index);
+   assert.equal(result.contracts,2000);assert.equal(result.count,2000);assert.equal(result.volume,200000);
+   assert.deepEqual(await fs.readdir(directory),[]);
+ }finally{await fs.rm(directory,{recursive:true,force:true});}
+});

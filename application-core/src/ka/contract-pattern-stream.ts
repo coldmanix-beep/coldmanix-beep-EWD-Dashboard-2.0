@@ -15,8 +15,11 @@ export async function* contractPatternSegments(pairs:AsyncIterable<[string,numbe
  let writer:Awaited<ReturnType<Awaited<ReturnType<ScratchFolder['getFileHandle']>>['createWritable']>>|undefined;
  let digest=sha256.create(), last:string|undefined, buffer:number[]=[], current=-1;
  const filename=(id:number)=>'pattern-'+id;
- async function flush(){if(!buffer.length)return;const data=encoder.encode(JSON.stringify(buffer)+'\n');await writer!.write(data);digest.update(data);buffer=[];}
- async function closePattern(){if(!writer)return;await flush();await writer.close();writer=undefined;await sorter.add(bytesToHex(digest.digest()),current);}
+ async function flush(){if(!buffer.length)return;if(!writer)writer=await (await dir.getFileHandle(filename(current),{create:true})).createWritable();const data=encoder.encode(JSON.stringify(buffer)+'\n');await writer!.write(data);digest.update(data);buffer=[];}
+ async function closePattern(){
+  if(current<0)return;
+  if(!writer){await sorter.add('inline:'+JSON.stringify(buffer),current);buffer=[];return;}
+  await flush();await writer.close();writer=undefined;await sorter.add(bytesToHex(digest.digest()),current);}
  async function equal(a:number,b:number){
   const left=await (await dir.getFileHandle(filename(a))).getFile(),right=await (await dir.getFileHandle(filename(b))).getFile();
   if(left.size!==right.size)return false;
@@ -30,7 +33,7 @@ export async function* contractPatternSegments(pairs:AsyncIterable<[string,numbe
   }finally{await reader.cancel();reader.releaseLock();}
  }
  try {
-  for await(const [id,ordinal] of pairs){signal?.throwIfAborted();if(last!==id){await closePattern();last=id;current=serial++;digest=sha256.create();writer=await (await dir.getFileHandle(filename(current),{create:true})).createWritable();}buffer.push(ordinal);if(buffer.length===segmentSize)await flush();if(++rows%2048===0)progress(rows);}
+  for await(const [id,ordinal] of pairs){signal?.throwIfAborted();if(last!==id){await closePattern();last=id;current=serial++;digest=sha256.create();}if(buffer.length===segmentSize)await flush();buffer.push(ordinal);if(++rows%2048===0)progress(rows);}
   await closePattern();
   if(rows)progress(rows);
   let more=true;
@@ -38,6 +41,10 @@ export async function* contractPatternSegments(pairs:AsyncIterable<[string,numbe
    more=false;const previous=sorter,next=await createContractPairSort(workspace);let hash='', representative=-1, weight=0;
    async function* output(){
     if(representative<0)return;
+    if(hash.startsWith('inline:')){
+      yield {format:'ka-contract-segment-1' as const,pattern:pattern++,segment:0,cells:JSON.parse(hash.slice(7)) as number[],weight};
+      return;
+    }
     const iterator=read(representative,hash)[Symbol.asyncIterator]();let prior=await iterator.next(), index=0;
     try{
      if(prior.done)fail('Leeres privates Vertragsmuster.');
@@ -49,7 +56,7 @@ export async function* contractPatternSegments(pairs:AsyncIterable<[string,numbe
     for await(const [candidate,id] of previous.pairs()){
      signal?.throwIfAborted();
      if(candidate!==hash){yield* output();hash=candidate;representative=id;weight=1;continue;}
-     if(await equal(representative,id)){weight++;if(!Number.isSafeInteger(weight))fail('Vertragsgewicht überschreitet den sicheren Zahlenbereich.');await dir.removeEntry(filename(id));}
+     if(candidate.startsWith('inline:')||await equal(representative,id)){weight++;if(!Number.isSafeInteger(weight))fail('Vertragsgewicht überschreitet den sicheren Zahlenbereich.');if(!candidate.startsWith('inline:'))await dir.removeEntry(filename(id));}
      else {await next.add(candidate,id);more=true;}
     }
     yield* output();

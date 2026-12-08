@@ -458,7 +458,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     const analysis = await api.analyze(run.cutoff, signal);
     if (analysis.syntheticDevelopment) {
       if (api.scope) fail('Entwicklungsauswertungen sind im Pilotprofil gesperrt.');
-      run.notes.push('Synthetische Entwicklungsfreigabe. Finanzwerte, Fachfilter und Quellverknüpfungen werden hier noch nicht berechnet.');
+      run.notes.push('Synthetische Entwicklungsfreigabe. Rechnungswerte und kombinierte Filter werden geprüft. Quellübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');
     }
     if (analysis.referenceDay) {
       run.sources.REF_001 = analysis.referenceDay;

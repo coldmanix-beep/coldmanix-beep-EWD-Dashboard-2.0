@@ -42,6 +42,10 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
+    await viewer.getByLabel('Schlussrechnung',{exact:true}).check();
+    await metric('count',/3/);await metric('contracts',/2/);await metric('volume',/700,00/);
+    await viewer.getByLabel('Schlussrechnung',{exact:true}).uncheck();
+    await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
     await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
       invoice('R2','V1','Belief_S','SR','250','03.11.2026','DELTA'),
       invoice('R5','V1','Belief_S','JVA','50','06.11.2026','DELTA')])]]);

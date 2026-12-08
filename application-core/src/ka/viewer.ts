@@ -65,10 +65,13 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     try {
       const value = await queryCubeBlocks(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current');
       if (turn !== generation || !host.isConnected || !value) return;
-      output.replaceChildren(...(['count','contracts','volume'] as const).map(field=>{
+      const labels = {count:'Gebuchte Rechnungen',contracts:'Eindeutige Verträge',volume:'Rechnungsvolumen',
+        average:'Durchschnittlicher Rechnungsbetrag',receivable:'Forderung',credit:'Guthaben',
+        mean:'Durchschnittliche Latenz',median:'Median der Latenz',p90:'90. Perzentil der Latenz'} as const;
+      output.replaceChildren(...(Object.keys(labels) as (keyof typeof labels)[]).map(field=>{
         const box=element('div','','ka-metric'); box.dataset.measure=field;
-        box.append(element('span',field==='count'?'Gebuchte Rechnungen':field==='contracts'?'Eindeutige Verträge':'Rechnungsvolumen'),
-          element('strong',field==='volume'?euroCents(value.volume):number(value[field])));
+        box.append(element('span',labels[field]),element('strong',
+          ['volume','average','receivable','credit'].includes(field)?euroCents(value[field]):number(value[field])));
         return box;
       }));
     } catch (error) { if(turn===generation) output.replaceChildren(element('p',userError(error),'notice')); }
@@ -78,7 +81,19 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     try {
       const dimensions=await cubeBlockDimensions(folder,index);
       if (!host.isConnected) return;
-      for (const [dimension,values] of Object.entries(dimensions)) filter.append(multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{state.filters[dimension]=selected;void draw();}));
+      for (const [dimension,values] of Object.entries(dimensions)) {
+        const makeControl = (): HTMLDetailsElement => {
+          const control = multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{
+            state.filters[dimension] = selected;
+            const replacement = makeControl();
+            replacement.open = control.open;
+            control.replaceWith(replacement);
+            void draw();
+          });
+          return control;
+        };
+        filter.append(makeControl());
+      }
       await draw();
     } catch(error) { output.replaceChildren(element('p',userError(error),'notice')); }
   })();

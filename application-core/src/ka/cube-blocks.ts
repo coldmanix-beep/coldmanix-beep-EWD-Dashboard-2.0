@@ -23,10 +23,11 @@ export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){
 export async function cubeBlockDimensions(reader: FileReader, index: CubeSourceIndex, signal?: AbortSignal) {
   const {root,kind} = checkedCubeIndex(index);
   const result = new Map<string,Set<string>>();
-  for (const block of root.arrays.cells) {
+  for (const block of [...root.arrays.cells,...root.history?.arrays.cells ?? []]) {
     signal?.throwIfAborted();
     const {items} = await readBlock(reader,block);
-    checkedCube({version:4,profile,sources:{[kind]:{...root.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    const meta = root.history?.arrays.cells.includes(block) ? root.history.meta : root.meta;
+    checkedCube({version:4,profile,sources:{[kind]:{...meta,cells:items,contracts:[],entities:[],weights:[]}}});
     for (const item of items as SourceCube['cells']) for (const [dimension,value] of Object.entries(item.dims)) {
       const values = result.get(dimension) ?? new Set<string>();
       values.add(value);

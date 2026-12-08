@@ -115,6 +115,8 @@ test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korre
   const ledger={async *parts(entry){yield {partition:parts.get(entry.execution)};}};
   const folder=memory(),index=await out('ka001-cube-stream').stageInvoiceCube(entries,ledger,scratch(dir),folder,[]);
   const query=out('cube-blocks').queryCubeBlocks;
+  const choices=await out('cube-blocks').cubeBlockDimensions(folder,index);
+  assert.ok(choices.sector.includes('Strom') && choices.sector.includes('Gas'));
   const all=await query(folder,index), filtered=await query(folder,index,{filters:{sector:['Strom'],invoice:['Turnusrechnung']}});
   const former=await query(folder,index,{origin:dates[0],filters:{sector:['Strom'],invoice:['Turnusrechnung']}},'history');
   const changes=await query(folder,index,{from:dates[1],to:dates[1]},'changes');

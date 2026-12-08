@@ -124,6 +124,8 @@ test('KA001 Blockabfragen zählen über 250000 verschiedene Zellen und gemeinsam
   large.totalBytes=Object.values(large.root.arrays).flat().reduce((sum,block)=>sum+block.bytes,0);
   const fallback=await queryCubeBlocks(folder,large);
   assert.deepEqual([fallback.count,fallback.contracts,fallback.volume],[count,1,count*100]);
+  const gas=await queryCubeBlocks(folder,large,{filters:{sector:['Gas']}});
+  assert.deepEqual([gas.count,gas.contracts,gas.volume],[625000,0,62500000]);
 });
 
 test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korrekturen',async()=>{

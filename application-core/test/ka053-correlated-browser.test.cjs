@@ -22,7 +22,16 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
       Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task)throw Error('Alt-Analyseworker unerwartet');return post.call(this,task,...args);};});
     await prepare(admin,root,[[name('KA_001','2026-12-07'),csv('KA_001',base)]]);
     await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
+    await admin.evaluate(()=>{
+      window.__syntheticProgress=[];
+      const label=document.querySelector('#week-progress-label');
+      new MutationObserver(()=>window.__syntheticProgress.push(label.textContent)).observe(label,{childList:true,characterData:true,subtree:true});
+    });
     await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const progress=await admin.evaluate(()=>window.__syntheticProgress);
+    assert.ok(progress.some(label=>label.includes('Aktuelle Filterzellen')&&label.includes('bestätigt')));
+    assert.ok(progress.some(label=>label.includes('Aktuelle Vertragszuordnungen')&&label.includes('bestätigt')));
+    assert.ok(progress.some(label=>label.includes('Aktuelle Vertragsmuster')&&label.includes('bestätigt')));
     const snapshot=new Map((await saved(admin,root)).results);
     const marker=JSON.parse([...snapshot].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(snapshot.get('ka-view-'+marker.id+'.json'));

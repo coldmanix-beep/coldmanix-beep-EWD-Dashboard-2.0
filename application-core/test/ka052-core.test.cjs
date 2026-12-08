@@ -113,7 +113,11 @@ test('Gestreamter Rechnungs-Cube zählt geteilte Verträge und historische Korre
    entries.push({kind:'KA_001',execution:day,source:parsed.partition.source});parts.set(day,parsed.partition);
   }
   const ledger={async *parts(entry){yield {partition:parts.get(entry.execution)};}};
-  const folder=memory(),index=await out('ka001-cube-stream').stageInvoiceCube(entries,ledger,scratch(dir),folder,[]);
+  const progress=[];
+  const folder=memory(),index=await out('ka001-cube-stream').stageInvoiceCube(entries,ledger,scratch(dir),folder,[],undefined,undefined,(phase,rows)=>progress.push({phase,rows}));
+  for (const phase of ['Aktuelle Filterzellen','Historische Filterzellen','Aktuelle Vertragszuordnungen','Historische Vertragsmuster','Rechnungsänderungen']) {
+    assert.ok(progress.some(event=>event.phase.startsWith(phase)&&event.rows>0),phase);
+  }
   const query=out('cube-blocks').queryCubeBlocks;
   const choices=await out('cube-blocks').cubeBlockDimensions(folder,index);
   assert.ok(choices.sector.includes('Strom') && choices.sector.includes('Gas'));

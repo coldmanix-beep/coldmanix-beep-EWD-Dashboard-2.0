@@ -57,10 +57,13 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       temporary.push(memberships);
       let cellCount = 0;
       async function* cells(): AsyncGenerator<CubeCell> {
+        let rows = 0, leafIndex = 0;
         for await (const leaf of spill.leaves()) {
+          leafIndex++;
           const groups = new Map<string,{ value: CubeCell; ordinal: number }>();
           for await (const line of leaf) {
             signal?.throwIfAborted();
+            if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Filterzellen · Blatt '+leafIndex,rows);
             const [, [key,row]] = JSON.parse(line) as [string,[string,Row]];
             let group = groups.get(key);
             if (!group) {
@@ -74,15 +77,19 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
             if (contract) await memberships.add(contract,[contract,group.ordinal]);
           }
           for (const group of groups.values()) yield group.value;
+          progress((historical?'Historische':'Aktuelle')+' Filterzellen · Blatt '+leafIndex+' bestätigt',rows);
         }
       }
       async function* contracts(): AsyncGenerator<Cohort> {
         const patterns = await createHistorySpill(workspace,undefined,true);
         temporary.push(patterns);
+        let rows = 0, leafIndex = 0;
         for await (const leaf of memberships.leaves()) {
+          leafIndex++;
           const members = new Map<string,Set<number>|Uint8Array>();
           for await (const line of leaf) {
             signal?.throwIfAborted();
+            if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt '+leafIndex,rows);
             const [, [id,index]] = JSON.parse(line) as [string,[string,number]];
             let member = members.get(id) ?? new Set<number>();
             if (member instanceof Set) {
@@ -101,16 +108,22 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
             const pattern = JSON.stringify(cells);
             await patterns.add(pattern,pattern);
           }
+          progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt '+leafIndex+' bestätigt',rows);
         }
+        rows = 0; leafIndex = 0;
         for await (const leaf of patterns.leaves()) {
+          leafIndex++;
           const counts = new Map<string,number>();
           for await (const line of leaf) {
+            signal?.throwIfAborted();
+            if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt '+leafIndex,rows);
             const [,pattern] = JSON.parse(line) as [string,string];
             const count = (counts.get(pattern)??0)+1;
             if (!Number.isSafeInteger(count)) fail('Die Mitgliedschaftszahl überschreitet den sicheren Zahlenbereich.');
             counts.set(pattern,count);
           }
           for (const [pattern,count] of counts) yield {cells:JSON.parse(pattern),count};
+          progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt '+leafIndex+' bestätigt',rows);
         }
       }
       return {meta:{observed,future:historical?historicalFuture:future,horizons:{},coverage,...(historical?{mode:'register-history' as const}:{})},
@@ -118,10 +131,13 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
     }
     const root = await node(current), historical = await node(history,true);
     async function* changeCells(): AsyncGenerator<CubeCell> {
+      let rows = 0, leafIndex = 0;
       for await (const leaf of changes.leaves()) {
+        leafIndex++;
         const groups = new Map<string,CubeCell>();
         for await (const line of leaf) {
           signal?.throwIfAborted();
+          if (++rows % 2048 === 0) progress('Rechnungsänderungen · Blatt '+leafIndex,rows);
           const [, [key,field]] = JSON.parse(line) as [string,[string,string]];
           let group = groups.get(key);
           if (!group) { const [date,dims]=JSON.parse(key); group={date,origin:'',dims,sums:{},hist:{}}; groups.set(key,group); }
@@ -130,6 +146,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
           group.sums[field]=count;
         }
         yield* groups.values();
+        progress('Rechnungsänderungen · Blatt '+leafIndex+' bestätigt',rows);
       }
     }
     return await stageCubeStreams('KA_001',{...root,history:historical,

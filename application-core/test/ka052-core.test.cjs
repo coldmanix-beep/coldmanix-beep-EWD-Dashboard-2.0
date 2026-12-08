@@ -14,6 +14,21 @@ test('KA052: Abschnittsimport und schmale analytische Gleichheitsbelege erhalten
 test('KA052: identische gewichtete KA005-SQL-Aggregate bleiben über CSV-Abschnitte exakt einmal erhalten',async()=>{const dir=await fs.mkdtemp(join(tmpdir(),'ewd-ka-weight-'));try{const rows=Array.from({length:2400},()=>values.forecast(2,'zum Monatsende',{VERTRAGSVERSION:'Synthetische Version '+'.'.repeat(1100)})),text=csv('KA_005',rows),file=new File([text],name('KA_005','2028-01-10')),data=memory(),ledger=await new KaLedger(data).open(),p=await parseFile(file,(t,s)=>ledger.stage(t,s),()=>{},undefined,scratch(dir));assert.ok(file.size>2*1024*1024);assert.equal(p.parsed.storedRows,1);assert.equal(p.parsed.duplicates,2399);await ledger.import(p.parsed,false,p.payload);assert.equal(out('schema').cell('KA_005',(await ledger.load(ledger.entries[0])).rows[0],'ANZAHL_VERTRAEGE'),'2');}finally{await fs.rm(dir,{recursive:true,force:true});}});
 module.exports={cubeSource};
 
+test('Private Vertragssortierung führt mehrere Läufe exakt zusammen',async()=>{
+ const dir=await fs.mkdtemp(join(tmpdir(),'ewd-contract-sort-'));
+ try {
+  const sort=await out('contract-pair-sort').createContractPairSort(scratch(dir));
+  for(let i=29999;i>=0;i--){const key='SYN-'+String(i%300).padStart(3,'0')+'-'.repeat(35);await sort.add(key,i%11);await sort.add(key,i%11);}
+  let previous,seen=0;
+  for await(const pair of sort.pairs()){
+   if(previous)assert.ok(previous[0]<pair[0]||previous[0]===pair[0]&&previous[1]<pair[1]);
+   previous=pair;seen++;
+  }
+  assert.equal(seen,3300);
+  await sort.close();assert.deepEqual(await fs.readdir(dir),[]);
+ } finally {await fs.rm(dir,{recursive:true,force:true});}
+});
+
 test('KA-Rechnungsindex verarbeitet lange Einzelhistorie und geänderte Auftragsschlüssel abschnittsweise',async()=>{
   const directory=await fs.mkdtemp(join(tmpdir(),'ewd-invoice-history-'));
   try {

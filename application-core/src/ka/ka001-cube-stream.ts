@@ -1,5 +1,6 @@
 import { fail, type FileWriter } from '../contracts';
 import { createHistorySpill, type ScratchFolder } from '../csv-spill';
+import { createContractPairSort } from './contract-pair-sort';
 import { addInvoiceMeasures, dimensions, type CubeCell, type Cohort } from './cube';
 import { stageCubeStreams } from './cube-blocks';
 import { invoiceVersions } from './invoice-history-spill';
@@ -21,7 +22,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
   const current = await createHistorySpill(workspace,undefined,true);
   const history = await createHistorySpill(workspace,undefined,true);
   const changes = await createHistorySpill(workspace,undefined,true);
-  const temporary = [current,history,changes];
+  const temporary: {close():Promise<void>}[] = [current,history,changes];
   let future = 0;
   let historicalFuture = 0;
   try {
@@ -53,7 +54,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       await add(history,revision.row,observed[revision.ordinal]);
     }
     async function node(spill: typeof current, historical = false) {
-      const memberships = await createHistorySpill(workspace,undefined,true);
+      const memberships = await createContractPairSort(workspace);
       temporary.push(memberships);
       let cellCount = 0;
       async function* cells(): AsyncGenerator<CubeCell> {
@@ -74,7 +75,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
             }
             addInvoiceMeasures(group.value,row);
             const contract = cell('KA_001',row,'VERTRAGSID');
-            if (contract) await memberships.add(contract,[contract,group.ordinal]);
+            if (contract) await memberships.add(contract,group.ordinal);
           }
           for (const group of groups.values()) yield group.value;
           progress((historical?'Historische':'Aktuelle')+' Filterzellen · Blatt '+leafIndex+' bestätigt',rows);
@@ -83,33 +84,23 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       async function* contracts(): AsyncGenerator<Cohort> {
         const patterns = await createHistorySpill(workspace,undefined,true);
         temporary.push(patterns);
-        let rows = 0, leafIndex = 0;
-        for await (const leaf of memberships.leaves()) {
-          leafIndex++;
-          const members = new Map<string,Set<number>|Uint8Array>();
-          for await (const line of leaf) {
-            signal?.throwIfAborted();
-            if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt '+leafIndex,rows);
-            const [, [id,index]] = JSON.parse(line) as [string,[string,number]];
-            let member = members.get(id) ?? new Set<number>();
-            if (member instanceof Set) {
-              member.add(index);
-              if (member.size > 4096) {
-                const bits = new Uint8Array(Math.ceil(cellCount/8));
-                for (const cell of member) bits[cell >> 3] |= 1 << (cell & 7);
-                member = bits;
-              }
-            } else member[index >> 3] |= 1 << (index & 7);
-            members.set(id,member);
-          }
-          for (const member of members.values()) {
-            const cells = member instanceof Set ? [...member].sort((a,b)=>a-b) :
-              Array.from({length:cellCount},(_,index)=>index).filter(index=>member[index >> 3] & (1 << (index & 7)));
-            const pattern = JSON.stringify(cells);
-            await patterns.add(pattern,pattern);
-          }
-          progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt '+leafIndex+' bestätigt',rows);
+        let rows = 0, leafIndex = 0, lastId: string | undefined;
+        let cells: number[] = [];
+        async function flushMember() {
+          if (!cells.length) return;
+          const pattern = JSON.stringify(cells);
+          await patterns.add(pattern,pattern);
+          cells = [];
         }
+        for await (const [id,index] of memberships.pairs()) {
+          signal?.throwIfAborted();
+          if (lastId !== undefined && id !== lastId) await flushMember();
+          lastId = id;
+          cells.push(index);
+          if (++rows % 2048 === 0) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · sortieren',rows);
+        }
+        await flushMember();
+        if (rows) progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · bestätigt',rows);
         rows = 0; leafIndex = 0;
         for await (const leaf of patterns.leaves()) {
           leafIndex++;

@@ -37,7 +37,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       await spill.add(key,[key,row]);
     }
     for await (const {current: revision,previous} of invoiceVersions(entries,ledger,workspace,signal,undefined,
-        event=>progress('Rechnungshistorie · '+event.phase,event.rows))) {
+        event=>progress('Rechnungshistorie · '+event.phase+(event.leaf?' · Blatt '+event.leaf:''),event.rows))) {
       if (previous) await add(history,previous.row,observed[previous.ordinal],observed[revision.ordinal]);
       const day = observed[revision.ordinal];
       const key = JSON.stringify([day,dimensions('KA_001',revision.row,day,mappings)]);
@@ -46,7 +46,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       await changes.add(key,[key,field]);
     }
     for await (const {current: revision} of invoiceVersions(entries,ledger,workspace,signal,undefined,
-        event=>progress('Aktuelle Rechnungen · '+event.phase,event.rows),true)) {
+        event=>progress('Aktuelle Rechnungen · '+event.phase+(event.leaf?' · Blatt '+event.leaf:''),event.rows),true)) {
       const day = dateOnly(cell('KA_001',revision.row,'RECHNUNGSDATUM'));
       if (cell('KA_001',revision.row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht' && day && day > cutoff) future++;
       await add(current,revision.row,'');

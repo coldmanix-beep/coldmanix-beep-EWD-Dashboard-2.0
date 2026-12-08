@@ -41,7 +41,7 @@ let periodsSelection: string | undefined;
 const periodsUnavailable = new Set<string>();
 let invoiceBlockState: {id:string; filters:Record<string,string[]>; origin:string} | undefined;
 
-function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release: Release) {
+function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release: Release, start: string, end: string) {
   if (invoiceBlockState?.id !== release.id) invoiceBlockState = {id:release.id,filters:{},origin:''};
   const state = invoiceBlockState;
   const host = element('section','','card');
@@ -54,19 +54,27 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   const output = element('div'); host.append(filter,output);
   const grouping = element('details'); grouping.id='ka-block-grouping'; grouping.append(element('summary','Gruppierung'));
   const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div');
-  groupLabel.append(groupSelect); grouping.append(groupLabel,groupOutput); host.append(grouping);
+  const secondLabel=element('label','Zweites Merkmal'), secondGroup=element('select');
+  groupLabel.append(groupSelect); secondLabel.append(secondGroup);
+  grouping.append(groupLabel,secondLabel,groupOutput); host.append(grouping);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
   let generation = 0;
+  let pending: AbortController | undefined;
   const draw = async () => {
+    pending?.abort();
+    pending = new AbortController();
+    const signal = pending.signal;
     const turn = ++generation;
     const filtered = Boolean(state.origin || Object.values(state.filters).some(values=>values.length));
     notice.hidden = !filtered;
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
+    groupOutput.replaceChildren();
     try {
-      const value = await queryCubeBlocks(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current');
+      const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
+      const value = await queryCubeBlocks(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current',signal);
       if (turn !== generation || !host.isConnected || !value) return;
       const labels = {count:'Gebuchte Rechnungen',contracts:'Eindeutige Verträge',volume:'Rechnungsvolumen',
         average:'Durchschnittlicher Rechnungsbetrag',receivable:'Forderung',credit:'Guthaben',
@@ -80,7 +88,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
       const currentDay = state.origin || index.root.meta.observed.at(-1);
       const previousDay = index.root.meta.observed.findLast(day=>currentDay && day<currentDay);
       if (previousDay && index.root.history) {
-        const previous = await queryCubeBlocks(folder,index,{filters:{...state.filters},origin:previousDay},'history');
+        const previous = await queryCubeBlocks(folder,index,{...selection,origin:previousDay},'history',signal);
         if (turn !== generation || !host.isConnected || !previous) return;
         const difference = element('div');
         table(difference,['Kennzahl',date(previousDay),date(currentDay),'Differenz'],[
@@ -92,21 +100,24 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         output.append(difference);
       }
       if (grouping.open && groupSelect.value) {
-        const groups = await queryInvoiceGroups(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},[groupSelect.value],state.origin?'history':'current');
+        const dimensions = [groupSelect.value,...(secondGroup.value && secondGroup.value!==groupSelect.value?[secondGroup.value]:[])];
+        const groups = await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},dimensions,state.origin?'history':'current',signal);
         if (turn !== generation || !host.isConnected) return;
         groupOutput.replaceChildren();
-        table(groupOutput,['Gruppe','Rechnungen','Verträge','Rechnungsvolumen'],groups.map(group=>[group.labels[0],number(group.values.count),number(group.values.contracts),euroCents(group.values.volume)]),'Keine passenden Gruppen.');
+        table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume)]),'Keine passenden Gruppen.');
       }
     } catch (error) { if(turn===generation) output.replaceChildren(element('p',userError(error),'notice')); }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
   grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
   groupSelect.addEventListener('change',()=>{void draw();});
+  secondGroup.addEventListener('change',()=>{void draw();});
   void (async()=>{
     try {
       const dimensions=await cubeBlockDimensions(folder,index);
       if (!host.isConnected) return;
       options(groupSelect,Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string]));
+      options(secondGroup,[['','Keine zweite Gruppe'],...Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string])]);
       for (const [dimension,values] of Object.entries(dimensions)) {
         const makeControl = (): HTMLDetailsElement => {
           const control = multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{
@@ -236,7 +247,8 @@ function render() {
   byId('stock-compare-field').hidden = true;
   byId('filters').hidden = !current || !board.widgets.length;
   byId('output-granularity').hidden = section !== 'output';
-  byId('category-filter').hidden = !section || !current?.kpi;
+  byId('category-filter').hidden = !section || !current?.kpi || streamedInvoice;
+  if (streamedInvoice) byId<HTMLSelectElement>('category-choice').value = '';
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
@@ -401,7 +413,7 @@ function render() {
     more.addEventListener('toggle', () => {
       if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
-    container.replaceChildren(...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current,start,end)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     if (projection && openProjection) {
       openProjection = false;
       projection.tabIndex = -1;

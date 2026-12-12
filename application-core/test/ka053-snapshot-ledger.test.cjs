@@ -16,7 +16,9 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
   }
   const reference=ref.finish().sources.KA_003,folder=memory();
   const index=await out('ka-snapshot-cube-stream').stageSnapshotCube('KA_003',ledger.active(),ledger,scratch(dir),folder,[],undefined,2048);
+  assert.equal(index.format,'ka-snapshot-segments-1');
   await out('cube-blocks').verifyCubeBlocks(folder,index);
+  await assert.rejects(out('cube-blocks').hydrateCube(folder,index),/blockweise/);
   assert.ok(index.root.arrays.cells.length>1);
   for(const query of [{},{filters:{sector:['Strom']}},{filters:{sector:['Gas']}}]){
    for(const day of days){const q={...query,from:day,to:day};assert.deepEqual(await out('cube-blocks').queryCubeBlocks(folder,index,q),out('cube').queryCube(reference,q));}
@@ -25,7 +27,7 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
   const incomplete=structuredClone(index);
   const removed=incomplete.root.arrays.entities.pop();assert.ok(removed);
   incomplete.totalBytes-=removed.bytes;
-  await assert.rejects(out('cube-blocks').verifySnapshotEntities(folder,incomplete),/Entitätsmuster widersprechen/);
+  await assert.rejects(out('cube-blocks').verifyCubeBlocks(folder,incomplete),/Entitätsmuster widersprechen/);
   for(const text of folder.files.values())assert.doesNotMatch(text,/PRIVATE-(?:ORDER|CONTRACT)/);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });

@@ -79,8 +79,9 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
     const result=await stageCubeStreams(kind,{meta:{observed,future:0,horizons:{},coverage,catalog:errorCatalogVersion},
       arrays:{cells:cells(),contracts:contractPatternSegments(contracts.pairs(),workspace,signal,n=>progress(kind+' Vertragsmuster',n)),
         entities:entities.patterns(false),weights:[]}},target,blockBytes);
-    await verifySnapshotEntities(target,result,signal);
-    return result;
+    const snapshot={...result,format:'ka-snapshot-segments-1' as const};
+    await verifySnapshotEntities(target,snapshot,signal);
+    return snapshot;
   }finally{
     const cleanup=await Promise.allSettled(resources.map(r=>r.close()));
     const bad=cleanup.find(r=>r.status==='rejected');if(bad?.status==='rejected')throw bad.reason;

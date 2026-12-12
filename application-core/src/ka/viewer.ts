@@ -1,4 +1,4 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotMovement, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
@@ -230,6 +230,43 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   })();
   return host;
 }
+/** Blockwise snapshot details. Evidence requiring other sources remains unavailable. */
+function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex){
+  const host=element('section','','card');
+  const controls=element('details');controls.id='ka-snapshot-filters';controls.append(element('summary','Filter und Vergleich'));
+  const label=element('label','Stichtag'),day=element('select');day.setAttribute('aria-label','Stichtag');
+  options(day,index.root.meta.observed.map(value=>[value,date(value)] as [string,string]),index.root.meta.observed.at(-1));
+  label.append(day);controls.append(label);host.append(controls);
+  const output=element('div','','ka-metrics'),movement=element('div','','table-scroll');host.append(output,movement);
+  host.append(element('p','Quellenübergreifende Buchungsnachweise sind für diese Ansicht noch nicht verfügbar.','notice'));
+  const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
+  async function draw(){
+    pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;
+    output.replaceChildren(element('p','Geprüfte Ergebnisblöcke werden ausgewertet …'));movement.replaceChildren();
+    try{
+      const selected=day.value,q={filters,from:selected,to:selected};
+      const result=await queryCubeBlocks(folder,index,q,'current',signal);
+      if(!result||turn!==revision||!host.isConnected)return;
+      const fields=index.kind==='KA_003'?[['count','Überfällige Aufträge'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['overdue','Durchschnittlich überfällig'],['locked','Abrechnungssperre']]:[['count','Nicht gebuchte Rechnungen'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['errorStatus','Fehlerstatus']];
+      output.replaceChildren(...fields.map(([field,title])=>{const box=element('div','','ka-metric');box.dataset.measure=field;const value=Reflect.get(result,field);box.append(element('span',title),element('strong',number(typeof value==='number'?value:null)));return box;}));
+      const before=index.root.meta.observed.findLast(value=>value<selected);
+      if(before){const m=await querySnapshotMovement(folder,index,{filters},before,selected,signal);
+        if(turn!==revision||!host.isConnected||!m)return;
+        table(movement,['Bestandsbewegung',date(before),date(selected)],[["Bestand",number(m.before),number(m.after)],["Zugänge",'—',number(m.incoming)],["Abgänge",'—',number(m.outgoing)],["Wiederkehrer",'—',number(m.reentry)],["Fehleränderungen",'—',number(m.errorChanges)],["Statusänderungen",'—',number(m.statusChanges)],["Textänderungen",'—',number(m.rawTextChanges)]],'Keine Vergleichsdaten.');
+      }
+    }catch(error){if(turn===revision)output.replaceChildren(element('p',userError(error),'notice'));}
+  }
+  day.addEventListener('change',()=>void draw());
+  void (async()=>{try{
+    const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    for(const [key,values] of Object.entries(dimensions)){
+      const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();});return control;};
+      controls.append(make());
+    }
+    await draw();
+  }catch(error){output.replaceChildren(element('p',userError(error),'notice'));}})();
+  return host;
+}
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -326,6 +363,7 @@ function render() {
   } }
   const cubes=current?.kpi?.cubeBlocks;
   const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  if(cubes?.[wanted]?.format==='ka-snapshot-segments-1' && reader && current){container.replaceChildren(renderSnapshotBlocks(reader,cubes[wanted]!));return;}
   const streamedInvoice = wanted === 'KA_001' && Boolean(current?.kpi?.periodBlocks && cubes?.KA_001);
   if(current?.kpi?.cube&&cubes){
     for(const kind of Object.keys(cubes) as KaKind[])if(kind!==wanted)delete current.kpi.cube.sources[kind];

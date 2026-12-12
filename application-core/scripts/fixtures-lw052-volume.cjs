@@ -80,11 +80,32 @@ async function generate(fileName, rows, seed, { matchedReference = false, largeR
         'SYN-PROZESS-' + workflow, process, 'SYN-GRUPPE-' + workflow, 'Prozessfamilie ' + process, sectors[sector],
       ];
       if (largeRows) {
-        // Longer, varied synthetic descriptions exercise the single-file T05 byte
-        // threshold without changing identifiers, reference keys or CSV headers.
-        const detail = ' – synthetischer Testfall zur Prüfung von Bearbeitung, Zuordnung und Kommunikation im Wechselprozess';
-        for (const index of [6, 7, 9, 11]) fields[index] = (fields[index] + detail).slice(0, 120);
-        if (fields[8]) fields[8] = (fields[8] + detail).slice(0, 120);
+        // Distinct business-like descriptions; reference keys remain unchanged.
+        const caseDetails = [
+          'Anmeldung eines neuen Energielieferanten mit Prüfung von Marktlokation und geplantem Lieferbeginn',
+          'Einzug in eine bestehende Verbrauchsstelle mit Prüfung der Zuordnung und des vereinbarten Beginns',
+          'Auszug aus einer Verbrauchsstelle mit Prüfung des bestätigten Lieferendes und offener Nachrichten',
+          'Rücknahme einer zuvor gesendeten Wechselmeldung nach Prüfung von Terminen und Antwortstatus',
+          'Korrektur einer fehlerhaften Wechselmeldung mit erneuter Prüfung der betroffenen Prozessschritte',
+          'Abgleich unterschiedlicher Informationen zwischen den beteiligten Marktpartnern zum Wechselvorgang',
+        ];
+        const phaseDetails = [
+          'Eingehende Nachricht und zugehörige Referenzen wurden zur fachlichen Bearbeitung vorgemerkt',
+          'Der laufende Vorgang wartet auf eine fristgerechte Rückmeldung des zuständigen Marktpartners',
+          'Eine Antwort liegt vor und wird anhand der zugehörigen Nachricht und des Status geprüft',
+          'Eine fachliche Klärung zu Terminen und beteiligten Marktpartnern ist noch erforderlich',
+          'Der Vorgang ist abgeschlossen und die bestätigten Informationen stehen für Vergleiche bereit',
+        ];
+        const partnerDetails = [
+          'Abteilung Marktkommunikation für Lieferbeginn und Abrechnung an registrierten Verbrauchsstellen',
+          'Team Wechselprozesse für eingehende Meldungen, Statusänderungen und Terminabstimmungen',
+          'Koordination für Netzbetreiberanfragen und Antworten zu bestehenden Lieferverhältnissen',
+        ];
+        fields[6] = (caseDetails[workflow] + ' – Abstimmung mit Netzbetreiber und Lieferant').slice(0,120);
+        fields[7] = (phaseDetails[phase] + ' – dokumentierte Bearbeitung').slice(0,120);
+        if (fields[8]) fields[8] = fields[8] + ' – ' + phaseDetails[(phase + 2) % phaseDetails.length];
+        fields[9] = (fields[9] + ' – ' + partnerDetails[sender % partnerDetails.length]).slice(0,120);
+        fields[11] = (fields[11] + ' – ' + partnerDetails[recipient % partnerDetails.length]).slice(0,120);
       }
       section += fields.map(csv).join(';') + '\r\n';
       if (section.length >= 1024 * 1024) await flush();

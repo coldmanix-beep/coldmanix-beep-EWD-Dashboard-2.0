@@ -513,7 +513,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     // all-KA failure path below.
     let independentBlocksChecked = false;
     const segmented = analysis.kpi.report.cubeBlocks;
-    if (!analysis.kaFailure && analysis.kpi.report.version === 2 && segmented && Object.keys(segmented).length > 1) {
+    const inlineSources = analysis.kpi.report.cube?.sources ?? {};
+    const independentSourceCount = new Set([...Object.keys(segmented ?? {}), ...Object.keys(inlineSources)]).size;
+    const separateSources = segmented && Object.keys(segmented).every(kind => !Object.hasOwn(inlineSources,kind));
+    if (!analysis.kaFailure && analysis.kpi.report.version === 2 && segmented && separateSources && independentSourceCount > 1) {
       independentBlocksChecked = true;
       const failed = new Set<import('./schema').KaKind>();
       const copied: typeof segmented = {};

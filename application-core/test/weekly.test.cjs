@@ -845,6 +845,30 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   assert.ok(published.rows.some(row => row.totals.KA_001 !== null));
 });
 
+test('Beschädigter KA003-Block erhält unabhängige ältere Inline-Cubes', async () => {
+  const state = await setup();
+  const result = await state.run(groups[0], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const sources = current.kpi.report.cube.sources;
+      const index = await out('cube-blocks').stageCubeSource('KA_003',sources.KA_003,state.workspace);
+      delete sources.KA_003;
+      current.kpi.report.cubeBlocks = {KA_003:index};
+      const filename = [...state.workspace.files.keys()].find(name=>name.includes(index.root.arrays.cells[0].hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'missing');
+  assert.ok(published.kpi.cube.sources.KA_001);
+  assert.ok(published.kpi.series.output.length);
+  assert.equal(published.kpi.series.joins,undefined);
+  assert.equal(published.weekly.sources.KA_003,undefined);
+});
+
 test('Beschädigter KA003-Block erhält geprüften früheren Stand und dessen Eingangsbeleg', async () => {
   const state = await setup();
   const {stageCubeSource} = out('cube-blocks');

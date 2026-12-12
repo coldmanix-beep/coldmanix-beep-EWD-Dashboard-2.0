@@ -808,3 +808,15 @@ test('Fehlender KA-Ergebnisblock lässt LW frei und hält KA-Kennzahlen zurück'
   assert.deepEqual(published.kpi.series,{});
   assert.ok(published.rows.every(row => row.totals.KA_001 === null));
 });
+
+test('KA-Quellstatus ist versioniert lesbar und weist fremde oder unbekannte Zustände zurück', () => {
+  const { checkedDraft, makeDraft } = out('publication');
+  const { calculate } = out('analysis');
+  const row = {kind:'KA_001',execution:'2026-12-07',rows:[]};
+  const base = makeDraft(calculate([row], '2026-12'), 'wide');
+  assert.deepEqual(checkedDraft({...base,kaStatus:{KA_001:'stale',KA_003:'missing'}}).kaStatus,
+    {KA_001:'stale',KA_003:'missing'});
+  assert.throws(()=>checkedDraft({...base,kaStatus:{LW_003:'stale'}}),/Status einer KA-Quelle/);
+  assert.throws(()=>checkedDraft({...base,kaStatus:{KA_001:'aktuell'}}),/Status einer KA-Quelle/);
+  assert.equal(checkedDraft(base).kaStatus,undefined);
+});

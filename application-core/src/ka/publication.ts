@@ -21,7 +21,7 @@ const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as co
 type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
 export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
   Record<typeof countKeys[number], number | null>;
-export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true; slicedLw?: SlicedSource[]; lwStatus?: Partial<Record<import('../lw/headers').LwKind, 'stale' | 'missing'>> };
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true; slicedLw?: SlicedSource[]; lwStatus?: Partial<Record<import('../lw/headers').LwKind, 'stale' | 'missing'>>; kaStatus?: Partial<Record<import('./schema').KaKind, 'stale' | 'missing'>> };
 export type Release = Draft & { schema: 'ewd-ka-release-1' | 'ewd-ka-release-2'; generation: number; id: string; at: string; rollbackOf: string | null };
 type Marker = { id: string; generation: number; sha256: string };
 const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
@@ -66,7 +66,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
   }
   return value as WeekRelease;
 }
-const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot', 'slicedLw', 'lwStatus'] as const;
+const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot', 'slicedLw', 'lwStatus', 'kaStatus'] as const;
 const present = (value: Record<string, unknown>) => optionalDraftKeys.filter(key => Object.hasOwn(value, key));
 
 export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report, design?: Design): Draft {
@@ -99,6 +99,9 @@ export function checkedDraft(value: unknown): Draft {
   if (Object.hasOwn(value, 'lwStatus') && (!isRecord(value.lwStatus) ||
       Object.entries(value.lwStatus).some(([kind, state]) => !types.includes(kind as SourceKind) ||
         !kind.startsWith('LW_') || state !== 'stale' && state !== 'missing'))) fail('Ungültiger Status einer LW-Quelle.');
+  if (Object.hasOwn(value, 'kaStatus') && (!isRecord(value.kaStatus) ||
+      Object.entries(value.kaStatus).some(([kind, state]) => !kaTypes.includes(kind as import('./schema').KaKind) ||
+        state !== 'stale' && state !== 'missing'))) fail('Ungültiger Status einer KA-Quelle.');
   let previous = '';
   for (const row of value.rows) {
     if (!isRecord(row) || !hasKeys(row, ['date', 'totals', 'forecast', ...countKeys]) || !date(row.date) ||

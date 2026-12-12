@@ -21,6 +21,7 @@ const auditCohorts = process.env.EWD_LW052_AUDIT_COHORTS === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
+const t05 = process.env.EWD_LW053_T05 === '1';
 const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
@@ -33,6 +34,11 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
   try {
     const file = supplied ?? join(temp, name);
     const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined });
+    if (t05) {
+      assert.equal(multipart, undefined, 'T05 benötigt eine einzelne, ungeteilte BASE-Datei.');
+      assert.ok(rows >= 3_000_000, 'T05 benötigt mindestens drei Millionen Datensätze.');
+      assert.ok((await fs.stat(file)).size >= 2_500_000_000, 'T05 benötigt mindestens 2,5 GB in einer Datei.');
+    }
     let context = await env.launch('de-DE'), admin = context.pages()[0];
     const root = 'SYN-052-LARGE';
     await admin.goto(env.url('01_ADMIN/Admin.html'));

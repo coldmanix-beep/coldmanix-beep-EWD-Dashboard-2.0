@@ -1013,7 +1013,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
   const mixedInvoice = Boolean(streamedKa && kaEntries.some(entry=>entry.kind!=='KA_001'));
   const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
-  const cachedKa=!mixedInvoice&&streamedKa?{key:kaKey,...streamedKa}:!mixedInvoice&&kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
+  const cachedKa=!mixedInvoice&&!streamedKaFailure&&streamedKa?{key:kaKey,...streamedKa}:!mixedInvoice&&!streamedKaFailure&&kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
   const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
@@ -1066,12 +1066,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
 
-  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || streamedKaFailure || mixedInvoice && entry.kind==='KA_001')) &&
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || (streamedKaFailure || mixedInvoice) && entry.kind==='KA_001')) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
   const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
   const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
   let result: Computed;
-  let kaFailure: string | undefined=streamedKaFailure;
+  let kaFailure: string | undefined;
+  let failedKa: Partial<Record<import('./schema').KaKind,string>> | undefined = streamedKaFailure ? {KA_001:streamedKaFailure} : undefined;
   try {
     result = await runWorker(publishSlices && !hasInlineLw ? kaWork : work);
   } catch (error) {
@@ -1104,11 +1105,20 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
   pairAggregateCache={key:pairKey,overlap};
+  if(mixedInvoice && streamedKa && kaFailure){
+    // Keep the independently verified invoice result. The failed worker did
+    // not produce trustworthy results for any of the other KA sources.
+    failedKa=Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
+      .map(kind=>[kind,kaFailure!]));
+    const lw=result.kpi.report.lw;
+    result={audit:streamedKa.audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,...(lw?{lw}:{})})}};
+    kaFailure=undefined;
+  }
   const {lw:_lw,...kaReport}=result.kpi.report;
-  if(!cachedKa && !kaFailure && !mixedInvoice)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
-  const base=kaFailure || mixedInvoice ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+  if(!cachedKa && !kaFailure && !mixedInvoice && !failedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+  const base=kaFailure || mixedInvoice || failedKa ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
   result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
-  if(mixedInvoice && streamedKa && !kaFailure){
+  if(mixedInvoice && streamedKa && !kaFailure && !failedKa){
     const report=result.kpi.report, invoice=streamedKa.kpi.report;
     if(report.version!==2 || invoice.version!==2 || !report.cube || !invoice.cubeBlocks?.KA_001 || !invoice.periodBlocks)
       fail('KA-Quellen können ohne bestätigtes gemeinsames Berichtsformat nicht veröffentlicht werden.');
@@ -1131,11 +1141,18 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     result.kpi={...result.kpi,training:streamedKa.kpi.training,report:checkedReport({...report,series,
       cubeBlocks:{...report.cubeBlocks,KA_001:invoice.cubeBlocks.KA_001},periodBlocks:invoice.periodBlocks})};
   }
+  if(streamedKaFailure && !kaFailure){
+    const report=result.kpi.report,series={...report.series};
+    delete series.forecast;delete series.bookingLinks;delete series.bookingLinksWeekly;
+    for(const key of ['backlog','backlogWeekly'] as const)if(series[key])series[key]=series[key]!.map(point=>({...point,values:Object.fromEntries(
+      Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
+    result.kpi={...result.kpi,report:checkedReport({...report,series})};
+  }
   if(streamedKa){let stock:number|null=null;for(const row of result.audit.series){if(row.totals.KA_001!==null)stock=row.deltaStock;else row.deltaStock=stock;}}
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, failedKa, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 

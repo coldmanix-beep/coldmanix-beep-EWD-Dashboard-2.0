@@ -783,6 +783,55 @@ test('KA-Berechnungsfehler lässt geprüfte LW-Ergebnisse zur Freigabe zu', asyn
   assert.ok(published.rows.every(row => row.totals.KA_001 === null));
 });
 
+test('Unabhängige KA001-Berechnung bleibt bei Fehler weiterer KA-Quellen veröffentlicht', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw],{
+    async analyze(cutoff) {
+      const session=kpiSession({}, {asOf:cutoff});
+      const parts=[];
+      for(const entry of state.ledger.active().filter(entry=>entry.kind==='KA_001'||entry.kind==='LW_003'))
+        parts.push(await state.ledger.load(entry));
+      session.add(parts);
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),
+        failedKa:{KA_003:'Synthetischer Quellenfehler',KA_005:'Synthetischer Quellenfehler',KA_006:'Synthetischer Quellenfehler'}};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.ok(result.sources.KA_001);
+  assert.equal(result.sources.KA_003,undefined);
+  const published=(await releases(state.results)).versions[0];
+  assert.deepEqual(published.kaStatus,{KA_003:'missing',KA_005:'missing',KA_006:'missing'});
+  assert.ok(published.kpi.cube.sources.KA_001);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row=>row.totals.KA_003===null));
+});
+
+test('Fehler der KA001-Quellberechnung hält unabhängige KA003- und LW-Ergebnisse nicht zurück', async () => {
+  const state = await setup();
+  const {csv,name,row}=require('../scripts/fixtures-lw051.cjs');
+  const lw=[name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result=await state.run([...groups[0].filter(([filename])=>/^KA_00[13]_/.test(filename)),lw],{
+    async analyze(cutoff){
+      const session=kpiSession({}, {asOf:cutoff}),parts=[];
+      for(const entry of state.ledger.active().filter(entry=>entry.kind==='KA_003'||entry.kind==='LW_003'))
+        parts.push(await state.ledger.load(entry));
+      session.add(parts);
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),invoiceStream:true,
+        failedKa:{KA_001:'Synthetischer Quellenfehler'}};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.ok(result.sources.KA_003);
+  assert.equal(result.sources.KA_001,undefined);
+  const published=(await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_001,'missing');
+  assert.ok(published.kpi.cube.sources.KA_003);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row=>row.totals.KA_001===null));
+});
+
 test('Fehlender KA-Ergebnisblock lässt LW frei und hält KA-Kennzahlen zurück', async () => {
   const state = await setup();
   const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');

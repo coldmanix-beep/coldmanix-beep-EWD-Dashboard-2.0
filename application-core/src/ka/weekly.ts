@@ -91,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
+type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; failedKa?: Partial<Record<import('./schema').KaKind,string>>; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -465,6 +465,18 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.sources.REF_001 = analysis.referenceDay;
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
     }
+    const kaStatus: NonNullable<Draft['kaStatus']> = {};
+    for (const [kind,reason] of Object.entries(analysis.failedKa ?? {}) as [import('./schema').KaKind,string][]) {
+      if (analysis.kpi.report.cube?.sources[kind] || analysis.kpi.report.cubeBlocks?.[kind] ||
+          analysis.audit.series.some(row=>row.totals[kind]!==null))
+        fail(kind + ': Fehlgeschlagene Quelle darf keine ungeprüften Ergebnisse enthalten.');
+      unpublishedKinds.add(kind);
+      delete run.sources[kind];
+      delete coverage[kind];
+      kaStatus[kind] = 'missing';
+      run.notes.push(kind + ' · Berechnung fehlgeschlagen. ' +
+        (kind==='KA_001' && analysis.invoiceStream ? 'Früherer Quellstand wird geprüft. ' : 'Kein geprüfter Quellstand verfügbar. ') + reason);
+    }
     run.checkedKpis = checkedBalances(analysis);
     function holdKa(reason: string) {
       for (const kind of kaTypes) {
@@ -506,7 +518,6 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
-    const kaStatus: NonNullable<Draft['kaStatus']> = {};
     // Independent block sources can be verified separately. If one fails,
     // retain only verified sources and withhold potentially dependent series.
     // Legacy reports without independent blocks still use the conservative
@@ -638,7 +649,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         run.checkedKpis = 0;
       }
     }
-    if (analysis.kaFailure && analysis.invoiceStream) {
+    if ((analysis.kaFailure || analysis.failedKa?.KA_001) && analysis.invoiceStream) {
       const prior=old.selected, report=prior?.kpi, index=report?.cubeBlocks?.KA_001;
       let recovered=false;
       if(index && report?.version===2 && report.profile==='ka-0.4.7-finance-v2' && report.periodBlocks && prior?.weekly && prior.weekly.rule!==1 && prior.weekly.sources.KA_001 && prior.weekly.coverage?.KA_001){
@@ -648,10 +659,12 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           const periodBlocks=await copyPeriodBlocks(api.results,api.results,report.periodBlocks);
           const invoice=await copyCubeBlocks(api.results,api.results,index);
           signal.throwIfAborted();
-          const {lw}=analysis.kpi.report;
-          const series=Object.fromEntries(['output','created','invoiceStats'].map(key=>[key,report.series[key as keyof typeof report.series]??[]]));
-          analysis.kpi.report={version:2,profile:report.profile,cube:{version:4,profile:report.profile,sources:{}},
-            cubeBlocks:{KA_001:invoice},periodBlocks,series,...(lw?{lw}:{})};
+          const current=analysis.kpi.report, {lw}=current;
+          const series={...current.series,...Object.fromEntries(['output','created','invoiceStats'].map(key=>[key,report.series[key as keyof typeof report.series]??[]]))};
+          if (series.invoiceStats) series.invoiceStats = series.invoiceStats.map(point=>({...point,values:Object.fromEntries(
+            Object.entries(point.values).filter(([field])=>field!=='backtests' && field!=='mae'))}));
+          analysis.kpi.report={version:2,profile:report.profile,cube:current.version===2&&current.cube?current.cube:{version:4,profile:report.profile,sources:{}},
+            cubeBlocks:{...current.cubeBlocks,KA_001:invoice},periodBlocks,series,...(lw?{lw}:{})};
           run.sources.KA_001=prior.weekly.sources.KA_001;
           coverage.KA_001=prior.weekly.coverage.KA_001;
           for(const oldRow of prior.rows.filter(row=>row.totals.KA_001!==null)){

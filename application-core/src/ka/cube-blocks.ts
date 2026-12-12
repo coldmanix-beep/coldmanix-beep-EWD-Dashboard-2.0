@@ -204,9 +204,10 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
   if (!Number.isSafeInteger(count)) fail('Ungültige KA-Zellzahl.');
   const memberships = count*4<=querySelectionBytes ? new Int32Array(count).fill(-1) : undefined;
   const lookup = memberships ? undefined : await cellLookup(reader,selectedNode,'KA_001',signal);
-  type Group = {labels:string[]; count:number; volume:number; volumeCount:number; contracts:number; index:number};
+  type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; index:number};
   const groups = new Map<string,Group>();
   const ordered: Group[] = [];
+  let histogramEntries = 0;
   let ordinal = 0;
   for (const block of selectedNode.arrays.cells) {
     signal?.throwIfAborted();
@@ -220,14 +221,15 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
       let group = groups.get(key);
       if (!group) {
         if (groups.size >= 20000) fail('Die Gruppierung überschreitet das begrenzte Anzeigebudget.');
-        group = {labels,count:0,volume:0,volumeCount:0,contracts:0,index:ordered.length};
+        group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,index:ordered.length};
         groups.set(key,group); ordered.push(group);
       }
-      for (const field of ['count','volume','volumeCount'] as const) {
-        const total = group[field] + (cell.sums[field] ?? 0);
-        if (!Number.isSafeInteger(total)) fail('Die Gruppensumme überschreitet den sicheren Zahlenbereich.');
-        group[field] = total;
-      }
+      const before = group.aggregate.histogramEntries;
+      group.aggregate.add(cell);
+      histogramEntries += group.aggregate.histogramEntries-before;
+      // Separate bound for displayed distributions, independent of source rows.
+      // No invoice identities or complete source cube are retained here.
+      if(histogramEntries>1048576)fail('Die Gruppenverteilungen überschreiten das begrenzte Anzeigebudget. Bitte die Auswahl eingrenzen.');
       if (memberships) memberships[ordinal] = group.index;
       ordinal++;
     }
@@ -253,7 +255,7 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
       seen = new Set<number>();
     }
   }
-  return ordered.map(group=>({labels:group.labels,values:{count:group.count,contracts:group.contracts,volume:group.volumeCount?group.volume:null}}));
+  return ordered.map(group=>({labels:group.labels,values:group.aggregate.finish(group.contracts,0)}));
 }
 
 export type PeriodGroup = {period: import('./output').OutputPeriod; date:string; prefix:string; values:import('./kpi').Point['values']};

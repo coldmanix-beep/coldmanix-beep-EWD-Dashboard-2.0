@@ -108,6 +108,17 @@ test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinc
     if(!reference)continue;
     for(const query of [{},{filters},{filters,origin:sample.origin},{from:'2030-01-01'}]){
       assert.deepEqual(await queryCubeBlocks(folder,index,query,view),queryCube(reference,query));
+      if(view!=='changes') for(const field of ['lag','age','overdue']) {
+        assert.deepEqual(await out('cube-blocks').queryCubeBlockHistogram(folder,index,query,field,view),
+          out('cube').histogram(reference,query,field));
+      }
+      if(view!=='changes') {
+        const dimensions=['sector','invoice'];
+        const actual=await out('cube-blocks').queryInvoiceGroups(folder,index,query,dimensions,view);
+        const expected=out('cube').groupCube(reference,query,dimensions);
+        const order=rows=>rows.sort((a,b)=>JSON.stringify(a.labels).localeCompare(JSON.stringify(b.labels)));
+        assert.deepEqual(order(actual),order(expected.map(group=>({labels:dimensions.map(key=>group.dims[key]),values:group.values}))));
+      }
     }
   }
 });

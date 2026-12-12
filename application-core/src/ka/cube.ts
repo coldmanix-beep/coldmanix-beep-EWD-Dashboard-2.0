@@ -311,7 +311,9 @@ export function cubeQueryAccumulator(source: Pick<SourceCube,'observed'|'horizon
   const sums: Record<string,number> = Object.fromEntries(numericFields.map(field=>[field,0]));
   const histograms = {lag:new Map<number,number>(),age:new Map<number,number>(),overdue:new Map<number,number>()};
   let activeWeight = 0, selected = false;
+  let histogramEntries = 0;
   return {
+    get histogramEntries() { return histogramEntries; },
     add(cell: CubeCell) {
       if (source.planning === 1 && matchesCubeCell(cell,source.mode,{origin:query.origin??source.observed.at(-1),filters:query.filters})) {
         activeWeight += cell.sums.activeWeight ?? 0;
@@ -320,7 +322,10 @@ export function cubeQueryAccumulator(source: Pick<SourceCube,'observed'|'horizon
       selected = true;
       for (const [field,amount] of Object.entries(cell.sums)) plus(sums,field,amount);
       for (const [field,hist] of Object.entries(histograms)) for (const [value,count] of cell.hist[field] ?? []) {
-        if(field==='lag'||value>=0) hist.set(value,(hist.get(value)??0)+count);
+        if(field==='lag'||value>=0) {
+          if(!hist.has(value))histogramEntries++;
+          hist.set(value,(hist.get(value)??0)+count);
+        }
       }
       return true;
     },

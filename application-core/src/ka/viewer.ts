@@ -62,6 +62,9 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   latency.append(element('summary','Verteilung der Abrechnungslatenz'));
   const latencyValues=element('div');
   latency.append(latencyValues);host.append(latency);
+  const quality = element('details');quality.id='ka-block-quality';
+  quality.append(element('summary','Betragsabdeckung und Qualität'));
+  const qualityValues=element('div');quality.append(qualityValues);host.append(quality);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -76,7 +79,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     notice.hidden = !filtered;
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
-    groupOutput.replaceChildren();
+    groupOutput.replaceChildren();qualityValues.replaceChildren();
     if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
       const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
@@ -91,6 +94,12 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
           ['volume','average','receivable','credit'].includes(field)?euroCents(value[field]):number(value[field])));
         return box;
       }));
+      const qualityFields={volumeCount:'Rechnungen mit gültigem Gesamtbetrag',missingTotal:'Gesamtbetrag fehlt oder ist ungültig',
+        receivableCount:'Forderungsrechnungen',creditCount:'Guthabenrechnungen',receivableValid:'Forderungen mit gültigem Restbetrag',
+        creditValid:'Guthaben mit gültigem Restbetrag',missingRest:'Restbetrag fehlt oder ist ungültig',unexpectedSign:'Unerwartetes Vorzeichen',
+        unclassified:'Ohne bestätigte Betragszuordnung',validLag:'Gültige Latenzwerte',invalidLag:'BIS fehlt oder ist ungültig',negativeLag:'Negative Latenz'} as const;
+      table(qualityValues,['Prüfung','Rechnungen'],Object.entries(qualityFields).map(([field,label])=>
+        [label,number(typeof Reflect.get(value,field)==='number'?Reflect.get(value,field):null)]),'Keine Prüfdaten.');
       const currentDay = state.origin || index.root.meta.observed.at(-1);
       const previousDay = index.root.meta.observed.findLast(day=>currentDay && day<currentDay);
       if (previousDay && index.root.history) {
@@ -116,9 +125,9 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         const groups = await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},dimensions,state.origin?'history':'current',signal);
         if (turn !== generation || !host.isConnected) return;
         groupOutput.replaceChildren();
-        table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume)]),'Keine passenden Gruppen.');
+        table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Gruppen.');
       }
-    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();} }
+    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();} }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
   latency.addEventListener('toggle',()=>{if(latency.open)void draw();});

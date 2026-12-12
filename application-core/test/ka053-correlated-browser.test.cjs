@@ -44,18 +44,23 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
     await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
     const metric=async (field,expected)=>{
-      await viewer.waitForFunction(({field,pattern})=>new RegExp(pattern).test(document.querySelector('[data-measure="'+field+'"]')?.innerText.replace(/\u00a0/g,' ')??''),{field,pattern:expected.source});
+      await viewer.waitForFunction(({field,expected})=>
+        document.querySelector('[data-measure="'+field+'"] strong')?.textContent.replace(/\u00a0/g,' ').trim()===expected,
+        {field,expected});
     };
-    await metric('count',/4/);await metric('contracts',/3/);await metric('volume',/1\.000,00/);
+    await metric('count','4');await metric('contracts','3');await metric('volume','1.000,00 €');
     await viewer.locator('#from').fill('03.11.2026');
     await viewer.locator('#to').fill('04.11.2026');
-    await metric('count',/2/);await metric('contracts',/2/);await metric('volume',/500,00/);
+    await metric('count','2');await metric('contracts','2');await metric('volume','500,00 €');
     await viewer.locator('#reset-filters').click();
-    await metric('count',/4/);await metric('contracts',/3/);await metric('volume',/1\.000,00/);
+    await metric('count','4');await metric('contracts','3');await metric('volume','1.000,00 €');
     await viewer.locator('#ka-filter-panel > summary').click();
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
-    await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
+    await metric('count','2');await metric('contracts','1');await metric('volume','300,00 €');
+    await viewer.locator('#ka-block-quality > summary').click();
+    const qualityRow=viewer.locator('#ka-block-quality tr').filter({hasText:'Rechnungen mit gültigem Gesamtbetrag'});
+    await qualityRow.locator('td').nth(1).getByText('2',{exact:true}).waitFor();
     await viewer.locator('#ka-block-latency > summary').click();
     await viewer.waitForFunction(()=>{
       const rows=[...document.querySelectorAll('#ka-block-latency tbody tr')].map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent));
@@ -67,22 +72,22 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     const groupRow=viewer.locator('#ka-block-grouping tr').filter({hasText:'Turnusrechnung'}).filter({hasText:'Strom'});
     await groupRow.getByText('300,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Schlussrechnung',{exact:true}).check();
-    await metric('count',/3/);await metric('contracts',/2/);await metric('volume',/700,00/);
+    await metric('count','3');await metric('contracts','2');await metric('volume','700,00 €');
     await viewer.getByLabel('Schlussrechnung',{exact:true}).uncheck();
-    await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
+    await metric('count','2');await metric('contracts','1');await metric('volume','300,00 €');
     await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
       invoice('R2','V1','Belief_S','SR','250','03.11.2026','DELTA'),
       invoice('R5','V1','Belief_S','JVA','50','06.11.2026','DELTA')])]]);
     await click(admin,'week-run','Version 2 automatisch veröffentlicht');
     await viewer.reload();await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
-    await metric('count',/5/);await metric('contracts',/3/);await metric('volume',/1\.100,00/);
+    await metric('count','5');await metric('contracts','3');await metric('volume','1.100,00 €');
     await viewer.locator('#ka-filter-panel > summary').click();
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
-    await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/150,00/);
+    await metric('count','2');await metric('contracts','1');await metric('volume','150,00 €');
     await viewer.locator('#board tr').filter({hasText:'Rechnungsvolumen'}).getByText('−150,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
-    await metric('volume',/300,00/);
+    await metric('volume','300,00 €');
     await admin.locator('.nav-links a[href="#sicherung"]').click();
     await choose(admin,'SYN-KA053-CORRELATED-BACKUP');
     await click(admin,'system-backup','Sicherungsteile geprüft');

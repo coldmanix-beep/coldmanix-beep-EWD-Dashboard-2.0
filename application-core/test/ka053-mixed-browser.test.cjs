@@ -38,6 +38,8 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
       return {files,release};
     };
     let state=await latest();
+    const priorResults=new Map(state.files.results);
+    assert.ok([...priorResults.keys()].some(name=>name.endsWith('.ok.json')));
     assert.equal(state.release.weekly.sources.REF_001,'2026-11-30');
     assert.equal(publishedSource(state.files,state.release,'LW_003').publicSummary.metrics['LW3-K01'],6);
     assert.equal(publishedSource(state.files,state.release,'LW_005').publicSummary.metrics['LW5-K01'],8);
@@ -60,6 +62,7 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
     await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[invoice(2,'250,00','DELTA')])]]);
     await click(admin,'week-run','Version 2 automatisch veröffentlicht');
     state=await latest();
+    for(const [file,bytes] of priorResults)assert.equal(new Map(state.files.results).get(file),bytes,'Vorherige Freigabedatei: '+file);
     assert.equal(state.release.kaStatus.KA_001,'stale');
     assert.equal(state.release.weekly.sources.KA_001,'2026-12-07');
     await checkInvoice('300,00 €');

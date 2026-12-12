@@ -1,4 +1,4 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryInvoiceGroups, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
@@ -57,6 +57,11 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   const secondLabel=element('label','Zweites Merkmal'), secondGroup=element('select');
   groupLabel.append(groupSelect); secondLabel.append(secondGroup);
   grouping.append(groupLabel,secondLabel,groupOutput); host.append(grouping);
+  const latency = element('details');
+  latency.id='ka-block-latency';
+  latency.append(element('summary','Verteilung der Abrechnungslatenz'));
+  const latencyValues=element('div');
+  latency.append(latencyValues);host.append(latency);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -72,6 +77,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
     groupOutput.replaceChildren();
+    if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
       const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
       const value = await queryCubeBlocks(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current',signal);
@@ -99,6 +105,12 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         ],'Kein Vergleichsstand vorhanden.');
         output.append(difference);
       }
+      if(latency.open){
+        const histogram=await queryCubeBlockHistogram(folder,index,
+          {...selection,...(state.origin?{origin:state.origin}:{})},'lag',state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        table(latencyValues,['Latenz in Tagen','Rechnungen'],histogram.map(([days,count])=>[number(days),number(count)]),'Keine gültigen Latenzwerte.');
+      }
       if (grouping.open && groupSelect.value) {
         const dimensions = [groupSelect.value,...(secondGroup.value && secondGroup.value!==groupSelect.value?[secondGroup.value]:[])];
         const groups = await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},dimensions,state.origin?'history':'current',signal);
@@ -106,9 +118,10 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         groupOutput.replaceChildren();
         table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume)]),'Keine passenden Gruppen.');
       }
-    } catch (error) { if(turn===generation) output.replaceChildren(element('p',userError(error),'notice')); }
+    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();} }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
+  latency.addEventListener('toggle',()=>{if(latency.open)void draw();});
   grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
   groupSelect.addEventListener('change',()=>{void draw();});
   secondGroup.addEventListener('change',()=>{void draw();});

@@ -56,6 +56,11 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count',/2/);await metric('contracts',/1/);await metric('volume',/300,00/);
+    await viewer.locator('#ka-block-latency > summary').click();
+    await viewer.waitForFunction(()=>{
+      const rows=[...document.querySelectorAll('#ka-block-latency tbody tr')].map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent));
+      return JSON.stringify(rows)===JSON.stringify([['2','1'],['3','1']]);
+    });
     await viewer.locator('#ka-block-grouping > summary').click();
     await viewer.locator('#ka-block-grouping select').first().selectOption('invoice');
     await viewer.locator('#ka-block-grouping select').nth(1).selectOption('sector');

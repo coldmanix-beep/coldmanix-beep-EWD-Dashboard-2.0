@@ -313,3 +313,26 @@ export async function copyPeriodBlocks(reader:FileReader,target:FileWriter,index
   }
   return {...index,blocks};
 }
+
+/** Reads only cell pages for the selected latency/age distribution. */
+export async function queryCubeBlockHistogram(reader:FileReader,index:CubeSourceIndex,query:Query,
+    field:'lag'|'age'|'overdue',view:'current'|'history'='current',signal?:AbortSignal) {
+  const {root,kind}=checkedCubeIndex(index);
+  const node=view==='current'?root:root.history;
+  if(!node)return [];
+  const frequencies=new Map<number,number>();
+  for(const block of node.arrays.cells){
+    signal?.throwIfAborted();
+    const {items}=await readBlock(reader,block);
+    checkedCube({version:4,profile,sources:{[kind]:{...node.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    for(const cell of items as SourceCube['cells']){
+      if(!matchesCubeCell(cell,node.meta.mode,query))continue;
+      for(const [days,count] of cell.hist[field]??[]){
+        const sum=(frequencies.get(days)??0)+count;
+        if(!Number.isSafeInteger(sum))fail('Die Häufigkeit überschreitet den sicheren Zahlenbereich.');
+        frequencies.set(days,sum);
+      }
+    }
+  }
+  return [...frequencies].sort(([a],[b])=>a-b);
+}

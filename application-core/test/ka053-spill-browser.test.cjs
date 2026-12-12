@@ -193,6 +193,17 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
           return node?.textContent.replace(/\u00a0/g,' ').trim()===expected;
         },{field,expected:selection[field]});
       }
+      await viewer.locator('#ka-block-timeline > summary').click();
+      await viewer.waitForFunction(({count,contracts,volume,median})=>{
+        const rows=[...document.querySelectorAll('#ka-block-timeline tbody tr')];
+        if(rows.length!==1)return false;
+        const cells=[...rows[0].querySelectorAll('td')].map(cell=>cell.textContent.replace(/\u00a0/g,' ').trim());
+        return cells[1]===count&&cells[2]===contracts&&cells[3]===volume&&cells[7]===median;
+      },selection);
+    }
+    if(process.env.EWD_P31_SCREENSHOTS){
+      await fs.mkdir(process.env.EWD_P31_SCREENSHOTS,{recursive:true});
+      await viewer.locator('#ka-block-timeline').screenshot({path:require('node:path').join(process.env.EWD_P31_SCREENSHOTS,'ka001-block-periods.png'),animations:'disabled'});
     }
     assert.deepEqual(env.errors,[]);
   }finally{await env.close();}

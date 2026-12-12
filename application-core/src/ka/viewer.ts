@@ -2,6 +2,7 @@ import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
+import { groupChart } from './charts';
 import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
@@ -65,6 +66,12 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   const quality = element('details');quality.id='ka-block-quality';
   quality.append(element('summary','Betragsabdeckung und Qualität'));
   const qualityValues=element('div');quality.append(qualityValues);host.append(quality);
+  const timeline=element('details');timeline.id='ka-block-timeline';
+  timeline.append(element('summary','Rechnungsoutput und Latenz im Zeitverlauf'));
+  const timelineLabel=element('label','Zeitabschnitt'),grain=element('select'),timelineValues=element('div');
+  grain.setAttribute('aria-label','Zeitabschnitt');
+  options(grain,[['week','Kalenderwochen'],['month','Monate'],['year','Jahre']],byId<HTMLSelectElement>('output-cadence').value);
+  timelineLabel.append(grain);timeline.append(timelineLabel,timelineValues);host.append(timeline);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -80,6 +87,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
     groupOutput.replaceChildren();qualityValues.replaceChildren();
+    timelineValues.replaceChildren();
     if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
       const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
@@ -127,10 +135,26 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         groupOutput.replaceChildren();
         table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Gruppen.');
       }
-    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();} }
+      if(timeline.open){
+        const selectedGrain=grain.value;
+        const groups=await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},['@'+selectedGrain],state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        groups.sort((a,b)=>a.labels[0].localeCompare(b.labels[0]));
+        const label=(value:string)=>selectedGrain==='year'?value.slice(0,4):selectedGrain==='month'?month(value.slice(0,7),true):isoWeek(value);
+        const chart=element('div');
+        chart.append(groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.count]})),[['count','Rechnungen']],'Rechnungen',undefined,{timeline:true}),
+          groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.mean,group.values.median,group.values.p90]})),[['mean','Durchschnitt'],['median','Median'],['p90','P90']],'Tage',undefined,{timeline:true,lines:true}));
+        timelineValues.append(chart);
+        const rows=element('div');timelineValues.append(rows);
+        table(rows,['Zeitraum','Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[
+          label(group.labels[0]),number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Zeitabschnitte.');
+      }
+    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();timelineValues.replaceChildren();} }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
   latency.addEventListener('toggle',()=>{if(latency.open)void draw();});
+  timeline.addEventListener('toggle',()=>{if(timeline.open)void draw();});
+  grain.addEventListener('change',()=>{void draw();});
   grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
   groupSelect.addEventListener('change',()=>{void draw();});
   secondGroup.addEventListener('change',()=>{void draw();});

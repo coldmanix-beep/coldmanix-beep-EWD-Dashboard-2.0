@@ -3,6 +3,7 @@ import { checkedCube, cubeQueryAccumulator, matchesCubeCell, profile, type Query
 import { checkedReport, type Report } from './kpi';
 import type { KaKind } from './schema';
 import type { ContractSegment } from './contract-pattern-stream';
+import { week } from './analysis';
 const fields=['cells','contracts','entities','weights'] as const;
 export const cubeBlockBytes=8*1024*1024;
 export const cubeHydrationBudget=128*1024*1024;
@@ -204,6 +205,9 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
   if (!Number.isSafeInteger(count)) fail('Ungültige KA-Zellzahl.');
   const memberships = count*4<=querySelectionBytes ? new Int32Array(count).fill(-1) : undefined;
   const lookup = memberships ? undefined : await cellLookup(reader,selectedNode,'KA_001',signal);
+  const groupLabels = (cell:SourceCube['cells'][number]) => dimensions.map(dimension=>
+    dimension==='@week'?week(cell.date):dimension==='@month'?cell.date.slice(0,7)+'-01':
+    dimension==='@year'?cell.date.slice(0,4)+'-01-01':dimension==='@day'?cell.date:cell.dims[dimension]);
   type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; index:number};
   const groups = new Map<string,Group>();
   const ordered: Group[] = [];
@@ -215,7 +219,7 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
     checkedCube({version:4,profile,sources:{KA_001:{...selectedNode.meta,cells:items,contracts:[],entities:[],weights:[]}}});
     for (const cell of items as SourceCube['cells']) {
       if (!matchesCubeCell(cell,selectedNode.meta.mode,query)) { ordinal++; continue; }
-      const labels = dimensions.map(dimension=>cell.dims[dimension]);
+      const labels = groupLabels(cell);
       if (labels.some(label=>label===undefined)) fail('Die gewählte Gruppierung ist für die Quelle nicht verfügbar.');
       const key = JSON.stringify(labels);
       let group = groups.get(key);
@@ -241,7 +245,7 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
         else {
           const cell = await lookup!(id);
           if (!matchesCubeCell(cell,selectedNode.meta.mode,query)) continue;
-          const group = groups.get(JSON.stringify(dimensions.map(dimension=>cell.dims[dimension])));
+          const group = groups.get(JSON.stringify(groupLabels(cell)));
           if (!group) fail('Die KA-Gruppierung stimmt nicht mit den Ergebnisblöcken überein.');
           seen.add(group.index);
         }

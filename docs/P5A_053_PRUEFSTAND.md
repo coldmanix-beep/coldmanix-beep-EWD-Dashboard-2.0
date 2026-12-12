@@ -24,7 +24,7 @@ Entpacktes Entwicklungspaket aus c22b5a327acd7bd77889385cbf2d6762ea554c31, Voll-
 | Fall | Stand | Fehlender Nachweis |
 |---|---|---|
 | T01 | OFFEN | Größenmessung alter Entwürfe und vollständiger Abschluss der neuen Berechnung |
-| T02 | FAIL | Großer KA_001-Import erreicht die Veröffentlichung nicht |
+| T02 | OFFEN | Der alte FAIL wurde reproduziert. Der neue synthetische Blockpfad erreicht mit 150.036.112 Byte die Veröffentlichung; reguläre Integration und vollständiger T02-Nachweis fehlen. Siehe P5A_053_KA001_GROSSLAUF.md. |
 | T03 | OFFEN | 150 MB LW_005 mit Sollwerten im Viewer |
 | T04 | OFFEN | 60 MB LW_006 mit Mehrfachantworten im Viewer |
 | T05 | OFFEN | Beide neuen ungeteilten LW_003-Profile und Speicherskalierung |

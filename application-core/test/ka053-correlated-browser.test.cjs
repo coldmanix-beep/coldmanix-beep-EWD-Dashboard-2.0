@@ -85,9 +85,18 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await viewer.locator('[data-dimension="sector"] summary').click();await viewer.getByLabel('Strom',{exact:true}).check();
     await viewer.locator('[data-dimension="invoice"] summary').click();await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
     await metric('count','2');await metric('contracts','1');await metric('volume','150,00 €');
+    await viewer.locator('#ka-block-timeline > summary').click();
+    const timeValues=async (amount,median)=>viewer.waitForFunction(({amount,median})=>{
+      const rows=[...document.querySelectorAll('#ka-block-timeline tbody tr')];
+      if(rows.length!==1)return false;
+      const cells=[...rows[0].querySelectorAll('td')].map(cell=>cell.textContent.replace(/\u00a0/g,' ').trim());
+      return cells[1]==='2'&&cells[2]==='1'&&cells[3]===amount&&cells[7]===median;
+    },{amount,median});
+    await timeValues('150,00 €','4');
     await viewer.locator('#board tr').filter({hasText:'Rechnungsvolumen'}).getByText('−150,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
     await metric('volume','300,00 €');
+    await timeValues('300,00 €','2,5');
     await admin.locator('.nav-links a[href="#sicherung"]').click();
     await choose(admin,'SYN-KA053-CORRELATED-BACKUP');
     await click(admin,'system-backup','Sicherungsteile geprüft');

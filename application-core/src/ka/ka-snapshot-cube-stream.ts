@@ -11,6 +11,7 @@ import { stageCubeStreams, verifySnapshotEntities } from './cube-blocks';
 import type { Entry, KaLedger } from './ledger';
 import type { Mapping } from './mappings';
 import { cell, rowKey, type Row } from './schema';
+import { snapshotIndependentMeasures } from './snapshots';
 import { exportContracts, summarizeDeliveries } from '../export-contract';
 
 type Kind='KA_003'|'KA_006';
@@ -21,7 +22,8 @@ type Kind='KA_003'|'KA_006';
  */
 export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], ledger:Pick<KaLedger,'parts'>,
     workspace:ScratchFolder,target:FileWriter,mappings:Mapping[],signal?:AbortSignal,blockBytes?:number,
-    progress:(phase:string,done:number)=>void=()=>{}) {
+    progress:(phase:string,done:number)=>void=()=>{},
+    onIndependent?:(day:string,measures:Readonly<Record<string,number>>)=>void) {
   const observed=entries.map(e=>e.execution);
   if(!observed.length||observed.length>5000||entries.some((e,i)=>e.kind!==kind||!e.source||i>0&&e.execution<=observed[i-1]))
     return fail('Snapshot-Staende und Lieferbelege muessen eindeutig und chronologisch sein.');
@@ -40,6 +42,7 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
         if(partition.kind!==kind||partition.execution!==entry.execution)fail('Snapshot-Abschnitt widerspricht dem Lieferbeleg.');
         for(const row of partition.rows){
           signal?.throwIfAborted();
+          onIndependent?.(entry.execution,snapshotIndependentMeasures(kind,row,entry.execution));
           const dims=dimensions(kind,row,entry.execution,mappings);
           const raw=cell(kind,row,kind==='KA_003'?'Fehlergrund':'FEHLERGRUND')?.trim()??'';
           const local=mappings.findLast(rule=>rule.kind===kind&&rule.dimension==='error'&&rule.raw===raw);

@@ -29,6 +29,25 @@ function ageGroup(execution: string, value: string | null) {
   return age < 0 ? 0 : age <= 7 ? 1 : age <= 28 ? 2 : age <= 90 ? 3 : 4;
 }
 
+/** Additive fields that cannot be reconstructed from normalized cube labels. */
+export function snapshotIndependentMeasures(kind: SnapshotKind, row: Row, execution: string): Record<string,number> {
+  const result:Record<string,number>={};
+  const contract=clean(cell(kind,row,kind==='KA_003'?'VertragID':'VERTRAGSID'));
+  if(!contract) result.missingContract=1;
+  if(kind==='KA_003'){
+    const month=cell(kind,row,'Abrechnungsmonat'),plan=planMonth(month);
+    if(plan) result['plan_'+plan.replace('-','')]=1;
+    else { result.planUnknown=1;result[month?.trim()?'planInvalid':'planMissing']=1; }
+    const type=clean(cell(kind,row,'Rechnungsart'));
+    result['rawType'+(['JVA','SR','Turnusrechnung','Schlussrechnung'].indexOf(type??'')+1)]=1;
+    const reported=cell(kind,row,'Überfälligkeit IN Tagen'),due=dateOnly(cell(kind,row,'Überfällig Am'));
+    if(due&&reported!==null&&Number(reported)!==days(execution,due))result.ageQuality=1;
+  } else {
+    if(!clean(cell(kind,row,'ABRAUFTRAGID')))result.missingOrder=1;
+  }
+  return result;
+}
+
 export type GroupMovement = { before: number; incoming: number; shiftIn: number; outgoing: number; shiftOut: number; after: number };
 export type Measures = Record<string, number | null>;
 export type SnapshotPoint = { date: string; week: string; previous?: string; values: Measures };
@@ -107,12 +126,8 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
       byError(error).after++;
       publicGroups[category].after++;
       if (kind === 'KA_003') {
-        const plan = planMonth(cell(kind, row, 'Abrechnungsmonat'));
-        if (plan) addValue('plan_' + plan.replace('-', ''), 1);
-        else {
-          addValue('planUnknown', 1);
-          addValue(cell(kind, row, 'Abrechnungsmonat')?.trim() ? 'planInvalid' : 'planMissing', 1);
-        }
+        const independent = snapshotIndependentMeasures(kind,row,current.execution);
+        for(const [field,amount] of Object.entries(independent))if(field.startsWith('plan'))addValue(field,amount);
         const a = ageGroup(current.execution, cell(kind, row, 'Abrechnungsdatum'));
         const b = ageGroup(current.execution, cell(kind, row, 'Überfällig Am'));
         age[a]++;
@@ -123,11 +138,12 @@ export function snapshotSeries(kind: SnapshotKind, filters: Filter = {}, mapping
         riskNow[b * 6 + category * 3 + locked]++;
         const sector = canonical(row, 'Sparte');
         sectors[sector === 'Strom' ? 0 : sector === 'Gas' ? 1 : 2]++;
-        types[knownTypes.indexOf(canonical(row, 'Rechnungsart') ?? '') + 1]++;
-        const reported = cell(kind, row, 'Überfälligkeit IN Tagen'), due = dateOnly(cell(kind, row, 'Überfällig Am'));
+        const typeIndex=knownTypes.indexOf(canonical(row, 'Rechnungsart') ?? '') + 1;
+        types[typeIndex] += independent['rawType'+typeIndex] ?? 0;
+        const due = dateOnly(cell(kind, row, 'Überfällig Am'));
         if (due) {
           const difference = days(current.execution, due);
-          if (reported !== null && Number(reported) !== difference) mismatchedAge++;
+          mismatchedAge += independent.ageQuality ?? 0;
           if (difference >= 0) {
             overdueDays += difference;
             overdueCases++;

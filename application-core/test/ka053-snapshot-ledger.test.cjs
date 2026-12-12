@@ -31,3 +31,38 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
   for(const text of folder.files.values())assert.doesNotMatch(text,/PRIVATE-(?:ORDER|CONTRACT)/);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('KA003: private Ledgerzeilen bewahren Planqualität, Rechnungsarten und Altersprüfung trotz gleicher Cube-Labels',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-snapshot-fields-'));
+ try{
+  const day='2026-11-16', item=(id,detail)=>values.order('PRIVATE-ORDER-'+id,'PRIVATE-CONTRACT-'+id,{Sparte:'Strom',...detail});
+  const rows=[item('A',{Abrechnungsmonat:'',Rechnungsart:'JVA','Überfällig Am':'19.10.2026','Überfälligkeit IN Tagen':'28'}),
+    item('B',{Abrechnungsmonat:'ungültig',Rechnungsart:'Turnusrechnung','Überfällig Am':'18.10.2026','Überfälligkeit IN Tagen':'29'}),
+    values.order('PRIVATE-ORDER-C','',{Abrechnungsmonat:'2026-10',Rechnungsart:'SR','Überfällig Am':'01.11.2026','Überfälligkeit IN Tagen':'2'})];
+  const parsed=await out('schema').parseCSV(name('KA_003',day),new TextEncoder().encode(csv('KA_003',rows)).buffer);
+  const data=memory(),ledger=await new (out('ledger').KaLedger)(data).open();await ledger.import(parsed);
+  const reference=out('snapshots').snapshotSeries('KA_003');reference.add(parsed.partition);const expected=reference.finish().series[0].values;
+  const actual={};await out('ka-snapshot-cube-stream').stageSnapshotCube('KA_003',ledger.active(),ledger,scratch(dir),memory(),[],undefined,2048,undefined,(date,values)=>{
+    assert.equal(date,day);for(const [field,count] of Object.entries(values))actual[field]=(actual[field]??0)+count;
+  });
+  for(const field of ['planMissing','planInvalid','planUnknown','plan_202610','rawType1','rawType2','rawType3','missingContract','ageQuality'])assert.equal(actual[field]??0,expected[field]??0,field);
+  assert.equal(actual.planMissing,1);assert.equal(actual.planInvalid,1);assert.equal(actual.rawType1,1);assert.equal(actual.rawType3,1);assert.equal(actual.missingContract,1);assert.equal(actual.ageQuality,1);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('KA006: fehlende Aufträge und Verträge bleiben als additive Merkmale im Ledgerstrom erhalten',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-snapshot-booking-'));
+ try{
+  const day='2026-11-16';
+  const rows=[values.invoice('PRIVATE-R1','','','02.11.2026',{RECHNUNGSSTATUS:'geprüft hat Fehler',FEHLERGRUND:'Synthetischer Fehler'}),
+    values.invoice('PRIVATE-R2','PRIVATE-A2','PRIVATE-V2','03.11.2026',{RECHNUNGSSTATUS:'Entwurf',FEHLERGRUND:''})];
+  const parsed=await out('schema').parseCSV(name('KA_006',day),new TextEncoder().encode(csv('KA_006',rows)).buffer);
+  const ledger=await new (out('ledger').KaLedger)(memory()).open();await ledger.import(parsed);
+  const reference=out('snapshots').snapshotSeries('KA_006');reference.add(parsed.partition);const expected=reference.finish().series[0].values;
+  const actual={};await out('ka-snapshot-cube-stream').stageSnapshotCube('KA_006',ledger.active(),ledger,scratch(dir),memory(),[],undefined,2048,undefined,(_day,values)=>{
+    for(const [field,count] of Object.entries(values))actual[field]=(actual[field]??0)+count;
+  });
+  assert.equal(actual.missingContract,expected.missingContract);assert.equal(actual.missingOrder,expected.missingOrder);
+  assert.equal(actual.missingContract,1);assert.equal(actual.missingOrder,1);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

@@ -610,7 +610,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           }
           if (invoiceValid) row.deltaStock = recovered.has('KA_001') ? older?.deltaStock ?? null : previous?.deltaStock ?? null;
         }
-        run.checkedKpis = 0;
+        run.checkedKpis = checkedBalances(analysis);
       } else {
         analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:copied,...(periods?{periodBlocks:periods}:{})};
       }

@@ -834,6 +834,7 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   assert.equal(result.released,1,result.notes.join(' '));
   assert.equal(result.sources.KA_003,undefined);
   assert.ok(result.sources.KA_001);
+  assert.ok(result.checkedKpis > 0);
   const published = (await releases(state.results)).versions[0];
   assert.equal(published.kaStatus.KA_003,'missing');
   assert.ok(published.kpi.cubeBlocks.KA_001);

@@ -238,7 +238,7 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex){
   options(day,index.root.meta.observed.map(value=>[value,date(value)] as [string,string]),index.root.meta.observed.at(-1));
   label.append(day);controls.append(label);host.append(controls);
   const output=element('div','','ka-metrics'),movement=element('div','','table-scroll');host.append(output,movement);
-  host.append(element('p','Quellenübergreifende Buchungsnachweise sind für diese Ansicht noch nicht verfügbar.','notice'));
+  host.append(element('p','Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
   const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
   async function draw(){
     pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;

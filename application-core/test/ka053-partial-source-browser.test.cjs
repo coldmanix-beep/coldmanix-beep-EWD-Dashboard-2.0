@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {environment,prepare,choose,click,panel,saved,rejectCubeHydration,assertNoCubeHydration}=require('./browser-harness.cjs');
+const {files:ka}=require('../scripts/fixtures-profile.cjs');
+const {fixtures}=require('../scripts/fixtures-lw051.cjs');
+
+test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altworkers', {timeout:180000}, async()=>{
+ const env=await environment();
+ try{
+  const context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-053-INDEPENDENT';
+  await rejectCubeHydration(context);
+  await context.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){
+    if(task&&'month' in task)throw new Error('Synthetischer Ausfall des bisherigen KA-Analyseworkers.');
+    return send.call(this,task,...args);
+  };});
+  await admin.goto(env.url('01_ADMIN/Admin.html'));
+  await prepare(admin,root,[...ka,...Object.entries(fixtures())]);
+  await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
+  await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+  const state=await saved(admin,root);
+  const release=state.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).at(-1);
+  for(const kind of ['KA_001','KA_003','KA_006']){
+    assert.ok(release.weekly.sources[kind],kind);
+    assert.ok(release.kpi.cubeBlocks[kind],kind);
+  }
+  assert.equal(release.weekly.sources.KA_005,undefined);
+  assert.equal(release.kaStatus.KA_005,'missing');
+  assert.ok(!JSON.stringify(release).includes('SYN-A7'));
+  const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
+  await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+  for(const [area,expected] of [['backlog','12'],['booking','6']]){
+    await viewer.evaluate(area=>location.hash='#'+area,area);
+    await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000});
+    await viewer.getByText('Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.',{exact:false}).waitFor();
+  }
+  await assertNoCubeHydration(context);
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});

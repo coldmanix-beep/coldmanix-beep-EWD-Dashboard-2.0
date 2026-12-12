@@ -15,7 +15,8 @@ await click(admin,'week-run','Version 1 automatisch veröffentlicht');const stat
 if(process.env.EWD_TEST_PROGRAM==='0.5.3'){
  assert.ok(release.kpi?.cubeBlocks?.KA_001,'KA_001 muss im regulären Mischlauf segmentiert bereitstehen.');
  assert.ok(release.kpi?.periodBlocks,'KA_001 benötigt bestätigte Periodenblöcke.');
- for(const source of ['KA_001','KA_003','KA_005','KA_006'])assert.ok(release.weekly?.sources?.[source],source+' muss einen Quellenbeleg besitzen.');
+ assert.deepEqual(['KA_001','KA_003','KA_005','KA_006'].filter(source=>!release.weekly?.sources?.[source]),[],
+  'Alle vier KA-Quellen benötigen einen Quellenbeleg.');
 }
 if(process.env.EWD_053_INTEGRATION==='1'){
  for(const source of ['KA_001','KA_003','KA_005','KA_006']){

@@ -1,5 +1,6 @@
 import { stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
+import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
@@ -1111,7 +1112,27 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     failedKa=Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
       .map(kind=>[kind,kaFailure!]));
     const lw=result.kpi.report.lw;
-    result={audit:streamedKa.audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,...(lw?{lw}:{})})}};
+    const audit={...streamedKa.audit,series:streamedKa.audit.series.map(row=>({...row,totals:{...row.totals}}))};
+    const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
+    const blocks={...streamedKa.kpi.report.cubeBlocks};
+    for(const kind of ['KA_003','KA_006'] as const){
+      const entries=kaEntries.filter(entry=>entry.kind===kind);
+      if(!entries.length || !privateHandle)continue;
+      try {
+        blocks[kind]=await stageSnapshotCube(kind,entries,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
+          (phase,done)=>progress?.(done,0,kind+' · '+phase));
+        for(const entry of entries){
+          let row=auditByDay.get(entry.execution);
+          if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+            row=empty.finish().series[0];audit.series.push(row);auditByDay.set(entry.execution,row);}
+          row.totals[kind]=entry.rows;
+        }
+        delete failedKa[kind];
+      }catch(error){signal?.throwIfAborted();failedKa[kind]=userError(error);}
+    }
+    audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+    if(!Object.keys(failedKa).length)failedKa=undefined;
+    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,cubeBlocks:blocks,...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;

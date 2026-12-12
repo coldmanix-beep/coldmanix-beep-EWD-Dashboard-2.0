@@ -8,6 +8,7 @@ const maxLeafBytes = 12 * 1024 * 1024;
 const maxBufferChars = 256 * 1024;
 const maxDepth = 64;
 const hexadecimal = '0123456789abcdef';
+export const historyLeafBytes = 6 * 1024 * 1024;
 
 type SpillRecord = [hash: string, key: string, row: Row];
 type Bucket = { name: string; sha256: string; bytes: number };
@@ -175,7 +176,7 @@ export async function createCsvSpill(parent: ScratchFolder,
 export type CsvSpill = Awaited<ReturnType<typeof createCsvSpill>>;
 
 /** Preserves input order within each entity across all observations. */
-export async function createHistorySpill(parent: ScratchFolder, leafBytes = 6 * 1024 * 1024, streamSingleKey = false) {
+export async function createHistorySpill(parent: ScratchFolder, leafBytes = historyLeafBytes, streamSingleKey = false) {
   const name = 'ewd-import-staging-' + newId();
   const scratch = await parent.getDirectoryHandle(name, { create: true });
   const first = new BucketWriter(scratch, 'history-', 0);

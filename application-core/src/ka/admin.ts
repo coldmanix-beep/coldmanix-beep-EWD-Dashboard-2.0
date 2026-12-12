@@ -2,6 +2,7 @@ import { stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
+import { historyLeafBytes } from '../csv-spill';
 import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
 import { localDate } from './schema';
@@ -935,10 +936,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       /* Contributions replace the previous version within the same private key leaf. */
 
       if(!previous) { rows++; newByOrdinal.set(current.ordinal,(newByOrdinal.get(current.ordinal)??0)+1); }
-      if (rows % 2048 === 0) progress?.(rows,entry.rows,'KA_001 · Synthetischer Rechnungsindex');
+      if (rows % 2048 === 0) progress?.(rows,0,'KA_001 · Eindeutige Rechnungen zählen · Datensätze');
     }
 
-    if (activeTrace) activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
+    if (activeTrace) {
+      activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
+      activeTrace.value.invoiceWindow={configuredLeafBytes:historyLeafBytes,observedMaxKeys:maxKeys,observedLeaves:leaves};
+    }
     const empty = analysisSession(period,filter,model.openEnd);
     for(const input of invoiceInputs) empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
     const audit = empty.finish();
@@ -1684,11 +1688,14 @@ async function launchWeek(resume = false) {
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
           (done, total, label) => {
+            trace.value.currentFile='';
+            trace.phase(label ?? 'Lieferungen auswerten');
+            trace.current.rows=done;
             trace.lastProgress = performance.now();
             if (total > 0) { bar.max = total; bar.value = done; }
             else bar.removeAttribute('value');
             byId('week-progress-label').textContent = (label ?? 'Lieferungen auswerten') +
-              (total > 0 ? ' · ' + number(done) + ' / ' + number(total) : '');
+              (total > 0 ? ' · ' + number(done) + ' / ' + number(total) : ' · ' + number(done));
           }, true),
       });
       interruptedRun = undefined;

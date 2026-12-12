@@ -70,7 +70,7 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
     await click(admin,'week-run','Version 3 automatisch veröffentlicht');await checkInvoice('350,00 €');
 
     await admin.evaluate(()=>window.__denyPrefix='ka-lw-slice-');
-    await prepare(admin,root,[[lw.name('LW_003','2026-12-07'),lw.csv('LW_003',[
+    await prepare(admin,root,[[lw.name('LW_003','2026-12-21'),lw.csv('LW_003',[
       {...lw.row('LW_003',0),GPKUWECHSELID:'SYN-LW3-NEW',TAG:'01.12.2026',ANGELEGTAM:'01.12.2026 10:00:00'},
     ])]]);
     await click(admin,'week-run','Version 4 automatisch veröffentlicht');
@@ -79,6 +79,7 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
     await admin.evaluate(()=>window.__denyPrefix='');
     await click(admin,'week-run','Version 5 automatisch veröffentlicht');
     state=await latest();assert.equal(state.release.lwStatus?.LW_003,undefined);
+    assert.equal(state.release.rows.find(row=>row.date==='2026-12-21').deltaStock,2);
     await checkInvoice('350,00 €');await checkLw(3,7);await checkLw(5,8);
     await assertNoCubeHydration(context);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
   }finally{await env.close();}

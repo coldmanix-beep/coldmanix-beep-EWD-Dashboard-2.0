@@ -1,7 +1,7 @@
 // Application-level awaited I/O, not network transfer or CPU profiling.
 import { newId } from './contracts';
 export type PhaseMetric = { phase: string; file?:string; ms: number; ioMs?: number; maxIoMs?: number; operations?: number; readBytes?: number; writtenBytes?: number; readFiles?: number; writtenFiles?: number; rows: number | null; acceptedRows?:number|null; rejectedRows?:number|null; duplicateRows?:number|null; state: 'läuft' | 'beendet' | 'unterbrochen'; workerMs?: number };
-export type RunMetric = { version: 1; program?: string; id: string; at: string; ended: string | null; status: 'läuft' | 'PASS' | 'WARN' | 'BLOCK' | 'Abgebrochen' | 'Unterbrochen'; ms: number; phases: PhaseMetric[]; files: number|null; processed: number|null; currentFile: string; note: string; heartbeatMaxMs: number | null };
+export type RunMetric = { version: 1; program?: string; id: string; at: string; ended: string | null; status: 'läuft' | 'PASS' | 'WARN' | 'BLOCK' | 'Abgebrochen' | 'Unterbrochen'; ms: number; phases: PhaseMetric[]; files: number|null; processed: number|null; currentFile: string; note: string; heartbeatMaxMs: number | null; invoiceWindow?:{configuredLeafBytes:number;observedMaxKeys:number;observedLeaves:number} };
 export const metricPattern = /^ka-performance-[a-f0-9]{32}-(?:start|end)\.json$/;
 export let activeTrace: RunTrace | undefined;
 export class RunTrace {

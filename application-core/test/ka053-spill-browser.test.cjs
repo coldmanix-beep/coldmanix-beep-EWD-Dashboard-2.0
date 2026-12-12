@@ -8,7 +8,7 @@ const {seedFromFiles}=require('./browser-harness.cjs');
 const scale=process.env.EWD_LP1_SCALE;
 const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
 
-test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den Viewer',{timeout:scale?1800000:60000},async()=>{
+test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den Viewer',{timeout:scale?(process.env.EWD_KA053_SCALE_DELTA==='1'?3600000:1800000):60000},async()=>{
   const env=await environment();
   let peakChromiumRss=0;
   const sampler=scale?setInterval(()=>{
@@ -92,6 +92,26 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       await viewer.locator('[data-dimension="sector"] summary').click();
       await viewer.getByLabel('Gas',{exact:true}).check();
       await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='152.237',undefined,{timeout:120000});
+    }
+    if(scale && process.env.EWD_KA053_SCALE_DELTA==='1'){
+      await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
+        values.invoice('SYN-R-385053','SYN-A-CHANGED','SYN-V-NEW','26.11.2026',{
+          BIS:'31.10.2026',EXPORT_TYP:'DELTA',RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:'Belief_G',
+          GESAMTRECHNUNG:'374,98',RESTBETRAG:'0,00',
+        }),
+      ])]]);
+      const began=performance.now();
+      await admin.locator('#week-run').click();
+      await admin.waitForFunction(()=>/Version 2 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),undefined,{timeout:1700000});
+      assert.match(await admin.locator('#status').innerText(),/Version 2 automatisch veröffentlicht/);
+      console.log(JSON.stringify({kind:'LP1-SCALE-DELTA',ms:performance.now()-began}));
+      await viewer.reload();await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+      for(const [field,expected] of [['count','456.704'],['contracts','376.245'],['volume','267.173.898,12 €']]){
+        await viewer.waitForFunction(({field,expected})=>document.querySelector('[data-measure="'+field+'"] strong')?.textContent.replace(/ /g,' ').trim()===expected,{field,expected},{timeout:120000});
+      }
+      await viewer.locator('#ka-filter-panel > summary').click();
+      await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
+      await viewer.waitForFunction(()=>document.querySelector('[data-measure="volume"] strong')?.textContent.replace(/ /g,' ').trim()==='267.173.774,67 €',undefined,{timeout:120000});
     }
     if (!scale) {
       for (const cadence of ['week','month','year']) {

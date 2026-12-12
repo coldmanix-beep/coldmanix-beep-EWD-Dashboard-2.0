@@ -11,6 +11,21 @@ const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
 test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den Viewer',{timeout:scale?(process.env.EWD_KA053_SCALE_DELTA==='1'?3600000:1800000):60000},async()=>{
   const env=await environment();
   let peakChromiumRss=0;
+  const heaps=[];
+  async function watchHeap(page,role){
+    if(!scale)return;
+    const session=await page.context().newCDPSession(page);
+    const stats={role,samples:0,errors:0,usedSize:null,totalSize:null,backingStorageSize:null};
+    let active=false,pending=Promise.resolve();
+    const timer=setInterval(()=>{
+      if(active)return;active=true;
+      pending=session.send('Runtime.getHeapUsage').then(value=>{
+        stats.samples++;
+        for(const key of ['usedSize','totalSize','backingStorageSize'])if(typeof value[key]==='number')stats[key]=Math.max(stats[key]??0,value[key]);
+      }).catch(()=>{stats.errors++;}).finally(()=>{active=false;});
+    },2000);
+    heaps.push({stats,async close(){clearInterval(timer);await pending;await session.detach();}});
+  }
   const sampler=scale?setInterval(()=>{
     const rss=execFileSync('ps',['-eo','rss,comm'],{encoding:'utf8'}).split('\n').filter(line=>/chromium/.test(line)).reduce((sum,line)=>sum+Number(line.trim().split(/\s+/)[0])*1024,0);
     peakChromiumRss=Math.max(peakChromiumRss,rss);
@@ -44,6 +59,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     await choose(admin,root);
     await click(admin,'dashboard-root','Stammordner verbunden');
     await panel(admin,'wochenlauf');
+    await watchHeap(admin,'Administration');
     const started=performance.now();
     await admin.locator('#week-run').click();
     await admin.waitForFunction(()=>/Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),undefined,{timeout:scale?1700000:60000}).catch(async error=>{
@@ -92,6 +108,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     assert.equal(release.kpi.series.output.reduce((sum,p)=>sum+p.values.issued,0),expected);
     const viewer=await context.newPage();
     await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
+    await watchHeap(viewer,'Viewer');
     await choose(viewer,root);
     await click(viewer,'dashboard-root-read','Freigaben geprüft');
     await viewer.getByText(new Intl.NumberFormat('de-DE').format(expected),{exact:true}).first().waitFor({timeout:8000});
@@ -203,7 +220,15 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     }
     await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
-  }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}
+  }finally{
+    if(sampler)clearInterval(sampler);
+    for(const heap of heaps)await heap.close().catch(()=>{heap.stats.errors++;});
+    if(scale){
+      console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));
+      console.log(JSON.stringify({kind:'LP1-HEAP',pages:heaps.map(heap=>heap.stats),method:'Höchste beobachtete CDP Runtime.getHeapUsage-Werte je Anwendungsseite im 2s-Intervall; keine getrennte Worker-Heap-Messung, kurze Spitzen unbekannt.'}));
+    }
+    await env.close();
+  }
 });
 
 test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{timeout:180000},async()=>{
@@ -235,6 +260,12 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
     await prepare(admin,root,[[name('KA_001','2026-12-07'),csv('KA_001',rows)]]);
     await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
     await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const stored=new Map((await saved(admin,root)).results);
+    const published=[...stored].filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,text])=>JSON.parse(text))[0];
+    const parsed=await require('../dist/ka/test/schema.cjs').parseCSV(name('KA_001','2026-12-07'),new TextEncoder().encode(csv('KA_001',rows)).buffer);
+    const reference=require('../dist/ka/test/kpi.cjs').kpiSession({}, {openEnd:true,finance:require('../dist/ka/test/finance.cjs').kaFinanceV2});
+    reference.add([parsed.partition]);const expectedReport=reference.finish().report;
+    for(const dataset of ['output','created','invoiceStats'])assert.deepEqual(published.kpi.series[dataset],expectedReport.series[dataset],dataset);
     const viewer=await context.newPage();
     await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
     await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
@@ -283,5 +314,37 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
     });
     await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
+  }finally{await env.close();}
+});
+
+test('KA001 unterscheidet einen bestätigten Output-Nullbestand von fehlenden Daten',{timeout:90000},async()=>{
+  const env=await environment();
+  try{
+    const context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-KA053-ZERO';
+    await rejectCubeHydration(context);
+    const rows=[
+      values.invoice('SYN-N1','SYN-A1','SYN-V1','02.11.2026',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Erstellt'}),
+      values.invoice('SYN-N2','SYN-A2','SYN-V2','03.11.2026',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Storniert'}),
+      values.invoice('SYN-N3','SYN-A3','SYN-V3','15.12.2026',{EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht'}),
+    ];
+    await admin.goto(env.url('01_ADMIN/Admin.html'));
+    await admin.evaluate(()=>{
+      history.replaceState(null,'','?synthetic-ka001-spill=1');
+      const send=Worker.prototype.postMessage;
+      Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task)throw Error('Alt-Analyseworker unerwartet');return send.call(this,task,...args);};
+    });
+    const file=name('KA_001','2026-12-07'),text=csv('KA_001',rows);
+    await prepare(admin,root,[[file,text]]);await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
+    await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+    const stored=new Map((await saved(admin,root)).results);
+    const published=[...stored].filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,text])=>JSON.parse(text))[0];
+    const parsed=await require('../dist/ka/test/schema.cjs').parseCSV(file,new TextEncoder().encode(text).buffer);
+    const reference=require('../dist/ka/test/kpi.cjs').kpiSession({}, {openEnd:true,finance:require('../dist/ka/test/finance.cjs').kaFinanceV2});
+    reference.add([parsed.partition]);const expected=reference.finish().report;
+    for(const dataset of ['output','created','invoiceStats'])assert.deepEqual(published.kpi.series[dataset],expected.series[dataset],dataset);
+    const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html#output'));
+    await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+    await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='0'&&document.querySelector('[data-measure="contracts"] strong')?.textContent==='0');
+    await assertNoCubeHydration(context);assert.deepEqual(env.errors,[]);
   }finally{await env.close();}
 });

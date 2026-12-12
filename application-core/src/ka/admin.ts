@@ -962,6 +962,8 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         invoiceStats:[{date:entry.execution,values:{
           invoiceStock:rows,confirmedOutput,baseFiles:active.filter(e=>e.source?.content==='BASE').length,
           deltaFiles:active.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,
+          financeRevision:model.finance?.version===2?2:model.financeRevision??null,
+          backtests:0,mae:null,
           future:invoice.future,missingDate:invoice.missingDate,missingBis:invoice.missingBis,
           negativeLag:invoice.negativeLag,lagMismatch:invoice.lagMismatch,
           p50:invoice.latency.p50,p75:invoice.latency.p75,p90:invoice.latency.p90,mean:invoice.latency.mean,samples:invoice.latency.count,
@@ -969,7 +971,8 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           ...Object.fromEntries(invoice.groupLatency),
         }}],
         created:[...invoice.created].sort(([a],[b])=>a.localeCompare(b)).map(([date,created])=>({date,values:{created}})),
-        output:[...invoice.dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values:{type0:0,type1:0,type2:0,type3:0,type4:0,...values}})),
+        output:invoice.dates.size?[...invoice.dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values:{type0:0,type1:0,type2:0,type3:0,type4:0,...values}})):
+          [{date:entry.execution,values:{issued:0,type0:0,type1:0,type2:0,type3:0,type4:0}}],
       }}), training:invoice.latency, groups:[], dimensions:{},
     };
     await store.assertUnchanged();

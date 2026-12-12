@@ -22,6 +22,14 @@ TypeScript-Prüfung und Build erfolgreich. npm run test:051 bestand mit 249 Test
 Dieser Nachweis umfasst die gezielte Testkonsolidierung. Der isolierte 150-MB-Lauf einschließlich Delta, Performance bei hoher Vertragsanzahl, vollständige Detailwidgets und der reguläre Mehrquellenpfad sind weiterhin offen.
 # Fortsetzung: gefilterte Detailwerte
 
+## Konkrete fachliche Befunde nach der Konsolidierung
+
+Ein Vergleich der tatsächlich veröffentlichten Serien output, created und invoiceStats mit kpiSession() auf heterogenen Daten über den Jahreswechsel wies drei fehlende Berichtsfelder nach: financeRevision, backtests und mae. Ausschließlich dieser nachgewiesene Befund wurde im KA_001-Zweig von computeAnalysis() korrigiert. Da dieser Entwicklungszweig weiterhin nur KA_001 zulässt, existieren dort keine Planursprünge für Rückprüfungen: 0/null entspricht der geprüften Referenz, nicht einer behaupteten Forecastgüte. Bei der noch offenen Mehrquellenintegration muss die tatsächliche fachliche Rückprüfung erhalten bleiben.
+
+Ein weiterer tatsächlicher Browser-Referenzfall mit zwei nicht gebuchten und einer vordatierten gebuchten Rechnung zeigte einen fehlenden Output-Nullpunkt. Der neue Pfad übernimmt nun den bestehenden Referenzvertrag: ein bestätigter Output von null am Quellstichtag bei drei erhaltenen Registerrechnungen, davon eine vordatiert. Das ist kein Nullwert für eine fehlende Quelle. checkedPeriodGroup() und windowEnd bleiben unverändert.
+
+Nach den Korrekturen: Typprüfung, Build, 250 Kerntests und vier Browserfälle PASS (38.760 ms). Beide veröffentlichten Berichtsfälle stimmen in allen drei genannten Serien vollständig mit der bisherigen Berechnung überein. Der Großtest wurde zusätzlich für beobachtete Admin-/Viewer-Heapwerte über CDP vorbereitet. Nicht messbare Worker-Heaps und kurze Spitzen bleiben ausdrücklich unbekannt.
+
 Der bisher fehlende operative Vergleich abgeschlossener Kalenderwochen/Monate ist ebenfalls blockweise angebunden. Alte und neue Ansicht nutzen dieselbe Kalenderbereichs- und Veränderungsberechnung aus operational.ts. Die bestehende Referenzansicht behält ihr Verhalten. Bei einer historischen Auswahl verwendet die Blockansicht denselben ausgewählten Quellstand für beide Perioden. Teilperioden bleiben ausdrücklich zu bestätigen, Prozentwerte bei Vorwert null bleiben nicht verfügbar. Wie bisher ersetzen die Vergleichsperioden nur für diesen Vergleich die darüberliegenden Zeitfilter; fachliche Filter gelten weiter gemeinsam.
 
 Nachweis: Typprüfung, Build, 250 Kerntests und drei Browserfälle bestanden (37.573 ms). Der Kernvergleich prüft die Blockwerte gegen invoicePeriods(); die Oberfläche bestätigt unabhängig Januar/Februar mit jeweils zwei Rechnungen, einem/zwei Verträgen, 700,00/1.100,00 Euro und Median 6/10 Tagen. Die reguläre Mehrquellenintegration bleibt hiervon unberührt und weiterhin offen.

@@ -12,6 +12,11 @@ await click(admin,'week-run','Systemreferenz gespeichert. Eine Fachfreigabe ist 
 assert.equal((await saved(admin,root)).results.some(([name])=>name.endsWith('.ok.json')),false);
 await prepare(admin,root,[...ka,...allFixtures.filter(([name])=>!name.startsWith('Prozess-Status'))]);
 await click(admin,'week-run','Version 1 automatisch veröffentlicht');const state=await saved(admin,root),payload=state.results.find(([n])=>/^ka-view-[a-f0-9]{32}\.json$/.test(n)),release=JSON.parse(payload[1]);
+if(process.env.EWD_TEST_PROGRAM==='0.5.3'){
+ assert.ok(release.kpi?.cubeBlocks?.KA_001,'KA_001 muss im regulären Mischlauf segmentiert bereitstehen.');
+ assert.ok(release.kpi?.periodBlocks,'KA_001 benötigt bestätigte Periodenblöcke.');
+ for(const source of ['KA_001','KA_003','KA_005','KA_006'])assert.ok(release.weekly?.sources?.[source],source+' muss einen Quellenbeleg besitzen.');
+}
 if(process.env.EWD_053_INTEGRATION==='1'){
  for(const source of ['KA_001','KA_003','KA_005','KA_006']){
   assert.ok(release.weekly?.sources?.[source],source+' muss tatsächlich und nicht nur als leere Ansicht veröffentlicht sein.');

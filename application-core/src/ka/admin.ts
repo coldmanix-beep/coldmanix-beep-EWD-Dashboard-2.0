@@ -1112,6 +1112,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if(!cachedKa && !kaFailure)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
   const base=kaFailure ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
   result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+  if(streamedKa){let stock:number|null=null;for(const row of result.audit.series){if(row.totals.KA_001!==null)stock=row.deltaStock;else row.deltaStock=stock;}}
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();

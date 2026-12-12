@@ -41,11 +41,11 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     assert.ok(windows.some(record=>record.label.includes('Aktuelle Filterzellen')&&record.label.endsWith('Datensätze · 4')&&!record.determinate));
     const persisted=await saved(admin,root),snapshot=new Map(persisted.results);
     const metricFile=persisted.data.find(([name])=>/^ka-performance-.*-end\.json$/.test(name));
-    const metric=await require('../dist/ka/test/ledger.cjs').unseal(metricFile[1]);
-    assert.ok(metric.phases.some(phase=>phase.phase.includes('Aktuelle Filterzellen')&&phase.rows===4&&phase.state==='beendet'));
-    assert.equal(metric.invoiceWindow.configuredLeafBytes,6*1024*1024);
-    assert.ok(metric.invoiceWindow.observedMaxKeys>=1&&metric.invoiceWindow.observedMaxKeys<=4);
-    assert.ok(metric.invoiceWindow.observedLeaves>=1);
+    const runMetric=await require('../dist/ka/test/ledger.cjs').unseal(metricFile[1]);
+    assert.ok(runMetric.phases.some(phase=>phase.phase.includes('Aktuelle Filterzellen')&&phase.rows===4&&phase.state==='beendet'));
+    assert.equal(runMetric.invoiceWindow.configuredLeafBytes,6*1024*1024);
+    assert.ok(runMetric.invoiceWindow.observedMaxKeys>=1&&runMetric.invoiceWindow.observedMaxKeys<=4);
+    assert.ok(runMetric.invoiceWindow.observedLeaves>=1);
     const marker=JSON.parse([...snapshot].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(snapshot.get('ka-view-'+marker.id+'.json'));
     const index=release.kpi.cubeBlocks.KA_001, blocks=index.root.arrays.cells;

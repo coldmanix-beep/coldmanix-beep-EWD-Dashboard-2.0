@@ -64,3 +64,9 @@ Die tatsächliche blockweise Oberfläche erhält die Latenzverteilung und eine a
 
 Typprüfung, Build und 250 Kerntests bestanden. Der Referenzvergleich prüft sämtliche Gruppenwerte sowie Verteilungen über getrennte Zellblöcke, kombinierte Filter und historische Abfragen. Die Browserregression dieser Änderung steht noch aus. Der gleichzeitig laufende isolierte BASE-/DELTA-Browserfall verwendet unverändert das entpackte Programm aus 8f5f0c6 und prüft diese neueren Detailänderungen ausdrücklich nicht. Während seiner RSS-Abtastung wurde kein zweiter Browsertest gestartet; kurze Typprüfungs-/Build-/Node-Regressionen liefen auf derselben Maschine. Seine Dauer ist deshalb kein exklusiver CPU-Benchmark.
 
+
+## Wiederaufnahme: Mischlauf und Fortschrittsprüfung
+
+Auf Ausgangsstand 7156100 ergab der erste Mischtest einen fehlenden KA-Bestand an einem reinen LW-Stichtag. Der synthetische Mischpfad führt den zuletzt bekannten Rechnungsbestand nun chronologisch fort; vor dem ersten KA-Stand bleibt er unbekannt. Ein Namenskonflikt im Fortschrittstest wurde korrigiert. Typprüfung und Build bestanden; 250 Kerntests auf 7156100 bestanden. Nach der Korrektur bestanden fünf sequenzielle Browserfälle, einschließlich gemeinsamem KA_001/LW_003/LW_005/REF-Lauf, Fehlerisolation in beide Richtungen, stale-Kennzeichnung, Wiederanlauf, Fortschrittsbeleg, historischen Filtern, Nullbestand und Periodenvergleich. Der neue Pfad bleibt ausdrücklich synthetischer WIP; die übrigen KA-Quellen und die reguläre Verarbeitung sind nicht integriert.
+
+Der isolierte Großlauf des Pakets 24cbd1f erreichte BASE-Freigabe nach 915.664 ms; nach Neustart der Umgebung existiert kein abgeschlossenes DELTA-Testprotokoll. Kein PASS für den gesamten Lauf behauptet. Der zuvor vollständig bestandene BASE-/DELTA-Lauf auf 8f5f0c6 bleibt mit seinen Grenzen im Großlaufbericht dokumentiert. T01–T12 und die Auslieferung bleiben offen.

@@ -845,6 +845,41 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   assert.ok(published.rows.some(row => row.totals.KA_001 !== null));
 });
 
+test('Beschädigter KA003-Block erhält geprüften früheren Stand und dessen Eingangsbeleg', async () => {
+  const state = await setup();
+  const {stageCubeSource} = out('cube-blocks');
+  async function segmented(cutoff,damage) {
+    const current = await state.analyze(cutoff);
+    const sources = current.kpi.report.cube.sources;
+    const invoice = await stageCubeSource('KA_001',sources.KA_001,state.workspace);
+    const order = await stageCubeSource('KA_003',sources.KA_003,state.workspace);
+    delete sources.KA_001;
+    delete sources.KA_003;
+    current.kpi.report.cubeBlocks = {KA_001:invoice,KA_003:order};
+    if (damage) {
+      const block = order.root.arrays.cells[0];
+      const filename = [...state.workspace.files.keys()].find(name=>name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+    }
+    return current;
+  }
+  const first = await state.run(groups[0],{analyze:cutoff=>segmented(cutoff,false)});
+  assert.equal(first.released,1,first.notes.join(' '));
+  const second = await state.run(groups[1],{analyze:cutoff=>segmented(cutoff,true)});
+  assert.equal(second.released,2,second.notes.join(' '));
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'stale');
+  assert.equal(published.weekly.sources.KA_003,'2028-01-03');
+  assert.equal(published.weekly.sources.KA_001,'2028-01-10');
+  assert.ok(published.kpi.cubeBlocks.KA_003);
+  assert.equal(published.kpi.series.joins,undefined);
+  const receipt = await out('ledger').unseal(state.workspace.files.get('ka-week-input-'+published.weekly.receipt+'.json'));
+  assert.ok(receipt.inputs.some(input=>input.kind==='KA_003' && input.day==='2028-01-03'));
+  assert.ok(!receipt.inputs.some(input=>input.kind==='KA_003' && input.day==='2028-01-10'));
+  assert.ok(receipt.inputs.some(input=>input.kind==='KA_001' && input.day==='2028-01-10'));
+});
+
 test('KA-Quellstatus ist versioniert lesbar und weist fremde oder unbekannte Zustände zurück', () => {
   const { checkedDraft, makeDraft } = out('publication');
   const { calculate } = out('analysis');

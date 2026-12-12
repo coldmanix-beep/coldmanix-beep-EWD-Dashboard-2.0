@@ -531,18 +531,42 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (failed.size) {
         const report = analysis.kpi.report;
         const sources = {...report.cube!.sources};
+        const prior = old.selected;
+        const recovered = new Set<import('./schema').KaKind>();
         for (const kind of failed) {
           delete sources[kind];
           delete copied[kind];
           delete run.sources[kind];
           delete coverage[kind];
           unpublishedKinds.add(kind);
-          kaStatus[kind] = 'missing';
-          run.notes.push(kind + ' · Ergebnisblöcke konnten nicht geprüft oder gespeichert werden. Kein neuer Quellstand freigegeben.');
+          const previousIndex = prior?.kpi?.cubeBlocks?.[kind];
+          const previousWeek = prior?.weekly;
+          if (previousIndex && previousWeek && previousWeek.rule !== 1 && previousWeek.sources[kind] && previousWeek.coverage[kind]) {
+            try {
+              const receipts = await verifiedInputs(api.workspace,previousWeek);
+              if (!receipts.some(input=>input.kind===kind)) fail('Der frühere KA-Quellenbeleg fehlt.');
+              const index = await copyCubeBlocks(api.results,api.results,previousIndex);
+              let previousPeriods = periods;
+              if (kind === 'KA_001') {
+                if (!prior?.kpi?.periodBlocks) fail('Die früheren Rechnungsperioden fehlen.');
+                previousPeriods = await copyPeriodBlocks(api.results,api.results,prior.kpi.periodBlocks);
+              }
+              signal.throwIfAborted();
+              copied[kind] = index;
+              periods = previousPeriods;
+              run.sources[kind] = previousWeek.sources[kind];
+              coverage[kind] = previousWeek.coverage[kind];
+              recovered.add(kind);
+            } catch { signal.throwIfAborted(); }
+          }
+          kaStatus[kind] = recovered.has(kind) ? 'stale' : 'missing';
+          run.notes.push(kind + ' · Ergebnisblöcke konnten nicht geprüft oder gespeichert werden. ' +
+            (recovered.has(kind) ? 'Letzter geprüfter Quellstand bleibt verfügbar.' : 'Kein geprüfter Quellstand verfügbar.'));
         }
-        const invoiceValid = !failed.has('KA_001') && Boolean(copied.KA_001 || sources.KA_001);
+        const invoiceValid = (!failed.has('KA_001') || recovered.has('KA_001')) && Boolean(copied.KA_001 || sources.KA_001);
         const invoiceSeries = new Set(['output','created','invoiceStats','outputWeek','outputMonth','outputYear']);
-        const series = invoiceValid ? Object.fromEntries(Object.entries(report.series).filter(([key])=>invoiceSeries.has(key))) : {};
+        const invoiceReport = recovered.has('KA_001') ? prior!.kpi! : report;
+        const series = invoiceValid ? Object.fromEntries(Object.entries(invoiceReport.series).filter(([key])=>invoiceSeries.has(key))) : {};
         analysis.kpi.report = {...report, cube:{...report.cube!,sources}, series,
           ...(Object.keys(copied).length ? {cubeBlocks:copied} : {cubeBlocks:undefined}),
           ...(invoiceValid && periods ? {periodBlocks:periods} : {periodBlocks:undefined})};
@@ -550,14 +574,19 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         if (!analysis.kpi.report.periodBlocks) delete analysis.kpi.report.periodBlocks;
         const oldRows = analysis.audit.series;
         const oldByDay = new Map(oldRows.map(row=>[row.execution,row]));
+        const previousByDay = new Map((prior?.rows ?? []).map(row=>[row.date,row]));
         const empty = analysisSession(analysis.audit.month,analysis.audit.filter);
-        for (const row of oldRows) empty.add([{kind:'LW_003',execution:row.execution,rows:[]}]);
+        const dates = new Set([...oldRows.map(row=>row.execution),...(recovered.size ? previousByDay.keys() : [])]);
+        for (const day of [...dates].sort()) empty.add([{kind:'LW_003',execution:day,rows:[]}]);
         analysis.audit = empty.finish();
         for (const row of analysis.audit.series) {
           const previous = oldByDay.get(row.execution);
-          if (!previous) continue;
-          for (const kind of kaTypes) if (!failed.has(kind)) row.totals[kind] = previous.totals[kind];
-          if (invoiceValid) row.deltaStock = previous.deltaStock;
+          const older = previousByDay.get(row.execution);
+          for (const kind of kaTypes) {
+            if (recovered.has(kind)) row.totals[kind] = older?.totals[kind] ?? null;
+            else if (!failed.has(kind)) row.totals[kind] = previous?.totals[kind] ?? null;
+          }
+          if (invoiceValid) row.deltaStock = recovered.has('KA_001') ? older?.deltaStock ?? null : previous?.deltaStock ?? null;
         }
         run.checkedKpis = 0;
       } else {
@@ -681,9 +710,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       const inputs = active.filter(entry => !unpublishedKinds.has(entry.kind) &&
         (entry.kind !== 'REF_001' || !analysis.referenceId || entry.id === analysis.referenceId)).flatMap(entry =>
         [entry.hash, ...entry.baseGroup?.parts ?? []].map(hash => ({ kind: entry.kind, day: entry.execution, hash })));
-      if (failedLw.size || kaStatus.KA_001 === 'stale') {
+      if (failedLw.size || Object.values(kaStatus).includes('stale')) {
         const previousInputs = await verifiedInputs(api.workspace, previous?.weekly);
-        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale' || (input.kind === 'KA_001' && kaStatus.KA_001 === 'stale')));
+        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale' || kaStatus[input.kind as import('./schema').KaKind] === 'stale'));
       }
       const receipt = await saveInputReceipt(api.workspace, checksum, inputs);
       const weekly: WeekRelease = { rule: 3, ...common, receipt };

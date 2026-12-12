@@ -1,3 +1,4 @@
+import { checkedEntityCohort, movementFromEntities, lifecycleFromEntities } from './snapshot-entity-stream';
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
 import { checkedCube, cubeQueryAccumulator, matchesCubeCell, profile, type Query, type SourceCube } from './cube';
 import { checkedReport, type Report } from './kpi';
@@ -28,6 +29,7 @@ export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){
     const cellCount=n.arrays.cells.reduce((sum,block)=>sum+block.count,0);
     if(!Number.isSafeInteger(cellCount))fail('Ungültige KA-Zellzahl.');
     for(const field of ['contracts','weights'] as const)for await(const _ of cohortSegments(reader,n.arrays[field],cellCount)) { /* validate sequence */ }
+    for(const b of n.arrays.entities)for(const item of (await readBlock(reader,b)).items)checkedEntityCohort(item,cellCount,n.meta.observed.length);
     if(n.history)await verify(n.history);
     if(n.changes)await verify(n.changes);
   }
@@ -357,4 +359,62 @@ export async function queryInvoicePeriods(reader:FileReader,index:CubeSourceInde
   const previous=await queryCubeBlocks(reader,index,{...scope,from:range.beforeFrom,to:range.beforeTo},view,signal);
   if(!current||!previous)return null;
   return invoicePeriodValues(range,current,previous);
+}
+
+/** Snapshot entities are verified one block at a time; no source identities are exposed. */
+async function* snapshotEntities(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal) {
+  const {root,kind}=checkedCubeIndex(index);
+  if(kind!=='KA_003'&&kind!=='KA_006')fail('Keine Snapshot-Quelle.');
+  const count=root.arrays.cells.reduce((n,b)=>n+b.count,0);
+  for(const block of root.arrays.entities){
+    signal?.throwIfAborted();
+    for(const value of (await readBlock(reader,block)).items)
+      yield checkedEntityCohort(value,count,root.meta.observed.length);
+  }
+}
+/** Verify per-day entity coverage and detect duplicate positions before publication. */
+export async function verifySnapshotEntities(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal){
+  const {root,kind}=checkedCubeIndex(index);
+  if(kind!=='KA_003'&&kind!=='KA_006')fail('Keine Snapshot-Quelle.');
+  const totals=new Map(root.meta.observed.map(day=>[day,0]));
+  for(const block of root.arrays.cells){
+    signal?.throwIfAborted();
+    const {items}=await readBlock(reader,block);
+    checkedCube({version:4,profile,sources:{[kind]:{...root.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    for(const cell of items as SourceCube['cells']){
+      const sum=(totals.get(cell.date)??0)+(cell.sums.count??0);
+      if(!Number.isSafeInteger(sum))fail('Die Snapshot-Zahl überschreitet den sicheren Zahlenbereich.');
+      totals.set(cell.date,sum);
+    }
+  }
+  const lookup=await cellLookup(reader,root,kind,signal), actual=new Map<string,number>();
+  for await(const entity of snapshotEntities(reader,index,signal)){
+    const seen=new Set<string>();
+    for(const ordinal of entity.cells){
+      const cell=await lookup(ordinal);
+      if(!totals.has(cell.date)||seen.has(cell.date))fail('Mehrdeutige KA-Entität am Stichtag.');
+      seen.add(cell.date);
+      const sum=(actual.get(cell.date)??0)+entity.count;
+      if(!Number.isSafeInteger(sum))fail('Die Snapshot-Zahl überschreitet den sicheren Zahlenbereich.');
+      actual.set(cell.date,sum);
+    }
+  }
+  for(const [day,total] of totals)if((actual.get(day)??0)!==total)fail('Snapshot-Bestand und Entitätsmuster widersprechen sich.');
+}
+export async function querySnapshotMovement(reader:FileReader,index:CubeSourceIndex,query:Query,
+    before:string,after:string,signal?:AbortSignal){
+  const {root,kind}=checkedCubeIndex(index),observed=root.meta.observed;
+  if(!observed.includes(before)||!observed.includes(after)||before>=after)return null;
+  const left=await queryCubeBlocks(reader,index,{...query,from:before,to:before},'current',signal);
+  const right=await queryCubeBlocks(reader,index,{...query,from:after,to:after},'current',signal);
+  if(!left||!right) return null;
+  return movementFromEntities(snapshotEntities(reader,index,signal),observed,query,before,after,
+    await cellLookup(reader,root,kind,signal),
+    (cell,q)=>matchesCubeCell(cell,root.meta.mode,q),{before:left.count,after:right.count},signal);
+}
+export async function querySnapshotLifecycle(reader:FileReader,index:CubeSourceIndex,query:Query,
+    asOf:string,evidenceComplete:boolean,signal?:AbortSignal){
+  const {root,kind}=checkedCubeIndex(index);
+  return lifecycleFromEntities(snapshotEntities(reader,index,signal),root.meta.observed,query,asOf,
+    await cellLookup(reader,root,kind,signal),(cell,q)=>matchesCubeCell(cell,root.meta.mode,q),evidenceComplete,signal);
 }

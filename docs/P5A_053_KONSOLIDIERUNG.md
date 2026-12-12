@@ -22,6 +22,14 @@ TypeScript-Prüfung und Build erfolgreich. npm run test:051 bestand mit 249 Test
 Dieser Nachweis umfasst die gezielte Testkonsolidierung. Der isolierte 150-MB-Lauf einschließlich Delta, Performance bei hoher Vertragsanzahl, vollständige Detailwidgets und der reguläre Mehrquellenpfad sind weiterhin offen.
 # Fortsetzung: gefilterte Detailwerte
 
+## WIP: gemeinsamer KA_001-/LW-/REF-Lauf
+
+Der synthetische Entwicklungsweg berechnet nun ausschließlich die KA_001-Teillieferungen über invoiceVersions(), während die vorhandenen LW-/REF-Mechanismen anschließend im selben Wochenlauf weiterarbeiten. Das KA-Ergebnis wird in die bestehende Ergebniszusammenführung eingesetzt; moderne LW-Quellen bleiben im vorhandenen Abschnittspfad. Für eine leere Restarbeit wird kein alter Analyseworker mehr gestartet. KA-Berechnungsfehler werden für die Quelle zurückgehalten, damit gültige LW-Ergebnisse weiterlaufen können. Abbruch und Profilverletzungen bleiben gesperrt.
+
+Dies ist weiterhin ausschließlich ein synthetischer WIP unter dem bestehenden Entwicklungsparameter. KA_003/005/006 sind in diesem Parameter noch nicht angeschlossen, der normale Produktpfad ist noch nicht umgestellt. Keine Freigabe zur Auslieferung. Typprüfung bestanden; der neue tatsächliche Misch-Browserfall ist noch nicht ausgeführt. Er prüft KA_001, LW_003, LW_005 und REF gemeinsam, Schreibfehler in beiden Richtungen, stale-Kennzeichnung und Wiederanlauf. Er wird erst nach Ende der laufenden isolierten Großmessung gestartet.
+
+Der laufende Großtest verwendet unverändert das entpackte Programm aus 24cbd1f, ZIP SHA-256 700fbc578c406eeb37b38063d4465d58c916c83faa21f28d62b12e7210b8da24. Seine Messungen sind kein Nachweis für diesen neueren WIP. Paket-CRC und relative Paketpfade sind geprüft; alle vier kleinen Browserfälle dieses entpackten Pakets bestanden vor Beginn des Großlaufs (40.770 ms).
+
 ## Konkrete fachliche Befunde nach der Konsolidierung
 
 Ein Vergleich der tatsächlich veröffentlichten Serien output, created und invoiceStats mit kpiSession() auf heterogenen Daten über den Jahreswechsel wies drei fehlende Berichtsfelder nach: financeRevision, backtests und mae. Ausschließlich dieser nachgewiesene Befund wurde im KA_001-Zweig von computeAnalysis() korrigiert. Da dieser Entwicklungszweig weiterhin nur KA_001 zulässt, existieren dort keine Planursprünge für Rückprüfungen: 0/null entspricht der geprüften Referenz, nicht einer behaupteten Forecastgüte. Bei der noch offenen Mehrquellenintegration muss die tatsächliche fachliche Rückprüfung erhalten bleiben.

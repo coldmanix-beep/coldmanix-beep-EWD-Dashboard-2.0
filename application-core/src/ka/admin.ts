@@ -902,15 +902,20 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
   const experimental = location.hostname === '127.0.0.1' &&
     new URLSearchParams(location.search).get('synthetic-ka001-spill') === '1';
-  if (experimental) {
+  const invoiceInputs=active.filter(entry=>entry.kind==='KA_001');
+  let streamedKa:{audit:Audit;kpi:Calculation}|undefined;
+  let streamedKaFailure:string|undefined;
+  if (experimental && invoiceInputs.length) {
     if (profile() !== 'synthetic' || pilotScope || !publishSlices || !privateHandle ||
-        !active.length || active.some(entry=>entry.kind !== 'KA_001' || !['BASE','DELTA'].includes(entry.source?.content ?? ''))) {
-      return fail('Der synthetische Entwicklungsweg unterstützt ausschließlich KA_001-BASE und Delta im Testordner.');
+        active.some(entry=>entry.kind.startsWith('KA_') && entry.kind !== 'KA_001')) {
+      return fail('Der synthetische Entwicklungsweg unterstützt KA_001 mit LW und REF im Testordner; weitere KA-Quellen sind noch nicht angeschlossen.');
     }
-    const entry = active.at(-1)!, output = new Map<string,number>();
+    try {
+    if(invoiceInputs.some(entry=>!['BASE','DELTA'].includes(entry.source?.content ?? '')))fail('Für KA_001 fehlt eine unterstützte BASE-/DELTA-Lieferrolle.');
+    const entry = invoiceInputs.at(-1)!, output = new Map<string,number>();
     const newByOrdinal = new Map<number,number>();
     let rows = 0, confirmedOutput = 0, maxKeys = 0, leaves = 0;
-    for await (const {current,previous} of invoiceVersions(active,store,privateHandle,signal,undefined,event=>{
+    for await (const {current,previous} of invoiceVersions(invoiceInputs,store,privateHandle,signal,undefined,event=>{
       maxKeys=Math.max(maxKeys,event.keys);leaves=Math.max(leaves,event.leaf);
       progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
     })) {
@@ -935,33 +940,33 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
 
     if (activeTrace) activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
     const empty = analysisSession(period,filter,model.openEnd);
-    for(const input of active) empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
+    for(const input of invoiceInputs) empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
     const audit = empty.finish();
     let stock = 0;
     for(const [ordinal,row] of audit.series.entries()){
       stock+=newByOrdinal.get(ordinal)??0;
-      row.totals.KA_001=active[ordinal].rows;
+      row.totals.KA_001=invoiceInputs[ordinal].rows;
       row.deltaStock=stock;
     }
     const dataFolder=privateHandle;
     const daily=outputDateAccumulator(entry.execution);
     async function* latestInvoices() {
-      for await(const {current} of invoiceVersions(active,store,dataFolder!,signal,undefined,undefined,true)){
+      for await(const {current} of invoiceVersions(invoiceInputs,store,dataFolder!,signal,undefined,undefined,true)){
         const register=invoiceRegister(model.mappings,model.finance);
-        register.add({kind:'KA_001',execution:active[current.ordinal].execution,rows:[current.row]});
+        register.add({kind:'KA_001',execution:invoiceInputs[current.ordinal].execution,rows:[current.row]});
         for(const invoice of register.rows()){ daily.add(invoice); yield invoice; }
       }
     }
     const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
     const testBlockSize = new URLSearchParams(location.search).get('synthetic-cube-block-bytes');
-    const invoiceCube = await stageInvoiceCube(active,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
+    const invoiceCube = await stageInvoiceCube(invoiceInputs,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
       testBlockSize ? Number(testBlockSize) : undefined,(phase,done)=>progress?.(done,0,'KA_001 · '+phase+' · Datensätze'));
     const invoice=daily.finish();
     const kpi: Calculation = {
       report: checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},cubeBlocks:{KA_001:invoiceCube},periodBlocks,series:{
         invoiceStats:[{date:entry.execution,values:{
-          invoiceStock:rows,confirmedOutput,baseFiles:active.filter(e=>e.source?.content==='BASE').length,
-          deltaFiles:active.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,
+          invoiceStock:rows,confirmedOutput,baseFiles:invoiceInputs.filter(e=>e.source?.content==='BASE').length,
+          deltaFiles:invoiceInputs.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,
           financeRevision:model.finance?.version===2?2:model.financeRevision??null,
           backtests:0,mae:null,
           future:invoice.future,missingDate:invoice.missingDate,missingBis:invoice.missingBis,
@@ -976,7 +981,12 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       }}), training:invoice.latency, groups:[], dimensions:{},
     };
     await store.assertUnchanged();
-    return {audit,kpi,slicedLw:[],failedLw:[],syntheticDevelopment:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};
+    if(active.every(entry=>entry.kind==='KA_001'))return {audit,kpi,slicedLw:[],failedLw:[],syntheticDevelopment:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};
+    streamedKa={audit,kpi};
+    } catch(error) {
+      signal?.throwIfAborted();
+      streamedKaFailure=userError(error);
+    }
   }
   const slicedLw: SlicedSource[] = [];
   const failedLw: import('../lw/headers').LwKind[] = [];
@@ -1003,7 +1013,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   }
   const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
   const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
-  const cachedKa=kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
+  const cachedKa=streamedKa?{key:kaKey,...streamedKa}:kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
   const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
@@ -1011,6 +1021,11 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   let readMs = 0;
   type Computed = { audit: Audit; kpi: Calculation };
   async function runWorker(entries: typeof active) {
+    if(!entries.length)return {
+      audit:analysisSession(period,filter,model.openEnd).finish(),
+      kpi:{report:checkedReport(model.finance&&(model.finance.version===1||model.finance.status!=='approved')?
+        {version:1,series:{}}:{version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},series:{}}),training:null,groups:[],dimensions:{}},
+    };
     let index = 0;
     const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
     let instance: Worker | undefined;
@@ -1051,12 +1066,12 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
 
-  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && cachedKa) &&
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || streamedKaFailure)) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
   const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
   const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
   let result: Computed;
-  let kaFailure: string | undefined;
+  let kaFailure: string | undefined=streamedKaFailure;
   try {
     result = await runWorker(publishSlices && !hasInlineLw ? kaWork : work);
   } catch (error) {
@@ -1096,7 +1111,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, ...(experimental&&invoiceInputs.length?{syntheticDevelopment:true}:{}), slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 

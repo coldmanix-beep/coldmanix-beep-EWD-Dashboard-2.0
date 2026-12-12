@@ -109,7 +109,13 @@ async function seed(page, directory, files) {
   }, { directory, files });
 }
 const panel = async (page, id) => {
-  await page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]').first().click();
+  const direct=page.locator('.nav-links a[href="#' + id + '"], nav:not(#admin-nav) a[href="#' + id + '"]');
+  if(await direct.count())await direct.first().click();
+  else if(id==='wochenlauf')await page.locator('.nav-links a[href="#import"]').click();
+  else if(['catalog','analysis','logs'].includes(id)){
+    await page.locator('.nav-links a[href="#einstellungen"]').click();
+    await page.locator('#einstellungen a[href="#'+id+'"]').click();
+  } else throw Error('Navigation fehlt: '+id);
   await page.locator('#' + id + ' h1').waitFor();
 };
 const status = async (page, value) => {
@@ -812,15 +818,16 @@ test('0.4.1 geschütztes Pilotprofil und lokaler Referenzabgleich mit synthetisc
       assert.equal(await viewer.locator('#view-profile').textContent(), 'Lokaler Echtdatenpilot');
       await viewer.locator('#boards a[href="#ka"]').click();
       await viewer.getByRole('link', { name: 'Rechnungsoutput', exact: true }).click();
-      await viewer.locator('[data-kpi="KA-W001"] .kpi-value').waitFor();
-      const whole = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
-      await viewer.locator('#category-choice').selectOption('sector/strom');
-      const partial = await viewer.locator('[data-kpi="KA-W001"] .kpi-value').textContent();
-      assert.notEqual(whole, partial);
-      const output = viewer.locator('[data-kpi="KA-W001"]');
-      await output.locator('summary').click();
-      await output.locator('table').waitFor();
-      assert.equal(await output.getByRole('button', { name: 'Angezeigte Werte speichern' }).count(), 0);
+      const count = viewer.locator('[data-measure="count"] strong').first();
+      await count.waitFor();
+      const whole = await count.textContent();
+      await viewer.locator('#ka-filter-panel').evaluate(node=>node.open=true);
+      const sectors=viewer.locator('.multi-filter[data-dimension="sector"]');
+      await sectors.evaluate(node=>node.open=true);
+      await sectors.getByRole('checkbox',{name:'Strom',exact:true}).check();
+      await viewer.waitForFunction(value=>document.querySelector('[data-measure="count"] strong')?.textContent!==value,whole);
+      assert.notEqual(whole,await count.textContent());
+      assert.equal(await viewer.getByRole('button', { name: 'Angezeigte Werte speichern' }).count(), 0);
       assert.doesNotMatch(await viewer.locator('#board').textContent(), /SYN-STROM/);
       assert.deepEqual(env.external, []);
       assert.deepEqual(env.errors, []);

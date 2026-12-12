@@ -4,6 +4,7 @@ import { checkedReport, type Report } from './kpi';
 import type { KaKind } from './schema';
 import type { ContractSegment } from './contract-pattern-stream';
 import { week } from './analysis';
+import { invoicePeriodRange, invoicePeriodValues } from './operational';
 const fields=['cells','contracts','entities','weights'] as const;
 export const cubeBlockBytes=8*1024*1024;
 export const cubeHydrationBudget=128*1024*1024;
@@ -341,4 +342,19 @@ export async function queryCubeBlockHistogram(reader:FileReader,index:CubeSource
     }
   }
   return [...frequencies].sort(([a],[b])=>a-b);
+}
+
+/** Same calendar contract as the legacy view; input pages remain bounded. */
+export async function queryInvoicePeriods(reader:FileReader,index:CubeSourceIndex,query:Query,
+    grain:'week'|'month',selected='',comparison='',partial=false,signal?:AbortSignal){
+  if(index.kind!=='KA_001')return fail('Der Periodenvergleich benötigt das Rechnungsregister.');
+  const {root}=checkedCubeIndex(index);
+  const range=invoicePeriodRange(query.origin||root.meta.observed.at(-1)!,grain,selected,comparison,partial);
+  if(!range)return null;
+  const scope={filters:query.filters,...(query.origin?{origin:query.origin}:{})};
+  const view=query.origin?'history':'current';
+  const current=await queryCubeBlocks(reader,index,{...scope,from:range.from,to:range.to},view,signal);
+  const previous=await queryCubeBlocks(reader,index,{...scope,from:range.beforeFrom,to:range.beforeTo},view,signal);
+  if(!current||!previous)return null;
+  return invoicePeriodValues(range,current,previous);
 }

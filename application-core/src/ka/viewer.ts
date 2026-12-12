@@ -1,4 +1,5 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
@@ -72,6 +73,16 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   grain.setAttribute('aria-label','Zeitabschnitt');
   options(grain,[['week','Kalenderwochen'],['month','Monate'],['year','Jahre']],byId<HTMLSelectElement>('output-cadence').value);
   timelineLabel.append(grain);timeline.append(timelineLabel,timelineValues);host.append(timeline);
+  const performanceComparison=element('details');performanceComparison.id='ka-block-period-comparison';
+  performanceComparison.append(element('summary','Rechnungsleistung im Periodenvergleich'));
+  const comparisonGrain=element('select'),comparisonPeriod=element('select'),comparisonBefore=element('select'),partial=element('input');
+  options(comparisonGrain,[['week','Abgeschlossene Kalenderwochen'],['month','Abgeschlossene Monate']]);
+  partial.type='checkbox';
+  for(const [text,control] of [['Vergleichsart',comparisonGrain],['Berichtsperiode',comparisonPeriod],['Vergleichsperiode',comparisonBefore],['Teilperioden ausdrücklich zulassen',partial]] as const){
+    const label=element('label',text);control.setAttribute('aria-label',text);label.append(control);performanceComparison.append(label);
+  }
+  performanceComparison.append(element('p','Die Kalenderperioden ersetzen für diesen Vergleich die Zeitfilter oben. Fachliche Filter und der gewählte Quellstand gelten für beide Perioden.','small'));
+  const comparisonValues=element('div');performanceComparison.append(comparisonValues);host.append(performanceComparison);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -88,6 +99,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
     groupOutput.replaceChildren();qualityValues.replaceChildren();
     timelineValues.replaceChildren();
+    comparisonValues.replaceChildren();
     if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
       const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
@@ -156,12 +168,36 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         table(rows,['Zeitraum','Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[
           label(group.labels[0]),number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Zeitabschnitte.');
       }
+      if(performanceComparison.open){
+        const cadence=comparisonGrain.value as 'week'|'month',cutoff=state.origin||index.root.meta.observed.at(-1)!;
+        const groups=await queryInvoiceGroups(folder,index,state.origin?{origin:state.origin}:{},['@'+cadence],state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        const starts=groups.map(group=>group.labels[0]).filter(day=>comparisonPeriodEnd(day,cadence)<=cutoff||partial.checked);
+        const standard=completedPeriod(cutoff,cadence);if(!starts.includes(standard))starts.push(standard);starts.sort().reverse();
+        const choices=starts.map(day=>[day,(cadence==='week'?isoWeek(day):month(day.slice(0,7),true))+' · '+date(day)+'–'+date(comparisonPeriodEnd(day,cadence))] as [string,string]);
+        options(comparisonPeriod,[['','Letzte abgeschlossene Kalenderperiode'],...choices],comparisonPeriod.value);
+        options(comparisonBefore,[['','Direkt vorherige Kalenderperiode'],...choices],comparisonBefore.value);
+        const result=await queryInvoicePeriods(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},cadence,comparisonPeriod.value,comparisonBefore.value,partial.checked,signal);
+        if(turn!==generation||!host.isConnected)return;
+        if(!result)comparisonValues.append(element('p','Keine gültige abgeschlossene Vergleichsperiode. Die Vergleichsperiode muss vor der Berichtsperiode liegen.'));
+        else{
+          comparisonValues.append(element('p',date(result.from)+'–'+date(result.to)+' gegenüber '+date(result.beforeFrom)+'–'+date(result.beforeTo)+' · bekannt bis '+date(result.cutoff)),element('p',result.coverage,'small'));
+          const names={count:'Rechnungen',contracts:'Verträge',volume:'Rechnungsvolumen',average:'Durchschnittlicher Rechnungsbetrag',mean:'Durchschnittliche Latenz',median:'Median der Latenz',p90:'90. Perzentil der Latenz'} as const;
+          const values=element('div','','table-scroll');comparisonValues.append(values);
+          table(values,['Kennzahl','Vorperiode','Berichtsperiode','Veränderung','Veränderung (%)'],result.changes.map(row=>{
+            const format=(value:number|null)=>['volume','average'].includes(row.field)?euroCents(value):number(value);
+            return [names[row.field as keyof typeof names],format(row.before),format(row.after),format(row.net),number(row.percent)];
+          }),'Keine Vergleichswerte.');
+        }
+      }
     } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();timelineValues.replaceChildren();} }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
   latency.addEventListener('toggle',()=>{if(latency.open)void draw();});
   timeline.addEventListener('toggle',()=>{if(timeline.open)void draw();});
   grain.addEventListener('change',()=>{void draw();});
+  performanceComparison.addEventListener('toggle',()=>{if(performanceComparison.open)void draw();});
+  for(const control of [comparisonGrain,comparisonPeriod,comparisonBefore,partial])control.addEventListener('change',()=>{void draw();});
   grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
   groupSelect.addEventListener('change',()=>{void draw();});
   secondGroup.addEventListener('change',()=>{void draw();});

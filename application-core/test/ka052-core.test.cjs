@@ -119,6 +119,10 @@ test('Blockabfrage erhält kombinierte Filter, historische Stichtage und Distinc
         const order=rows=>rows.sort((a,b)=>JSON.stringify(a.labels).localeCompare(JSON.stringify(b.labels)));
         assert.deepEqual(order(actual),order(expected.map(group=>({labels:dimensions.map(key=>group.dims[key]),values:group.values}))));
       }
+      if(view==='current')for(const grain of ['week','month']){
+        assert.deepEqual(await out('cube-blocks').queryInvoicePeriods(folder,index,query,grain),
+          out('operational').invoicePeriods(source,query,grain));
+      }
     }
   }
 });

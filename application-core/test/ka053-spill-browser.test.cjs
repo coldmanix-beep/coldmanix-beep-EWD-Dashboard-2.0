@@ -271,6 +271,16 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
       await viewer.waitForFunction(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1&&
         [...document.querySelectorAll('.ka-metric')].every(card=>card.scrollWidth<=card.clientWidth+1));
     }
+    await viewer.locator('#ka-block-period-comparison > summary').click();
+    await viewer.getByLabel('Vergleichsart',{exact:true}).selectOption('month');
+    await viewer.getByLabel('Berichtsperiode',{exact:true}).locator('option[value="2026-02-01"]').waitFor({state:'attached'});
+    await viewer.getByLabel('Berichtsperiode',{exact:true}).selectOption('2026-02-01');
+    await viewer.getByLabel('Vergleichsperiode',{exact:true}).selectOption('2026-01-01');
+    await viewer.waitForFunction(()=>{
+      const rows=[...document.querySelectorAll('#ka-block-period-comparison tbody tr')].map(row=>[...row.querySelectorAll('td')].slice(0,4).map(cell=>cell.textContent.replace(/\u00a0/g,' ').trim()));
+      return [['Rechnungen','2','2','0'],['Verträge','1','2','1'],['Rechnungsvolumen','700,00 €','1.100,00 €','400,00 €'],['Median der Latenz','6','10','4']]
+        .every(expected=>rows.some(actual=>JSON.stringify(actual)===JSON.stringify(expected)));
+    });
     await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
   }finally{await env.close();}

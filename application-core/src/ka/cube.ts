@@ -101,6 +101,16 @@ export function addInvoiceMeasures(group: CubeCell, row: Row) {
   if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
   else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
 }
+/** Independent snapshot measures; cross-source evidence is added separately. */
+export function addSnapshotMeasures(group: CubeCell, kind:'KA_003'|'KA_006', row:Row, execution:string) {
+  plus(group.sums, 'count', 1);
+  if (group.dims.lock === 'Ja') plus(group.sums, 'locked', 1);
+  if (group.dims.status === 'Buchungsdaten fehlerhaft' || group.dims.status === 'geprüft hat Fehler') plus(group.sums, 'errorStatus', 1);
+  const start = dateOnly(cell(kind, row, kind === 'KA_003' ? 'Abrechnungsdatum' : 'ANGELEGTAM'));
+  if (start) histAdd(group, 'age', days(execution, start));
+  const due = kind === 'KA_003' ? dateOnly(cell(kind, row, 'Überfällig Am')) : null;
+  if (due) histAdd(group, 'overdue', days(execution, due));
+}
 type Membership = Map<string, { cells: Set<number>; count: number; errors?: Map<number, string>; texts?: Map<number, string>; statuses?: Map<number, string>; evidence?: number[] }>;
 function membership(map: Membership, id: string | null, cell: number, count = 1, error?: string, status?: string, text?: string) {
   if (!id) return;
@@ -222,7 +232,7 @@ export function cubeSession(mappings: Mapping[] = []) {
             const found = classifyErrors(kind as 'KA_003' | 'KA_006', rawError);
             const errorLabels = localError ? [dims.error] : found.labels;
             const { index, cell: group } = get(part.execution, '', dims, errorLabels, localError ? [dims.errorCluster] : found.clusters);
-            plus(group.sums, 'count', 1);
+            addSnapshotMeasures(group,kind as 'KA_003'|'KA_006',row,part.execution);
             const order = cell(kind, row, kind === 'KA_003' ? 'AbrechnungID' : 'ABRAUFTRAGID'), contract = cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID');
             if (other) { plus(group.sums, 'sourceComparable', 1); if (order && contract && related.get(order)?.has(contract)) plus(group.sums, 'bookingOverlap', 1); }
             const evidence = kind === 'KA_003' && order ? historyForOrder.get(order) ?? [] : invoiceHistory.get(rowKey(kind, row)) ?? [];
@@ -231,12 +241,6 @@ export function cubeSession(mappings: Mapping[] = []) {
             if ([...register.values()].some(invoice => cell('KA_001', invoice, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht' && cell('KA_001', invoice, 'ABRAUFTRAGID') === order && contract && cell('KA_001', invoice, 'VERTRAGSID') === contract && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM')) && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM'))! <= part.execution && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM')) && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM'))! <= part.execution)) plus(group.sums, 'invoiceEvidence', 1);
             membership(entityMap, rowKey(kind, row), index, 1, JSON.stringify(errorLabels), kind === 'KA_006' ? cell(kind, row, 'RECHNUNGSSTATUS')?.trim() ?? '' : '', rawError);
             membership(contractMap, cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID'), index);
-            if (dims.lock === 'Ja') plus(group.sums, 'locked', 1);
-            if (dims.status === 'Buchungsdaten fehlerhaft' || dims.status === 'geprüft hat Fehler') plus(group.sums, 'errorStatus', 1);
-            const start = dateOnly(cell(kind, row, kind === 'KA_003' ? 'Abrechnungsdatum' : 'ANGELEGTAM'));
-            if (start) histAdd(group, 'age', days(part.execution, start));
-            const due = kind === 'KA_003' ? dateOnly(cell(kind, row, 'Überfällig Am')) : null;
-            if (due) histAdd(group, 'overdue', days(part.execution, due));
           } }
         }
         if (kind === 'KA_003' || kind === 'KA_006') {

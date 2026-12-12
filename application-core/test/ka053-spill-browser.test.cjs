@@ -69,7 +69,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     });
     assert.match(await admin.locator('#status').innerText(),/Version 1 automatisch veröffentlicht/);
     console.log(JSON.stringify({kind:scale?'LP1-SCALE':'small',ms:performance.now()-started,expected}));
-    assert.match(await admin.locator('#week-notes').innerText(),/Synthetische Entwicklungsfreigabe/);
+    assert.match(await admin.locator('#week-notes').innerText(),/Quellenübergreifende Verknüpfungen/);
     const snapshot=await saved(admin,root);
     const files=new Map(snapshot.results);
     const marker=JSON.parse([...files].find(([name])=>name.endsWith('.ok.json'))[1]);

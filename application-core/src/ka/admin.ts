@@ -901,16 +901,14 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (reference) active.push(reference);
   active.sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
-  const experimental = location.hostname === '127.0.0.1' &&
-    new URLSearchParams(location.search).get('synthetic-ka001-spill') === '1';
+  // M1: the invoice reducer is selected by source composition, not by URL or data identity.
+  // Mixed KA dependencies still require the existing path until M2/M3 are complete.
+  const experimental = publishSlices && Boolean(privateHandle) && !pilotScope &&
+    !active.some(entry=>entry.kind.startsWith('KA_') && entry.kind!=='KA_001');
   const invoiceInputs=active.filter(entry=>entry.kind==='KA_001');
   let streamedKa:{audit:Audit;kpi:Calculation}|undefined;
   let streamedKaFailure:string|undefined;
-  if (experimental && invoiceInputs.length) {
-    if (profile() !== 'synthetic' || pilotScope || !publishSlices || !privateHandle ||
-        active.some(entry=>entry.kind.startsWith('KA_') && entry.kind !== 'KA_001')) {
-      return fail('Der synthetische Entwicklungsweg unterstützt KA_001 mit LW und REF im Testordner; weitere KA-Quellen sind noch nicht angeschlossen.');
-    }
+  if (experimental && invoiceInputs.length && privateHandle) {
     try {
     if(invoiceInputs.some(entry=>!['BASE','DELTA'].includes(entry.source?.content ?? '')))fail('Für KA_001 fehlt eine unterstützte BASE-/DELTA-Lieferrolle.');
     const entry = invoiceInputs.at(-1)!, output = new Map<string,number>();
@@ -920,9 +918,6 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       maxKeys=Math.max(maxKeys,event.keys);leaves=Math.max(leaves,event.leaf);
       progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
     })) {
-      if (!cell('KA_001',current.row,'RECHNUNGSID')?.startsWith('SYN-')) {
-        return fail('Der Entwicklungsweg benötigt eindeutige synthetische Rechnungen mit SYN-Präfix.');
-      }
       function contribution(row: typeof current.row, sign: number) {
         const day = dateOnly(cell('KA_001',row,'RECHNUNGSDATUM'));
         if(day && day <= entry.execution && cell('KA_001',row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht'){
@@ -985,7 +980,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       }}), training:invoice.latency, groups:[], dimensions:{},
     };
     await store.assertUnchanged();
-    if(active.every(entry=>entry.kind==='KA_001'))return {audit,kpi,slicedLw:[],failedLw:[],syntheticDevelopment:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};
+    if(active.every(entry=>entry.kind==='KA_001'))return {audit,kpi,slicedLw:[],failedLw:[],invoiceStream:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started,rows};
     streamedKa={audit,kpi};
     } catch(error) {
       signal?.throwIfAborted();
@@ -1116,7 +1111,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, ...(experimental&&invoiceInputs.length?{syntheticDevelopment:true}:{}), slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 

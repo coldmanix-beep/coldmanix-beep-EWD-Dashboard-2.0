@@ -502,7 +502,7 @@ function render() {
     more.addEventListener('toggle', () => {
       if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
-    container.replaceChildren(...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current,start,end)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...(section==='output' && current.kaStatus?.KA_001 ? [element('p',current.kaStatus.KA_001==='stale'?'KA_001 · Letzter geprüfter Quellstand. Die neuere Berechnung oder Freigabe ist fehlgeschlagen.':'KA_001 · Kein geprüfter Quellstand verfügbar.','notice')] : []), ...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current,start,end)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     if (projection && openProjection) {
       openProjection = false;
       projection.tabIndex = -1;

@@ -10,12 +10,11 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
   try{
     const context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-KA053-MIXED';
     await rejectCubeHydration(context);
-    const invoice=(id,amount,delivery)=>values.invoice('SYN-R'+id,'SYN-A'+id,'SYN-V1','03.11.2026',{
+    const invoice=(id,amount,delivery)=>values.invoice('R'+id,'A'+id,'V1','03.11.2026',{
       EXPORT_TYP:delivery,RECHNUNGSSTATUS:'Gebucht',RECHNUNGSART:'JVA',GESAMTRECHNUNG:amount,RESTBETRAG:'0,00',
     });
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     await admin.evaluate(()=>{
-      history.replaceState(null,'','?synthetic-ka001-spill=1');
       const send=Worker.prototype.postMessage;
       Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task)throw Error('Alt-Analyseworker unerwartet');return send.call(this,task,...args);};
       window.__denyPrefix='';
@@ -61,8 +60,10 @@ test('Block-KA001 und LW/REF veröffentlichen gemeinsam und isolieren Schreibfeh
     await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[invoice(2,'250,00','DELTA')])]]);
     await click(admin,'week-run','Version 2 automatisch veröffentlicht');
     state=await latest();
-    assert.equal(state.release.weekly.sources.KA_001,undefined);
-    assert.equal(state.release.kpi.series.invoiceStats,undefined);
+    assert.equal(state.release.kaStatus.KA_001,'stale');
+    assert.equal(state.release.weekly.sources.KA_001,'2026-12-07');
+    await checkInvoice('300,00 €');
+    assert.match(await viewer.locator('#board').innerText(),/Letzter geprüfter Quellstand/);
     assert.equal(publishedSource(state.files,state.release,'LW_003').publicSummary.metrics['LW3-K01'],6);
     assert.equal(publishedSource(state.files,state.release,'LW_005').publicSummary.metrics['LW5-K01'],8);
     await checkLw(3,6);await checkLw(5,8);

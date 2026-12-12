@@ -91,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
+type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -460,6 +460,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (api.scope) fail('Entwicklungsauswertungen sind im Pilotprofil gesperrt.');
       run.notes.push('Synthetische Entwicklungsfreigabe. Rechnungswerte und kombinierte Filter werden geprüft. Quellübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');
     }
+    if (analysis.invoiceStream) run.notes.push('KA_001 · Quellenübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');
     if (analysis.referenceDay) {
       run.sources.REF_001 = analysis.referenceDay;
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
@@ -528,6 +529,36 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         run.checkedKpis = 0;
       }
     }
+    const kaStatus: NonNullable<Draft['kaStatus']> = {};
+    if (analysis.kaFailure && analysis.invoiceStream) {
+      const prior=old.selected, report=prior?.kpi, index=report?.cubeBlocks?.KA_001;
+      let recovered=false;
+      if(index && report?.version===2 && report.profile==='ka-0.4.7-finance-v2' && report.periodBlocks && prior?.weekly && prior.weekly.rule!==1 && prior.weekly.sources.KA_001 && prior.weekly.coverage?.KA_001){
+        try {
+          const receipts=await verifiedInputs(api.workspace,prior.weekly);
+          if(!receipts.some(input=>input.kind==='KA_001'))fail('Der frühere KA-Quellenbeleg fehlt.');
+          const periodBlocks=await copyPeriodBlocks(api.results,api.results,report.periodBlocks);
+          const invoice=await copyCubeBlocks(api.results,api.results,index);
+          signal.throwIfAborted();
+          const {lw}=analysis.kpi.report;
+          const series=Object.fromEntries(['output','created','invoiceStats'].map(key=>[key,report.series[key as keyof typeof report.series]??[]]));
+          analysis.kpi.report={version:2,profile:report.profile,cube:{version:4,profile:report.profile,sources:{}},
+            cubeBlocks:{KA_001:invoice},periodBlocks,series,...(lw?{lw}:{})};
+          run.sources.KA_001=prior.weekly.sources.KA_001;
+          coverage.KA_001=prior.weekly.coverage.KA_001;
+          for(const oldRow of prior.rows.filter(row=>row.totals.KA_001!==null)){
+            let row=analysis.audit.series.find(item=>item.execution===oldRow.date);
+            if(!row){const empty=analysisSession(analysis.audit.month,analysis.audit.filter);empty.add([{kind:'LW_003',execution:oldRow.date,rows:[]}]);row=empty.finish().series[0];analysis.audit.series.push(row);}
+            row.totals.KA_001=oldRow.totals.KA_001;
+            row.deltaStock=oldRow.deltaStock;
+          }
+          analysis.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+          recovered=true;
+        } catch {signal.throwIfAborted();}
+      }
+      kaStatus.KA_001=recovered?'stale':'missing';
+      run.notes.push('KA_001 · '+(recovered?'Letzter geprüfter Rechnungsstand bleibt verfügbar.':'Kein geprüfter Rechnungsstand verfügbar.'));
+    }
     const lwStatus: NonNullable<Draft['lwStatus']> = {};
     for (const kind of failedLw) {
       unpublishedKinds.add(kind);
@@ -564,7 +595,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     if (!Object.keys(run.sources).some(kind => kind !== 'REF_001')) fail('Keine gültige Fachquelle verfügbar. Gespeicherte Eingänge bleiben erhalten.');
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
-      ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}),
+      ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}), ...(Object.keys(kaStatus).length ? { kaStatus } : {}),
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
     const checksum = jsonFingerprint(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
       api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]);
@@ -593,9 +624,9 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       const inputs = active.filter(entry => !unpublishedKinds.has(entry.kind) &&
         (entry.kind !== 'REF_001' || !analysis.referenceId || entry.id === analysis.referenceId)).flatMap(entry =>
         [entry.hash, ...entry.baseGroup?.parts ?? []].map(hash => ({ kind: entry.kind, day: entry.execution, hash })));
-      if (failedLw.size) {
+      if (failedLw.size || kaStatus.KA_001 === 'stale') {
         const previousInputs = await verifiedInputs(api.workspace, previous?.weekly);
-        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale'));
+        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale' || (input.kind === 'KA_001' && kaStatus.KA_001 === 'stale')));
       }
       const receipt = await saveInputReceipt(api.workspace, checksum, inputs);
       const weekly: WeekRelease = { rule: 3, ...common, receipt };

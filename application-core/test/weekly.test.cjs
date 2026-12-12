@@ -840,7 +840,10 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   assert.equal(published.kpi.cubeBlocks.KA_003,undefined);
   assert.ok(published.kpi.lw.sources.LW_003);
   assert.ok(published.kpi.series.output.length);
+  assert.ok(published.kpi.series.booking.length);
+  assert.ok(published.kpi.series.terms.length);
   assert.equal(published.kpi.series.joins,undefined);
+  assert.ok(published.kpi.series.invoiceStats.every(point=>!Object.hasOwn(point.values,'mae')));
   assert.ok(published.rows.every(row => row.totals.KA_003 === null));
   assert.ok(published.rows.some(row => row.totals.KA_001 !== null));
 });

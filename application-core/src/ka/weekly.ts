@@ -569,7 +569,26 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         const invoiceValid = (!failed.has('KA_001') || recovered.has('KA_001')) && Boolean(copied.KA_001 || sources.KA_001);
         const invoiceSeries = new Set(['output','created','invoiceStats','outputWeek','outputMonth','outputYear']);
         const invoiceReport = recovered.has('KA_001') ? prior!.kpi! : report;
-        const series = invoiceValid ? Object.fromEntries(Object.entries(invoiceReport.series).filter(([key])=>invoiceSeries.has(key))) : {};
+        const series: typeof report.series = invoiceValid ? Object.fromEntries(Object.entries(invoiceReport.series).filter(([key])=>invoiceSeries.has(key))) : {};
+        if (series.invoiceStats) series.invoiceStats = series.invoiceStats.map(point=>({...point,values:Object.fromEntries(
+          Object.entries(point.values).filter(([field])=>field!=='backtests' && field!=='mae'))}));
+        const available = (kind: import('./schema').KaKind) => (!failed.has(kind) || recovered.has(kind)) && Boolean(copied[kind] || sources[kind]);
+        const sourceReport = (kind: import('./schema').KaKind) => recovered.has(kind) ? prior!.kpi! : report;
+        if (available('KA_003')) {
+          for (const key of ['backlog','backlogWeekly'] as const) {
+            const points = sourceReport('KA_003').series[key];
+            // Booking evidence joins KA001 with KA003 and must not be mixed
+            // across a failed or recovered source boundary.
+            if (points) series[key] = points.map(point=>({...point,values:Object.fromEntries(
+              Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
+          }
+        }
+        if (available('KA_006')) for (const key of ['booking','bookingWeekly'] as const) {
+          const points = sourceReport('KA_006').series[key]; if (points) series[key] = points;
+        }
+        if (available('KA_005')) for (const key of ['terms','forecastStats'] as const) {
+          const points = sourceReport('KA_005').series[key]; if (points) series[key] = points;
+        }
         analysis.kpi.report = {...report, cube:{...report.cube!,sources}, series,
           ...(Object.keys(copied).length ? {cubeBlocks:copied} : {cubeBlocks:undefined}),
           ...(invoiceValid && periods ? {periodBlocks:periods} : {periodBlocks:undefined})};

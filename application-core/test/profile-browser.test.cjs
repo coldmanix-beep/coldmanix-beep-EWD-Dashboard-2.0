@@ -189,7 +189,7 @@ async function checkMetricBounds(page) {
   }));
   assert.deepEqual(overflow, [], 'Beschriftungen und Werte müssen innerhalb ihrer Kacheln bleiben');
 }
-test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinationen, Historie und Wiederanlauf', {timeout:240000},async()=>{
+test(previous?'Altversionsupdate, leere Quelle, alle sechs Boards, Kombinationen, Historie und Wiederanlauf':'Aktuelle Version: leere Quelle, alle sechs Boards, Kombinationen, Historie und Wiederanlauf', {timeout:240000},async()=>{
  const env=await environment(),{files}=require('../scripts/fixtures-profile.cjs');
  try{
   const context=await env.launch('de-DE'),admin=context.pages()[0],root='Profil047';
@@ -215,7 +215,7 @@ test('0.4.7: Update aus 0.4.6, leere Quelle, alle sechs Boards, echte Kombinatio
   const frozen=await saved(admin,root),freezeFile=frozen.data.find(([n])=>n.startsWith('ka-freeze-'));
   const evidence=await require('../dist/ka/test/ledger.cjs').unseal(freezeFile[1]);
   assert.equal(evidence.private.openEnd,true);assert.equal(evidence.private.profile,'ka-0.4.7-finance-v2');assert.equal(evidence.private.financeDefinition.version,2);
-  if(['0.4.9','0.4.10','0.5.0','0.5.1'].includes(process.env.EWD_TEST_PROGRAM)){await panel(admin,'wochenlauf');await click(admin,'week-run','Version 3 automatisch veröffentlicht');}else{await panel(admin,'release');await click(admin,'draft','Entwurf separat gespeichert');await click(admin,'publish','Version 3 veröffentlicht');}
+  if(['0.4.9','0.4.10','0.5.0','0.5.1','0.5.2','0.5.3'].includes(process.env.EWD_TEST_PROGRAM)){await panel(admin,'wochenlauf');await click(admin,'week-run',previous?'Version 3 automatisch veröffentlicht':'Version 2 automatisch veröffentlicht');}else{await panel(admin,'release');await click(admin,'draft','Entwurf separat gespeichert');await click(admin,'publish','Version 3 veröffentlicht');}
   const coldStart=performance.now();
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));await choose(viewer,root+'/04_RELEASE');await click(viewer,'folder','Freigaben geprüft');
   const go=async board=>{await viewer.evaluate(board=>location.hash=board,board);await viewer.locator('#title').filter({hasText:board==='overview'?'KA-Übersicht':board==='projection'?'Bestandsprognose':board==='output'?'Rechnungsoutput':board==='backlog'?'Überfällige':board==='booking'?'Buchungsdaten':'Abrechnungsforecast'}).waitFor();};

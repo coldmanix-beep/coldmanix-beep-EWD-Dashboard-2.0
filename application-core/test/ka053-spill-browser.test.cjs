@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {environment,prepare,choose,click,panel,saved}=require('./browser-harness.cjs');
+const {environment,prepare,choose,click,panel,saved,rejectCubeHydration,assertNoCubeHydration}=require('./browser-harness.cjs');
 const fs=require('node:fs/promises');
 const {execFileSync}=require('node:child_process');
 const {seedFromFiles}=require('./browser-harness.cjs');
@@ -17,6 +17,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
   },2000):undefined;
   try{
     const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-KA053-SPILL';
+    await rejectCubeHydration(context);
     const rows=Array.from({length:123},(_,i)=>values.invoice('SYN-E2E-'+i,'SYN-A-'+i,'SYN-V-'+i,'02.11.2026',{
       EXPORT_TYP:'BASE',RECHNUNGSSTATUS:'Gebucht',
     }));
@@ -33,6 +34,10 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     if(scale){
       const fixture=JSON.parse(await fs.readFile(scale,'utf8'));
       assert.equal(fixture.bytes,150036112);assert.equal(fixture.rows,456704);
+      const verification=JSON.parse(await fs.readFile(require('node:path').join(process.env.EWD_P31_DIST,'Verification.json'),'utf8'));
+      assert.equal(verification.sourceDirty,false,'Großlauf benötigt ein Paket aus einem sauberen Quellstand.');
+      assert.equal(verification.sourceCommit,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+      console.log(JSON.stringify({kind:'LP1-PROGRAM',commit:verification.sourceCommit,fingerprint:verification.calculationSourceFingerprint,fixture:fixture.sha256}));
       await prepare(admin,root,[]);await seedFromFiles(admin,root,[fixture.path]);
       expected=fixture.rows;
     }else await prepare(admin,root,[[name('KA_001','2026-12-07'),csv('KA_001',rows)]]);
@@ -98,6 +103,23 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       await viewer.locator('[data-dimension="sector"] summary').click();
       await viewer.getByLabel('Gas',{exact:true}).check();
       await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='152.237',undefined,{timeout:120000});
+      await viewer.locator('[data-dimension="invoice"] summary').click();
+      await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
+      // Independent oracle from the generator permutation, id%3===0 && id%4!==0.
+      for(const [field,expected] of [['count','114.182'],['contracts','114.182'],['volume','66.795.089,72 €'],['median','15'],['p90','26']]){
+        await viewer.waitForFunction(({field,expected})=>document.querySelector('[data-measure="'+field+'"] strong')?.textContent.replace(/\u00a0/g,' ').trim()===expected,{field,expected},{timeout:120000});
+      }
+      await viewer.locator('#ka-block-timeline > summary').click();
+      await viewer.getByLabel('Zeitabschnitt',{exact:true}).selectOption('week');
+      await viewer.waitForFunction(()=>{
+        const rows=[...document.querySelectorAll('#ka-block-timeline tbody tr')].map(row=>[...row.querySelectorAll('td')].slice(0,4).map(cell=>cell.textContent.replace(/\u00a0/g,' ').trim()));
+        return JSON.stringify(rows)===JSON.stringify([
+          ['KW 45 / 2026','32.633','32.633','19.077.897,74 €'],
+          ['KW 46 / 2026','27.176','27.176','15.894.603,65 €'],
+          ['KW 47 / 2026','27.187','27.187','15.935.022,37 €'],
+          ['KW 48 / 2026','27.186','27.186','15.887.565,96 €'],
+        ]);
+      },undefined,{timeout:120000});
     }
     if(scale && process.env.EWD_KA053_SCALE_DELTA==='1'){
       await prepare(admin,root,[[name('KA_001','2026-12-14'),csv('KA_001',[
@@ -118,6 +140,17 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       await viewer.locator('#ka-filter-panel > summary').click();
       await viewer.getByLabel('Quellstand',{exact:true}).selectOption('2026-12-07');
       await viewer.waitForFunction(()=>document.querySelector('[data-measure="volume"] strong')?.textContent.replace(/ /g,' ').trim()==='267.173.774,67 €',undefined,{timeout:120000});
+      await viewer.locator('[data-dimension="sector"] summary').click();
+      await viewer.getByLabel('Gas',{exact:true}).check();
+      await viewer.locator('[data-dimension="invoice"] summary').click();
+      await viewer.getByLabel('Turnusrechnung',{exact:true}).check();
+      for(const [field,expected] of [['count','114.182'],['contracts','114.182'],['volume','66.795.089,72 €']]){
+        await viewer.waitForFunction(({field,expected})=>document.querySelector('[data-measure="'+field+'"] strong')?.textContent.replace(/\u00a0/g,' ').trim()===expected,{field,expected},{timeout:120000});
+      }
+      await viewer.getByLabel('Quellstand',{exact:true}).selectOption('');
+      for(const [field,expected] of [['count','114.181'],['contracts','114.181'],['volume','66.794.838,19 €']]){
+        await viewer.waitForFunction(({field,expected})=>document.querySelector('[data-measure="'+field+'"] strong')?.textContent.replace(/\u00a0/g,' ').trim()===expected,{field,expected},{timeout:120000});
+      }
     }
     if (!scale) {
       for (const cadence of ['week','month','year']) {
@@ -151,6 +184,24 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       await volume.waitFor({state:'visible',timeout:8000});
       assert.match((await volume.innerText()).replace(/\u00a0/g,' '),/153\.109,00/);
     }
+    if(scale){
+      const sizes=await admin.evaluate(async root=>{
+        const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root),results=await base.getDirectoryHandle('04_RELEASE');
+        const reports=[];
+        for await(const [name,handle] of results.entries())if(/^ka-view-[a-f0-9]{32}\.json$/.test(name)){
+          const file=await handle.getFile(),release=JSON.parse(await file.text());
+          const list=[];
+          function collect(node){for(const blocks of Object.values(node.arrays))list.push(...blocks);if(node.history)collect(node.history);if(node.changes)collect(node.changes);}
+          collect(release.kpi.cubeBlocks.KA_001.root);
+          list.push(...release.kpi.periodBlocks.blocks);
+          reports.push({generation:release.generation,manifestBytes:file.size,blockReferences:list.length,uniqueBlocks:new Set(list.map(block=>block.hash)).size,maxBlockBytes:Math.max(...list.map(block=>block.bytes)),indexedBytes:list.reduce((sum,block)=>sum+block.bytes,0)});
+        }
+        return reports.sort((a,b)=>a.generation-b.generation);
+      },root);
+      assert.ok(sizes.every(report=>report.maxBlockBytes<=8388608));
+      console.log(JSON.stringify({kind:'LP1-BLOCKS',releases:sizes}));
+    }
+    await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
   }finally{if(sampler)clearInterval(sampler);if(scale)console.log(JSON.stringify({peakChromiumRss,method:'Summe ps RSS aller Chromium-Prozesse im 2s-Intervall, geteilte Seiten mehrfach enthalten'}));await env.close();}
 });
@@ -159,6 +210,7 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
   const env=await environment();
   try{
     const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-KA053-PERIODS';
+    await rejectCubeHydration(context);
     // Independent oracle. Two invoices share A in 2025, two share B in January.
     const specification=[
       ['1','A','29.12.2025','28.12.2025','100,00'],
@@ -219,6 +271,7 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
       await viewer.waitForFunction(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1&&
         [...document.querySelectorAll('.ka-metric')].every(card=>card.scrollWidth<=card.clientWidth+1));
     }
+    await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
   }finally{await env.close();}
 });

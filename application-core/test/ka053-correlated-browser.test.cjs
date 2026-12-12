@@ -1,13 +1,14 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {environment,prepare,choose,click,panel,saved}=require('./browser-harness.cjs');
+const {environment,prepare,choose,click,panel,saved,rejectCubeHydration,assertNoCubeHydration}=require('./browser-harness.cjs');
 const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
 
 test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte',{timeout:240000},async()=>{
   const env=await environment();
   try {
     const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-KA053-CORRELATED';
+    await rejectCubeHydration(context);
     const invoice=(id,contract,sector,type,amount,day,delivery)=>values.invoice('SYN-'+id,'SYN-A-'+id,'SYN-'+contract,day,{
       EXPORT_TYP:delivery,RECHNUNGSSTATUS:'Gebucht',VERTRAGSART:sector,RECHNUNGSART:type,
       GESAMTRECHNUNG:amount+',00',RESTBETRAG:'0,00',
@@ -116,6 +117,7 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await choose(restored,'SYN-KA053-CORRELATED-RESULTS');
     await click(restored,'folder','Freigaben geprüft');
     await restored.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent==='5');
+    await assertNoCubeHydration(context);
     assert.deepEqual(env.errors,[]);
   } finally {await env.close();}
 });

@@ -15,11 +15,21 @@ const rows = Number(process.env.EWD_LW052_MIXED_ROWS ?? 66_000);
 const localized = value => new Intl.NumberFormat('de-DE').format(value);
 const resumeRestore = process.env.EWD_LW052_RESUME_RESTORE === '1';
 
-test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungültigem LW_003 sichtbar', { timeout: 1200_000, skip:resumeRestore }, async () => {
+test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungültigem LW_003 sichtbar', { timeout:process.env.EWD_LW053_GATE==='1'?7200_000:1200_000, skip:resumeRestore }, async () => {
   const input = await fs.mkdtemp(join(tmpdir(), 'ewd052-mixed-input-'));
   const env = await environment();
   try {
     const expected = await generateMixed(input, rows, {heterogeneousLabels:true});
+    const sourceBytes={};
+    for(const filename of expected.files.filter(name=>name.includes('_BASE_'))){
+      const kind=filename.slice(0,6);sourceBytes[kind]=(await fs.stat(join(input,filename))).size;
+    }
+    console.log(JSON.stringify({checkpoint:'Synthetische BASE-Dateien',rows,sourceBytes}));
+    if(process.env.EWD_LW053_GATE==='1'){
+      assert.ok(sourceBytes.LW_005>=150_000_000,'T03: LW005 BASE kleiner als 150 MB');
+      assert.ok(sourceBytes.LW_006>=60_000_000,'T04: LW006 BASE kleiner als 60 MB');
+    }
+
     const context = await env.launch('de-DE'), admin = context.pages()[0], root = 'SYN-052-MIXED';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     await prepare(admin, root, [...ka, ...Object.entries(fixtures()).filter(([name]) => name.startsWith('Prozess-Status'))]);
@@ -34,7 +44,7 @@ test('Vier große LW-Quellen mit Antwortverläufen bleiben ohne und bei ungülti
       await admin.waitForFunction(generation => {
         const status = document.querySelector('#status')?.textContent ?? '';
         return status.includes('Version ' + generation + ' automatisch veröffentlicht.');
-      }, generation, { timeout: 600_000 }).catch(async error => {
+      }, generation, { timeout: process.env.EWD_LW053_GATE==='1'?3600_000:600_000 }).catch(async error => {
         console.error(await admin.locator('#status').textContent(), await admin.locator('#week-notes').textContent());
         throw error;
       });

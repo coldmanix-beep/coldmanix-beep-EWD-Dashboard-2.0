@@ -15,7 +15,7 @@ if(process.env.EWD_P31_DIST){
 }
 const steps=[
  ['npm',['run','typecheck']],['npm',['run','build:ka']],['npm',['run','test:051']],
- [process.execPath,['--test','--test-concurrency=1','test/ka053-entity-reference.test.cjs','test/ka053-snapshot-ledger.test.cjs']],
+ [process.execPath,['--test','--test-concurrency=1','test/ka053-entity-reference.test.cjs','test/ka053-snapshot-ledger.test.cjs','test/lw053-t05-fixture.test.cjs']],
  [process.execPath,['--test','--test-concurrency=1','test/ka053-mixed-browser.test.cjs','test/ka053-correlated-browser.test.cjs','test/ka053-spill-browser.test.cjs','test/ka053-snapshot-view-browser.test.cjs']],
 ];
 for(const [command,args] of steps){

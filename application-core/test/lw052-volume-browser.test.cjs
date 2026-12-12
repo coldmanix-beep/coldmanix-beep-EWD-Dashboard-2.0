@@ -22,18 +22,19 @@ const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
 const t05 = process.env.EWD_LW053_T05 === '1';
-const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
+const largeRun = Boolean(supplied) || t05;
+const rows = Number(process.env.EWD_LW052_ROWS ?? (largeRun ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
 
-test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 7_200_000 : 360_000, skip:combinedGenerations }, async () => {
+test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: largeRun ? 7_200_000 : 360_000, skip:combinedGenerations }, async () => {
   const temp = await fs.mkdtemp(join(tmpdir(), 'ewd052-browser-fixture-'));
   const env = await environment();
   let tick;
   let peakRss = 0, peakRenderer = 0;
   try {
     const file = supplied ?? join(temp, name);
-    const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined });
+    const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined, largeRows:t05 });
     if (t05) {
       assert.equal(multipart, undefined, 'T05 benötigt eine einzelne, ungeteilte BASE-Datei.');
       assert.ok(rows >= 3_000_000, 'T05 benötigt mindestens drei Millionen Datensätze.');
@@ -104,9 +105,9 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     };
     tick = setInterval(() => {
       try { sample(); } catch { /* The browser may have stopped between samples. */ }
-      if (supplied) admin.locator('#week-progress-label').textContent({timeout:1500})
+      if (largeRun) admin.locator('#week-progress-label').textContent({timeout:1500})
         .then(phase => console.log(JSON.stringify({ elapsedMs: Math.round(performance.now()-start), phase, peakRenderer, peakRss }))).catch(()=>{});
-    }, supplied ? 15_000 : 2_000);
+    }, largeRun ? 15_000 : 2_000);
     let releasedMs = null;
     if (resume !== 'released') {
       let interruptedBlock;
@@ -146,7 +147,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await admin.locator(resume === 'stored' || interruptSlice ? '#week-resume' : '#week-run').click();
       try {
         await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
-          undefined, { timeout: supplied ? 3_900_000 : 240_000 });
+          undefined, { timeout: largeRun ? 3_900_000 : 240_000 });
       } catch (error) {
         console.error(await admin.locator('#status').textContent());
         console.error(await admin.locator('#week-progress-label').textContent());
@@ -243,7 +244,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     const metric = viewer.locator('[data-binding="LW3-K01"] tbody td').nth(1);
     const localized = n => new Intl.NumberFormat('de-DE').format(n);
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
-      localized(expected.rows), { timeout: supplied ? 950_000 : 90_000 });
+      localized(expected.rows), { timeout: largeRun ? 950_000 : 90_000 });
     const viewerMs = Math.round(performance.now() - start - (releasedMs ?? 0));
     console.log(JSON.stringify({checkpoint:'Gesamtmenge im Viewer sichtbar',viewerMs,rows:expected.rows}));
     assert.equal(await viewer.locator('#board [data-widget]').count(), 14);
@@ -251,7 +252,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await viewer.locator('summary').filter({ hasText: /^Sparte ·/ }).click();
     await viewer.getByLabel('Gas', { exact: true }).check();
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
-      localized(expected.population.Gas), { timeout: supplied ? 950_000 : 90_000 });
+      localized(expected.population.Gas), { timeout: largeRun ? 950_000 : 90_000 });
     assert.equal(await metric.textContent(), localized(expected.population.Gas));
     console.log(JSON.stringify({checkpoint:'Gasfilter im Viewer geprüft',gas:expected.population.Gas}));
     if (stale) {
@@ -357,7 +358,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await choose(admin,'SYN-052-LARGE-BACKUP' + suffix);
       const backupStart = performance.now();
       await admin.locator('#system-backup').click();
-      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:supplied ? 900_000 : 360_000});
+      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:largeRun ? 900_000 : 360_000});
       console.log(JSON.stringify({checkpoint:'Sicherungsmanifest bestätigt',backupMs:Math.round(performance.now()-backupStart)}));
       await click(admin,'restore-source','Sicherung gewählt');
       await choose(admin,'SYN-052-LARGE-DATA' + suffix);
@@ -367,7 +368,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       admin.once('dialog',dialog=>dialog.accept());
       const restoreStart = performance.now();
       await admin.locator('#system-restore').click();
-      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:supplied ? 900_000 : 400_000});
+      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:largeRun ? 900_000 : 400_000});
       console.log(JSON.stringify({checkpoint:'Wiederherstellung bestätigt',restoreMs:Math.round(performance.now()-restoreStart)}));
       const restored = await context.newPage();
       await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));

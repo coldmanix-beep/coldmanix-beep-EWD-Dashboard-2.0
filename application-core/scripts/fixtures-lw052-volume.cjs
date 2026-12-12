@@ -22,7 +22,7 @@ const label = i => String.fromCharCode(65 + (i >> 5) % 26) + String.fromCharCode
 const statusId = (workflow, status, matched) => 'SYN-STATUS-' + (matched ? workflow + '-' : '') + status;
 const csv = value => /[";\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 
-async function generate(fileName, rows, seed, { matchedReference = false } = {}) {
+async function generate(fileName, rows, seed, { matchedReference = false, largeRows = false } = {}) {
   assert.match(basename(fileName), /^LW_003_VERSORGERWECHSEL_BASE_2026-12-07\.csv$/);
   assert.ok(Number.isInteger(rows) && rows >= 1 && rows <= 3_000_000);
   assert.ok(Number.isInteger(seed) && seed > 0 && seed <= 0xffffffff);
@@ -79,6 +79,13 @@ async function generate(fileName, rows, seed, { matchedReference = false } = {})
         statusId(workflow, status, matchedReference), phases[status % phases.length] + ' im Bearbeitungsschritt ' + (status + 1),
         'SYN-PROZESS-' + workflow, process, 'SYN-GRUPPE-' + workflow, 'Prozessfamilie ' + process, sectors[sector],
       ];
+      if (largeRows) {
+        // Longer, varied synthetic descriptions exercise the single-file T05 byte
+        // threshold without changing identifiers, reference keys or CSV headers.
+        const detail = ' – synthetischer Testfall zur Prüfung von Bearbeitung, Zuordnung und Kommunikation im Wechselprozess';
+        for (const index of [6, 7, 9, 11]) fields[index] = (fields[index] + detail).slice(0, 120);
+        if (fields[8]) fields[8] = (fields[8] + detail).slice(0, 120);
+      }
       section += fields.map(csv).join(';') + '\r\n';
       if (section.length >= 1024 * 1024) await flush();
     }
@@ -87,6 +94,7 @@ async function generate(fileName, rows, seed, { matchedReference = false } = {})
     await fd.close();
   }
   if (rows === 3_000_000) assert.ok(bytes >= 1024 ** 3, 'Fixture unterschreitet 1 GiB');
+  if (largeRows && rows === 3_000_000) assert.ok(bytes >= 2_500_000_000, 'T05-Fixture unterschreitet 2,5 GB');
   return { seed, rows, bytes, sha256: digest.digest('hex'), expectedUniqueIds: rows,
     population, selectedConditions, nulls, distinctDaySenderStatusSector };
 }

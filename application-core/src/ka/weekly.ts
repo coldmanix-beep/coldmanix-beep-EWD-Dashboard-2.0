@@ -506,7 +506,65 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
-    if (analysis.kpi.report.periodBlocks || analysis.kpi.report.cubeBlocks) {
+    const kaStatus: NonNullable<Draft['kaStatus']> = {};
+    // Independent block sources can be verified separately. If one fails,
+    // retain only verified sources and withhold potentially dependent series.
+    // Legacy reports without independent blocks still use the conservative
+    // all-KA failure path below.
+    let independentBlocksChecked = false;
+    const segmented = analysis.kpi.report.cubeBlocks;
+    if (!analysis.kaFailure && analysis.kpi.report.version === 2 && segmented && Object.keys(segmented).length > 1) {
+      independentBlocksChecked = true;
+      const failed = new Set<import('./schema').KaKind>();
+      const copied: typeof segmented = {};
+      let periods = analysis.kpi.report.periodBlocks;
+      if (periods) {
+        try { periods = await copyPeriodBlocks(api.workspace,api.results,periods); }
+        catch { signal.throwIfAborted(); failed.add('KA_001'); periods = undefined; }
+      }
+      for (const [kind,index] of Object.entries(segmented) as [import('./schema').KaKind, NonNullable<typeof segmented[import('./schema').KaKind]>][]) {
+        signal.throwIfAborted();
+        if (failed.has(kind)) continue;
+        try { copied[kind] = await copyCubeBlocks(api.workspace,api.results,index); }
+        catch { signal.throwIfAborted(); failed.add(kind); }
+      }
+      if (failed.size) {
+        const report = analysis.kpi.report;
+        const sources = {...report.cube!.sources};
+        for (const kind of failed) {
+          delete sources[kind];
+          delete copied[kind];
+          delete run.sources[kind];
+          delete coverage[kind];
+          unpublishedKinds.add(kind);
+          kaStatus[kind] = 'missing';
+          run.notes.push(kind + ' · Ergebnisblöcke konnten nicht geprüft oder gespeichert werden. Kein neuer Quellstand freigegeben.');
+        }
+        const invoiceValid = !failed.has('KA_001') && Boolean(copied.KA_001 || sources.KA_001);
+        const invoiceSeries = new Set(['output','created','invoiceStats','outputWeek','outputMonth','outputYear']);
+        const series = invoiceValid ? Object.fromEntries(Object.entries(report.series).filter(([key])=>invoiceSeries.has(key))) : {};
+        analysis.kpi.report = {...report, cube:{...report.cube!,sources}, series,
+          ...(Object.keys(copied).length ? {cubeBlocks:copied} : {cubeBlocks:undefined}),
+          ...(invoiceValid && periods ? {periodBlocks:periods} : {periodBlocks:undefined})};
+        if (!analysis.kpi.report.cubeBlocks) delete analysis.kpi.report.cubeBlocks;
+        if (!analysis.kpi.report.periodBlocks) delete analysis.kpi.report.periodBlocks;
+        const oldRows = analysis.audit.series;
+        const oldByDay = new Map(oldRows.map(row=>[row.execution,row]));
+        const empty = analysisSession(analysis.audit.month,analysis.audit.filter);
+        for (const row of oldRows) empty.add([{kind:'LW_003',execution:row.execution,rows:[]}]);
+        analysis.audit = empty.finish();
+        for (const row of analysis.audit.series) {
+          const previous = oldByDay.get(row.execution);
+          if (!previous) continue;
+          for (const kind of kaTypes) if (!failed.has(kind)) row.totals[kind] = previous.totals[kind];
+          if (invoiceValid) row.deltaStock = previous.deltaStock;
+        }
+        run.checkedKpis = 0;
+      } else {
+        analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:copied,...(periods?{periodBlocks:periods}:{})};
+      }
+    }
+    if (!independentBlocksChecked && (analysis.kpi.report.periodBlocks || analysis.kpi.report.cubeBlocks)) {
       try {
         if (analysis.kpi.report.periodBlocks) analysis.kpi.report.periodBlocks = await copyPeriodBlocks(api.workspace,api.results,analysis.kpi.report.periodBlocks);
         const indexes = {...analysis.kpi.report.cubeBlocks};
@@ -529,7 +587,6 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         run.checkedKpis = 0;
       }
     }
-    const kaStatus: NonNullable<Draft['kaStatus']> = {};
     if (analysis.kaFailure && analysis.invoiceStream) {
       const prior=old.selected, report=prior?.kpi, index=report?.cubeBlocks?.KA_001;
       let recovered=false;

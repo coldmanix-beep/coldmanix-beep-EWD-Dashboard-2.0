@@ -809,6 +809,42 @@ test('Fehlender KA-Ergebnisblock lässt LW frei und hält KA-Kennzahlen zurück'
   assert.ok(published.rows.every(row => row.totals.KA_001 === null));
 });
 
+test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise verfügbar', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const {stageCubeSource} = out('cube-blocks');
+      const sources = current.kpi.report.cube.sources;
+      const invoice = await stageCubeSource('KA_001',sources.KA_001,state.workspace);
+      const order = await stageCubeSource('KA_003',sources.KA_003,state.workspace);
+      delete sources.KA_001;
+      delete sources.KA_003;
+      current.kpi.report.cubeBlocks = {KA_001:invoice,KA_003:order};
+      const block = order.root.arrays.cells[0];
+      assert.ok(block);
+      const filename = [...state.workspace.files.keys()].find(name => name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.equal(result.sources.KA_003,undefined);
+  assert.ok(result.sources.KA_001);
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'missing');
+  assert.ok(published.kpi.cubeBlocks.KA_001);
+  assert.equal(published.kpi.cubeBlocks.KA_003,undefined);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.kpi.series.output.length);
+  assert.equal(published.kpi.series.joins,undefined);
+  assert.ok(published.rows.every(row => row.totals.KA_003 === null));
+  assert.ok(published.rows.some(row => row.totals.KA_001 !== null));
+});
+
 test('KA-Quellstatus ist versioniert lesbar und weist fremde oder unbekannte Zustände zurück', () => {
   const { checkedDraft, makeDraft } = out('publication');
   const { calculate } = out('analysis');

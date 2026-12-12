@@ -6,4 +6,12 @@ Der Test ka053-spill-browser.test.cjs bestand ohne parallelen Browsertest. Vom S
 
 Die höchste Summe der mit ps abgetasteten RSS aller Chromium-Prozesse betrug 955.289.600 Byte bei zwei Sekunden Abtastintervall. Geteilte Seiten werden mehrfach gezählt. Kurze Spitzen zwischen Messpunkten und separater Worker-Heap sind damit nicht belegt. Es handelt sich um den bestehenden Loopback-Testadapter mit synthetischen Browserdateien und aktiver Chromium-Sandbox. Die normale Firmenumgebung und der reguläre Mehrquellenpfad sind damit nicht abgenommen.
 
-Das Ergebnis ist ein erweiterter LP1-SCALE-Nachweis. T01/T02 als vollständige Gates und die offenen Detailwidgets bleiben offen. Der anschließende Großlauf mit Delta und historischer Korrekturprüfung ist noch ausstehend.
+Das Ergebnis ist ein erweiterter LP1-SCALE-Nachweis. T01/T02 als vollständige Gates und die offenen Detailwidgets bleiben offen.
+
+## Zusätzlicher BASE-/DELTA-Lauf
+
+Erneut dasselbe entpackte Programm aus 8f5f0c6 und derselbe unveränderte Testbestand. Der Browserfall bestand einschließlich Veröffentlichung zweier Generationen und sichtbarer historischer Rückrechnung. BASE bis Freigabe: 847.189,939 ms. DELTA bis Freigabe: 912.610,959 ms. Gesamter Test: 1.768.626,752 ms. Die höchste abgetastete Chromium-RSS-Summe betrug 1.087.709.184 Byte, mit derselben Messmethode und denselben Grenzen wie oben. Kein weiterer Browsertest lief parallel; während DELTA liefen kurze Typprüfung, Build und Node-Kerntests auf derselben Maschine. Die Laufzeit ist kein exklusiver CPU-Benchmark.
+
+Eine bereits vorhandene synthetische Rechnung wechselte Auftrag und Vertrag; ihr Betrag stieg von 25.153 auf 37.498 Cent. Der unabhängig berechnete Sollbestand bleibt 456.704 Rechnungen und 376.245 Verträge. Die alte Vertragsidentität kommt in diesem Testbestand nach der Ersetzung nicht mehr vor; die neue Identität ersetzt sie, ohne die Anzahl zu erhöhen. Der Viewer bestätigte den korrigierten Gesamtbetrag 267.173.898,12 Euro und nach Auswahl des Quellstands 07.12.2026 wieder exakt 267.173.774,67 Euro.
+
+Der Großnachweis gilt ausschließlich für diesen Paketstand. Neuere Änderungen an den Detailwidgets werden gesondert geprüft. Der synthetisch begrenzte Entwicklungsweg ersetzt weiterhin nicht die reguläre Mehrquellenintegration, eine inkrementelle Großhistorie oder die vollständigen Gates T01–T12. Native Windows-/SMB-/Echtdatenprüfungen bleiben extern offen.

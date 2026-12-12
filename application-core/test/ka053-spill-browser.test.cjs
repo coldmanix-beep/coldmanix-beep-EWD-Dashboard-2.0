@@ -54,7 +54,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     const marker=JSON.parse([...files].find(([name])=>name.endsWith('.ok.json'))[1]);
     const release=JSON.parse(files.get('ka-view-'+marker.id+'.json'));
     assert.equal(release.kpi.periodBlocks.format,'ka-period-blocks-1');
-    const {readPeriodGroups}=require('../dist/ka/test/cube-blocks.cjs');
+    const {readPeriodGroups,queryCubeBlocks}=require('../dist/ka/test/cube-blocks.cjs');
     const reader={read:async name=>files.get(name)};
     const groups=await Array.fromAsync(readPeriodGroups(reader,release.kpi.periodBlocks));
     const year=groups.find(group=>group.period==='outputYear'&&group.prefix==='');
@@ -68,6 +68,12 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       assert.equal(year.values.averageCents,123475);
     }
     assert.equal(release.rows.at(-1).totals.KA_001,expected);
+    if(!scale){
+      assert.equal(release.rows.at(-1).deltaStock,123);
+      const changes=await queryCubeBlocks(reader,release.kpi.cubeBlocks.KA_001,{from:'2026-12-07',to:'2026-12-07'},'changes');
+      assert.deepEqual([changes.newIds,changes.updatedIds,changes.unchangedIds],[123,0,0]);
+      for(const field of ['newInvoices','changedInvoices','amounts'])assert.equal(Object.hasOwn(release.rows.at(-1),field),false);
+    }
     assert.deepEqual(Object.keys(release.kpi.series).sort(),['created','invoiceStats','output'].sort());
     if(scale){
       const daily=new Map();
@@ -87,7 +93,7 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
     if (scale) {
       await viewer.waitForFunction(rows=>document.querySelector('[data-measure="count"] strong')?.textContent===new Intl.NumberFormat('de-DE').format(rows),expected,{timeout:120000});
       assert.equal(await viewer.locator('[data-measure="contracts"] strong').innerText(),'376.245');
-      assert.match((await viewer.locator('[data-measure="volume"] strong').innerText()).replace(/\u00a0/g,' '),/267\.173\.774,67/);
+      assert.equal((await viewer.locator('[data-measure="volume"] strong').innerText()).replace(/\u00a0/g,' ').trim(),'267.173.774,67 €');
       await viewer.locator('#ka-filter-panel > summary').click();
       await viewer.locator('[data-dimension="sector"] summary').click();
       await viewer.getByLabel('Gas',{exact:true}).check();
@@ -134,6 +140,9 @@ test('Synthetische KA001-Freigabe verwendet den Rechnungsindex und erreicht den 
       const releases=[...next].filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,text])=>JSON.parse(text));
       const latest=releases.sort((a,b)=>a.generation-b.generation).at(-1);
       assert.equal(latest.kpi.series.invoiceStats[0].values.invoiceStock,124);
+      assert.equal(latest.rows.at(-1).deltaStock,124);
+      const changes=await queryCubeBlocks({read:async name=>next.get(name)},latest.kpi.cubeBlocks.KA_001,{from:'2026-12-14',to:'2026-12-14'},'changes');
+      assert.deepEqual([changes.newIds,changes.updatedIds,changes.unchangedIds],[1,1,0]);
       assert.deepEqual(latest.kpi.series.output.map(p=>p.values.issued),[122,2]);
       await viewer.reload();
       await choose(viewer,root);
@@ -204,6 +213,11 @@ test('KA001 zeigt exakte Periodenwerte über Wochen, Monate und Jahreswechsel',{
     if(process.env.EWD_P31_SCREENSHOTS){
       await fs.mkdir(process.env.EWD_P31_SCREENSHOTS,{recursive:true});
       await viewer.locator('#ka-block-timeline').screenshot({path:require('node:path').join(process.env.EWD_P31_SCREENSHOTS,'ka001-block-periods.png'),animations:'disabled'});
+    }
+    for(const width of [390,768,1366]){
+      await viewer.setViewportSize({width,height:900});
+      await viewer.waitForFunction(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1&&
+        [...document.querySelectorAll('.ka-metric')].every(card=>card.scrollWidth<=card.clientWidth+1));
     }
     assert.deepEqual(env.errors,[]);
   }finally{await env.close();}

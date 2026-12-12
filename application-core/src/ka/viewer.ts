@@ -52,9 +52,9 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   const day = element('select'); day.setAttribute('aria-label','Quellstand');
   options(day,[['','Aktueller Stand'],...index.root.meta.observed.map(value=>[value,date(value)] as [string,string])],state.origin);
   dateLabel.append(day); filter.append(dateLabel);
-  const output = element('div'); host.append(filter,output);
+  const output = element('div','','ka-metrics'); host.append(filter,output);
   const grouping = element('details'); grouping.id='ka-block-grouping'; grouping.append(element('summary','Gruppierung'));
-  const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div');
+  const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div','','table-scroll');
   const secondLabel=element('label','Zweites Merkmal'), secondGroup=element('select');
   groupLabel.append(groupSelect); secondLabel.append(secondGroup);
   grouping.append(groupLabel,secondLabel,groupOutput); host.append(grouping);
@@ -65,7 +65,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   latency.append(latencyValues);host.append(latency);
   const quality = element('details');quality.id='ka-block-quality';
   quality.append(element('summary','Betragsabdeckung und Qualität'));
-  const qualityValues=element('div');quality.append(qualityValues);host.append(quality);
+  const qualityValues=element('div','','table-scroll');quality.append(qualityValues);host.append(quality);
   const timeline=element('details');timeline.id='ka-block-timeline';
   timeline.append(element('summary','Rechnungsoutput und Latenz im Zeitverlauf'));
   const timelineLabel=element('label','Zeitabschnitt'),grain=element('select'),timelineValues=element('div');
@@ -113,7 +113,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
       if (previousDay && index.root.history) {
         const previous = await queryCubeBlocks(folder,index,{...selection,origin:previousDay},'history',signal);
         if (turn !== generation || !host.isConnected || !previous) return;
-        const difference = element('div');
+        const difference = element('div','','table-scroll');difference.style.gridColumn='1 / -1';
         table(difference,['Kennzahl',date(previousDay),date(currentDay),'Differenz'],[
           ['Rechnungen',number(previous.count),number(value.count),number(value.count-previous.count)],
           ['Verträge',number(previous.contracts),number(value.contracts),number(value.contracts-previous.contracts)],
@@ -126,7 +126,14 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         const histogram=await queryCubeBlockHistogram(folder,index,
           {...selection,...(state.origin?{origin:state.origin}:{})},'lag',state.origin?'history':'current',signal);
         if(turn!==generation||!host.isConnected)return;
-        table(latencyValues,['Latenz in Tagen','Rechnungen'],histogram.map(([days,count])=>[number(days),number(count)]),'Keine gültigen Latenzwerte.');
+        const total=histogram.reduce((sum,[,count])=>sum+count,0);
+        const classes=[[0,30,'0–30 Tage'],[31,60,'31–60 Tage'],[61,90,'61–90 Tage'],[91,Infinity,'Über 90 Tage']] as const;
+        const bins=classes.map(([lo,hi,label])=>({label,count:histogram.reduce((sum,[days,count])=>sum+(days>=lo&&days<=hi?count:0),0)}));
+        const grouped=element('div','','table-scroll');grouped.dataset.kind='classes';
+        table(grouped,['Latenzklasse','Rechnungen','Anteil an gültigen Latenzen (%)'],bins.map(bin=>[bin.label,number(bin.count),number(total?bin.count*100/total:null)]),'Keine gültigen Latenzwerte.');
+        const raw=element('div','','table-scroll');raw.dataset.kind='raw';
+        table(raw,['Latenz in Tagen','Rechnungen'],histogram.map(([days,count])=>[number(days),number(count)]),'Keine gültigen Latenzwerte.');
+        latencyValues.replaceChildren(groupChart(bins.map(bin=>({label:bin.label,values:[bin.count]})),[['count','Rechnungen']],'Rechnungen'),grouped,raw);
       }
       if (grouping.open && groupSelect.value) {
         const dimensions = [groupSelect.value,...(secondGroup.value && secondGroup.value!==groupSelect.value?[secondGroup.value]:[])];
@@ -145,7 +152,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         chart.append(groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.count]})),[['count','Rechnungen']],'Rechnungen',undefined,{timeline:true}),
           groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.mean,group.values.median,group.values.p90]})),[['mean','Durchschnitt'],['median','Median'],['p90','P90']],'Tage',undefined,{timeline:true,lines:true}));
         timelineValues.append(chart);
-        const rows=element('div');timelineValues.append(rows);
+        const rows=element('div','','table-scroll');timelineValues.append(rows);
         table(rows,['Zeitraum','Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[
           label(group.labels[0]),number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Zeitabschnitte.');
       }

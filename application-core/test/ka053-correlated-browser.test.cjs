@@ -63,8 +63,12 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
     await qualityRow.locator('td').nth(1).getByText('2',{exact:true}).waitFor();
     await viewer.locator('#ka-block-latency > summary').click();
     await viewer.waitForFunction(()=>{
-      const rows=[...document.querySelectorAll('#ka-block-latency tbody tr')].map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent));
+      const rows=[...document.querySelectorAll('#ka-block-latency [data-kind="raw"] tbody tr')].map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent));
       return JSON.stringify(rows)===JSON.stringify([['2','1'],['3','1']]);
+    });
+    await viewer.waitForFunction(()=>{
+      const cells=[...document.querySelectorAll('#ka-block-latency [data-kind="classes"] tbody tr:first-child td')].map(cell=>cell.textContent);
+      return JSON.stringify(cells)===JSON.stringify(['0–30 Tage','2','100']);
     });
     await viewer.locator('#ka-block-grouping > summary').click();
     await viewer.locator('#ka-block-grouping select').first().selectOption('invoice');

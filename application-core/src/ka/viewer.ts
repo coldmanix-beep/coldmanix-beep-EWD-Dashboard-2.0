@@ -83,6 +83,8 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   }
   performanceComparison.append(element('p','Die Kalenderperioden ersetzen für diesen Vergleich die Zeitfilter oben. Fachliche Filter und der gewählte Quellstand gelten für beide Perioden.','small'));
   const comparisonValues=element('div');performanceComparison.append(comparisonValues);host.append(performanceComparison);
+  const financeChart=element('section','','card');financeChart.append(element('h2','Forderungs- und Guthabenvolumen je Gesellschaft (€)'));
+  const financeChartValues=element('div');financeChart.append(financeChartValues);host.append(financeChart);
   const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
   notice.hidden = true;
   host.append(notice);
@@ -98,7 +100,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
     groupOutput.replaceChildren();qualityValues.replaceChildren();
-    timelineValues.replaceChildren();
+    timelineValues.replaceChildren();financeChartValues.replaceChildren();
     comparisonValues.replaceChildren();
     if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
@@ -120,6 +122,9 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
         unclassified:'Ohne bestätigte Betragszuordnung',validLag:'Gültige Latenzwerte',invalidLag:'BIS fehlt oder ist ungültig',negativeLag:'Negative Latenz'} as const;
       table(qualityValues,['Prüfung','Rechnungen'],Object.entries(qualityFields).map(([field,label])=>
         [label,number(typeof Reflect.get(value,field)==='number'?Reflect.get(value,field):null)]),'Keine Prüfdaten.');
+      const companies=await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},['company'],state.origin?'history':'current',signal);
+      if(turn!==generation||!host.isConnected)return;
+      financeChartValues.replaceChildren(groupChart(companies.map(group=>({label:group.labels[0],values:[group.values.receivable,group.values.credit]})),[['receivable','Forderung'],['credit','Guthaben']],'EUR'));
       const currentDay = state.origin || index.root.meta.observed.at(-1);
       const previousDay = index.root.meta.observed.findLast(day=>currentDay && day<currentDay);
       if (previousDay && index.root.history) {

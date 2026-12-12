@@ -107,6 +107,7 @@ const panel = async (page, id) => {
   if(await target.count()) await target.first().click();
   else if(id==='wochenlauf') await page.locator('.nav-links a[href="#import"]').click();
   else if(id==='release'){await page.locator('.nav-links a[href="#data"]').click();await page.locator('#release').evaluate(node=>node.parentElement.open=true);}
+  else if(id==='analysis'){await page.locator('.nav-links a[href="#einstellungen"]').click();await page.locator('#einstellungen a[href="#analysis"]').click();}
   else throw Error('Navigation fehlt: '+id);
   await page.locator('#' + id + (id === 'release' ? ' :is(h1,h2)' : ' h1')).first().waitFor();
 };

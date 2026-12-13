@@ -161,3 +161,41 @@ test('KA003: private Auftragsnachweise deduplizieren Mehrfachrechnungen und erha
   assert.deepEqual(await fs.readdir(dir),[]);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('KA003 und KA006: Fehler-, Risiko- und Statusbewegungen entsprechen den fachlichen Referenzreihen',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-private-transitions-'));
+ try{
+  const dates=['2026-11-02','2026-11-04','2026-11-09','2026-11-16'];
+  const order=(id,reason,lock,due='01.10.2026')=>values.order('PRIVATE-A'+id,'PRIVATE-V'+id,{
+    Fehlergrund:reason,Abrechnungssperre:lock,'Überfällig Am':due,
+  });
+  const invoice=(id,status,reason)=>values.invoice('PRIVATE-R'+id,'PRIVATE-A'+id,'PRIVATE-V'+id,'01.11.2026',{
+    RECHNUNGSSTATUS:status,FEHLERGRUND:reason,
+  });
+  const cases=[
+   ['KA_003',[[order(1,'','Nein'),order(2,'Text A','Ja')],[order(1,'Text B','Nein')],
+    [order(1,'Text C','Nein'),order(3,'','Unbekannt')],[order(1,'','Nein'),order(2,'Text A','Ja')]]],
+   ['KA_006',[[invoice(1,'Entwurf',''),invoice(2,'Buchungsdaten vorbereitet','Text A')],
+    [invoice(1,'für Buchung','Text B')],[invoice(1,'geprüft_OK','Text C'),invoice(3,'Lokal unbekannt','')],
+    [invoice(1,'Buchungsdaten vorbereitet',''),invoice(2,'Buchungsdaten fehlerhaft','Text A')]]],
+  ];
+  for(const [kind,snapshots] of cases){
+   const ledger=await new (out('ledger').KaLedger)(memory()).open(),daily=out('snapshots').snapshotSeries(kind);
+   const weekly=out('snapshots').snapshotSeries(kind,{},[],true);
+   for(const [i,rows] of snapshots.entries()){
+    const parsed=await out('schema').parseCSV(name(kind,dates[i]),new TextEncoder().encode(csv(kind,rows)).buffer);
+    await ledger.import(parsed);daily.add(parsed.partition);weekly.add(parsed.partition);
+   }
+   const folder=memory(),movements=out('snapshot-transitions').snapshotTransitions(kind,dates);
+   await out('ka-snapshot-cube-stream').stageSnapshotCube(kind,ledger.active(),ledger,scratch(dir),folder,[],undefined,2048,undefined,undefined,movements.add);
+   const actual=movements.finish();
+   for(const [key,expected] of [['daily',daily.finish().series],['weekly',weekly.finish().series]]){
+    assert.deepEqual(actual[key].map(point=>point.date),expected.map(point=>point.date));
+    for(const [i,point] of actual[key].entries())for(const [field,value] of Object.entries(point.values))
+      assert.equal(value,expected[i].values[field],kind+' '+point.date+' '+field);
+   }
+   for(const text of folder.files.values())assert.doesNotMatch(text,/PRIVATE-|movementClass/);
+  }
+  assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

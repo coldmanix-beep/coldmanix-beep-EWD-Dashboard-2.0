@@ -4,14 +4,14 @@ import { fail, type FileWriter } from '../contracts';
 import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { createContractPairSort } from './contract-pair-sort';
 import { contractPatternSegments } from './contract-pattern-stream';
-import { createSnapshotEntityPatterns } from './snapshot-entity-stream';
+import { createSnapshotEntityPatterns, type SnapshotMovementPosition } from './snapshot-entity-stream';
 import { addSnapshotMeasures, dimensions, type CubeCell } from './cube';
 import { classifyErrors, errorCatalogVersion } from './error-catalog';
 import { stageCubeStreams, verifySnapshotEntities } from './cube-blocks';
 import type { Entry, KaLedger } from './ledger';
 import type { Mapping } from './mappings';
 import { cell, rowKey, type Row } from './schema';
-import { snapshotIndependentMeasures } from './snapshots';
+import { snapshotIndependentMeasures, snapshotMovementClass } from './snapshots';
 import { exportContracts, summarizeDeliveries } from '../export-contract';
 
 type Kind='KA_003'|'KA_006';
@@ -23,7 +23,8 @@ type Kind='KA_003'|'KA_006';
 export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], ledger:Pick<KaLedger,'parts'>,
     workspace:ScratchFolder,target:FileWriter,mappings:Mapping[],signal?:AbortSignal,blockBytes?:number,
     progress:(phase:string,done:number)=>void=()=>{},
-    onIndependent?:(day:string,measures:Readonly<Record<string,number>>)=>void) {
+    onIndependent?:(day:string,measures:Readonly<Record<string,number>>)=>void,
+    onEntity?:(positions:readonly SnapshotMovementPosition[])=>void) {
   const observed=entries.map(e=>e.execution);
   if(!observed.length||observed.length>5000||entries.some((e,i)=>e.kind!==kind||!e.source||i>0&&e.execution<=observed[i-1]))
     return fail('Snapshot-Staende und Lieferbelege muessen eindeutig und chronologisch sein.');
@@ -33,7 +34,7 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
   try {
     const spill=await own(createHistorySpill(workspace,undefined,true));
     const contracts=await own(createContractPairSort(workspace));
-    const entities=await own(createSnapshotEntityPatterns(()=>createContractPairSort(workspace),observed.length,signal,progress));
+    const entities=await own(createSnapshotEntityPatterns(()=>createContractPairSort(workspace),observed.length,signal,progress,onEntity));
     let rows=0,cellCount=0;
     for(const [day,entry] of entries.entries()){
       let delivered=0;
@@ -71,6 +72,7 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
           const contract=cell(kind,row,kind==='KA_003'?'VertragID':'VERTRAGSID');
           if(contract)await contracts.add(contract,group.ordinal);
           await entities.add({id:rowKey(kind,row),ordinal:group.ordinal,day,
+            ...(onEntity?{movementClass:snapshotMovementClass(kind,row,observed[day])}:{}),
             error:JSON.stringify(group.value.errors),text:cell(kind,row,kind==='KA_003'?'Fehlergrund':'FEHLERGRUND')?.trim()??'',
             status:kind==='KA_006'?cell(kind,row,'RECHNUNGSSTATUS')?.trim()??'':''});
           if(++processed%2048===0)progress(kind+' Filterzellen reduzieren',processed);

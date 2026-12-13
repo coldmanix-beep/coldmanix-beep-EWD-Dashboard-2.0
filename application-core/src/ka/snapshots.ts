@@ -29,6 +29,13 @@ function ageGroup(execution: string, value: string | null) {
   return age < 0 ? 0 : age <= 7 ? 1 : age <= 28 ? 2 : age <= 90 ? 3 : 4;
 }
 
+/** Exact private categories used by the legacy stock movement rules. */
+export function snapshotMovementClass(kind:SnapshotKind,row:Row,execution:string) {
+  const hasError=errorLabel(errorGroup(kind,row));
+  if(kind==='KA_006')return statusCode(row)*2+hasError;
+  return ageGroup(execution,cell(kind,row,'Überfällig Am'))*6+hasError*3+lockCode(row);
+}
+
 /** Additive fields that cannot be reconstructed from normalized cube labels. */
 export function snapshotIndependentMeasures(kind: SnapshotKind, row: Row, execution: string): Record<string,number> {
   const result:Record<string,number>={};

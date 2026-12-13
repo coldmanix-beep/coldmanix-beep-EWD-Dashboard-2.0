@@ -59,11 +59,12 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.doesNotMatch(JSON.stringify(release.kpi.series.bookingLinks),/PRIVATE-/);
   const expectedForecast=new Map(expectedReport.series.forecast.map(point=>[point.date,point.values]));
   assert.ok(release.kpi.series.forecast.some(point=>point.values.expected!==null));
+  assert.ok(expectedForecast.get('2029-01-01')?.expected>0,'Rechnungsausgang reicht über den Terminplan hinaus.');
+  assert.deepEqual(release.kpi.series.forecast.map(point=>point.date),[...expectedForecast.keys()]);
   for(const point of release.kpi.series.forecast){
     const expected=expectedForecast.get(point.date);assert.ok(expected,point.date);
-    const fields=['expected','expectedBefore','expectedSample'];
-    if(Object.hasOwn(point.values,'plan'))fields.push('plan','actual','remaining','excess','ratio','planVersion','retrospective',
-      'standard','fixed','special','monthly','terminations','open','infinite','cases','minutes','effort','fte','capacityGap');
+    const fields=['expected','expectedBefore','expectedSample','plan','actual','remaining','excess','ratio','planVersion','retrospective',
+      'standard','fixed','special','monthly','terminations','open','infinite','cases','minutes','effort','fte','capacityGap'];
     for(const field of fields){
       const actual=point.values[field],value=expected[field];
       if(actual===null||value===null)assert.equal(actual,value,point.date+' '+field);
@@ -117,6 +118,13 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     {date:'2028-01-24',stock:11,incoming:2,outgoing:3},
     {date:'2028-01-31',stock:10,incoming:2,outgoing:3},
   ]);
+  const riskReference=kpiSession({}, {asOf:[...byDay.keys()].sort().at(-1),staffPlans:[
+    {month:'2028-01',cases:240,minutes:15,hoursPerFte:120,availableFte:0.25,arrivals:2,departures:3,risk:{weeks:2,cases:2}},
+  ]});
+  for(const [,parts] of [...byDay].sort(([a],[b])=>a.localeCompare(b)))riskReference.add(parts);
+  const expectedRisk=riskReference.finish().report.series.outlook;
+  assert.ok(expectedRisk.length);
+  assert.deepEqual(next.kpi.series.outlook,expectedRisk);
   const capacity=next.kpi.series.forecast.find(point=>point.date==='2028-01-01').values;
   assert.deepEqual([capacity.cases,capacity.minutes,capacity.effort,capacity.fte,capacity.capacityGap],[240,15,60,0.5,30]);
   await viewer.goto(env.url('04_RELEASE/Dashboard.html#backlog'));

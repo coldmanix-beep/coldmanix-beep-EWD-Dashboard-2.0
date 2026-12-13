@@ -1,6 +1,8 @@
 import { queryCubeBlockHistogram, snapshotBalances, stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
+import { snapshotTransitions } from './snapshot-transitions';
+import { riskOutlook } from './risk-outlook';
 import { stagePlanCube } from './ka005-cube-stream';
 import { orderRelations } from './order-relations-stream';
 import { bookingRelations } from './booking-relations-stream';
@@ -44,7 +46,7 @@ import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
 import { renderCatalog, renderGrid } from './kpi-view';
 import { alphaOverview, title } from './widget-config';
 import type { Calculation } from './kpi';
-import type { Filter } from './snapshots';
+import type { Filter, SnapshotPoint } from './snapshots';
 import { digest, fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
@@ -1125,11 +1127,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const blocks={...base.kpi.report.cubeBlocks};
     let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'|'forecast'> = {};
     const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'|'backlogWeekly'|'bookingWeekly'> = {};
+    let backlogForRisk:SnapshotPoint[]=[];
     for(const kind of ['KA_003','KA_006'] as const){
       const entries=kaEntries.filter(entry=>entry.kind===kind);
       if(!entries.length || !privateHandle)continue;
       try {
         const latest=entries.at(-1)!.execution,values:Record<string,number|null>={stock:0,missingContract:0,error0after:0,error1after:0};
+        const transitions=snapshotTransitions(kind,entries.map(entry=>entry.execution));
         const initialize=(prefix:string,count:number)=>{for(let i=0;i<count;i++)values[prefix+i]=0;};
         if(kind==='KA_003'){
           for(const [prefix,count] of [['age',6],['overdue',6],['lock',3],['ageError',12],['riskNow',36],['sector',3],['rawType',5]] as const)initialize(prefix,count);
@@ -1146,16 +1150,20 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
               const next=(values[field]??0)+amount;if(!Number.isSafeInteger(next))fail('Der Snapshotwert überschreitet die sichere Zahlengröße.');
               values[field]=next;
             }
-          });
+          },transitions.add);
         if(values.stock!==entries.at(-1)!.rows)fail('Snapshotbestand und Lieferbeleg widersprechen sich.');
         if(kind==='KA_003')values.overdueMean=values.overdueCases ? values.overdueDays! / values.overdueCases : null;
         const dataset=kind==='KA_003'?'backlog':'booking';
         const weeklyDataset=kind==='KA_003'?'backlogWeekly':'bookingWeekly';
         const balances=await snapshotBalances(privateFolder!,blocks[kind]!,signal);
-        for(const [key,points] of [[dataset,balances.daily],[weeklyDataset,balances.weekly]] as const){
-          snapshotSeries[key]=publicSeries(key,points.map(point=>({
-            date:point.date,values:{...(point.date===latest?values:{}),...point.values},
-          })));
+        const groups=transitions.finish();
+        for(const [key,points,group] of [[dataset,balances.daily,groups.daily],[weeklyDataset,balances.weekly,groups.weekly]] as const){
+          const combined=group.map((point,i)=>{
+            if(point.date!==points[i]?.date)fail('Bestands- und Bewegungsstichtage widersprechen sich.');
+            return {...point,values:{...(point.date===latest?values:{}),...point.values,...points[i].values}};
+          });
+          snapshotSeries[key]=publicSeries(key,combined);
+          if(key==='backlogWeekly')backlogForRisk=combined;
         }
         for(const entry of entries){
           let row=auditByDay.get(entry.execution);
@@ -1259,6 +1267,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         // existing reference calculation; each verified partition is read in
         // bounded windows rather than reconstructing an entire delivery.
         const earliest=shiftMonth(month,-23),lastMonth=shiftMonth(month,11),rangeStart=earliest+'-01';
+        const lastPrediction=planSeries.forecast?.at(-1)?.date.slice(0,7)??lastMonth;
+        const reportEnd=lastPrediction>lastMonth?lastPrediction:lastMonth;
+        const rangeEnd=plusDays(shiftMonth(reportEnd,1)+'-01',-1);
         const originals=new Map(store.entries.filter(entry=>entry.kind==='KA_005'&&entry.previous===null).map(entry=>[entry.execution,entry]));
         const planVersions=plans.map(entry=>({date:entry.execution,entry:model.planChoice==='first'?(originals.get(entry.execution)??entry):entry}));
         const monthlyPlans=new Map<string,Map<string,number>>();
@@ -1267,7 +1278,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           for await(const {partition} of store.parts(version.entry)){
             signal?.throwIfAborted();
             if(partition.kind!=='KA_005'||partition.execution!==version.date)fail('Historischer Planabschnitt widerspricht dem Lieferbeleg.');
-            const calculated=schedule(partition.rows,rangeStart,to,{details:false,openEnd:model.openEnd??true});
+            const calculated=schedule(partition.rows,rangeStart,rangeEnd,{details:false,openEnd:model.openEnd??true});
             for(const term of calculated.terms){const key=term.date.slice(0,7),sum=(totals.get(key)??0)+term.weight;
               if(!Number.isSafeInteger(sum))fail('Das historische Plangewicht überschreitet die sichere Zahlengröße.');totals.set(key,sum);}
           }
@@ -1316,14 +1327,14 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         }catch(error){signal?.throwIfAborted();dependencyWarnings.push('Historische Forecast-Rückprüfung nicht verfügbar: '+userError(error));}
         const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
         const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
-        for(let key=earliest;key<=lastMonth;key=shiftMonth(key,1)){
+        for(let key=earliest;key<=reportEnd;key=shiftMonth(key,1)){
           const chosen=pickPlan(planVersions,asOf,key,model.planChoice??'before',model.planDate);
           const planned=chosen ? monthlyPlans.get(chosen.date)?.get(key)??0 : null;
           const actual=streamedKa && invoiceDay && key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
           const staffPlan=staffing.get(key);
-          if(!chosen && key<month && actual===null && !staffPlan && !points.has(key))continue;
-          const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
           const valid=key>=month&&key<=lastMonth;
+          if(!chosen && !valid && actual===null && !staffPlan && !points.has(key))continue;
+          const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
           const selected=valid?[...termGroups.values()].filter(term=>term.date.slice(0,7)===key):undefined;
           const weight=(predicate:(term:Term)=>boolean)=>selected ? selected.filter(predicate).reduce((sum,term)=>sum+term.weight,0) : null;
           const staffingValues=staffPlan?staff(staffPlan):undefined;
@@ -1352,15 +1363,17 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
     if(!Object.keys(failedKa).length)failedKa=undefined;
     const scenario:NonNullable<Calculation['report']['series']['scenario']> = [];
+    let outlook:NonNullable<Calculation['report']['series']['outlook']> = [];
     const backlog=snapshotSeries.backlog?.at(-1)?.values.stock,asOf=kaEntries.map(entry=>entry.execution).sort().at(-1);
     if(backlog!==null && backlog!==undefined && asOf){
       let stock=backlog;const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
+      outlook=riskOutlook(backlogForRisk,asOf,staffing.get(plusDays(asOf,7).slice(0,7)));
       for(let i=1;i<=52;i++){
         const date=plusDays(asOf,i*7),input=staffing.get(date.slice(0,7));if(!input)break;
         const values=simulateWeek(stock,input);stock=values.stock;scenario.push({date,values});
       }
     }
-    result={audit,kpi:{...base.kpi,report:checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},...(base.kpi.report.version===2?base.kpi.report:{}),series:{...base.kpi.report.series,...planSeries,...snapshotSeries,...relationSeries,...(scenario.length?{scenario}:{})},...(Object.keys(blocks).length?{cubeBlocks:blocks}:{}),...(lw?{lw}:{})})}};
+    result={audit,kpi:{...base.kpi,report:checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},...(base.kpi.report.version===2?base.kpi.report:{}),series:{...base.kpi.report.series,...planSeries,...snapshotSeries,...relationSeries,...(scenario.length?{scenario}:{}),...(outlook.length?{outlook}:{})},...(Object.keys(blocks).length?{cubeBlocks:blocks}:{}),...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;

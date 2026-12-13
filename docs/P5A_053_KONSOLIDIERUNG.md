@@ -274,3 +274,9 @@ KA003 und KA006 lesen die vorhandenen Gruppenansichten für den gewählten Stich
 Typprüfung und Build sowie 42 gezielte Wochenlauf-, Ledger- und Integritätstests bestanden. Die neue Browserprüfung prüft auch den gezielten Fehler beim Schreiben einer KA001-Schlüsselpartition, den Wiederanlauf und die sichtbaren Gruppenwerte. Für diesen Stand liegt der integrierte Browsernachweis noch nicht vor.
 
 Die integrierten KA/LW-Fälle, der absichtlich ausgelöste KA001-Schreibfehler und dessen Wiederanlauf bestanden auf dem Programmstand von `01165aa`. Die neue Gruppenansicht brauchte für die Bedienung und Prüfung einen eindeutigen zugänglichen Namen. Der KA001-Browsertest wählte die beiden vorhandenen Gruppierungsfelder über veraltete Selektoren. Nach beiden Korrekturen bestanden die Gruppen-Browserfälle 2/2 einschließlich korrelierter Filter, BASE/DELTA, historischer Beträge, Sicherung und Wiederherstellung.
+
+## WIP: Statuswechsel, Fehlerbewegungen und Risikoausblick
+
+Der segmentierte Wochenlauf berechnet Tages- und Wochenbewegungen direkt aus privaten, sortierten Entitätspositionen. Die bestehenden Rohtext-Gleichheiten, Buchungsstatus und Risiko-Altersklassen bleiben für die Berechnung exakt. Die Klassencodes werden nur für die Aggregation verwendet und gelangen nicht in die Ergebnisblöcke. Der Risikoausblick greift auf dieselben Wochenbilanzen und Mindestbeobachtungen zurück wie der Fachkern. Erwarteter Rechnungsausgang nach dem letzten Terminplanmonat enthält nun ebenfalls Plan-/Ist- und Personalfelder.
+
+Typprüfung, Build und die sieben Ledger-Fälle bestanden. Ein integrierter Chromium-Fall hat die vier KA-Quellen, die Forecast-Grenze und den Risikoausblick gegen die Fachreferenz geprüft. Die vollständige Abnahme und Großlast bleiben offen.

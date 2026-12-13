@@ -17,7 +17,9 @@ export type EntityCohort = {
 export type Observation = {
   id: string; ordinal: number; day: number;
   error: string; text: string; status: string;
+  movementClass?: number;
 };
+export type SnapshotMovementPosition = { day:number; text:number; movementClass:number };
 export type EntityQuery = {from?: string; to?: string; origin?: string; filters?: Record<string,string[]>};
 export type EntityCell = {date: string; dims: Record<string,string>};
 export type EntityLookup<C extends EntityCell> = (ordinal:number) => Promise<C>;
@@ -37,7 +39,8 @@ const padded=(n:number)=>String(n).padStart(16,'0');
  * No map is proportional to the complete source or to all private identities.
  */
 export async function createSnapshotEntityPatterns(makeSort:SortFactory, observedCount:number,
-    signal?:AbortSignal, progress:(phase:string,done:number)=>void=()=>{}) {
+    signal?:AbortSignal, progress:(phase:string,done:number)=>void=()=>{},
+    onEntity?:(positions:readonly SnapshotMovementPosition[])=>void) {
   validateDays(observedCount);
   const resources:PairSort[]=[];
   let state:'adding'|'reading'|'closed'='adding', rows=0;
@@ -52,6 +55,10 @@ export async function createSnapshotEntityPatterns(makeSort:SortFactory, observe
       if(typeof o.id!=='string'||!o.id||!integer(o.ordinal)||!integer(o.day)||o.day>=observedCount||
         typeof o.error!=='string'||typeof o.text!=='string'||typeof o.status!=='string')fail('Ungueltige private KA-Entitaetszuordnung.');
       await ordered.add(JSON.stringify([o.id,padded(o.ordinal),'day']),o.day);
+      if(onEntity){
+        if(!integer(o.movementClass))fail('Ungueltige private KA-Bewegungsklasse.');
+        await ordered.add(JSON.stringify([o.id,padded(o.ordinal),'movementClass']),o.movementClass!);
+      }
       await equal.add(JSON.stringify([o.id,'errors',o.error]),o.ordinal);
       await equal.add(JSON.stringify([o.id,'texts',o.text]),o.ordinal);
       await equal.add(JSON.stringify([o.id,'statuses',o.status]),o.ordinal);
@@ -76,14 +83,15 @@ export async function createSnapshotEntityPatterns(makeSort:SortFactory, observe
         }
         await equal.close();resources.splice(resources.indexOf(equal),1);
         const patterns=await allocate();
-        let id:string|undefined, currentOrdinal:number|undefined, currentDay:number|undefined;
+        let id:string|undefined, currentOrdinal:number|undefined, currentDay:number|undefined, currentClass:number|undefined;
+        let movementPositions:SnapshotMovementPosition[]=[];
         let current:Partial<Record<Equality,number>>={}, cohort!:Omit<EntityCohort,'count'>;
         let seenDays!:Set<number>, ranks!:Record<Equality,Map<number,number>>;
         let serial=0, positions=0;
         function reset() {
           cohort={cells:[],errors:[],texts:[],statuses:[],...(evidenceComplete?{evidence:[]}:{})};
           seenDays=new Set();ranks={errors:new Map(),texts:new Map(),statuses:new Map()};
-          currentOrdinal=undefined;currentDay=undefined;current={};
+          currentOrdinal=undefined;currentDay=undefined;currentClass=undefined;current={};movementPositions=[];
         }
         reset();
         function finishPosition(){
@@ -93,11 +101,16 @@ export async function createSnapshotEntityPatterns(makeSort:SortFactory, observe
           if(cohort.cells.length>=observedCount)fail('KA-Entitaet hat mehr Positionen als Stichtage.');
           seenDays.add(currentDay!);cohort.cells.push(currentOrdinal);
           for(const field of fields){const r=ranks[field],v=current[field]!;if(!r.has(v))r.set(v,r.size);cohort[field]!.push(r.get(v)!);}
-          positions=addExact(positions,1);currentOrdinal=undefined;currentDay=undefined;current={};
+          if(onEntity){
+            if(currentClass===undefined)fail('Private KA-Bewegungsklasse fehlt.');
+            movementPositions.push({day:currentDay!,text:cohort.texts!.at(-1)!,movementClass:currentClass!});
+          }
+          positions=addExact(positions,1);currentOrdinal=undefined;currentDay=undefined;currentClass=undefined;current={};
         }
         async function finishEntity(){
           finishPosition();if(id===undefined)return;
           if(!cohort.cells.length)fail('Buchungsnachweis ohne beobachtete KA-Entitaet.');
+          onEntity?.(movementPositions);
           // <= 5000 positions; only integers, no private text or identity in this key.
           await patterns.add(JSON.stringify(cohort),serial++);
           if(serial%2048===0)progress('Entitaetsmuster schreiben',serial);
@@ -117,6 +130,9 @@ export async function createSnapshotEntityPatterns(makeSort:SortFactory, observe
           if(field==='day'){
             if(currentDay!==undefined||value>=observedCount)fail('Mehrere Stichtage fuer dieselbe Entitaetsposition.');
             currentDay=value;
+          }else if(field==='movementClass'){
+            if(!onEntity||currentClass!==undefined||!integer(value))fail('Mehrdeutige private KA-Bewegungsklasse.');
+            currentClass=value;
           }else{
             if(!fields.includes(field as Equality)||current[field as Equality]!==undefined||value>ordinal)fail('Mehrdeutige KA-Gleichheitsklasse.');
             current[field as Equality]=value;

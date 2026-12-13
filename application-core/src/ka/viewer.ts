@@ -369,8 +369,8 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
       detailValues.append(element('p','Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
     }
     if(!release.kpi)return;
-    const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-Q-ALTER',...(release.kpi.series.scenario?.length?['KA-W033']:[])]:
-      ['KA-W040','KA-W041','KA-W042','KA-W043','KA-W046'];
+    const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-W036','KA-W037','KA-W075','KA-Q-ALTER',...(release.kpi.series.scenario?.length?['KA-W033']:[]),...(release.kpi.series.outlook?.length?['KA-Q-FORECAST-RISK']:[])]:
+      ['KA-W040','KA-W041','KA-W042','KA-W043','KA-W044','KA-W046','KA-W051','KA-Q-BOOKING-STATUS-MOVES'];
     if(release.kpi.series.orderLinks?.at(-1)?.date===selected)ids.push('KA-Q-ORDER-LINKS','KA-Q-JOIN');
     for(const id of ids)detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
   }

@@ -76,6 +76,24 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   }
   await viewer.getByLabel('Planstand',{exact:true}).selectOption('2028-01-03');
   await viewer.getByText('Diese zusätzlichen Planwerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.',{exact:true}).waitFor();
+  await admin.locator('.nav-links a[href="#einstellungen"]').click();
+  await admin.locator('#einstellungen a[href="#analysis"]').click();
+  await admin.locator('#analysis h1').waitFor();
+  for(const [field,value] of Object.entries({month:'01.2028',cases:'240',minutes:'15',hoursPerFte:'120',availableFte:'0.25',arrivals:'2',departures:'3'}))
+    await admin.locator('#staff-'+field).fill(value);
+  await admin.locator('#staff-risk-weeks').fill('2');await admin.locator('#staff-risk-cases').fill('2');
+  await click(admin,'staff-save','Szenario gespeichert');await panel(admin,'wochenlauf');
+  await click(admin,'week-run','Version 2 automatisch veröffentlicht');
+  const updated=await saved(admin,root);
+  const next=updated.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).sort((a,b)=>a.generation-b.generation).at(-1);
+  assert.deepEqual(next.kpi.series.scenario.map(point=>({date:point.date,...point.values})),[
+    {date:'2028-01-24',stock:11,incoming:2,outgoing:3},
+    {date:'2028-01-31',stock:10,incoming:2,outgoing:3},
+  ]);
+  await viewer.goto(env.url('04_RELEASE/Dashboard.html#backlog'));
+  await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+  await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();
+  await viewer.locator('[data-kpi="KA-W033"]').waitFor({state:'visible'});
   await assertNoCubeHydration(context);
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}

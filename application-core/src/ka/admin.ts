@@ -56,7 +56,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { expectedOutput, pickPlan, plusDays, schedule, shiftMonth, type Term } from './planning';
+import { expectedOutput, pickPlan, plusDays, schedule, shiftMonth, simulateWeek, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -1213,7 +1213,16 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
     audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
     if(!Object.keys(failedKa).length)failedKa=undefined;
-    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries,...snapshotSeries},cubeBlocks:blocks,...(lw?{lw}:{})})}};
+    const scenario:NonNullable<Calculation['report']['series']['scenario']> = [];
+    const backlog=snapshotSeries.backlog?.at(-1)?.values.stock,asOf=kaEntries.map(entry=>entry.execution).sort().at(-1);
+    if(backlog!==null && backlog!==undefined && asOf){
+      let stock=backlog;const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
+      for(let i=1;i<=52;i++){
+        const date=plusDays(asOf,i*7),input=staffing.get(date.slice(0,7));if(!input)break;
+        const values=simulateWeek(stock,input);stock=values.stock;scenario.push({date,values});
+      }
+    }
+    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries,...snapshotSeries,...(scenario.length?{scenario}:{})},cubeBlocks:blocks,...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;

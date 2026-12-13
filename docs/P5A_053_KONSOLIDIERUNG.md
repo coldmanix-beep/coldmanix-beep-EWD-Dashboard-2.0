@@ -222,3 +222,9 @@ Typprüfung und Build sowie vier Ledger-Referenztests bestanden. Der synthetisch
 Der segmentierte Mischlauf berechnet den erwarteten Rechnungsausgang für den aktuellen KA005-Plan mit der vorhandenen `expectedOutput()`-Regel und der aus KA001 ermittelten Latenzverteilung. Die Plantermine werden über die Ledgerpartitionen nach Datum und Regelmerkmalen zusammengeführt; Gewichtssummen werden geprüft. Die Werte werden nur bei bestätigten Plan- und Rechnungsquellen mit vorhandener Trainingsstichprobe veröffentlicht. Plan-Ist, historische Rückprüfungen und ältere oder gefilterte Planvarianten bleiben ausdrücklich nicht verfügbar.
 
 Typprüfung und Build sowie vier Ledger-Referenztests bestanden. Der synthetische Wochenlauf-/Browserfall `ka053-partial-source-browser.test.cjs` bestand 1/1: Er vergleicht Prognosewerte, Trainingsstichprobe und Gewicht vor dem Stichtag mit der bisherigen Fachberechnung und prüft das zugehörige Widget. Dies ist kein vollständiger Forecast-, Fachboard- oder Abnahmenachweis.
+
+## WIP: manuelles Bestandsszenario
+
+Der segmentierte Mischlauf verwendet den bestätigten letzten KA003-Bestand und die gespeicherten Personaleingaben mit der bestehenden `simulateWeek()`-Regel für bis zu 52 Wochen. Ohne Eingabe für den nächsten Monat endet das Szenario wie bisher; bei fehlendem KA003-Stand wird kein Szenario erfunden. Das bestehende Szenariowidget ist für den geprüften ungefilterten Stand verfügbar. Historische Rückprüfungen, empirische Risikoprognose und quellenübergreifende Buchungsnachweise bleiben offen.
+
+Typprüfung und Build sowie vier Ledger-Referenztests bestanden. Der synthetische Wochenlauf-/Browserfall `ka053-partial-source-browser.test.cjs` bestand 1/1 und prüft zwei konkrete Szenariowerte (11 und 10 Aufträge), den Folgelauf und das vorhandene Viewerwidget. Dies ist kein vollständiger Fachboard- oder Abnahmenachweis.

@@ -325,7 +325,7 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
       detailValues.append(element('p','Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
     }
     if(!release.kpi)return;
-    const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-Q-ALTER']:
+    const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-Q-ALTER',...(release.kpi.series.scenario?.length?['KA-W033']:[])]:
       ['KA-W040','KA-W041','KA-W042','KA-W043','KA-W046'];
     for(const id of ids)detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
   }

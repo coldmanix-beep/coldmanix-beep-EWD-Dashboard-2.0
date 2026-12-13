@@ -254,3 +254,15 @@ KA003, KA005 und KA006 werden im regulären Wochenlauf auch ohne verfügbares KA
 Typprüfung und Build sowie fünf gezielte Ledger-Tests bestanden. Die Kernregression `npm run test:051` bestand 256/256. Mit aktivierter Chromium-Sandbox bestand der synthetische Lauf `EWD_TEST_PROGRAM=0.5.3 EWD_P31_MODE=loopback EWD_053_INTEGRATION=1 node --test test/ka053-partial-source-browser.test.cjs test/lw051-browser.test.cjs` 7/7. Enthalten sind die Fachreferenz für beide Auftragsreihen, der Wochenlauf ohne KA001, der gemeinsame KA/LW/REF-Import und die sichtbaren Ansichten. Der eingeschränkte Shell-Start von Chromium scheiterte zuvor an der lokalen Sandbox-Konfiguration. Der Lauf mit separater Berechtigung behielt die Chromium-Sandbox bei.
 
 Nächster Eingriff: historische Buchungsnachweise für KA001 mit KA003 und KA006 anhand der privaten Rechnungs- und Auftragsschlüssel integrieren. Die bestehende Referenz unterscheidet nachweisbare Buchung von einem bloßen Abgang und verwendet ausschließlich den jeweiligen Kenntnisstand. Die vollständigen Fachreihen, Großlast, REDTEAM und T01–T12 sind weiterhin offen. Dieser Stand ist eine synthetisch geprüfte Entwicklungsversion.
+
+## WIP: Buchungsnachweis zwischen KA001 und KA006
+
+Der Wochenlauf verknüpft weggefallene offene Rechnungen über den privaten Rechnungsschlüssel mit der zu diesem Stichtag bekannten Rechnungsversion. Die vorhandene Fachregel unterscheidet bestätigte Buchung, Widerspruch, fehlenden Kontext und Beobachtungen außerhalb des Zeitfensters. Fehlende passende Quellen ergeben keine Belegreihe. Öffentliche Dateien enthalten ausschließlich Summen. Der Viewer zeigt den Nachweis für den belegten Stichtag ohne Fachfilter.
+
+Typprüfung und Build sowie fünf gezielte Ledger-Tests bestanden. Der integrierte Chromium-Fall mit vier segmentierten KA-Quellen bestand 1/1 und bestätigt den konkreten Wert einer nachgewiesenen Buchung im Viewer. Der geprüfte Programmeingriff ist `ed2fe56`. KA003-Buchungsnachweise und die vollständige Abnahme stehen weiterhin aus.
+
+## WIP: Bestandsbewegungen und KA003-Buchungsindiz
+
+Der Wochenlauf berechnet Tages- und Wochenbilanzen von KA003 und KA006 in einem Durchgang über verifizierte Entitätsmuster. Der private Auftragsabgleich zählt eine passende Buchungsbeobachtung je abgegangenem Auftrag und Stichtag einmal. Maßgeblich sind Vertragsübereinstimmung, das Veröffentlichungszeitfenster und die damalige Rechnungsversion. Eine spätere Änderung von Auftrag oder Vertrag schreibt den früheren Nachweis nicht um.
+
+Typprüfung, Build und sieben Ledger-Tests bestanden. Die Fälle prüfen Bestandsbilanz, Mehrfachrechnungen, geänderte Auftrags- und Vertragszuordnung sowie damalige Kenntnis getrennt. Der integrierte Browsernachweis liegt für diesen Stand noch nicht vor. Die neue Berechnung ergänzt die bereits geprüften KA006-Buchungsnachweise. Nicht sämtliche Status- und Fehlerklassenreihen, Detailwidgets, Großlast- und Paketprüfungen sind abgeschlossen.

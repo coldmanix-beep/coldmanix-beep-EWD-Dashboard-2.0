@@ -3,12 +3,12 @@ import { createHistorySpill, type ScratchFolder } from '../csv-spill';
 import { week } from './analysis';
 import { invoiceVersions } from './invoice-history-spill';
 import type { Entry, KaLedger } from './ledger';
-import { bookedTransitions, type Invoice } from './output';
+import { bookedTransitions, type BookingObservation } from './output';
 import { cell, rowKey } from './schema';
 import { dateOnly } from './snapshots';
 
 type Context = { order: string | null; contract: string | null };
-type Evidence = Pick<Invoice,'id'|'order'|'contract'|'date'|'created'|'knownAt'|'booked'>;
+type Evidence = BookingObservation;
 type Observation = { date: string; booking: Context } | { invoice: Evidence };
 
 export async function bookingRelations(entries: readonly Entry[], ledger: Pick<KaLedger,'parts'>,

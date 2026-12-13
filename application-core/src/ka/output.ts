@@ -309,7 +309,7 @@ export async function streamedOutputPeriods(invoices: AsyncIterable<Invoice>, cu
   return Object.fromEntries(outputPeriodKinds.map(period=>[period,[...datesByPeriod.get(period)!.values()].sort((a,b)=>a.date.localeCompare(b.date))])) as Record<OutputPeriod,Point[]>;
 }
 
-export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {
+export function departureEvidence(invoices: Iterable<Pick<Invoice,'order'|'contract'|'date'|'created'|'knownAt'|'booked'>>, departed: Map<string, { contract: string | null }>, earlier: string, later: string) {
   const matches = new Set<string>();
   for (const invoice of invoices) {
     if (!invoice.order || !invoice.contract || departed.get(invoice.order)?.contract !== invoice.contract ||
@@ -320,7 +320,8 @@ export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<str
   return matches;
 }
 
-export function bookedTransitions(invoices: Iterable<Pick<Invoice,'id'|'order'|'contract'|'date'|'created'|'knownAt'|'booked'>>, gone: ReturnType<typeof import('./relations').removedBookings>,
+export type BookingObservation = Pick<Invoice,'id'|'order'|'contract'|'date'|'created'|'knownAt'|'booked'>;
+export function bookedTransitions(invoices: Iterable<BookingObservation>, gone: ReturnType<typeof import('./relations').removedBookings>,
   previous: string, current: string) {
   let confirmed = 0, contradictions = 0, missingContext = 0, outsideWindow = 0;
   for (const invoice of invoices) {

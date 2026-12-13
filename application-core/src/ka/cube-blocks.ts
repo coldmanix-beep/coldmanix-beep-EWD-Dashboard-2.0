@@ -430,3 +430,53 @@ export async function querySnapshotLifecycle(reader:FileReader,index:CubeSourceI
   return lifecycleFromEntities(snapshotEntities(reader,index,signal),root.meta.observed,query,asOf,
     await cellLookup(reader,root,kind,signal),(cell,q)=>matchesCubeCell(cell,root.meta.mode,q),evidenceComplete,signal);
 }
+
+/** One pass over verified cohorts for the unfiltered daily and weekly stock balances. */
+export async function snapshotBalances(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal) {
+  const {root,kind} = checkedCubeIndex(index);
+  const observed = root.meta.observed;
+  const lastInWeek = [...new Map(observed.map(day => [week(day),day])).values()];
+  const series = (days:readonly string[]) => days.map((date,i) => ({
+    date,
+    values:{stock:0,interval:i ? (Date.parse(date)-Date.parse(days[i-1]))/86400000 : null,
+      incoming:i ? 0 : null,outgoing:i ? 0 : null,retained:i ? 0 : null,shifts:i ? 0 : null,
+      reentry:i ? 0 : null,newOnly:i ? 0 : null},
+  }));
+  const daily=series(observed), weekly=series(lastInWeek);
+  const byDay=new Map(observed.map((day,i)=>[day,i])), byWeek=new Map(lastInWeek.map((day,i)=>[day,i]));
+  const lookup=await cellLookup(reader,root,kind,signal);
+  for await (const entity of snapshotEntities(reader,index,signal)) {
+    const positions=new Map<number,number>(),weeklyPositions=new Map<number,number>();
+    for(const [position,ordinal] of entity.cells.entries()){
+      const {date}=await lookup(ordinal), day=byDay.get(date), weekIndex=byWeek.get(date);
+      if(day===undefined || positions.has(day))fail('Mehrdeutige Entität in der Bestandsbilanz.');
+      positions.set(day,position);
+      if(weekIndex!==undefined)weeklyPositions.set(weekIndex,position);
+    }
+    const add=(target:typeof daily,active:Map<number,number>)=>{
+      const first=Math.min(...active.keys());
+      for(const [i,position] of active){
+        const values=target[i].values,previous=active.get(i-1);
+        const increment=(v:typeof values,field:keyof typeof values)=>{
+          const total=(v[field]??0)+entity.count;
+          if(!Number.isSafeInteger(total))fail('Bestandsbilanz überschreitet die sichere Zahlengröße.');
+          v[field]=total;
+        };
+        increment(values,'stock');
+        if(i>0){
+          if(previous===undefined){
+            increment(values,'incoming');
+            increment(values,first<i?'reentry':'newOnly');
+          }else{
+            increment(values,'retained');
+            if(entity.texts?.[previous]!==entity.texts?.[position])increment(values,'shifts');
+          }
+        }
+        if(i+1<target.length&&!active.has(i+1))increment(target[i+1].values,'outgoing');
+      }
+    };
+    add(daily,positions);
+    add(weekly,weeklyPositions);
+  }
+  return {daily,weekly};
+}

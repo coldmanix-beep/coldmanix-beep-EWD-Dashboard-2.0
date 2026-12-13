@@ -327,6 +327,8 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     const filtered=Object.values(filters).some(values=>values.length);
     if(!filtered && hasBookingEvidence && release.kpi?.series.bookingLinks?.some(point=>point.date===selected))
       detailValues.append(renderWidget('KA-Q-BOOKED',release.kpi,selected,selected,undefined,undefined,!release.pilot,true));
+    if(!filtered && index.kind==='KA_003' && release.kpi?.series.backlog?.some(point=>point.date===selected && point.values.bookedEvidence!=null))
+      detailValues.append(renderWidget('KA-W038',release.kpi,selected,selected,undefined,undefined,!release.pilot,true));
     if(filtered||release.kpi?.series[dataset]?.at(-1)?.date!==selected){
       detailValues.append(element('p','Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
     }

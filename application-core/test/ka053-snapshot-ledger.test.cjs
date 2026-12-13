@@ -24,6 +24,12 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
    for(const day of days){const q={...query,from:day,to:day};assert.deepEqual(await out('cube-blocks').queryCubeBlocks(folder,index,q),out('cube').queryCube(reference,q));}
    for(let i=0;i<days.length-1;i++)assert.deepEqual(await out('cube-blocks').querySnapshotMovement(folder,index,query,days[i],days[i+1]),out('cube').movementCube(reference,query,days[i],days[i+1]));
   }
+  const balances=await out('cube-blocks').snapshotBalances(folder,index);
+  const legacy=out('snapshots').snapshotSeries('KA_003');
+  for(let i=0;i<days.length;i++)legacy.add((await out('schema').parseCSV(name('KA_003',days[i]),new TextEncoder().encode(csv('KA_003',rows[i])).buffer)).partition);
+  const fields=['stock','interval','incoming','outgoing','retained','shifts','reentry','newOnly'];
+  const expectedBalances=legacy.finish().series.map(({date,values})=>({date,values:Object.fromEntries(fields.map(field=>[field,values[field]]))}));
+  assert.deepEqual(balances,{daily:expectedBalances,weekly:expectedBalances});
   const incomplete=structuredClone(index);
   const removed=incomplete.root.arrays.entities.pop();assert.ok(removed);
   incomplete.totalBytes-=removed.bytes;
@@ -115,6 +121,34 @@ test('KA006 distinguishes booked, conflicting, contextless and out-of-window rem
   }
   const actual=await out('booking-relations-stream').bookingRelations(ledger.active(),ledger,scratch(dir));
   const expected=[{date:day2,values:{removed:5,confirmed:1,other:4,contradictions:1,missingContext:1,outsideWindow:1}}];
+  assert.deepEqual(actual,{daily:expected,weekly:expected});
+  assert.doesNotMatch(JSON.stringify(actual),/PRIVATE-/);
+  assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('KA003: private Auftragsnachweise deduplizieren Mehrfachrechnungen und erhalten historische Zuordnungen',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-order-evidence-'));
+ try{
+  const ledger=await new (out('ledger').KaLedger)(memory()).open();
+  const day1='2026-11-02',day2='2026-11-09',day3='2026-11-16';
+  const order=(n,reason='')=>values.order('PRIVATE-A'+n,'PRIVATE-V'+n,{Fehlergrund:reason});
+  const invoice=(n,a,v,date)=>values.invoice('PRIVATE-R'+n,'PRIVATE-A'+a,'PRIVATE-V'+v,date,{RECHNUNGSSTATUS:'Gebucht'});
+  for(const [kind,day,rows] of [
+   ['KA_003',day1,[order(1,'Synthetische Prüfung'),order(2),order(3)]],
+   ['KA_001',day2,[invoice(1,1,1,'09.11.2026'),invoice(2,1,1,'09.11.2026')]],
+   ['KA_003',day2,[order(2),order(3)]],
+   ['KA_001',day3,[invoice(1,2,1,'16.11.2026'),invoice(3,2,2,'16.11.2026')]],
+   ['KA_003',day3,[order(3)]],
+  ]){
+   const parsed=await out('schema').parseCSV(name(kind,day),new TextEncoder().encode(csv(kind,rows)).buffer);
+   await ledger.import(parsed);
+  }
+  const actual=await out('order-booking-evidence-stream').orderBookingEvidence(ledger.active(),ledger,scratch(dir));
+  const expected=[
+   {date:day2,values:{bookedEvidence:1,bookedGroup0:0,bookedGroup1:1}},
+   {date:day3,values:{bookedEvidence:1,bookedGroup0:1,bookedGroup1:0}},
+  ];
   assert.deepEqual(actual,{daily:expected,weekly:expected});
   assert.doesNotMatch(JSON.stringify(actual),/PRIVATE-/);
   assert.deepEqual(await fs.readdir(dir),[]);

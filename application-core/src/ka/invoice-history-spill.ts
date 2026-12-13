@@ -11,6 +11,7 @@ type InvoiceVersion = { current: Revision; previous?: Revision };
 export async function* invoiceVersions(
   entries: readonly Entry[], ledger: Pick<KaLedger, 'parts'>, scratch: ScratchFolder,
   signal?: AbortSignal, leafBytes?: number, measured?: (event: {phase: string; rows: number; keys: number; leaf: number}) => void, latestOnly = false,
+  onLatest?: (revision: Revision) => Promise<void>,
 ): AsyncGenerator<InvoiceVersion> {
   const history = await createHistorySpill(scratch, leafBytes, true);
   try {
@@ -43,7 +44,11 @@ export async function* invoiceVersions(
         if (!latestOnly) yield {current,previous};
         if (++reduced % 2048 === 0) measured?.({phase:'Rechnungsblatt reduzieren',rows:reduced,keys:latest.size,leaf:leafIndex});
       }
-      if (latestOnly) for (const current of latest.values()) yield {current};
+      if (latestOnly || onLatest) for (const current of latest.values()) {
+        signal?.throwIfAborted();
+        if (onLatest) await onLatest(current);
+        if (latestOnly) yield {current};
+      }
       measured?.({phase:'Rechnungsblatt bestätigt',rows:reduced,keys:latest.size,leaf:leafIndex});
     }
   } finally {

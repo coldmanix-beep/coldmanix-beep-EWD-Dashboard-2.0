@@ -1,9 +1,10 @@
-import { queryCubeBlockHistogram, stagePeriodGroups } from './cube-blocks';
+import { queryCubeBlockHistogram, snapshotBalances, stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { stagePlanCube } from './ka005-cube-stream';
 import { orderRelations } from './order-relations-stream';
 import { bookingRelations } from './booking-relations-stream';
+import { orderBookingEvidence } from './order-booking-evidence-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
@@ -1123,7 +1124,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
     const blocks={...base.kpi.report.cubeBlocks};
     let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'|'forecast'> = {};
-    const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'> = {};
+    const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'|'backlogWeekly'|'bookingWeekly'> = {};
     for(const kind of ['KA_003','KA_006'] as const){
       const entries=kaEntries.filter(entry=>entry.kind===kind);
       if(!entries.length || !privateHandle)continue;
@@ -1149,7 +1150,13 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         if(values.stock!==entries.at(-1)!.rows)fail('Snapshotbestand und Lieferbeleg widersprechen sich.');
         if(kind==='KA_003')values.overdueMean=values.overdueCases ? values.overdueDays! / values.overdueCases : null;
         const dataset=kind==='KA_003'?'backlog':'booking';
-        snapshotSeries[dataset]=publicSeries(dataset,[{date:latest,values}]);
+        const weeklyDataset=kind==='KA_003'?'backlogWeekly':'bookingWeekly';
+        const balances=await snapshotBalances(privateFolder!,blocks[kind]!,signal);
+        for(const [key,points] of [[dataset,balances.daily],[weeklyDataset,balances.weekly]] as const){
+          snapshotSeries[key]=publicSeries(key,points.map(point=>({
+            date:point.date,values:{...(point.date===latest?values:{}),...point.values},
+          })));
+        }
         for(const entry of entries){
           let row=auditByDay.get(entry.execution);
           if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
@@ -1157,7 +1164,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           row.totals[kind]=entry.rows;
         }
         delete failedKa[kind];
-      }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];failedKa[kind]=userError(error);}
+      }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];delete snapshotSeries[kind==='KA_003'?'backlogWeekly':'bookingWeekly'];failedKa[kind]=userError(error);}
     }
     let relationSeries: Pick<Calculation['report']['series'],'joins'|'orderLinks'|'bookingLinks'|'bookingLinksWeekly'> = {};
     if(blocks.KA_003 && blocks.KA_006 && privateHandle){
@@ -1180,6 +1187,20 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       } catch(error) {
         signal?.throwIfAborted();
         dependencyWarnings.push('Buchungsnachweise zwischen KA_001 und KA_006 nicht verfügbar: '+userError(error));
+      }
+    }
+    if(blocks.KA_001 && blocks.KA_003 && privateHandle){
+      try {
+        const points=await orderBookingEvidence(kaEntries,store,privateHandle,signal);
+        for(const [key,evidence] of [['backlog',points.daily],['backlogWeekly',points.weekly]] as const){
+          const byDay=new Map(evidence.map(point=>[point.date,point.values]));
+          snapshotSeries[key]=publicSeries(key,snapshotSeries[key]!.map(point=>({
+            ...point,values:{...point.values,...byDay.get(point.date)},
+          })));
+        }
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Buchungsnachweise zwischen KA_001 und KA_003 nicht verfügbar: '+userError(error));
       }
     }
     const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
@@ -1354,8 +1375,6 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:{...Object.fromEntries(
       Object.entries(point.values).filter(([field])=>field!=='backtests'&&field!=='mae')),
       ...(historicalBacktest?{backtests:historicalBacktest.count,mae:historicalBacktest.mae}:{})}}));
-    for(const key of ['backlog','backlogWeekly'] as const)if(series[key])series[key]=series[key]!.map(point=>({...point,values:Object.fromEntries(
-      Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
     const invoiceRows=new Map(streamedKa.audit.series.map(row=>[row.execution,row]));
     for(const row of result.audit.series){
       const source=invoiceRows.get(row.execution);

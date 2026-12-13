@@ -32,7 +32,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.equal(release.kpi.series.backlog.at(-1).values.stock,12);
   assert.equal(release.kpi.series.booking.at(-1).values.stock,6);
   assert.equal(release.kpi.series.booking.at(-1).values.statusError,2);
-  assert.equal(Object.hasOwn(release.kpi.series.backlog.at(-1).values,'incoming'),false);
+  assert.equal(release.kpi.series.backlog.at(-1).values.incoming,1);
   const {parseCSV}=require('../dist/ka/test/schema.cjs'),{kpiSession}=require('../dist/ka/test/kpi.cjs');
   const byDay=new Map();
   for(const [filename,text] of ka){
@@ -42,6 +42,13 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   const reference=kpiSession({}, {asOf:[...byDay.keys()].sort().at(-1)});
   for(const [,parts] of [...byDay].sort(([a],[b])=>a.localeCompare(b)))reference.add(parts);
   const expectedReport=reference.finish().report;
+  for(const dataset of ['backlog','backlogWeekly','booking','bookingWeekly']){
+    const fields=['stock','interval','incoming','outgoing','retained','shifts','reentry','newOnly','bookedEvidence','bookedGroup0','bookedGroup1'];
+    const values=points=>points.map(({date,values})=>[date,...fields.map(field=>values[field])]);
+    assert.deepEqual(values(release.kpi.series[dataset]),values(expectedReport.series[dataset]),dataset);
+  }
+  assert.equal(release.kpi.series.backlog.find(point=>point.date==='2028-01-10').values.bookedGroup1,1);
+
   for(const dataset of ['joins','orderLinks','bookingLinks','bookingLinksWeekly']){
     assert.ok(expectedReport.series[dataset].length,dataset);
     assert.deepEqual(release.kpi.series[dataset],expectedReport.series[dataset],dataset+' '+await admin.locator('#week-notes').innerText());

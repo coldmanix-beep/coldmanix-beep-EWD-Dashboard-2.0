@@ -46,7 +46,8 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   for(const point of release.kpi.series.forecast){
     const expected=expectedForecast.get(point.date);assert.ok(expected,point.date);
     const fields=['expected','expectedBefore','expectedSample'];
-    if(Object.hasOwn(point.values,'plan'))fields.push('plan','actual','remaining','excess','ratio','planVersion','retrospective');
+    if(Object.hasOwn(point.values,'plan'))fields.push('plan','actual','remaining','excess','ratio','planVersion','retrospective',
+      'standard','fixed','special','monthly','terminations','open','infinite','cases','minutes','effort','fte','capacityGap');
     for(const field of fields){
       const actual=point.values[field],value=expected[field];
       if(actual===null||value===null)assert.equal(actual,value,point.date+' '+field);
@@ -72,7 +73,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
       {field,expected},{timeout:30000});
   await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
   await viewer.getByText('Weitere geprüfte Planwerte',{exact:true}).click();
-  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W065','KA-W072','KA-W074']){
+  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W060','KA-W064','KA-W065','KA-W066','KA-W067','KA-W068','KA-W070','KA-W071','KA-W072','KA-W073','KA-W074']){
     await viewer.locator(`[data-kpi="${id}"]`).waitFor({state:'visible'});
     assert.equal(await viewer.locator(`[data-kpi="${id}"]`).count(),1,id);
   }
@@ -92,6 +93,8 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     {date:'2028-01-24',stock:11,incoming:2,outgoing:3},
     {date:'2028-01-31',stock:10,incoming:2,outgoing:3},
   ]);
+  const capacity=next.kpi.series.forecast.find(point=>point.date==='2028-01-01').values;
+  assert.deepEqual([capacity.cases,capacity.minutes,capacity.effort,capacity.fte,capacity.capacityGap],[240,15,60,0.5,30]);
   await viewer.goto(env.url('04_RELEASE/Dashboard.html#backlog'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
   await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();

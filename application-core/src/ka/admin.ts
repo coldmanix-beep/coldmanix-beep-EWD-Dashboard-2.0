@@ -56,7 +56,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, type Term } from './planning';
+import { expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -1160,12 +1160,17 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const index=await stagePlanCube(plans,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
           (phase,done)=>progress?.(done,0,'KA_005 · '+phase));
         const latest=plans.at(-1)!, month=latest.execution.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
-        const byDay=new Map<string,Record<string,number>>(), termGroups=new Map<string,Term>();let contractWeight=0;
+        const byDay=new Map<string,Record<string,number>>(), termGroups=new Map<string,Term>(),terminations=new Map<string,number>();
+        let contractWeight=0,openWeight=0,infiniteWeight=0;
         for await(const {partition} of store.parts(latest)){
           signal?.throwIfAborted();
           if(partition.kind!=='KA_005'||partition.execution!==latest.execution)fail('Planabschnitt widerspricht dem Lieferbeleg.');
           const part=schedule(partition.rows,from,to,{mappings:model.mappings,openEnd:model.openEnd??true});
           contractWeight+=part.contractWeight;if(!Number.isSafeInteger(contractWeight))fail('Das Plangewicht überschreitet die sichere Zahlengröße.');
+          openWeight+=part.open;infiniteWeight+=part.infinite;
+          if(!Number.isSafeInteger(openWeight)||!Number.isSafeInteger(infiniteWeight))fail('Das Fristgewicht überschreitet die sichere Zahlengröße.');
+          for(const [key,value] of part.terminations){const sum=(terminations.get(key)??0)+value;
+            if(!Number.isSafeInteger(sum))fail('Das Endgewicht überschreitet die sichere Zahlengröße.');terminations.set(key,sum);}
           for(const [day,values] of part.byDay){
             const merged=byDay.get(day)??{};
             for(const [field,value] of Object.entries(values)){
@@ -1221,14 +1226,25 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         }
         const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=invoiceInputs.at(-1)!.execution;
         const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
+        const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
         for(let key=earliest;key<=lastMonth;key=shiftMonth(key,1)){
           const chosen=pickPlan(planVersions,asOf,key,model.planChoice??'before',model.planDate);
           const planned=chosen ? monthlyPlans.get(chosen.date)?.get(key)??0 : null;
           const actual=key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
-          if(!chosen && key<month && actual===null)continue;
+          const staffPlan=staffing.get(key);
+          if(!chosen && key<month && actual===null && !staffPlan && !points.has(key))continue;
           const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
+          const valid=key>=month&&key<=lastMonth;
+          const selected=valid?[...termGroups.values()].filter(term=>term.date.slice(0,7)===key):undefined;
+          const weight=(predicate:(term:Term)=>boolean)=>selected ? selected.filter(predicate).reduce((sum,term)=>sum+term.weight,0) : null;
+          const staffingValues=staffPlan?staff(staffPlan):undefined;
           Object.assign(point.values,planActual(planned,actual),{planVersion:chosen?Number(chosen.date.replaceAll('-','')):null,
-            retrospective:chosen?Number(chosen.date>=key+'-01'):null});
+            retrospective:chosen?Number(chosen.date>=key+'-01'):null,
+            standard:weight(term=>term.flavor==='Standard'),fixed:weight(term=>term.flavor==='FIX'),special:weight(term=>term.flavor==='SA'),
+            monthly:weight(term=>term.monthly),terminations:valid?terminations.get(key)??0:null,open:valid?openWeight:null,infinite:valid?infiniteWeight:null,
+            cases:staffPlan?.cases??null,minutes:staffPlan?.minutes??null,effort:staffingValues?.effort??null,
+            fte:staffingValues?.fte??null,capacityGap:staffingValues?.capacityGap??null});
+          if(Object.values(point.values).some(value=>typeof value==='number'&&!Number.isFinite(value)))fail('Eine Plankennzahl ist nicht endlich.');
           points.set(key,point);
         }
         planSeries.forecast=[...points.values()].sort((a,b)=>a.date.localeCompare(b.date));

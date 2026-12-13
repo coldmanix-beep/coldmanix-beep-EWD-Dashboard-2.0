@@ -265,7 +265,7 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Releas
       detailValues.append(element('p','Diese zusätzlichen Planwerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
     }
     if(!release.kpi){detailValues.append(element('p','Keine geprüften Planwerte vorhanden.','notice'));return;}
-    for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND',...(release.kpi.series.forecast?.length?['KA-W065','KA-W072','KA-W074']:[])])
+    for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND',...(release.kpi.series.forecast?.length?['KA-W060','KA-W064','KA-W065','KA-W066','KA-W067','KA-W068','KA-W070','KA-W071','KA-W072','KA-W073','KA-W074']:[])])
       detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
   }
   async function draw(){

@@ -91,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; failedKa?: Partial<Record<import('./schema').KaKind,string>>; referenceDay?: string; referenceId?: string };
+type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; failedKa?: Partial<Record<import('./schema').KaKind,string>>; dependencyWarnings?:string[]; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -456,6 +456,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
     await checkpoint(3);
     const analysis = await api.analyze(run.cutoff, signal);
+    if(analysis.dependencyWarnings?.length)run.notes.push(...analysis.dependencyWarnings);
     if (analysis.syntheticDevelopment) {
       if (api.scope) fail('Entwicklungsauswertungen sind im Pilotprofil gesperrt.');
       run.notes.push('Synthetische Entwicklungsfreigabe. Rechnungswerte und kombinierte Filter werden geprüft. Quellübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');

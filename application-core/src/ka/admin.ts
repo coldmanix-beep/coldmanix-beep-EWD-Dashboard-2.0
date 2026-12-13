@@ -1,4 +1,4 @@
-import { stagePeriodGroups } from './cube-blocks';
+import { queryCubeBlockHistogram, stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { stagePlanCube } from './ka005-cube-stream';
@@ -56,7 +56,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff, type Term } from './planning';
+import { distributionFromCounts, expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -1075,6 +1075,8 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   let result: Computed;
   let kaFailure: string | undefined;
   let failedKa: Partial<Record<import('./schema').KaKind,string>> | undefined = streamedKaFailure ? {KA_001:streamedKaFailure} : undefined;
+  const dependencyWarnings:string[]=[];
+  let historicalBacktest:{count:number;mae:number|null}|undefined;
   try {
     result = await runWorker(publishSlices && !hasInlineLw ? kaWork : work);
   } catch (error) {
@@ -1225,6 +1227,44 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           monthlyPlans.set(version.date,totals);
         }
         const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=invoiceInputs.at(-1)!.execution;
+        const evaluated: {target:string;forecast:number;actual:number}[]=[];
+        try {
+          const candidates=[...new Set([...invoiceInputs,...plans].map(entry=>entry.execution))].sort();
+          let previousMonth='';const origins:{day:string;target:string;plan:typeof plans[number]}[]=[];
+          for(const day of candidates){
+            const originMonth=day.slice(0,7),plan=plans.findLast(entry=>entry.execution<=day);
+            if(!plan||!invoiceInputs.some(entry=>entry.execution<=day)||originMonth===previousMonth)continue;
+            previousMonth=originMonth;origins.push({day,target:shiftMonth(originMonth,1),plan});
+          }
+          const valid:{target:string;forecast:number}[]=[];
+          for(const origin of origins){
+            signal?.throwIfAborted();
+            const index=streamedKa.kpi.report.cubeBlocks?.KA_001;
+            if(!index)fail('Für die historische Latenz fehlt der geprüfte Rechnungsindex.');
+            const histogram=await queryCubeBlockHistogram(privateFolder!,index,{origin:origin.day},'lag','history',signal);
+            const distribution=distributionFromCounts(new Map(histogram));if(!distribution.count)continue;
+            const grouped=new Map<string,Term>(),first=origin.target+'-01',last=plusDays(shiftMonth(origin.target,1)+'-01',-1);
+            for await(const {partition} of store.parts(origin.plan)){
+              signal?.throwIfAborted();
+              if(partition.kind!=='KA_005'||partition.execution!==origin.plan.execution)fail('Rückprüfungsplan widerspricht dem Lieferbeleg.');
+              for(const term of schedule(partition.rows,first,last,{details:false,openEnd:model.openEnd??true}).terms){
+                const key=JSON.stringify([term.date,term.flavor,term.monthly]),old=grouped.get(key),weight=(old?.weight??0)+term.weight;
+                if(!Number.isSafeInteger(weight))fail('Das Rückprüfungsgewicht überschreitet die sichere Zahlengröße.');grouped.set(key,{...term,weight});
+              }
+            }
+            const forecast=expectedOutput([...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date)),distribution,origin.day).expected.get(origin.target)??0;
+            if(!Number.isFinite(forecast))fail('Die historische Prognose ist nicht endlich.');
+            valid.push({target:origin.target,forecast});if(valid.length>12)valid.shift();
+          }
+          for(const origin of valid){
+            const last=plusDays(shiftMonth(origin.target,1)+'-01',-1);if(last>invoiceDay)continue;
+            const actual=(streamedKa.kpi.report.series.output??[]).filter(point=>point.date>=origin.target+'-01'&&point.date<=last)
+              .reduce((sum,point)=>sum+(point.values.issued??0),0);
+            if(!Number.isSafeInteger(actual))fail('Die Rückprüfungsmenge überschreitet die sichere Zahlengröße.');
+            evaluated.push({...origin,actual});
+          }
+          historicalBacktest={count:evaluated.length,mae:evaluated.length?evaluated.reduce((sum,item)=>sum+Math.abs(item.actual-item.forecast),0)/evaluated.length:null};
+        }catch(error){signal?.throwIfAborted();dependencyWarnings.push('Historische Forecast-Rückprüfung nicht verfügbar: '+userError(error));}
         const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
         const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
         for(let key=earliest;key<=lastMonth;key=shiftMonth(key,1)){
@@ -1238,12 +1278,14 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           const selected=valid?[...termGroups.values()].filter(term=>term.date.slice(0,7)===key):undefined;
           const weight=(predicate:(term:Term)=>boolean)=>selected ? selected.filter(predicate).reduce((sum,term)=>sum+term.weight,0) : null;
           const staffingValues=staffPlan?staff(staffPlan):undefined;
+          const backtest=evaluated.find(item=>item.target===key);
           Object.assign(point.values,planActual(planned,actual),{planVersion:chosen?Number(chosen.date.replaceAll('-','')):null,
             retrospective:chosen?Number(chosen.date>=key+'-01'):null,
             standard:weight(term=>term.flavor==='Standard'),fixed:weight(term=>term.flavor==='FIX'),special:weight(term=>term.flavor==='SA'),
             monthly:weight(term=>term.monthly),terminations:valid?terminations.get(key)??0:null,open:valid?openWeight:null,infinite:valid?infiniteWeight:null,
             cases:staffPlan?.cases??null,minutes:staffPlan?.minutes??null,effort:staffingValues?.effort??null,
             fte:staffingValues?.fte??null,capacityGap:staffingValues?.capacityGap??null});
+          if(historicalBacktest)Object.assign(point.values,{backtest:backtest?.forecast??null,backtestActual:backtest?.actual??null});
           if(Object.values(point.values).some(value=>typeof value==='number'&&!Number.isFinite(value)))fail('Eine Plankennzahl ist nicht endlich.');
           points.set(key,point);
         }
@@ -1285,8 +1327,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     // Never present their cross-source calculations as a complete result.
     delete series.bookingLinks;
     delete series.bookingLinksWeekly;
-    if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:Object.fromEntries(
-      Object.entries(point.values).filter(([field])=>field!=='backtests'&&field!=='mae'))}));
+    if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:{...Object.fromEntries(
+      Object.entries(point.values).filter(([field])=>field!=='backtests'&&field!=='mae')),
+      ...(historicalBacktest?{backtests:historicalBacktest.count,mae:historicalBacktest.mae}:{})}}));
     for(const key of ['backlog','backlogWeekly'] as const)if(series[key])series[key]=series[key]!.map(point=>({...point,values:Object.fromEntries(
       Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
     const invoiceRows=new Map(streamedKa.audit.series.map(row=>[row.execution,row]));
@@ -1309,7 +1352,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, failedKa, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, failedKa, dependencyWarnings, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 

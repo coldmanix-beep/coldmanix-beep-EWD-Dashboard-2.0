@@ -103,3 +103,44 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}
 });
+
+test('WIP: historische Forecast-Rückprüfung nutzt damaligen Rechnungsstand', {timeout:180000}, async()=>{
+ const env=await environment();
+ try{
+  const {csv,name,values}=require('../scripts/fixtures-ka.cjs');
+  const extra=[name('KA_001','2028-03-04'),csv('KA_001',[
+    values.invoice('SYN-BACKTEST-R1','SYN-BACKTEST-A1','SYN-BACKTEST-V1','15.02.2028',{
+      RECHNUNGSSTATUS:'Gebucht',EXPORT_TYP:'DELTA',BIS:'31.01.2028',GESAMTRECHNUNG:'100,00',RESTBETRAG:'0,00',
+    }),
+    values.invoice('PRIVATE-R0','SYN-BACKTEST-CORRECTED','SYN-BACKTEST-V2','15.02.2028',{
+      RECHNUNGSSTATUS:'Gebucht',EXPORT_TYP:'DELTA',BIS:'01.02.2028',GESAMTRECHNUNG:'125,00',RESTBETRAG:'0,00',
+    }),
+  ])];
+  const files=[...ka,extra],context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-053-BACKTEST';
+  await rejectCubeHydration(context);
+  await context.addInitScript(()=>{window.__kaLegacyAttempts=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){
+    if(task&&'month' in task){window.__kaLegacyAttempts++;throw new Error('Bisheriger KA-Analyseworker gesperrt.');}return send.call(this,task,...args);
+  };});
+  await admin.goto(env.url('01_ADMIN/Admin.html'));await prepare(admin,root,[...files,...Object.entries(fixtures())]);
+  await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
+  await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+  assert.equal(await admin.evaluate(()=>window.__kaLegacyAttempts),0);
+  const state=await saved(admin,root),release=state.results.filter(([filename])=>/^ka-view-[a-f0-9]{32}\.json$/.test(filename)).map(([,value])=>JSON.parse(value)).at(-1);
+  const {parseCSV}=require('../dist/ka/test/schema.cjs'),{kpiSession}=require('../dist/ka/test/kpi.cjs'),days=new Map();
+  for(const [filename,text] of files){const bytes=new TextEncoder().encode(text),part=(await parseCSV(filename,bytes.buffer)).partition;
+    const group=days.get(part.execution)??[];group.push(part);days.set(part.execution,group);}
+  const reference=kpiSession({}, {asOf:[...days.keys()].sort().at(-1),openEnd:true,planChoice:'before'});
+  for(const [,parts] of [...days].sort(([a],[b])=>a.localeCompare(b)))reference.add(parts);
+  const expected=reference.finish().report,actualStats=release.kpi.series.invoiceStats.at(-1).values,expectedStats=expected.series.invoiceStats.at(-1).values;
+  assert.ok(expectedStats.backtests>0,'Die Fixture muss mindestens eine tatsächlich abgeschlossene Rückprüfung enthalten.');
+  assert.equal(actualStats.backtests,expectedStats.backtests);
+  assert.ok(Math.abs(actualStats.mae-expectedStats.mae)<1e-9);
+  const actual=new Map(release.kpi.series.forecast.map(point=>[point.date,point.values]));
+  for(const point of expected.series.forecast.filter(point=>point.values.backtest!==null)){
+    const found=actual.get(point.date);assert.ok(found,point.date);
+    assert.ok(Math.abs(found.backtest-point.values.backtest)<1e-9,point.date);
+    assert.equal(found.backtestActual,point.values.backtestActual,point.date);
+  }
+  await assertNoCubeHydration(context);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});

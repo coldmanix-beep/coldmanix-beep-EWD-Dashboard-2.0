@@ -22,7 +22,8 @@ const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
 const t05 = process.env.EWD_LW053_T05 === '1';
-const largeRun = Boolean(supplied) || t05;
+const t06 = process.env.EWD_LW053_T06 === '1';
+const largeRun = Boolean(supplied) || t05 || t06;
 const rows = Number(process.env.EWD_LW052_ROWS ?? (largeRun ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
@@ -45,10 +46,11 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await admin.goto(env.url('01_ADMIN/Admin.html'));
     const companions = combined ? companionSources() : [];
     if (!resume) await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
+    let companionBytes=0;
     if (mixed && !resume) {
       const otherFiles = (await fs.readdir(mixed)).filter(filename => /^LW_(002|005|006|007)_.*\.csv$/i.test(filename));
       assert.ok(otherFiles.length >= 4);
-      await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
+      companionBytes=await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
     let bytes;
     const partFiles = multipart ? [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv'))) : [];
@@ -92,6 +94,11 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       console.log(JSON.stringify({checkpoint:'Unvollständige BASE-Gruppe bis zum Browserverlassen ohne Marker',inputBytes:bytes}));
     } else bytes = await seedFromFiles(admin, root, [file]);
     if (rows >= 3_000_000) assert.ok(bytes >= 1024 ** 3);
+    if(t06){
+      assert.ok(combined && mixed && supplied && !resume && !multipart,'T06 benötigt einen vollständigen, kombinierten Erstimport.');
+      assert.ok(bytes+companionBytes>=3_000_000_000,'T06 benötigt mindestens 3 GB im Eingang.');
+      console.log(JSON.stringify({checkpoint:'T06 kombinierter Browser-Eingang',baseBytes:bytes,companionBytes,totalBytes:bytes+companionBytes}));
+    }
     await choose(admin, root);
     await click(admin, 'dashboard-root', 'Stammordner verbunden');
     await panel(admin, 'wochenlauf');

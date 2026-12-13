@@ -121,6 +121,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   const progress=await admin.evaluate(()=>window.__reuseEvents);
   assert.ok(progress.some(label=>label.includes('Vorhandene Rechnungsabschnitte prüfen')));
   assert.ok(!progress.some(label=>label.includes('KA_001 · Schlüsselpartitionen schreiben')));
+  for(const kind of ['KA_003','KA_006'])assert.ok(progress.some(label=>label.includes(kind+' · Vorhandene Bestandsabschnitte prüfen')));
 
   const updated=await saved(admin,root);
   const next=updated.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).sort((a,b)=>a.generation-b.generation).at(-1);
@@ -137,6 +138,22 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.deepEqual(next.kpi.series.outlook,expectedRisk);
   const capacity=next.kpi.series.forecast.find(point=>point.date==='2028-01-01').values;
   assert.deepEqual([capacity.cases,capacity.minutes,capacity.effort,capacity.fte,capacity.capacityGap],[240,15,60,0.5,30]);
+  const damaged=next.kpi.cubeBlocks.KA_003.root.arrays.cells[0].hash;
+  await admin.evaluate(async({root,damaged})=>{
+    const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root);
+    const data=await base.getDirectoryHandle('03_DATA');
+    const writable=await(await data.getFileHandle('ka-cube-block-'+damaged+'.json')).createWritable();
+    await writable.write('{}');
+    await writable.close();
+  },{root,damaged});
+  await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
+  const corrected=await saved(admin,root);
+  const repaired=corrected.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name))
+    .map(([,value])=>JSON.parse(value)).sort((a,b)=>a.generation-b.generation).at(-1);
+  assert.notEqual(repaired.kpi.cubeBlocks.KA_003.root.arrays.cells[0].hash,damaged);
+  assert.deepEqual(repaired.kpi.series.backlog,next.kpi.series.backlog);
+  assert.equal(new Map(corrected.results).get('ka-cube-block-'+damaged+'.json'),
+    new Map(updated.results).get('ka-cube-block-'+damaged+'.json'));
   await viewer.goto(env.url('04_RELEASE/Dashboard.html#backlog'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
   await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();

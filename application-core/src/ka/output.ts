@@ -320,7 +320,7 @@ export function departureEvidence(invoices: Iterable<Invoice>, departed: Map<str
   return matches;
 }
 
-export function bookedTransitions(invoices: Iterable<Invoice>, gone: ReturnType<typeof import('./relations').removedBookings>,
+export function bookedTransitions(invoices: Iterable<Pick<Invoice,'id'|'order'|'contract'|'date'|'created'|'knownAt'|'booked'>>, gone: ReturnType<typeof import('./relations').removedBookings>,
   previous: string, current: string) {
   let confirmed = 0, contradictions = 0, missingContext = 0, outsideWindow = 0;
   for (const invoice of invoices) {

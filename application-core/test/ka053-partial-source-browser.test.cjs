@@ -42,10 +42,14 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   const reference=kpiSession({}, {asOf:[...byDay.keys()].sort().at(-1)});
   for(const [,parts] of [...byDay].sort(([a],[b])=>a.localeCompare(b)))reference.add(parts);
   const expectedReport=reference.finish().report;
-  for(const dataset of ['joins','orderLinks']){
+  for(const dataset of ['joins','orderLinks','bookingLinks','bookingLinksWeekly']){
     assert.ok(expectedReport.series[dataset].length,dataset);
-    assert.deepEqual(release.kpi.series[dataset],expectedReport.series[dataset],dataset);
+    assert.deepEqual(release.kpi.series[dataset],expectedReport.series[dataset],dataset+' '+await admin.locator('#week-notes').innerText());
   }
+  assert.deepEqual(release.kpi.series.bookingLinks,[
+    {date:'2028-01-10',values:{removed:1,confirmed:1,other:0,contradictions:0,missingContext:0,outsideWindow:0}},
+  ]);
+  assert.doesNotMatch(JSON.stringify(release.kpi.series.bookingLinks),/PRIVATE-/);
   const expectedForecast=new Map(expectedReport.series.forecast.map(point=>[point.date,point.values]));
   assert.ok(release.kpi.series.forecast.some(point=>point.values.expected!==null));
   for(const point of release.kpi.series.forecast){
@@ -65,11 +69,18 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   for(const [area,expected] of [['backlog','12'],['booking','6']]){
     await viewer.evaluate(area=>location.hash='#'+area,area);
     await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000});
-    await viewer.getByText('Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.',{exact:false}).waitFor();
+    if(area==='booking')await viewer.getByText('Buchungsnachweise sind unter „Weitere geprüfte Bestandswerte“ für die belegten Stichtage verfügbar.',{exact:false}).waitFor();
+    else await viewer.getByText('Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.',{exact:false}).waitFor();
     await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();
     const widget=area==='backlog'?'KA-W025':'KA-W041';
     await viewer.locator(`[data-kpi="${widget}"]`).waitFor({state:'visible'});
     await viewer.locator('[data-kpi="KA-Q-ORDER-LINKS"]').waitFor({state:'visible'});
+    if(area==='booking'){
+      await viewer.getByLabel('Stichtag',{exact:true}).selectOption('2028-01-10');
+      const proof=viewer.locator('[data-kpi="KA-Q-BOOKED"]');
+      await proof.waitFor({state:'visible'});
+      assert.equal(await proof.locator('dt').filter({hasText:/^Passende Gebucht-Beobachtung$/}).locator('xpath=following-sibling::dd[1]').textContent(),'1');
+    }
     await viewer.getByLabel('Stichtag',{exact:true}).selectOption('2028-01-03');
     await viewer.getByText('Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.',{exact:true}).waitFor();
   }

@@ -305,7 +305,10 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
   label.append(day);controls.append(label,grainLabel,compareLabel);
   const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);host.append(controls);
   const output=element('div','','ka-metrics'),movement=element('div','','table-scroll');host.append(output,movement);
-  host.append(element('p','Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
+  const hasBookingEvidence=index.kind==='KA_006' && Boolean(release.kpi?.series.bookingLinks?.length);
+  host.append(element('p',hasBookingEvidence
+    ? 'Buchungsnachweise sind unter „Weitere geprüfte Bestandswerte“ für die belegten Stichtage verfügbar. Weitere Fachkennzahlen und Detailansichten fehlen noch.'
+    : 'Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
   const details=element('details','','card');details.append(element('summary','Weitere geprüfte Bestandswerte'));
   const detailValues=element('div');details.append(detailValues);host.append(details);
   const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
@@ -321,7 +324,10 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
   function drawDetails(selected:string){
     detailValues.replaceChildren();if(!details.open)return;
     const dataset=index.kind==='KA_003'?'backlog':'booking';
-    if(Object.values(filters).some(values=>values.length)||release.kpi?.series[dataset]?.at(-1)?.date!==selected){
+    const filtered=Object.values(filters).some(values=>values.length);
+    if(!filtered && hasBookingEvidence && release.kpi?.series.bookingLinks?.some(point=>point.date===selected))
+      detailValues.append(renderWidget('KA-Q-BOOKED',release.kpi,selected,selected,undefined,undefined,!release.pilot,true));
+    if(filtered||release.kpi?.series[dataset]?.at(-1)?.date!==selected){
       detailValues.append(element('p','Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
     }
     if(!release.kpi)return;

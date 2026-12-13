@@ -3,6 +3,7 @@ import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { stagePlanCube } from './ka005-cube-stream';
 import { orderRelations } from './order-relations-stream';
+import { bookingRelations } from './booking-relations-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
@@ -1158,7 +1159,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         delete failedKa[kind];
       }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];failedKa[kind]=userError(error);}
     }
-    let relationSeries: Pick<Calculation['report']['series'],'joins'|'orderLinks'> = {};
+    let relationSeries: Pick<Calculation['report']['series'],'joins'|'orderLinks'|'bookingLinks'|'bookingLinksWeekly'> = {};
     if(blocks.KA_003 && blocks.KA_006 && privateHandle){
       try {
         const points=await orderRelations(kaEntries,store,privateHandle,signal);
@@ -1169,6 +1170,16 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       } catch(error) {
         signal?.throwIfAborted();
         dependencyWarnings.push('Auftragsbeziehungen zwischen KA_003 und KA_006 nicht verfügbar: '+userError(error));
+      }
+    }
+    if(blocks.KA_001 && blocks.KA_006 && privateHandle){
+      try {
+        const points=await bookingRelations(kaEntries,store,privateHandle,signal);
+        if(points.daily.length) relationSeries.bookingLinks=publicSeries('bookingLinks',points.daily);
+        if(points.weekly.length) relationSeries.bookingLinksWeekly=publicSeries('bookingLinksWeekly',points.weekly);
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Buchungsnachweise zwischen KA_001 und KA_006 nicht verfügbar: '+userError(error));
       }
     }
     const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
@@ -1340,10 +1351,6 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     if(report.version!==2 || invoice.version!==2 || !report.cube || !invoice.cubeBlocks?.KA_001 || !invoice.periodBlocks)
       fail('KA-Quellen können ohne bestätigtes gemeinsames Berichtsformat nicht veröffentlicht werden.');
     const series={...report.series,...invoice.series};
-    // The remaining legacy calculations did not receive invoice identities.
-    // Never present their cross-source calculations as a complete result.
-    delete series.bookingLinks;
-    delete series.bookingLinksWeekly;
     if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:{...Object.fromEntries(
       Object.entries(point.values).filter(([field])=>field!=='backtests'&&field!=='mae')),
       ...(historicalBacktest?{backtests:historicalBacktest.count,mae:historicalBacktest.mae}:{})}}));

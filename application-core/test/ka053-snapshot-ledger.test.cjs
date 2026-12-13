@@ -95,3 +95,28 @@ test('KA003/KA006: private partitionierte Auftragsbeziehungen entsprechen beiden
   assert.deepEqual(await fs.readdir(dir),[]);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('KA006 distinguishes booked, conflicting, contextless and out-of-window removals',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-booking-relations-'));
+ try{
+  const ledger=await new (out('ledger').KaLedger)(memory()).open();
+  const day1='2026-11-02',day2='2026-11-09',day3='2026-11-16';
+  const booking=(n,contract='PRIVATE-V'+n)=>values.invoice('PRIVATE-R'+n,'PRIVATE-A'+n,contract,'02.11.2026',{RECHNUNGSSTATUS:'Gebucht'});
+  const earlier=[booking(1),booking(2),booking(3,''),booking(4),booking(5),booking(6)];
+  for(const [kind,day,rows] of [
+   ['KA_001',day1,[booking(4)]],
+   ['KA_006',day1,earlier],
+   ['KA_001',day2,[booking(1),booking(2,'PRIVATE-CHANGED'),booking(3)]],
+   ['KA_006',day2,[booking(6)]],
+   ['KA_001',day3,[booking(2)]],
+  ]){
+   const parsed=await out('schema').parseCSV(name(kind,day),new TextEncoder().encode(csv(kind,rows)).buffer);
+   await ledger.import(parsed);
+  }
+  const actual=await out('booking-relations-stream').bookingRelations(ledger.active(),ledger,scratch(dir));
+  const expected=[{date:day2,values:{removed:5,confirmed:1,other:4,contradictions:1,missingContext:1,outsideWindow:1}}];
+  assert.deepEqual(actual,{daily:expected,weekly:expected});
+  assert.doesNotMatch(JSON.stringify(actual),/PRIVATE-/);
+  assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

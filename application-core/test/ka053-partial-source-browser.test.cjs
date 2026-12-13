@@ -45,7 +45,9 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.ok(release.kpi.series.forecast.some(point=>point.values.expected!==null));
   for(const point of release.kpi.series.forecast){
     const expected=expectedForecast.get(point.date);assert.ok(expected,point.date);
-    for(const field of ['expected','expectedBefore','expectedSample']){
+    const fields=['expected','expectedBefore','expectedSample'];
+    if(Object.hasOwn(point.values,'plan'))fields.push('plan','actual','remaining','excess','ratio','planVersion','retrospective');
+    for(const field of fields){
       const actual=point.values[field],value=expected[field];
       if(actual===null||value===null)assert.equal(actual,value,point.date+' '+field);
       else assert.ok(Math.abs(actual-value)<1e-9,point.date+' '+field);
@@ -70,7 +72,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
       {field,expected},{timeout:30000});
   await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
   await viewer.getByText('Weitere geprüfte Planwerte',{exact:true}).click();
-  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W074']){
+  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W065','KA-W072','KA-W074']){
     await viewer.locator(`[data-kpi="${id}"]`).waitFor({state:'visible'});
     assert.equal(await viewer.locator(`[data-kpi="${id}"]`).count(),1,id);
   }

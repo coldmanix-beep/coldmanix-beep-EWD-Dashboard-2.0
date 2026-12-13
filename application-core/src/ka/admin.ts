@@ -56,7 +56,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { expectedOutput, pickPlan, plusDays, schedule, shiftMonth, simulateWeek, type Term } from './planning';
+import { expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -905,7 +905,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
   const experimental = publishSlices && Boolean(privateHandle) && !pilotScope;
   const invoiceInputs=active.filter(entry=>entry.kind==='KA_001');
-  let streamedKa:{audit:Audit;kpi:Calculation}|undefined;
+  let streamedKa:{audit:Audit;kpi:Calculation;cohort:Map<string,number>}|undefined;
   let streamedKaFailure:string|undefined;
   async function calculateInvoiceSource(dataFolder: NonNullable<typeof privateHandle>) {
     if(invoiceInputs.some(entry=>!['BASE','DELTA'].includes(entry.source?.content ?? '')))fail('Für KA_001 fehlt eine unterstützte BASE-/DELTA-Lieferrolle.');
@@ -977,12 +977,12 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       }}), training:invoice.latency, groups:[], dimensions:{},
     };
     await store.assertUnchanged();
-    return {audit,kpi,rows};
+    return {audit,kpi,rows,cohort:invoice.cohort};
   }
   if (experimental && invoiceInputs.length && privateHandle) {
     try {
       const invoice = await calculateInvoiceSource(privateHandle);
-      if(active.every(entry=>entry.kind==='KA_001'))return {...invoice,slicedLw:[],failedLw:[],invoiceStream:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started};
+      if(active.every(entry=>entry.kind==='KA_001'))return {audit:invoice.audit,kpi:invoice.kpi,rows:invoice.rows,slicedLw:[],failedLw:[],invoiceStream:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started};
       streamedKa=invoice;
     } catch(error) {
       signal?.throwIfAborted();
@@ -1201,6 +1201,37 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
             expectedBefore:key===month?predicted.beforeCutoff:null,
           }}));
         }
+        // Historical plan/actual uses the same plan-selection rule as the
+        // existing reference calculation; each verified partition is read in
+        // bounded windows rather than reconstructing an entire delivery.
+        const earliest=shiftMonth(month,-23),lastMonth=shiftMonth(month,11),rangeStart=earliest+'-01';
+        const originals=new Map(store.entries.filter(entry=>entry.kind==='KA_005'&&entry.previous===null).map(entry=>[entry.execution,entry]));
+        const planVersions=plans.map(entry=>({date:entry.execution,entry:model.planChoice==='first'?(originals.get(entry.execution)??entry):entry}));
+        const monthlyPlans=new Map<string,Map<string,number>>();
+        for(const version of planVersions){
+          const totals=new Map<string,number>();
+          for await(const {partition} of store.parts(version.entry)){
+            signal?.throwIfAborted();
+            if(partition.kind!=='KA_005'||partition.execution!==version.date)fail('Historischer Planabschnitt widerspricht dem Lieferbeleg.');
+            const calculated=schedule(partition.rows,rangeStart,to,{details:false,openEnd:model.openEnd??true});
+            for(const term of calculated.terms){const key=term.date.slice(0,7),sum=(totals.get(key)??0)+term.weight;
+              if(!Number.isSafeInteger(sum))fail('Das historische Plangewicht überschreitet die sichere Zahlengröße.');totals.set(key,sum);}
+          }
+          monthlyPlans.set(version.date,totals);
+        }
+        const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=invoiceInputs.at(-1)!.execution;
+        const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
+        for(let key=earliest;key<=lastMonth;key=shiftMonth(key,1)){
+          const chosen=pickPlan(planVersions,asOf,key,model.planChoice??'before',model.planDate);
+          const planned=chosen ? monthlyPlans.get(chosen.date)?.get(key)??0 : null;
+          const actual=key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
+          if(!chosen && key<month && actual===null)continue;
+          const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
+          Object.assign(point.values,planActual(planned,actual),{planVersion:chosen?Number(chosen.date.replaceAll('-','')):null,
+            retrospective:chosen?Number(chosen.date>=key+'-01'):null});
+          points.set(key,point);
+        }
+        planSeries.forecast=[...points.values()].sort((a,b)=>a.date.localeCompare(b.date));
         blocks.KA_005=index;
         for(const entry of plans){
           let row=auditByDay.get(entry.execution);

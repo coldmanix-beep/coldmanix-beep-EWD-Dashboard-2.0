@@ -280,3 +280,9 @@ Die integrierten KA/LW-Fälle, der absichtlich ausgelöste KA001-Schreibfehler u
 Der segmentierte Wochenlauf berechnet Tages- und Wochenbewegungen direkt aus privaten, sortierten Entitätspositionen. Die bestehenden Rohtext-Gleichheiten, Buchungsstatus und Risiko-Altersklassen bleiben für die Berechnung exakt. Die Klassencodes werden nur für die Aggregation verwendet und gelangen nicht in die Ergebnisblöcke. Der Risikoausblick greift auf dieselben Wochenbilanzen und Mindestbeobachtungen zurück wie der Fachkern. Erwarteter Rechnungsausgang nach dem letzten Terminplanmonat enthält nun ebenfalls Plan-/Ist- und Personalfelder.
 
 Typprüfung, Build und die sieben Ledger-Fälle bestanden. Ein integrierter Chromium-Fall hat die vier KA-Quellen, die Forecast-Grenze und den Risikoausblick gegen die Fachreferenz geprüft. Die vollständige Abnahme und Großlast bleiben offen.
+
+## WIP: Rechnungsdurchlauf und verifizierte Wiederverwendung
+
+KA001 ermittelt die historisch neuen Rechnungsidentitäten im selben privaten Durchlauf, der die aktuellen Rechnungen für Perioden- und Finanzwerte liefert. Der getrennte zusätzliche Rechnungsdurchlauf entfällt. Unveränderte Ergebnisse können im selben geöffneten Datenordner wiederverwendet werden. Dazu müssen die verzeichneten Eingaben und die Rechnungs-, Historien- und Periodenblöcke erneut ihre Prüfsummen bestätigen. Ein geänderter Stand wird berechnet; eine beschädigte Grundlage wird nicht verwendet.
+
+Der Chromium-Fall mit vier KA-Quellen bestätigt die Wiederverwendung nach einer reinen Änderung der Personaleingaben. Die BASE/DELTA-Regression für korrelierte Filter, historische Beträge und Wiederherstellung sowie die aktuelle Profilregression mit manueller Analyse und sechs KA-Ansichten sind bestanden. Der isolierte 150-MB-Lauf auf dem älteren Programmstand bleibt separat dokumentiert.

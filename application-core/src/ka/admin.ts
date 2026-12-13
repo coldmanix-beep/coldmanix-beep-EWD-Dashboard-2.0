@@ -1,4 +1,4 @@
-import { queryCubeBlockHistogram, snapshotBalances, stagePeriodGroups } from './cube-blocks';
+import { queryCubeBlockHistogram, readPeriodGroups, snapshotBalances, stagePeriodGroups, verifyCubeBlocks } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { snapshotTransitions } from './snapshot-transitions';
@@ -10,7 +10,6 @@ import { orderBookingEvidence } from './order-booking-evidence-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
-import { dateOnly } from './snapshots';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
 import { localDate } from './schema';
 import { activeReference } from '../lw/status-library';
@@ -888,6 +887,8 @@ function viewAudit(current: Audit) {
     }), 'Noch kein Forecast-Export vorhanden.');
 }
 let kaAggregateCache:{key:string;audit:Audit;kpi:Calculation}|undefined;
+type InvoiceSourceAnalysis={audit:Audit;kpi:Calculation;rows:number;cohort:Map<string,number>};
+let invoiceSourceCache:{folder:FileWriter;key:string;value:InvoiceSourceAnalysis}|undefined;
 const lwAggregateCache=new Map<string,{key:string;source:import('../lw/model').Source}>();
 let pairAggregateCache:{key:string;overlap:import('../lw/model').LwCube['overlap']}|undefined;
 const verifiedPieces=new Set<string>();
@@ -910,59 +911,52 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
   const experimental = publishSlices && Boolean(privateHandle) && !pilotScope;
   const invoiceInputs=active.filter(entry=>entry.kind==='KA_001');
-  let streamedKa:{audit:Audit;kpi:Calculation;cohort:Map<string,number>}|undefined;
+  let streamedKa:InvoiceSourceAnalysis|undefined;
   let streamedKaFailure:string|undefined;
   async function calculateInvoiceSource(dataFolder: NonNullable<typeof privateHandle>) {
     if(invoiceInputs.some(entry=>!['BASE','DELTA'].includes(entry.source?.content ?? '')))fail('Für KA_001 fehlt eine unterstützte BASE-/DELTA-Lieferrolle.');
-    const entry = invoiceInputs.at(-1)!, output = new Map<string,number>();
-    const newByOrdinal = new Map<number,number>();
-    let rows = 0, confirmedOutput = 0, maxKeys = 0, leaves = 0;
-    for await (const {current,previous} of invoiceVersions(invoiceInputs,store,dataFolder,signal,undefined,event=>{
-      maxKeys=Math.max(maxKeys,event.keys);leaves=Math.max(leaves,event.leaf);
-      progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
-    })) {
-      function contribution(row: typeof current.row, sign: number) {
-        const day = dateOnly(cell('KA_001',row,'RECHNUNGSDATUM'));
-        if(day && day <= entry.execution && cell('KA_001',row,'RECHNUNGSSTATUS')?.trim() === 'Gebucht'){
-          confirmedOutput+=sign;
-          const count=(output.get(day)??0)+sign;
-          if(count)output.set(day,count);else output.delete(day);
+    const entry=invoiceInputs.at(-1)!, newByOrdinal=new Map<number,number>();
+    let rows=0,maxKeys=0,leaves=0;
+    const daily=outputDateAccumulator(entry.execution);
+    async function* latestInvoices(){
+      for await(const {current} of invoiceVersions(invoiceInputs,store,dataFolder,signal,undefined,event=>{
+        maxKeys=Math.max(maxKeys,event.keys);
+        leaves=Math.max(leaves,event.leaf);
+        progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze');
+      },true,undefined,({current,previous})=>{
+        if(!previous){
+          rows++;
+          newByOrdinal.set(current.ordinal,(newByOrdinal.get(current.ordinal)??0)+1);
+        }
+      })){
+        const register=invoiceRegister(model.mappings,model.finance);
+        register.add({kind:'KA_001',execution:invoiceInputs[current.ordinal].execution,rows:[current.row]});
+        for(const invoice of register.rows()){
+          daily.add(invoice);
+          yield invoice;
         }
       }
-      if(previous) contribution(previous.row,-1);
-      contribution(current.row,1);
-      /* Contributions replace the previous version within the same private key leaf. */
-
-      if(!previous) { rows++; newByOrdinal.set(current.ordinal,(newByOrdinal.get(current.ordinal)??0)+1); }
-      if (rows % 2048 === 0) progress?.(rows,0,'KA_001 · Eindeutige Rechnungen zählen · Datensätze');
     }
-
-    if (activeTrace) {
-      activeTrace.value.note = 'KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
+    const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
+    if(activeTrace){
+      activeTrace.value.note='KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
       activeTrace.value.invoiceWindow={configuredLeafBytes:historyLeafBytes,observedMaxKeys:maxKeys,observedLeaves:leaves};
     }
-    const empty = analysisSession(period,filter,model.openEnd);
-    for(const input of invoiceInputs) empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
-    const audit = empty.finish();
-    let stock = 0;
+    const empty=analysisSession(period,filter,model.openEnd);
+    for(const input of invoiceInputs)empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
+    const audit=empty.finish();
+    let stock=0;
     for(const [ordinal,row] of audit.series.entries()){
       stock+=newByOrdinal.get(ordinal)??0;
       row.totals.KA_001=invoiceInputs[ordinal].rows;
       row.deltaStock=stock;
     }
-    const daily=outputDateAccumulator(entry.execution);
-    async function* latestInvoices() {
-      for await(const {current} of invoiceVersions(invoiceInputs,store,dataFolder!,signal,undefined,undefined,true)){
-        const register=invoiceRegister(model.mappings,model.finance);
-        register.add({kind:'KA_001',execution:invoiceInputs[current.ordinal].execution,rows:[current.row]});
-        for(const invoice of register.rows()){ daily.add(invoice); yield invoice; }
-      }
-    }
-    const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
     const testBlockSize = new URLSearchParams(location.search).get('synthetic-cube-block-bytes');
     const invoiceCube = await stageInvoiceCube(invoiceInputs,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
       testBlockSize ? Number(testBlockSize) : undefined,(phase,done)=>progress?.(done,0,'KA_001 · '+phase+' · Datensätze'));
     const invoice=daily.finish();
+    if(invoice.stock!==rows)fail('Rechnungsbestand und privater Versionsindex widersprechen sich.');
+    const confirmedOutput=[...invoice.dates.values()].reduce((sum,point)=>sum+point.issued,0);
     const kpi: Calculation = {
       report: checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},cubeBlocks:{KA_001:invoiceCube},periodBlocks,series:{
         invoiceStats:[{date:entry.execution,values:{
@@ -986,7 +980,34 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   }
   if (experimental && invoiceInputs.length && privateHandle) {
     try {
-      const invoice = await calculateInvoiceSource(privateHandle);
+      const key=await digest(json([__KA_VERSION__,invoiceInputs,period,filter,model.openEnd,model.mappings,model.finance,
+        model.financeRevision,new URLSearchParams(location.search).get('synthetic-cube-block-bytes')]));
+      let invoice:InvoiceSourceAnalysis|undefined;
+      const cached=invoiceSourceCache;
+      if(cached && cached.folder===privateFolder && cached.key===key){
+        try {
+          let checked=0;
+          for(const input of invoiceInputs)for await(const {entry,text} of store.encodedParts(input)){
+            signal?.throwIfAborted();
+            if(new TextEncoder().encode(text).length!==entry.storedBytes||await digest(text)!==entry.payloadHash)
+              fail('Ein vorhandener Rechnungsabschnitt ist verändert oder unvollständig.');
+            progress?.(++checked,0,'KA_001 · Vorhandene Rechnungsabschnitte prüfen');
+          }
+          const report=cached.value.kpi.report;
+          if(!report.cubeBlocks?.KA_001||!report.periodBlocks)fail('Der geprüfte Rechnungsindex ist unvollständig.');
+          await verifyCubeBlocks(privateFolder!,report.cubeBlocks.KA_001,signal);
+          for await(const _group of readPeriodGroups(privateFolder!,report.periodBlocks))signal?.throwIfAborted();
+          invoice=structuredClone(cached.value);
+          if(activeTrace)activeTrace.value.note='KA_001 · Geprüfte unveränderte Rechnungsergebnisse wiederverwendet.';
+        } catch(error) {
+          signal?.throwIfAborted();
+          invoiceSourceCache=undefined;
+        }
+      }
+      if(!invoice){
+        invoice=await calculateInvoiceSource(privateHandle);
+        invoiceSourceCache={folder:privateFolder!,key,value:structuredClone(invoice)};
+      }
       if(active.every(entry=>entry.kind==='KA_001'))return {audit:invoice.audit,kpi:invoice.kpi,rows:invoice.rows,slicedLw:[],failedLw:[],invoiceStream:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started};
       streamedKa=invoice;
     } catch(error) {
@@ -1406,7 +1427,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     result.kpi={...result.kpi,report:checkedReport({...report,series})};
   }
   if(streamedKa){let stock:number|null=null;for(const row of result.audit.series){if(row.totals.KA_001!==null)stock=row.deltaStock;else row.deltaStock=stock;}}
-  if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
+  if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note=(activeTrace.value.note?activeTrace.value.note+' ':'')+'Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
   return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, failedKa, dependencyWarnings, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,

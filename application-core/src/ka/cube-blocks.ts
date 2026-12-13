@@ -23,18 +23,21 @@ export function checkedCubeIndex(value:unknown):CubeSourceIndex{
 }
 export function* cubeBlocks(index:CubeSourceIndex):Generator<Block>{function* walk(n:Node):Generator<Block>{for(const f of fields)yield* n.arrays[f];if(n.history)yield*walk(n.history);if(n.changes)yield*walk(n.changes);}yield*walk(checkedCubeIndex(index).root);}
 async function readBlock(reader:FileReader,b:Block){const text=await reader.read(cubeBlockName(b.hash),cubeBlockBytes);if(new TextEncoder().encode(text).length!==b.bytes||await digest(text)!==b.hash)fail('KA-Ergebnisblock fehlt oder wurde verändert.');const value=JSON.parse(text);if(!isRecord(value)||!hasKeys(value,['format','items'])||value.format!=='ka-cube-block-1'||!Array.isArray(value.items)||value.items.length!==b.count)fail('Ungültiges KA-Blockformat.');return {text,items:value.items};}
-export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex){
-  for(const b of cubeBlocks(index))await readBlock(reader,b);
+export async function verifyCubeBlocks(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal){
+  for(const b of cubeBlocks(index)){signal?.throwIfAborted();await readBlock(reader,b);}
   async function verify(n:Node):Promise<void>{
     const cellCount=n.arrays.cells.reduce((sum,block)=>sum+block.count,0);
     if(!Number.isSafeInteger(cellCount))fail('Ungültige KA-Zellzahl.');
-    for(const field of ['contracts','weights'] as const)for await(const _ of cohortSegments(reader,n.arrays[field],cellCount)) { /* validate sequence */ }
-    for(const b of n.arrays.entities)for(const item of (await readBlock(reader,b)).items)checkedEntityCohort(item,cellCount,n.meta.observed.length);
+    for(const field of ['contracts','weights'] as const)for await(const _ of cohortSegments(reader,n.arrays[field],cellCount,signal)) { /* validate sequence */ }
+    for(const b of n.arrays.entities){
+      signal?.throwIfAborted();
+      for(const item of (await readBlock(reader,b)).items)checkedEntityCohort(item,cellCount,n.meta.observed.length);
+    }
     if(n.history)await verify(n.history);
     if(n.changes)await verify(n.changes);
   }
   await verify(checkedCubeIndex(index).root);
-  if(index.format==='ka-snapshot-segments-1')await verifySnapshotEntities(reader,index);
+  if(index.format==='ka-snapshot-segments-1')await verifySnapshotEntities(reader,index,signal);
 }
 export async function cubeBlockDimensions(reader: FileReader, index: CubeSourceIndex, signal?: AbortSignal) {
   const {root,kind} = checkedCubeIndex(index);

@@ -111,7 +111,17 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     await admin.locator('#staff-'+field).fill(value);
   await admin.locator('#staff-risk-weeks').fill('2');await admin.locator('#staff-risk-cases').fill('2');
   await click(admin,'staff-save','Szenario gespeichert');await panel(admin,'wochenlauf');
+  await admin.evaluate(()=>{
+    const progress=document.querySelector('#week-progress-label');
+    window.__reuseEvents=[];
+    new MutationObserver(()=>window.__reuseEvents.push(progress.textContent))
+      .observe(progress,{childList:true,subtree:true,characterData:true});
+  });
   await click(admin,'week-run','Version 2 automatisch veröffentlicht');
+  const progress=await admin.evaluate(()=>window.__reuseEvents);
+  assert.ok(progress.some(label=>label.includes('Vorhandene Rechnungsabschnitte prüfen')));
+  assert.ok(!progress.some(label=>label.includes('KA_001 · Schlüsselpartitionen schreiben')));
+
   const updated=await saved(admin,root);
   const next=updated.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).sort((a,b)=>a.generation-b.generation).at(-1);
   assert.deepEqual(next.kpi.series.scenario.map(point=>({date:point.date,...point.values})),[

@@ -12,6 +12,7 @@ export async function* invoiceVersions(
   entries: readonly Entry[], ledger: Pick<KaLedger, 'parts'>, scratch: ScratchFolder,
   signal?: AbortSignal, leafBytes?: number, measured?: (event: {phase: string; rows: number; keys: number; leaf: number}) => void, latestOnly = false,
   onLatest?: (revision: Revision) => Promise<void>,
+  onVersion?: (version: InvoiceVersion) => void,
 ): AsyncGenerator<InvoiceVersion> {
   const history = await createHistorySpill(scratch, leafBytes, true);
   try {
@@ -41,6 +42,7 @@ export async function* invoiceVersions(
         if (previous && previous.ordinal >= ordinal) fail('Widersprüchliche Reihenfolge im privaten Rechnungsindex.');
         const current = {ordinal,row};
         latest.set(key,current);
+        onVersion?.({current,previous});
         if (!latestOnly) yield {current,previous};
         if (++reduced % 2048 === 0) measured?.({phase:'Rechnungsblatt reduzieren',rows:reduced,keys:latest.size,leaf:leafIndex});
       }

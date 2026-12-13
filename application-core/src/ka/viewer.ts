@@ -247,7 +247,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   return host;
 }
 /** Blockwise snapshot details. Evidence requiring other sources remains unavailable. */
-function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex){
+function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Release){
   const host=element('section','','card'), output=element('div','','ka-metrics');
   const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Planstand und Fachfilter'));
   const day=element('select');day.setAttribute('aria-label','Planstand');
@@ -256,9 +256,20 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex){
   const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);
   host.append(controls,output,
     element('p','Dargestellt sind geprüfte Planungstermine für zwölf Monate ab dem Monat des Planstands. Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.','notice'));
+  const details=element('details','','card');details.append(element('summary','Weitere geprüfte Planwerte'));
+  const detailValues=element('div');details.append(detailValues);host.append(details);
   const filters:Record<string,string[]>={};let turn=0;
+  function drawDetails(){
+    detailValues.replaceChildren();if(!details.open)return;
+    if(day.value!==index.root.meta.observed.at(-1)||Object.values(filters).some(values=>values.length)){
+      detailValues.append(element('p','Diese zusätzlichen Planwerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
+    }
+    if(!release.kpi){detailValues.append(element('p','Keine geprüften Planwerte vorhanden.','notice'));return;}
+    for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND'])
+      detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
+  }
   async function draw(){
-    const revision=++turn;output.replaceChildren(element('p','Planergebnis wird geprüft …'));
+    const revision=++turn;output.replaceChildren(element('p','Planergebnis wird geprüft …'));drawDetails();
     try{
       const month=day.value.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
       const value=await queryCubeBlocks(folder,index,{origin:day.value,from,to,filters});
@@ -269,6 +280,7 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex){
       }));
     }catch(error){if(revision===turn)output.replaceChildren(element('p',userError(error),'notice'));}
   }
+  details.addEventListener('toggle',drawDetails);
   day.addEventListener('change',()=>void draw());
   void (async()=>{try{
     const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
@@ -435,7 +447,7 @@ function render() {
   } }
   const cubes=current?.kpi?.cubeBlocks;
   const wanted=(section?primarySource[section]:'') as KaKind;
-  if(cubes?.[wanted]?.format==='ka-plan-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderPlanBlocks(reader,cubes[wanted]!));return;}
+  if(cubes?.[wanted]?.format==='ka-plan-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderPlanBlocks(reader,cubes[wanted]!,current));return;}
   if(cubes?.[wanted]?.format==='ka-snapshot-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderSnapshotBlocks(reader,cubes[wanted]!));return;}
   const streamedInvoice = wanted === 'KA_001' && Boolean(current?.kpi?.periodBlocks && cubes?.KA_001);
   if(current?.kpi?.cube&&cubes){

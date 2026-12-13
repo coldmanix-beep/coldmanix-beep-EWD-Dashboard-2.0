@@ -5,19 +5,20 @@ const {environment,prepare,choose,click,panel,saved,rejectCubeHydration,assertNo
 const {files:ka}=require('../scripts/fixtures-profile.cjs');
 const {fixtures}=require('../scripts/fixtures-lw051.cjs');
 
-test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altworkers', {timeout:180000}, async()=>{
+test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout:180000}, async()=>{
  const env=await environment();
  try{
   const context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-053-INDEPENDENT';
   await rejectCubeHydration(context);
-  await context.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){
-    if(task&&'month' in task)throw new Error('Synthetischer Ausfall des bisherigen KA-Analyseworkers.');
+  await context.addInitScript(()=>{window.__kaLegacyAttempts=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){
+    if(task&&'month' in task){window.__kaLegacyAttempts++;throw new Error('Synthetischer Ausfall des bisherigen KA-Analyseworkers.');}
     return send.call(this,task,...args);
   };});
   await admin.goto(env.url('01_ADMIN/Admin.html'));
   await prepare(admin,root,[...ka,...Object.entries(fixtures())]);
   await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');
   await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+  assert.equal(await admin.evaluate(()=>window.__kaLegacyAttempts),0,'Der bisherige KA-Analyseworker darf nicht aufgerufen werden.');
   const state=await saved(admin,root);
   const release=state.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).at(-1);
   for(const kind of ['KA_001','KA_003','KA_005','KA_006']){
@@ -41,6 +42,13 @@ test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altwor
     await viewer.waitForFunction(({field,expected})=>document.querySelector(`[data-measure="${field}"] strong`)?.textContent.trim()===expected,
       {field,expected},{timeout:30000});
   await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
+  await viewer.getByText('Weitere geprüfte Planwerte',{exact:true}).click();
+  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND']){
+    await viewer.locator(`[data-kpi="${id}"]`).waitFor({state:'visible'});
+    assert.equal(await viewer.locator(`[data-kpi="${id}"]`).count(),1,id);
+  }
+  await viewer.getByLabel('Planstand',{exact:true}).selectOption('2028-01-03');
+  await viewer.getByText('Diese zusätzlichen Planwerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.',{exact:true}).waitFor();
   await assertNoCubeHydration(context);
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}

@@ -46,6 +46,8 @@ test('KA003: private Ledgerzeilen bewahren Planqualität, Rechnungsarten und Alt
     assert.equal(date,day);for(const [field,count] of Object.entries(values))actual[field]=(actual[field]??0)+count;
   });
   for(const field of ['planMissing','planInvalid','planUnknown','plan_202610','rawType1','rawType2','rawType3','missingContract','ageQuality'])assert.equal(actual[field]??0,expected[field]??0,field);
+  for(const field of ['stock','error0after','error1after','overdueCases',...Array.from({length:6},(_,i)=>'age'+i),...Array.from({length:6},(_,i)=>'overdue'+i),...Array.from({length:3},(_,i)=>'lock'+i),...Array.from({length:12},(_,i)=>'ageError'+i),...Array.from({length:36},(_,i)=>'riskNow'+i)])
+   assert.equal(actual[field]??0,expected[field]??0,field);
   assert.equal(actual.planMissing,1);assert.equal(actual.planInvalid,1);assert.equal(actual.rawType1,1);assert.equal(actual.rawType3,1);assert.equal(actual.missingContract,1);assert.equal(actual.ageQuality,1);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
@@ -63,6 +65,8 @@ test('KA006: fehlende Aufträge und Verträge bleiben als additive Merkmale im L
     for(const [field,count] of Object.entries(values))actual[field]=(actual[field]??0)+count;
   });
   assert.equal(actual.missingContract,expected.missingContract);assert.equal(actual.missingOrder,expected.missingOrder);
+  for(const field of ['stock','error0after','error1after','statusError',...Array.from({length:9},(_,i)=>'status'+i),...Array.from({length:6},(_,i)=>'bookingAge'+i)])
+   assert.equal(actual[field]??0,expected[field]??0,field);
   assert.equal(actual.missingContract,1);assert.equal(actual.missingOrder,1);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });

@@ -29,7 +29,7 @@ import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
-import { kpis, pointsFor, checkedReport } from './kpi';
+import { kpis, pointsFor, checkedReport, publicSeries } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
 import { rememberFolders, permittedFolders } from './handle-store';
 import { checkedPolicy, interruptedWeek, latestRun, runWeek, savedPolicy, saveWeeklyValue, defaultWeekPolicy,
@@ -1118,12 +1118,33 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
     const blocks={...streamedKa.kpi.report.cubeBlocks};
     let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'> = {};
+    const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'> = {};
     for(const kind of ['KA_003','KA_006'] as const){
       const entries=kaEntries.filter(entry=>entry.kind===kind);
       if(!entries.length || !privateHandle)continue;
       try {
+        const latest=entries.at(-1)!.execution,values:Record<string,number|null>={stock:0,missingContract:0,error0after:0,error1after:0};
+        const initialize=(prefix:string,count:number)=>{for(let i=0;i<count;i++)values[prefix+i]=0;};
+        if(kind==='KA_003'){
+          for(const [prefix,count] of [['age',6],['overdue',6],['lock',3],['ageError',12],['riskNow',36],['sector',3],['rawType',5]] as const)initialize(prefix,count);
+          Object.assign(values,{planUnknown:0,planMissing:0,planInvalid:0,ageQuality:0,overdueCases:0,overdueDays:0});
+        }else{
+          initialize('status',9);initialize('bookingAge',6);
+          for(let i=0;i<9;i++)values['statusGroup'+i+'after']=0;
+          Object.assign(values,{statusError:0,missingOrder:0});
+        }
         blocks[kind]=await stageSnapshotCube(kind,entries,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
-          (phase,done)=>progress?.(done,0,kind+' · '+phase));
+          (phase,done)=>progress?.(done,0,kind+' · '+phase),(day,measures)=>{
+            if(day!==latest)return;
+            for(const [field,amount] of Object.entries(measures)){
+              const next=(values[field]??0)+amount;if(!Number.isSafeInteger(next))fail('Der Snapshotwert überschreitet die sichere Zahlengröße.');
+              values[field]=next;
+            }
+          });
+        if(values.stock!==entries.at(-1)!.rows)fail('Snapshotbestand und Lieferbeleg widersprechen sich.');
+        if(kind==='KA_003')values.overdueMean=values.overdueCases ? values.overdueDays! / values.overdueCases : null;
+        const dataset=kind==='KA_003'?'backlog':'booking';
+        snapshotSeries[dataset]=publicSeries(dataset,[{date:latest,values}]);
         for(const entry of entries){
           let row=auditByDay.get(entry.execution);
           if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
@@ -1131,7 +1152,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           row.totals[kind]=entry.rows;
         }
         delete failedKa[kind];
-      }catch(error){signal?.throwIfAborted();failedKa[kind]=userError(error);}
+      }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];failedKa[kind]=userError(error);}
     }
     const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
     if(plans.length && privateHandle){
@@ -1177,7 +1198,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
     audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
     if(!Object.keys(failedKa).length)failedKa=undefined;
-    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries},cubeBlocks:blocks,...(lw?{lw}:{})})}};
+    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries,...snapshotSeries},cubeBlocks:blocks,...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;

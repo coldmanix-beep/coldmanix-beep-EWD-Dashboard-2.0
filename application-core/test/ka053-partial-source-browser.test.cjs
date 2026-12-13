@@ -29,6 +29,10 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.equal(release.kpi.series.forecastStats.at(-1).values.appointmentWeight,91);
   assert.equal(release.kpi.series.forecastStats.at(-1).values.contractWeight,14);
   assert.equal(release.kpi.series.terms.reduce((sum,point)=>sum+point.values.scheduled,0),91);
+  assert.equal(release.kpi.series.backlog.at(-1).values.stock,12);
+  assert.equal(release.kpi.series.booking.at(-1).values.stock,6);
+  assert.equal(release.kpi.series.booking.at(-1).values.statusError,2);
+  assert.equal(Object.hasOwn(release.kpi.series.backlog.at(-1).values,'incoming'),false);
   assert.ok(!JSON.stringify(release).includes('SYN-A7'));
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
@@ -36,6 +40,11 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     await viewer.evaluate(area=>location.hash='#'+area,area);
     await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000});
     await viewer.getByText('Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.',{exact:false}).waitFor();
+    await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();
+    const widget=area==='backlog'?'KA-W025':'KA-W041';
+    await viewer.locator(`[data-kpi="${widget}"]`).waitFor({state:'visible'});
+    await viewer.getByLabel('Stichtag',{exact:true}).selectOption('2028-01-03');
+    await viewer.getByText('Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.',{exact:true}).waitFor();
   }
   await viewer.evaluate(()=>location.hash='#forecast');
   for(const [field,expected] of [['count','91'],['weight','14']])

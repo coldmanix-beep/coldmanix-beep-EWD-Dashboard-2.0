@@ -32,9 +32,20 @@ function ageGroup(execution: string, value: string | null) {
 /** Additive fields that cannot be reconstructed from normalized cube labels. */
 export function snapshotIndependentMeasures(kind: SnapshotKind, row: Row, execution: string): Record<string,number> {
   const result:Record<string,number>={};
+  result.stock=1;
+  const category=errorLabel(errorGroup(kind,row));
+  result['error'+category+'after']=1;
   const contract=clean(cell(kind,row,kind==='KA_003'?'VertragID':'VERTRAGSID'));
   if(!contract) result.missingContract=1;
   if(kind==='KA_003'){
+    const age=ageGroup(execution,cell(kind,row,'Abrechnungsdatum'));
+    const overdue=ageGroup(execution,cell(kind,row,'Überfällig Am'));
+    const lock=lockCode(row);
+    result['age'+age]=1;result['overdue'+overdue]=1;result['lock'+lock]=1;
+    result['ageError'+(overdue*2+category)]=1;
+    result['riskNow'+(overdue*6+category*3+lock)]=1;
+    const sector=clean(cell(kind,row,'Sparte'));
+    result['sector'+(sector==='Strom'?0:sector==='Gas'?1:2)]=1;
     const month=cell(kind,row,'Abrechnungsmonat'),plan=planMonth(month);
     if(plan) result['plan_'+plan.replace('-','')]=1;
     else { result.planUnknown=1;result[month?.trim()?'planInvalid':'planMissing']=1; }
@@ -42,7 +53,12 @@ export function snapshotIndependentMeasures(kind: SnapshotKind, row: Row, execut
     result['rawType'+(['JVA','SR','Turnusrechnung','Schlussrechnung'].indexOf(type??'')+1)]=1;
     const reported=cell(kind,row,'Überfälligkeit IN Tagen'),due=dateOnly(cell(kind,row,'Überfällig Am'));
     if(due&&reported!==null&&Number(reported)!==days(execution,due))result.ageQuality=1;
+    if(due){const late=days(execution,due);if(late>=0){result.overdueCases=1;result.overdueDays=late;}}
   } else {
+    const status=statusCode(row);
+    result['status'+status]=1;result['statusGroup'+status+'after']=1;
+    result['bookingAge'+ageGroup(execution,cell(kind,row,'ANGELEGTAM'))]=1;
+    if(status===1||status===2)result.statusError=1;
     if(!clean(cell(kind,row,'ABRAUFTRAGID')))result.missingOrder=1;
   }
   return result;

@@ -250,6 +250,7 @@ test(previous?'Altversionsupdate, leere Quelle, alle sechs Boards, Kombinationen
   await go('forecast');await viewer.locator('#ka-filter-panel').evaluate(el=>el.open=true);assert.equal(await viewer.locator('#ka-filter-company').count(),0);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'91');assert.equal(await viewer.locator('[data-measure="weight"] strong').textContent(),'14');
   await facet(viewer,'sector',['Strom']);assert.equal(await viewer.locator('[data-measure="count"] strong').textContent(),'84');assert.equal(await viewer.locator('[data-measure="weight"] strong').textContent(),'7');await viewer.locator('#ka-reset').click();
   await go('output');
+  await viewer.locator('#ka-filter-company').waitFor({state:'attached'});
   const measured=await viewer.evaluate(async()=>{
     const times=[];
     for(let i=0;i<30;i++){
@@ -275,6 +276,7 @@ test(previous?'Altversionsupdate, leere Quelle, alle sechs Boards, Kombinationen
    }
   }
   await go('output');
+  await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()==='18');
   const typography=await viewer.evaluate(()=>[...document.querySelectorAll('.ka-metric strong')].map(node=>{const before=node.textContent;node.textContent='123.456.789.012,34 €';return before;}));
   await checkMetricBounds(viewer);
   assert.equal(await viewer.locator('.ka-metric strong').first().textContent(),'123.456.789.012,34 €');

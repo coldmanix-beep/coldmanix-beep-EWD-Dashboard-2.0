@@ -1,4 +1,4 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotMovement, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
@@ -41,10 +41,10 @@ let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailab
 let periodsLoading: string | undefined;
 let periodsSelection: string | undefined;
 const periodsUnavailable = new Set<string>();
-let invoiceBlockState: {id:string; filters:Record<string,string[]>; origin:string} | undefined;
+let invoiceBlockState: {id:string; filters:Record<string,string[]>; origin:string; year:string; day:string} | undefined;
 
 function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release: Release, start: string, end: string) {
-  if (invoiceBlockState?.id !== release.id) invoiceBlockState = {id:release.id,filters:{},origin:''};
+  if (invoiceBlockState?.id !== release.id) invoiceBlockState = {id:release.id,filters:{},origin:'',year:'',day:''};
   const state = invoiceBlockState;
   const host = element('section','','card');
   const filter = element('details'); filter.id = 'ka-filter-panel';
@@ -53,12 +53,18 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   const day = element('select'); day.setAttribute('aria-label','Quellstand');
   options(day,[['','Aktueller Stand'],...index.root.meta.observed.map(value=>[value,date(value)] as [string,string])],state.origin);
   dateLabel.append(day); filter.append(dateLabel);
+  const yearLabel=element('label','Jahr'),year=element('select');year.id='ka-year';yearLabel.append(year);filter.append(yearLabel);
+  const eventLabel=element('label','Rechnungstag'),eventDay=element('select');eventDay.id='ka-day';eventLabel.append(eventDay);filter.append(eventLabel);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';
+  reset.addEventListener('click',()=>{state.filters={};state.origin='';state.year='';state.day='';render();});filter.append(reset);
   const output = element('div','','ka-metrics'); host.append(filter,output);
   const grouping = element('details'); grouping.id='ka-block-grouping'; grouping.append(element('summary','Gruppierung'));
   const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div','','table-scroll');
   const secondLabel=element('label','Zweites Merkmal'), secondGroup=element('select');
+  const groupTitle=element('h3');
+  groupSelect.id='ka-group';secondGroup.id='ka-group-2';
   groupLabel.append(groupSelect); secondLabel.append(secondGroup);
-  grouping.append(groupLabel,secondLabel,groupOutput); host.append(grouping);
+  filter.append(groupLabel,secondLabel);grouping.append(groupTitle,groupOutput); host.append(grouping);
   const latency = element('details');
   latency.id='ka-block-latency';
   latency.append(element('summary','Verteilung der Abrechnungslatenz'));
@@ -95,7 +101,7 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     pending = new AbortController();
     const signal = pending.signal;
     const turn = ++generation;
-    const filtered = Boolean(state.origin || Object.values(state.filters).some(values=>values.length));
+    const filtered = Boolean(state.origin || state.year || state.day || Object.values(state.filters).some(values=>values.length));
     notice.hidden = !filtered;
     for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
@@ -104,7 +110,11 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     comparisonValues.replaceChildren();
     if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
     try {
-      const selection = {filters:{...state.filters},...(start?{from:start}:{}),...(end?{to:end}:{})};
+      const localFrom=state.day || (state.year?state.year+'-01-01':'');
+      const localTo=state.day || (state.year?state.year+'-12-31':'');
+      const fromDate=start&&localFrom?(start>localFrom?start:localFrom):start||localFrom;
+      const toDate=end&&localTo?(end<localTo?end:localTo):end||localTo;
+      const selection = {filters:{...state.filters},...(fromDate?{from:fromDate}:{}),...(toDate?{to:toDate}:{})};
       const value = await queryCubeBlocks(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current',signal);
       if (turn !== generation || !host.isConnected || !value) return;
       const labels = {count:'Gebuchte Rechnungen',contracts:'Eindeutige Verträge',volume:'Rechnungsvolumen',
@@ -198,18 +208,24 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
     } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();timelineValues.replaceChildren();} }
   };
   day.addEventListener('change',()=>{state.origin=day.value;void draw();});
+  year.addEventListener('change',()=>{state.year=year.value;state.day='';eventDay.value='';void draw();});
+  eventDay.addEventListener('change',()=>{state.day=eventDay.value;void draw();});
   latency.addEventListener('toggle',()=>{if(latency.open)void draw();});
   timeline.addEventListener('toggle',()=>{if(timeline.open)void draw();});
   grain.addEventListener('change',()=>{void draw();});
   performanceComparison.addEventListener('toggle',()=>{if(performanceComparison.open)void draw();});
   for(const control of [comparisonGrain,comparisonPeriod,comparisonBefore,partial])control.addEventListener('change',()=>{void draw();});
   grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
-  groupSelect.addEventListener('change',()=>{void draw();});
-  secondGroup.addEventListener('change',()=>{void draw();});
+  const updateGrouping=()=>{const dimensions=[groupSelect.value,...(secondGroup.value&&secondGroup.value!==groupSelect.value?[secondGroup.value]:[])].filter(Boolean);
+    groupTitle.textContent=dimensions.length?'Gruppierung: '+dimensions.map(dimension=>cubeLabels[dimension]??dimension).join(' und '):'';};
+  groupSelect.addEventListener('change',()=>{updateGrouping();void draw();});
+  secondGroup.addEventListener('change',()=>{grouping.open=true;updateGrouping();void draw();});
   void (async()=>{
     try {
-      const dimensions=await cubeBlockDimensions(folder,index);
+      const [dimensions,dates]=await Promise.all([cubeBlockDimensions(folder,index),cubeBlockDates(folder,index)]);
       if (!host.isConnected) return;
+      options(year,[['','Alle verfügbaren'],...[...new Set(dates.map(value=>value.slice(0,4)))].map(value=>[value,value] as [string,string])],state.year);
+      options(eventDay,[['','Alle verfügbaren'],...dates.map(value=>[value,date(value)] as [string,string])],state.day);
       options(groupSelect,Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string]));
       options(secondGroup,[['','Keine zweite Gruppe'],...Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string])]);
       for (const [dimension,values] of Object.entries(dimensions)) {
@@ -231,32 +247,82 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   return host;
 }
 /** Blockwise snapshot details. Evidence requiring other sources remains unavailable. */
+function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex){
+  const host=element('section','','card'), output=element('div','','ka-metrics');
+  const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Planstand und Fachfilter'));
+  const day=element('select');day.setAttribute('aria-label','Planstand');
+  options(day,index.root.meta.observed.map(value=>[value,date(value)] as [string,string]),index.root.meta.observed.at(-1));
+  const label=element('label','Planstand');label.append(day);controls.append(label);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);
+  host.append(controls,output,
+    element('p','Dargestellt sind geprüfte Planungstermine für zwölf Monate ab dem Monat des Planstands. Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.','notice'));
+  const filters:Record<string,string[]>={};let turn=0;
+  async function draw(){
+    const revision=++turn;output.replaceChildren(element('p','Planergebnis wird geprüft …'));
+    try{
+      const month=day.value.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
+      const value=await queryCubeBlocks(folder,index,{origin:day.value,from,to,filters});
+      if(revision!==turn || !host.isConnected || !value)return;
+      output.replaceChildren(...[['count','Geplante Termine'],['weight','Gewichtete Verträge']].map(([field,title])=>{
+        const box=element('div','','ka-metric');box.dataset.measure=field;const amount=Reflect.get(value,field);
+        box.append(element('span',title),element('strong',number(typeof amount==='number'?amount:null)));return box;
+      }));
+    }catch(error){if(revision===turn)output.replaceChildren(element('p',userError(error),'notice'));}
+  }
+  day.addEventListener('change',()=>void draw());
+  void (async()=>{try{
+    const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    for(const [key,values] of Object.entries(dimensions)){
+      const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{
+        filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();
+      });return control;};
+      controls.append(make());
+    }
+    await draw();
+  }catch(error){output.replaceChildren(element('p',userError(error),'notice'));}})();
+  return host;
+}
 function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex){
   const host=element('section','','card');
-  const controls=element('details');controls.id='ka-snapshot-filters';controls.append(element('summary','Filter und Vergleich'));
+  const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Filter und Vergleich'));
   const label=element('label','Stichtag'),day=element('select');day.setAttribute('aria-label','Stichtag');
-  options(day,index.root.meta.observed.map(value=>[value,date(value)] as [string,string]),index.root.meta.observed.at(-1));
-  label.append(day);controls.append(label);host.append(controls);
+  day.id='ka-day';
+  const grainLabel=element('label','Bestandsfolge'),grain=element('select');grain.id='ka-grain';
+  options(grain,[['day','Jeder beobachtete Stand'],['week','Letzter Stand je ISO-Woche'],['month','Letzter Stand je Monat']]);grainLabel.append(grain);
+  const compareLabel=element('label','Vergleichsstichtag'),compare=element('select');compare.id='ka-compare';compareLabel.append(compare);
+  label.append(day);controls.append(label,grainLabel,compareLabel);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);host.append(controls);
   const output=element('div','','ka-metrics'),movement=element('div','','table-scroll');host.append(output,movement);
   host.append(element('p','Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
   const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
+  function updateDates(){
+    const dates=grain.value==='day'?index.root.meta.observed:[...new Map(index.root.meta.observed.map(value=>[grain.value==='week'?week(value):value.slice(0,7),value])).values()];
+    const selected=dates.includes(day.value)?day.value:'';
+    options(day,[['','Alle verfügbaren'],...dates.map(value=>[value,date(value)] as [string,string])],selected);
+    const active=day.value||dates.at(-1)!;
+    const before=dates.filter(value=>value<active),chosen=before.includes(compare.value)?compare.value:'';
+    options(compare,[['','Vorheriger verfügbarer Stand'],...before.map(value=>[value,date(value)] as [string,string])],chosen);
+    return {selected:active,before:compare.value||before.at(-1)};
+  }
   async function draw(){
     pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;
+    const {selected,before}=updateDates();
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke werden ausgewertet …'));movement.replaceChildren();
+    if(before)movement.append(element('p','Neue Quellschlüssel werden geprüft …','small'));
     try{
-      const selected=day.value,q={filters,from:selected,to:selected};
+      const q={filters,from:selected,to:selected};
       const result=await queryCubeBlocks(folder,index,q,'current',signal);
       if(!result||turn!==revision||!host.isConnected)return;
       const fields=index.kind==='KA_003'?[['count','Überfällige Aufträge'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['overdue','Durchschnittlich überfällig'],['locked','Abrechnungssperre']]:[['count','Nicht gebuchte Rechnungen'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['errorStatus','Fehlerstatus']];
       output.replaceChildren(...fields.map(([field,title])=>{const box=element('div','','ka-metric');box.dataset.measure=field;const value=Reflect.get(result,field);box.append(element('span',title),element('strong',number(typeof value==='number'?value:null)));return box;}));
-      const before=index.root.meta.observed.findLast(value=>value<selected);
       if(before){const m=await querySnapshotMovement(folder,index,{filters},before,selected,signal);
         if(turn!==revision||!host.isConnected||!m)return;
-        table(movement,['Bestandsbewegung',date(before),date(selected)],[["Bestand",number(m.before),number(m.after)],["Zugänge",'—',number(m.incoming)],["Abgänge",'—',number(m.outgoing)],["Wiederkehrer",'—',number(m.reentry)],["Fehleränderungen",'—',number(m.errorChanges)],["Statusänderungen",'—',number(m.statusChanges)],["Textänderungen",'—',number(m.rawTextChanges)]],'Keine Vergleichsdaten.');
+        table(movement,['Bestandsbewegung',date(before),date(selected)],[['Bestand',number(m.before),number(m.after)],['Zugänge','—',number(m.incoming)],['Neue Quellschlüssel','—',number(m.newIds)],['Abgänge','—',number(m.outgoing)],['Wiederkehrer','—',number(m.reentry)],['Fehleränderungen','—',number(m.errorChanges)],['Statusänderungen','—',number(m.statusChanges)],['Textänderungen','—',number(m.rawTextChanges)]],'Keine Vergleichsdaten.');
       }
     }catch(error){if(turn===revision)output.replaceChildren(element('p',userError(error),'notice'));}
   }
-  day.addEventListener('change',()=>void draw());
+  day.addEventListener('change',()=>void draw());compare.addEventListener('change',()=>void draw());
+  grain.addEventListener('change',()=>{day.value='';compare.value='';void draw();});updateDates();
   void (async()=>{try{
     const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
     for(const [key,values] of Object.entries(dimensions)){
@@ -352,10 +418,12 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
-  const kaNotices = () => Object.entries(current?.kaStatus ?? {}).map(([source,state]) =>
+  const kaNotices = () => [...(Object.values(current?.kpi?.cubeBlocks??{}).some(index=>index?.format==='ka-plan-segments-1'||index?.format==='ka-snapshot-segments-1') ?
+    [element('p','Diese Kundenabrechnung ist noch unvollständig. Einzelne Fachkennzahlen, Vergleiche und Beziehungen stehen noch nicht zur Verfügung.','notice')] : []),
+    ...Object.entries(current?.kaStatus ?? {}).map(([source,state]) =>
     element('p',source + (state === 'stale' ?
       ' · Letzter geprüfter Quellstand. Die neuere Berechnung oder Freigabe ist fehlgeschlagen.' :
-      ' · Kein geprüfter Quellstand verfügbar. Die Berechnung oder Freigabe ist fehlgeschlagen.'),'notice'));
+      ' · Kein geprüfter Quellstand verfügbar. Die Berechnung oder Freigabe ist fehlgeschlagen.'),'notice'))];
   if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if (renderLw(current?.kpi?.lw, code, container, reader && current?.slicedLw ? { reader, sources: current.slicedLw } : undefined)) {
     for (const [source, state] of Object.entries(current?.lwStatus ?? {})) {
       if (code !== 'wechsel' && code !== 'lw-' + source.slice(-3)) continue;
@@ -366,7 +434,8 @@ function render() {
     return;
   } }
   const cubes=current?.kpi?.cubeBlocks;
-  const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  const wanted=(section?primarySource[section]:'') as KaKind;
+  if(cubes?.[wanted]?.format==='ka-plan-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderPlanBlocks(reader,cubes[wanted]!));return;}
   if(cubes?.[wanted]?.format==='ka-snapshot-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderSnapshotBlocks(reader,cubes[wanted]!));return;}
   const streamedInvoice = wanted === 'KA_001' && Boolean(current?.kpi?.periodBlocks && cubes?.KA_001);
   if(current?.kpi?.cube&&cubes){

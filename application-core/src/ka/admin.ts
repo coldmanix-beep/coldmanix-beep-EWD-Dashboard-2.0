@@ -1,6 +1,7 @@
 import { stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
+import { stagePlanCube } from './ka005-cube-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
@@ -1067,7 +1068,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
 
-  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || (streamedKaFailure || mixedInvoice) && entry.kind==='KA_001')) &&
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || mixedInvoice || streamedKaFailure && entry.kind==='KA_001')) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
   const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
   const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
@@ -1106,11 +1107,12 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
   pairAggregateCache={key:pairKey,overlap};
-  if(mixedInvoice && streamedKa && kaFailure){
-    // Keep the independently verified invoice result. The failed worker did
-    // not produce trustworthy results for any of the other KA sources.
+  if(mixedInvoice && streamedKa){
+    // Build each source from its ledger partitions. Until the historical
+    // relationships and full series are integrated, they remain unavailable.
+    const sourceFailure=kaFailure ?? 'Segmentierte Quellberechnung noch nicht bestätigt.';
     failedKa=Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
-      .map(kind=>[kind,kaFailure!]));
+      .map(kind=>[kind,sourceFailure]));
     const lw=result.kpi.report.lw;
     const audit={...streamedKa.audit,series:streamedKa.audit.series.map(row=>({...row,totals:{...row.totals}}))};
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
@@ -1129,6 +1131,20 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         }
         delete failedKa[kind];
       }catch(error){signal?.throwIfAborted();failedKa[kind]=userError(error);}
+    }
+    const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
+    if(plans.length && privateHandle){
+      try {
+        blocks.KA_005=await stagePlanCube(plans,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
+          (phase,done)=>progress?.(done,0,'KA_005 · '+phase));
+        for(const entry of plans){
+          let row=auditByDay.get(entry.execution);
+          if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+            row=empty.finish().series[0];audit.series.push(row);auditByDay.set(entry.execution,row);}
+          row.totals.KA_005=entry.rows;
+        }
+        delete failedKa.KA_005;
+      }catch(error){signal?.throwIfAborted();failedKa.KA_005=userError(error);}
     }
     audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
     if(!Object.keys(failedKa).length)failedKa=undefined;

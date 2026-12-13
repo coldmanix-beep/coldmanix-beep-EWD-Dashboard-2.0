@@ -20,12 +20,11 @@ test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altwor
   await click(admin,'week-run','Version 1 automatisch veröffentlicht');
   const state=await saved(admin,root);
   const release=state.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name)).map(([,value])=>JSON.parse(value)).at(-1);
-  for(const kind of ['KA_001','KA_003','KA_006']){
+  for(const kind of ['KA_001','KA_003','KA_005','KA_006']){
     assert.ok(release.weekly.sources[kind],kind);
     assert.ok(release.kpi.cubeBlocks[kind],kind);
   }
-  assert.equal(release.weekly.sources.KA_005,undefined);
-  assert.equal(release.kaStatus.KA_005,'missing');
+  assert.equal(release.kpi.cubeBlocks.KA_005.format,'ka-plan-segments-1');
   assert.ok(!JSON.stringify(release).includes('SYN-A7'));
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
@@ -34,6 +33,11 @@ test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altwor
     await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000});
     await viewer.getByText('Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.',{exact:false}).waitFor();
   }
+  await viewer.evaluate(()=>location.hash='#forecast');
+  for(const [field,expected] of [['count','91'],['weight','14']])
+    await viewer.waitForFunction(({field,expected})=>document.querySelector(`[data-measure="${field}"] strong`)?.textContent.trim()===expected,
+      {field,expected},{timeout:30000});
+  await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
   await assertNoCubeHydration(context);
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}

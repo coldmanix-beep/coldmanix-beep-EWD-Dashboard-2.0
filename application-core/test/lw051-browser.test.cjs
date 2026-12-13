@@ -4,7 +4,7 @@ const {environment,prepare,choose,click,panel,saved}=require('./browser-harness.
 test('0.5.1 gemeinsamer KA/LW/REF-Import und zwölf echte Ansichten, Systemreferenz und Snapshotnachweis',{timeout:240000},async()=>{const env=await environment();try{const context=await env.launch('de-DE'),admin=context.pages()[0],root='SYN-051-ROOT';
 if(process.env.EWD_053_INTEGRATION==='1'){
  await require('./browser-harness.cjs').rejectCubeHydration(context);
- await context.addInitScript(()=>{const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task)throw new Error('0.5.3 Integrationsgate: alter KA-Analyseworker ist nicht zulässig.');return send.call(this,task,...args);};});
+ await context.addInitScript(()=>{window.__kaLegacyAttempts=0;const send=Worker.prototype.postMessage;Worker.prototype.postMessage=function(task,...args){if(task&&'month' in task){window.__kaLegacyAttempts++;throw new Error('0.5.3 Integrationsgate: alter KA-Analyseworker ist nicht zulässig.');}return send.call(this,task,...args);};});
 }
 await admin.goto(env.url('01_ADMIN/Admin.html'));const allFixtures=Object.entries(fixtures()),reference=allFixtures.filter(([name])=>name.startsWith('Prozess-Status'));
 await prepare(admin,root,reference);await choose(admin,root);await click(admin,'dashboard-root','Stammordner verbunden');await panel(admin,'wochenlauf');await admin.locator('#archive-exclusive').check();
@@ -19,6 +19,7 @@ if(process.env.EWD_TEST_PROGRAM==='0.5.3'){
   'Alle vier KA-Quellen benötigen einen Quellenbeleg.');
 }
 if(process.env.EWD_053_INTEGRATION==='1'){
+ assert.equal(await admin.evaluate(()=>window.__kaLegacyAttempts),0,'Der bisherige KA-Analyseworker darf nicht aufgerufen werden.');
  for(const source of ['KA_001','KA_003','KA_005','KA_006']){
   assert.ok(release.weekly?.sources?.[source],source+' muss tatsächlich und nicht nur als leere Ansicht veröffentlicht sein.');
   assert.ok(release.kpi?.cube?.sources?.[source]||release.kpi?.cubeBlocks?.[source],source+' benötigt ein geprüftes Quellergebnis.');
@@ -31,7 +32,8 @@ const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashb
 if(process.env.EWD_053_INTEGRATION==='1'){
  for(const [area,expected] of [['output','18'],['backlog','12'],['booking','6'],['forecast','91']]){
   await viewer.evaluate(area=>location.hash='#'+area,area);
-  await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000});
+  await viewer.waitForFunction(expected=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()===expected,expected,{timeout:30000})
+   .catch(async error=>{throw new Error(area+' erwarteter Wert '+expected+', tatsächlich '+await viewer.locator('[data-measure="count"] strong').first().textContent().catch(()=>'<nicht sichtbar>')+': '+error.message);});
  }
 }
 if(process.env.EWD_P51_SCREENSHOTS){await viewer.setViewportSize({width:1920,height:1080});await viewer.locator('body').evaluate(n=>n.style.zoom='1');for(const area of ['output','booking','forecast','lw-002','lw-003','lw-005','lw-006','lw-007']){await viewer.evaluate(s=>location.hash='#'+s,area);await viewer.waitForTimeout(100);const cards=viewer.locator('#board .card');let captured=0;for(let i=0;i<await cards.count()&&captured<3;i++){const c=cards.nth(i);if(!await c.locator('[data-widget],.chart-host,.echart,canvas,.ka-metric,table').count())continue;await c.scrollIntoViewIfNeeded();await viewer.waitForTimeout(250);await viewer.screenshot({path:join(process.env.EWD_P51_SCREENSHOTS,area+'-Inhalt-'+(++captured)+'.jpg'),type:'jpeg',quality:82,animations:'disabled'});}}}

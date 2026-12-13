@@ -23,7 +23,7 @@ test('KA003: geprüfte Snapshotblöcke zeigen Bestände und Bewegungen ohne Hydr
   const metric=async(field,value)=>page.waitForFunction(({field,value})=>document.querySelector('[data-measure="'+field+'"] strong')?.textContent===value,{field,value});
   await metric('count','3');await metric('contracts','3');
   const row=page.locator('#board tr').filter({hasText:'Bestand'});await row.getByText('2',{exact:true}).waitFor();await row.getByText('3',{exact:true}).waitFor();
-  await page.locator('#ka-snapshot-filters > summary').click();await page.getByLabel('Stichtag',{exact:true}).selectOption(days[1]);await metric('count','2');await metric('contracts','2');
+  await page.locator('#ka-filter-panel').evaluate(element=>element.open=true);await page.getByLabel('Stichtag',{exact:true}).selectOption(days[1]);await metric('count','2');await metric('contracts','2');
   await page.locator('#board tr').filter({hasText:'Textänderungen'}).getByText('1',{exact:true}).waitFor();
   await page.locator('#board tr').filter({hasText:'Zugänge'}).getByText('1',{exact:true}).waitFor();
   await page.locator('#board tr').filter({hasText:'Abgänge'}).getByText('1',{exact:true}).waitFor();

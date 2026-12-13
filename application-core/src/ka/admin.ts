@@ -56,7 +56,7 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { pickPlan, plusDays, schedule, shiftMonth } from './planning';
+import { expectedOutput, pickPlan, plusDays, schedule, shiftMonth, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
@@ -1117,7 +1117,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const audit={...streamedKa.audit,series:streamedKa.audit.series.map(row=>({...row,totals:{...row.totals}}))};
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
     const blocks={...streamedKa.kpi.report.cubeBlocks};
-    let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'> = {};
+    let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'|'forecast'> = {};
     const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'> = {};
     for(const kind of ['KA_003','KA_006'] as const){
       const entries=kaEntries.filter(entry=>entry.kind===kind);
@@ -1160,7 +1160,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const index=await stagePlanCube(plans,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
           (phase,done)=>progress?.(done,0,'KA_005 · '+phase));
         const latest=plans.at(-1)!, month=latest.execution.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
-        const byDay=new Map<string,Record<string,number>>();let contractWeight=0;
+        const byDay=new Map<string,Record<string,number>>(), termGroups=new Map<string,Term>();let contractWeight=0;
         for await(const {partition} of store.parts(latest)){
           signal?.throwIfAborted();
           if(partition.kind!=='KA_005'||partition.execution!==latest.execution)fail('Planabschnitt widerspricht dem Lieferbeleg.');
@@ -1174,6 +1174,11 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
             }
             byDay.set(day,merged);
           }
+          for(const term of part.terms){
+            const key=JSON.stringify([term.date,term.flavor,term.monthly]),old=termGroups.get(key);
+            const weight=(old?.weight??0)+term.weight;if(!Number.isSafeInteger(weight))fail('Das Prognosegewicht überschreitet die sichere Zahlengröße.');
+            termGroups.set(key,{...term,weight});
+          }
         }
         const terms=[...byDay].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
         const weeks=new Map<string,number>(),months=new Map<string,number>();let appointments=0;
@@ -1186,6 +1191,16 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         planSeries={terms,forecastStats:[{date:latest.execution,values:{appointmentWeight:appointments,contractWeight,
           topWeek:topWeek?Number(topWeek[0].replaceAll('-','')):null,topWeekWeight:topWeek?.[1]??null,
           topMonth:topMonth?Number((topMonth[0]+'01').replace('-','')):null,topMonthWeight:topMonth?.[1]??null}}]};
+        const training=streamedKa.kpi.training;
+        if(training?.count){
+          const cutoff=invoiceInputs.at(-1)!.execution>latest.execution?invoiceInputs.at(-1)!.execution:latest.execution;
+          const predicted=expectedOutput([...termGroups.values()].sort((a,b)=>a.date.localeCompare(b.date)),training,cutoff);
+          const months=new Set([month,...predicted.expected.keys()]);
+          planSeries.forecast=[...months].sort().map(key=>({date:key+'-01',values:{
+            expected:predicted.expected.get(key)??null,expectedSample:predicted.expected.has(key)?training.count:null,
+            expectedBefore:key===month?predicted.beforeCutoff:null,
+          }}));
+        }
         blocks.KA_005=index;
         for(const entry of plans){
           let row=auditByDay.get(entry.execution);
@@ -1212,7 +1227,6 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const series={...report.series,...invoice.series};
     // The remaining legacy calculations did not receive invoice identities.
     // Never present their cross-source calculations as a complete result.
-    delete series.forecast;
     delete series.bookingLinks;
     delete series.bookingLinksWeekly;
     if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:Object.fromEntries(

@@ -33,6 +33,24 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   assert.equal(release.kpi.series.booking.at(-1).values.stock,6);
   assert.equal(release.kpi.series.booking.at(-1).values.statusError,2);
   assert.equal(Object.hasOwn(release.kpi.series.backlog.at(-1).values,'incoming'),false);
+  const {parseCSV}=require('../dist/ka/test/schema.cjs'),{kpiSession}=require('../dist/ka/test/kpi.cjs');
+  const byDay=new Map();
+  for(const [filename,text] of ka){
+    const bytes=new TextEncoder().encode(text),part=(await parseCSV(filename,bytes.buffer)).partition;
+    const parts=byDay.get(part.execution)??[];parts.push(part);byDay.set(part.execution,parts);
+  }
+  const reference=kpiSession({}, {asOf:[...byDay.keys()].sort().at(-1)});
+  for(const [,parts] of [...byDay].sort(([a],[b])=>a.localeCompare(b)))reference.add(parts);
+  const expectedForecast=new Map(reference.finish().report.series.forecast.map(point=>[point.date,point.values]));
+  assert.ok(release.kpi.series.forecast.some(point=>point.values.expected!==null));
+  for(const point of release.kpi.series.forecast){
+    const expected=expectedForecast.get(point.date);assert.ok(expected,point.date);
+    for(const field of ['expected','expectedBefore','expectedSample']){
+      const actual=point.values[field],value=expected[field];
+      if(actual===null||value===null)assert.equal(actual,value,point.date+' '+field);
+      else assert.ok(Math.abs(actual-value)<1e-9,point.date+' '+field);
+    }
+  }
   assert.ok(!JSON.stringify(release).includes('SYN-A7'));
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
@@ -52,7 +70,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
       {field,expected},{timeout:30000});
   await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
   await viewer.getByText('Weitere geprüfte Planwerte',{exact:true}).click();
-  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND']){
+  for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W074']){
     await viewer.locator(`[data-kpi="${id}"]`).waitFor({state:'visible'});
     assert.equal(await viewer.locator(`[data-kpi="${id}"]`).count(),1,id);
   }

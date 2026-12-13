@@ -1,6 +1,6 @@
 import { checkedEntityCohort, movementFromEntities, lifecycleFromEntities } from './snapshot-entity-stream';
 import { digest, fail, hasKeys, isHash, isRecord, json, type FileReader, type FileWriter } from '../contracts';
-import { checkedCube, cubeQueryAccumulator, matchesCubeCell, profile, type Query, type SourceCube } from './cube';
+import { checkedCube, cubeQueryAccumulator, dimensionValues, matchesCubeCell, profile, type Query, type SourceCube } from './cube';
 import { checkedReport, type Report } from './kpi';
 import type { KaKind } from './schema';
 import type { ContractSegment } from './contract-pattern-stream';
@@ -210,19 +210,40 @@ export async function queryCubeBlocks(reader: FileReader, index: CubeSourceIndex
   return aggregate.finish(await count('contracts'),await count('weights'));
 }
 
-/** Groups KA_001 cells while counting each contract once per selected group. */
 export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIndex, query: Query,
     dimensions: string[], view: 'current'|'history' = 'current', signal?: AbortSignal) {
-  if (index.kind !== 'KA_001' || dimensions.length < 1 || dimensions.length > 2 || new Set(dimensions).size !== dimensions.length) fail('Ungültige Rechnungsgruppierung.');
+  if (index.kind !== 'KA_001') fail('Ungültige Rechnungsgruppierung.');
+  return queryBlockGroups(reader,index,query,dimensions,view,signal);
+}
+
+export async function querySnapshotGroups(reader: FileReader,index: CubeSourceIndex,query: Query,dimension: string,signal?: AbortSignal) {
+  if (index.kind !== 'KA_003' && index.kind !== 'KA_006') fail('Ungültige Bestandsgruppierung.');
+  return queryBlockGroups(reader,index,query,[dimension],'current',signal);
+}
+
+/** Counts each contract once in every group it actually belongs to. */
+async function queryBlockGroups(reader: FileReader, index: CubeSourceIndex, query: Query,
+    dimensions: string[], view: 'current'|'history', signal?: AbortSignal) {
+  if (dimensions.length < 1 || dimensions.length > 2 || new Set(dimensions).size !== dimensions.length) fail('Ungültige Gruppierung.');
   const selectedNode = view === 'history' ? checkedCubeIndex(index).root.history : checkedCubeIndex(index).root;
   if (!selectedNode) return [];
   const count = selectedNode.arrays.cells.reduce((sum,block)=>sum+block.count,0);
   if (!Number.isSafeInteger(count)) fail('Ungültige KA-Zellzahl.');
-  const memberships = count*4<=querySelectionBytes ? new Int32Array(count).fill(-1) : undefined;
-  const lookup = memberships ? undefined : await cellLookup(reader,selectedNode,'KA_001',signal);
-  const groupLabels = (cell:SourceCube['cells'][number]) => dimensions.map(dimension=>
-    dimension==='@week'?week(cell.date):dimension==='@month'?cell.date.slice(0,7)+'-01':
-    dimension==='@year'?cell.date.slice(0,4)+'-01-01':dimension==='@day'?cell.date:cell.dims[dimension]);
+  const overlapping=dimensions.some(dimension=>dimension==='error'||dimension==='errorCluster');
+  const memberships = !overlapping&&count*4<=querySelectionBytes ? new Int32Array(count).fill(-1) : undefined;
+  const lookup = memberships ? undefined : await cellLookup(reader,selectedNode,index.kind,signal);
+  const groupLabels = (cell:SourceCube['cells'][number]) => {
+    let labels:string[][]=[[]];
+    for(const dimension of dimensions){
+      const values=dimension==='@week'?[week(cell.date)]:dimension==='@month'?[cell.date.slice(0,7)+'-01']:
+        dimension==='@year'?[cell.date.slice(0,4)+'-01-01']:dimension==='@day'?[cell.date]:dimensionValues(cell,dimension);
+      if(!values.length)fail('Die gewählte Gruppierung ist für die Quelle nicht verfügbar.');
+      const filter=query.filters?.[dimension];
+      const accepted=filter?.length?values.filter(value=>filter.includes(value)):values;
+      labels=labels.flatMap(group=>accepted.map(value=>[...group,value]));
+    }
+    return labels;
+  };
   type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; index:number};
   const groups = new Map<string,Group>();
   const ordered: Group[] = [];
@@ -231,25 +252,25 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
   for (const block of selectedNode.arrays.cells) {
     signal?.throwIfAborted();
     const {items} = await readBlock(reader,block);
-    checkedCube({version:4,profile,sources:{KA_001:{...selectedNode.meta,cells:items,contracts:[],entities:[],weights:[]}}});
+    checkedCube({version:4,profile,sources:{[index.kind]:{...selectedNode.meta,cells:items,contracts:[],entities:[],weights:[]}}});
     for (const cell of items as SourceCube['cells']) {
       if (!matchesCubeCell(cell,selectedNode.meta.mode,query)) { ordinal++; continue; }
-      const labels = groupLabels(cell);
-      if (labels.some(label=>label===undefined)) fail('Die gewählte Gruppierung ist für die Quelle nicht verfügbar.');
-      const key = JSON.stringify(labels);
-      let group = groups.get(key);
-      if (!group) {
-        if (groups.size >= 20000) fail('Die Gruppierung überschreitet das begrenzte Anzeigebudget.');
-        group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,index:ordered.length};
-        groups.set(key,group); ordered.push(group);
+      for(const labels of groupLabels(cell)){
+        const key = JSON.stringify(labels);
+        let group = groups.get(key);
+        if (!group) {
+          if (groups.size >= 20000) fail('Die Gruppierung überschreitet das begrenzte Anzeigebudget.');
+          group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,index:ordered.length};
+          groups.set(key,group); ordered.push(group);
+        }
+        const before = group.aggregate.histogramEntries;
+        group.aggregate.add(cell);
+        histogramEntries += group.aggregate.histogramEntries-before;
+        // Separate bound for displayed distributions, independent of source rows.
+        // No invoice identities or complete source cube are retained here.
+        if(histogramEntries>1048576)fail('Die Gruppenverteilungen überschreiten das begrenzte Anzeigebudget. Bitte die Auswahl eingrenzen.');
+        if (memberships) memberships[ordinal] = group.index;
       }
-      const before = group.aggregate.histogramEntries;
-      group.aggregate.add(cell);
-      histogramEntries += group.aggregate.histogramEntries-before;
-      // Separate bound for displayed distributions, independent of source rows.
-      // No invoice identities or complete source cube are retained here.
-      if(histogramEntries>1048576)fail('Die Gruppenverteilungen überschreiten das begrenzte Anzeigebudget. Bitte die Auswahl eingrenzen.');
-      if (memberships) memberships[ordinal] = group.index;
       ordinal++;
     }
   }
@@ -260,9 +281,11 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
         else {
           const cell = await lookup!(id);
           if (!matchesCubeCell(cell,selectedNode.meta.mode,query)) continue;
-          const group = groups.get(JSON.stringify(groupLabels(cell)));
-          if (!group) fail('Die KA-Gruppierung stimmt nicht mit den Ergebnisblöcken überein.');
-          seen.add(group.index);
+          for(const labels of groupLabels(cell)){
+            const group = groups.get(JSON.stringify(labels));
+            if (!group) fail('Die KA-Gruppierung stimmt nicht mit den Ergebnisblöcken überein.');
+            seen.add(group.index);
+          }
         }
       }
     if(item.weight!==undefined){

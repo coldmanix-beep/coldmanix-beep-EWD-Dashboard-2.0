@@ -2,7 +2,7 @@
 
 ## 0.5.3 · Stabilisierung in PR #41
 
-Der große synthetische KA_001-Browsertest ist bei 150.036.112 Byte am Analysebudget fehlgeschlagen. Stand, Zwischenprüfungen und T01–T12 sind im [technischen Prüfstand](P5A_053_PRUEFSTAND.md) dokumentiert. Die lokale Abnahme von 0.5.2 ist laut Issue #40 fehlgeschlagen.
+Version 0.5.3 bleibt in Entwicklung. Der reguläre Wochenlauf verarbeitet die vier KA-Quellen segmentiert. KA003, KA005 und KA006 veröffentlichen im synthetischen Browserfall auch ohne KA001. Historische Buchungsnachweise für KA006, Auftragsbeziehungen zwischen KA003 und KA006 und der gemeinsame KA/LW/REF-Kleinlauf wurden im Browser geprüft. Für die neueren KA003-Buchungsindizien und Bestandsbilanzen sind die Ledger-Tests bestanden. Der vollständige Großlast- und Abnahmenachweis T01–T12 bleibt offen. [Aktuelle Nachweise](P5A_053_KONSOLIDIERUNG.md) · [Technischer Prüfstand](P5A_053_PRUEFSTAND.md).
 
 Technisch geprüfter **lokaler Abnahmekandidat** auf dem bestehenden Branch `p5a/lieferantenwechsel-052`. Datenschutzgrenze neuer LW-Dateien, kontrollierte BASE-Zuordnung und große KA-Transportpfade sind abgeschlossen. Der neue kombinierte Paketlauf mit drei Millionen Vorgängen bestätigt die exakten Mengen, keine öffentlichen Feinkohorten sowie vollständige Sicherung und Wiederherstellung. Alle 78 LW-Widgetbindungen und zwölf KA-/LW-Ansichten sind geprüft. [Abschlussbericht](P5A_052_ABSCHLUSS.md) · [Gate-Matrix](P5A_052_ANFORDERUNGSMATRIX.md). Lieferungen und externe Verification liegen unter `application-core/delivery/`.
 

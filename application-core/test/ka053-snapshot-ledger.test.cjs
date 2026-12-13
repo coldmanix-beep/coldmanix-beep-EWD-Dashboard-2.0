@@ -24,6 +24,13 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
    for(const day of days){const q={...query,from:day,to:day};assert.deepEqual(await out('cube-blocks').queryCubeBlocks(folder,index,q),out('cube').queryCube(reference,q));}
    for(let i=0;i<days.length-1;i++)assert.deepEqual(await out('cube-blocks').querySnapshotMovement(folder,index,query,days[i],days[i+1]),out('cube').movementCube(reference,query,days[i],days[i+1]));
   }
+  for(const dimension of ['company','error'])for(const filters of [{},{sector:['Strom']},{error:['Ohne Fehlergrund']}]){
+    const query={from:days[1],to:days[1],filters};
+    const pairs=rows=>Object.fromEntries(rows.map(row=>[row.label,[row.values.count,row.values.contracts]]));
+    const actual=await out('cube-blocks').querySnapshotGroups(folder,index,query,dimension);
+    assert.deepEqual(pairs(actual.map(row=>({...row,label:row.labels[0]}))),
+      pairs(out('cube').groupCube(reference,query,[dimension]).map(row=>({...row,label:row.dims[dimension]}))));
+  }
   const balances=await out('cube-blocks').snapshotBalances(folder,index);
   const legacy=out('snapshots').snapshotSeries('KA_003');
   for(let i=0;i<days.length;i++)legacy.add((await out('schema').parseCSV(name('KA_003',days[i]),new TextEncoder().encode(csv('KA_003',rows[i])).buffer)).partition);

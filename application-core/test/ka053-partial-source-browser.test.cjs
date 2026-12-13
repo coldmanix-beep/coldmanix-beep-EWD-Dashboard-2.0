@@ -169,7 +169,7 @@ test('WIP: historische Forecast-Rückprüfung nutzt damaligen Rechnungsstand', {
  }finally{await env.close();}
 });
 
-test('KA003, KA005 und KA006 veröffentlichen ohne KA001 und ohne Altworker', {timeout:180000}, async()=>{
+test('KA003, KA005 und KA006 veröffentlichen ohne KA001 und bei dessen Schreibfehler', {timeout:180000}, async()=>{
  const env=await environment();
  try{
   const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-053-NO-INVOICE';
@@ -203,6 +203,37 @@ test('KA003, KA005 und KA006 veröffentlichen ohne KA001 und ohne Altworker', {t
   await choose(viewer,root);
   await click(viewer,'dashboard-root-read','Freigaben geprüft');
   await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()==='6');
+
+  await admin.evaluate(()=>{
+    const file=FileSystemDirectoryHandle.prototype.getFileHandle;
+    window.__invoiceSpillFailed=false;
+    FileSystemDirectoryHandle.prototype.getFileHandle=function(name,options){
+      if(!window.__invoiceSpillFailed && options?.create && name.startsWith('history-')){
+        window.__invoiceSpillFailed=true;
+        throw new DOMException('Synthetischer Fehler beim Schreiben der ersten KA001-Schlüsselpartition','NotAllowedError');
+      }
+      return file.call(this,name,options);
+    };
+  });
+  await prepare(admin,root,ka.filter(([filename])=>/^KA_001/i.test(filename)));
+  await click(admin,'week-run','Version 2 automatisch veröffentlicht');
+  assert.equal(await admin.evaluate(()=>window.__invoiceSpillFailed),true);
+  const versions=async()=>{
+    const current=await saved(admin,root);
+    return current.results.filter(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name))
+      .map(([,value])=>JSON.parse(value)).sort((a,b)=>a.generation-b.generation);
+  };
+  const failed=(await versions()).at(-1);
+  assert.equal(failed.kaStatus.KA_001,'missing');
+  assert.deepEqual(Object.keys(failed.kpi.cubeBlocks).sort(),['KA_003','KA_005','KA_006']);
+  assert.deepEqual(failed.kpi.series.orderLinks,release.kpi.series.orderLinks);
+  assert.equal(failed.kpi.series.bookingLinks,undefined);
+  await click(admin,'week-resume','Version 3 automatisch veröffentlicht');
+  const recovered=(await versions()).at(-1);
+  assert.ok(recovered.kpi.cubeBlocks.KA_001);
+  assert.equal(recovered.kaStatus?.KA_001,undefined);
+  assert.equal(recovered.kpi.series.bookingLinks.at(-1).values.confirmed,1);
+  assert.equal(await admin.evaluate(()=>window.__kaLegacyAttempts),0);
   await assertNoCubeHydration(context);
   assert.deepEqual(env.errors,[]);
   assert.deepEqual(env.external,[]);

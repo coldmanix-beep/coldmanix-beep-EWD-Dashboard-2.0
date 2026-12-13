@@ -2,6 +2,10 @@
 
 Die lokale Abnahme von 0.5.2 ist laut Issue #40 fehlgeschlagen. PR #41 baut auf dem unveränderten Stand 6cb80dc von PR #39 auf. Die internen 0.5.3-Abnahmetests sind offen oder fehlgeschlagen. Es gibt keinen lokalen Abnahmekandidaten.
 
+## Aktueller Integrationsstand
+
+Stand `0b922d8`: Der reguläre Wochenlauf erstellt segmentierte Ergebnisse für alle vier KA-Quellen. Der synthetische gemeinsame KA/LW/REF-Browserlauf auf `bf64918` bestand sieben Fälle. Die Kernregression auf `0b922d8` bestand 256 Fälle, die gezielten Ledger-Prüfungen sieben. Die neue Bestandsbilanz und die an den damaligen Rechnungsstand gebundenen Buchungsindizien sind im [Konsolidierungsprotokoll](P5A_053_KONSOLIDIERUNG.md) dokumentiert. Die früheren Laufbefunde unten gelten für die jeweils genannten Programmstände. T01–T12 sind weiterhin offen; der gemeinsame Kleinlauf deckt keine komplette Last- oder Paketabnahme ab.
+
 ## Bestätigte Änderungen
 
 - Der automatische Wochenlauf benötigt für den Wiederanlauf das verifizierte Register und den Phasenbeleg. Er schreibt keinen zusätzlichen vollständigen privaten Freigabeentwurf mehr. Der Fingerabdruck des Inhalts wird inkrementell in JSON-Reihenfolge berechnet.

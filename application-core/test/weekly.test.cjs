@@ -862,6 +862,7 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   const state = await setup();
   const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
   const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const proof=[{date:'2028-01-03',values:{removed:1,confirmed:1,other:0,contradictions:0,missingContext:0,outsideWindow:0}}];
   const result = await state.run([...groups[0],lw], {
     async analyze(cutoff) {
       const current = await state.analyze(cutoff);
@@ -872,6 +873,7 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
       delete sources.KA_001;
       delete sources.KA_003;
       current.kpi.report.cubeBlocks = {KA_001:invoice,KA_003:order};
+      current.kpi.report.series.bookingLinks=proof;
       const block = order.root.arrays.cells[0];
       assert.ok(block);
       const filename = [...state.workspace.files.keys()].find(name => name.includes(block.hash));
@@ -891,6 +893,7 @@ test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise ve
   assert.ok(published.kpi.lw.sources.LW_003);
   assert.ok(published.kpi.series.output.length);
   assert.ok(published.kpi.series.booking.length);
+  assert.deepEqual(published.kpi.series.bookingLinks,proof);
   assert.ok(published.kpi.series.terms.length);
   assert.equal(published.kpi.series.joins,undefined);
   assert.ok(published.kpi.series.invoiceStats.every(point=>!Object.hasOwn(point.values,'mae')));

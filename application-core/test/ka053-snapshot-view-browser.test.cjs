@@ -29,6 +29,11 @@ test('KA003: geprüfte Snapshotblöcke zeigen Bestände und Bewegungen ohne Hydr
   await page.locator('#board tr').filter({hasText:'Abgänge'}).getByText('1',{exact:true}).waitFor();
   const sector=page.locator('.multi-filter[data-dimension="sector"]');await sector.locator('summary').click();
   await sector.getByRole('checkbox',{name:'Strom',exact:true}).check();await metric('count','2');
+  await page.getByText('Fachliche Gruppierung',{exact:true}).click();
+  await page.getByLabel('Gruppenansicht',{exact:true}).selectOption('KA-Q-BACKLOG-COMPANY');
+  const grouped=page.locator('[data-kpi="KA-Q-BACKLOG-COMPANY"] tbody tr');
+  await grouped.first().waitFor();
+  assert.deepEqual(await grouped.first().locator('td').allTextContents(),['SYN-Süd','2','2']);
   assert.match(await page.locator('#board').innerText(),/Buchungsnachweise.*nicht verfügbar/);
   await assertNoCubeHydration(context);assert.deepEqual(env.errors,[]);
  }finally{await env.close();await fs.rm(dir,{recursive:true,force:true});}

@@ -1,4 +1,4 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotGroups, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
 import { multiSelect } from './multi-select';
 import { labels as cubeLabels } from './cube';
@@ -18,7 +18,7 @@ import { kpis, pointsFor, type Facet } from './kpi';
 import { profileLabel, readScope } from './profiles';
 import { permittedFolders, rememberFolders } from './handle-store';
 import { renderGrid, renderWidget, type ChoosePeriod, type Granularity } from './kpi-view';
-import { defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, type Section } from './widget-config';
+import { cubeWidgetGroups, defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, title, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { byId, element, options, status, table, userError } from '../ui';
@@ -311,7 +311,40 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     : 'Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
   const details=element('details','','card');details.append(element('summary','Weitere geprüfte Bestandswerte'));
   const detailValues=element('div');details.append(detailValues);host.append(details);
+  const grouping=element('details','','card');grouping.append(element('summary','Fachliche Gruppierung'));
+  const groupingLabel=element('label','Gruppenansicht'),groupChoice=element('select');
+  groupingLabel.append(groupChoice);
+  const groupResults=element('div');
+  grouping.append(groupingLabel,groupResults);host.append(grouping);
   const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
+  let groupTurn=0,groupPending:AbortController|undefined;
+  async function drawGroups(selected:string){
+    groupPending?.abort();
+    const revision=++groupTurn,definition=cubeWidgetGroups[groupChoice.value];
+    groupResults.replaceChildren();
+    if(!grouping.open || !definition)return;
+    groupPending=new AbortController();
+    const signal=groupPending.signal;
+    groupResults.append(element('p','Geprüfte Gruppenwerte werden gelesen …','small'));
+    try {
+      const rows=await querySnapshotGroups(folder,index,{filters,from:selected,to:selected},definition.dimension,signal);
+      if(groupTurn!==revision || !host.isConnected)return;
+      const names:Record<string,string>={count:index.kind==='KA_003'?'Aufträge':'Rechnungen',contracts:'Verträge',errorStatus:'Fehlerstatus'};
+      const fields=definition.fields.map(field=>[field,names[field]??field] as [string,string]);
+      const value=(row:typeof rows[number],field:string)=>{
+        const metric=Reflect.get(row.values,field);
+        return typeof metric==='number'?metric:null;
+      };
+      const card=element('section','','card');card.dataset.kpi=groupChoice.value;
+      card.append(element('h2',title(groupChoice.value)),element('p',date(selected),'small'));
+      if(rows.length)card.append(groupChart(rows.map(row=>({label:row.labels.join(' · '),values:fields.map(([field])=>value(row,field))})),fields,''));
+      const grid=element('div','','table-scroll');
+      table(grid,['Gruppe',...fields.map(([,label])=>label)],rows.map(row=>[row.labels.join(' · '),...fields.map(([field])=>number(value(row,field)))]),'Keine passenden Gruppen.');
+      card.append(grid);groupResults.replaceChildren(card);
+    } catch(error) {
+      if(groupTurn===revision && !signal.aborted)groupResults.replaceChildren(element('p',userError(error),'notice'));
+    }
+  }
   function updateDates(){
     const dates=grain.value==='day'?index.root.meta.observed:[...new Map(index.root.meta.observed.map(value=>[grain.value==='week'?week(value):value.slice(0,7),value])).values()];
     const selected=dates.includes(day.value)?day.value:'';
@@ -342,6 +375,7 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;
     const {selected,before}=updateDates();
     drawDetails(selected);
+    void drawGroups(selected);
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke werden ausgewertet …'));movement.replaceChildren();
     if(before)movement.append(element('p','Neue Quellschlüssel werden geprüft …','small'));
     try{
@@ -359,8 +393,14 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
   day.addEventListener('change',()=>void draw());compare.addEventListener('change',()=>void draw());
   grain.addEventListener('change',()=>{day.value='';compare.value='';void draw();});updateDates();
   details.addEventListener('toggle',()=>drawDetails(updateDates().selected));
+  grouping.addEventListener('toggle',()=>void drawGroups(updateDates().selected));
+  groupChoice.addEventListener('change',()=>void drawGroups(updateDates().selected));
   void (async()=>{try{
     const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    const groups=Object.entries(cubeWidgetGroups).filter(([,definition])=>
+      definition.source===index.kind && !definition.history && Object.hasOwn(dimensions,definition.dimension));
+    options(groupChoice,groups.map(([id])=>[id,title(id)]));
+    grouping.hidden=!groups.length;
     for(const [key,values] of Object.entries(dimensions)){
       const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();});return control;};
       controls.append(make());

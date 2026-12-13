@@ -586,12 +586,19 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           Object.entries(point.values).filter(([field])=>field!=='backtests' && field!=='mae'))}));
         const available = (kind: import('./schema').KaKind) => (!failed.has(kind) || recovered.has(kind)) && Boolean(copied[kind] || sources[kind]);
         const sourceReport = (kind: import('./schema').KaKind) => recovered.has(kind) ? prior!.kpi! : report;
+        const fresh = (kind: import('./schema').KaKind) => available(kind) && !recovered.has(kind);
+        if (fresh('KA_003') && fresh('KA_006')) {
+          for (const key of ['joins','orderLinks'] as const) if (report.series[key]) series[key] = report.series[key];
+        }
+        if (fresh('KA_001') && fresh('KA_006')) {
+          for (const key of ['bookingLinks','bookingLinksWeekly'] as const) if (report.series[key]) series[key] = report.series[key];
+        }
         if (available('KA_003')) {
           for (const key of ['backlog','backlogWeekly'] as const) {
             const points = sourceReport('KA_003').series[key];
             // Booking evidence joins KA001 with KA003 and must not be mixed
             // across a failed or recovered source boundary.
-            if (points) series[key] = points.map(point=>({...point,values:Object.fromEntries(
+            if (points) series[key] = fresh('KA_001') && fresh('KA_003') ? points : points.map(point=>({...point,values:Object.fromEntries(
               Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
           }
         }

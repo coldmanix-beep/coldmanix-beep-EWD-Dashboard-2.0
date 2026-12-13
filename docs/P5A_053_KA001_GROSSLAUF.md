@@ -15,3 +15,9 @@ Erneut dasselbe entpackte Programm aus 8f5f0c6 und derselbe unveränderte Testbe
 Eine bereits vorhandene synthetische Rechnung wechselte Auftrag und Vertrag; ihr Betrag stieg von 25.153 auf 37.498 Cent. Der unabhängig berechnete Sollbestand bleibt 456.704 Rechnungen und 376.245 Verträge. Die alte Vertragsidentität kommt in diesem Testbestand nach der Ersetzung nicht mehr vor; die neue Identität ersetzt sie, ohne die Anzahl zu erhöhen. Der Viewer bestätigte den korrigierten Gesamtbetrag 267.173.898,12 Euro und nach Auswahl des Quellstands 07.12.2026 wieder exakt 267.173.774,67 Euro.
 
 Der Großnachweis gilt ausschließlich für diesen Paketstand. Neuere Änderungen an den Detailwidgets werden gesondert geprüft. Der synthetisch begrenzte Entwicklungsweg ersetzt weiterhin nicht die reguläre Mehrquellenintegration, eine inkrementelle Großhistorie oder die vollständigen Gates T01–T12. Native Windows-/SMB-/Echtdatenprüfungen bleiben extern offen.
+
+## Regulärer BASE-Wochenlauf auf ed2fe56
+
+Der isolierte Chromium-Test `EWD_TEST_PROGRAM=0.5.3 EWD_P31_MODE=loopback EWD_KA053_FIXTURE=/tmp/053-ka-fixture.json node --test test/ka053-volume-browser.test.cjs` bestand 1/1 mit aktiver Chromium-Sandbox. Die SHA-256 der synthetischen Datei entsprach der Referenz oben. Import und reguläre Veröffentlichung der 150.036.112 Byte dauerten 914.704,741 ms. Die Gesamtdauer bis zum bestandenen Viewer-Test betrug 919.879,628 ms. Der Viewer bestätigte exakt 456.704 Rechnungen. Während des Laufs startete kein weiterer Browserprüflauf. Node-Kerntests liefen zeitweise auf derselben Maschine.
+
+Dieser Lauf verwendete das gebaute Programm und prüfte den BASE-Stand bis zum Viewer. Der vollständige T02-Nachweis am finalen Paketstand mit DELTA, fachlichen Detailwerten und vollständiger Speichermessung bleibt offen.

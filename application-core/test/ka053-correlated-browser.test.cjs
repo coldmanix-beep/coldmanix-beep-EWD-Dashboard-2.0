@@ -84,8 +84,8 @@ test('KA001 BASE und DELTA zeigen korrelierte Filter und historische Finanzwerte
       return JSON.stringify(cells)===JSON.stringify(['0–30 Tage','2','100']);
     });
     await viewer.locator('#ka-block-grouping > summary').click();
-    await viewer.locator('#ka-block-grouping select').first().selectOption('invoice');
-    await viewer.locator('#ka-block-grouping select').nth(1).selectOption('sector');
+    await viewer.locator('#ka-group').selectOption('invoice');
+    await viewer.locator('#ka-group-2').selectOption('sector');
     const groupRow=viewer.locator('#ka-block-grouping tr').filter({hasText:'Turnusrechnung'}).filter({hasText:'Strom'});
     await groupRow.getByText('300,00 €',{exact:false}).waitFor();
     await viewer.getByLabel('Schlussrechnung',{exact:true}).check();

@@ -313,6 +313,9 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
   const detailValues=element('div');details.append(detailValues);host.append(details);
   const grouping=element('details','','card');grouping.append(element('summary','Fachliche Gruppierung'));
   const groupingLabel=element('label','Gruppenansicht'),groupChoice=element('select');
+  groupChoice.id='ka-snapshot-group';
+  groupingLabel.htmlFor=groupChoice.id;
+  groupChoice.setAttribute('aria-label','Gruppenansicht');
   groupingLabel.append(groupChoice);
   const groupResults=element('div');
   grouping.append(groupingLabel,groupResults);host.append(grouping);

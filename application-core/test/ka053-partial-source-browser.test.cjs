@@ -41,7 +41,12 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
   }
   const reference=kpiSession({}, {asOf:[...byDay.keys()].sort().at(-1)});
   for(const [,parts] of [...byDay].sort(([a],[b])=>a.localeCompare(b)))reference.add(parts);
-  const expectedForecast=new Map(reference.finish().report.series.forecast.map(point=>[point.date,point.values]));
+  const expectedReport=reference.finish().report;
+  for(const dataset of ['joins','orderLinks']){
+    assert.ok(expectedReport.series[dataset].length,dataset);
+    assert.deepEqual(release.kpi.series[dataset],expectedReport.series[dataset],dataset);
+  }
+  const expectedForecast=new Map(expectedReport.series.forecast.map(point=>[point.date,point.values]));
   assert.ok(release.kpi.series.forecast.some(point=>point.values.expected!==null));
   for(const point of release.kpi.series.forecast){
     const expected=expectedForecast.get(point.date);assert.ok(expected,point.date);
@@ -64,6 +69,7 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     await viewer.getByText('Weitere geprüfte Bestandswerte',{exact:true}).click();
     const widget=area==='backlog'?'KA-W025':'KA-W041';
     await viewer.locator(`[data-kpi="${widget}"]`).waitFor({state:'visible'});
+    await viewer.locator('[data-kpi="KA-Q-ORDER-LINKS"]').waitFor({state:'visible'});
     await viewer.getByLabel('Stichtag',{exact:true}).selectOption('2028-01-03');
     await viewer.getByText('Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.',{exact:true}).waitFor();
   }
@@ -142,5 +148,45 @@ test('WIP: historische Forecast-Rückprüfung nutzt damaligen Rechnungsstand', {
     assert.equal(found.backtestActual,point.values.backtestActual,point.date);
   }
   await assertNoCubeHydration(context);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});
+
+test('KA003, KA005 und KA006 veröffentlichen ohne KA001 und ohne Altworker', {timeout:180000}, async()=>{
+ const env=await environment();
+ try{
+  const context=await env.launch('de-DE'), admin=context.pages()[0], root='SYN-053-NO-INVOICE';
+  await rejectCubeHydration(context);
+  await context.addInitScript(()=>{
+    window.__kaLegacyAttempts=0;
+    const send=Worker.prototype.postMessage;
+    Worker.prototype.postMessage=function(task,...args){
+      if(task && 'month' in task){window.__kaLegacyAttempts++;throw new Error('Der KA-Altworker ist in diesem Test gesperrt.');}
+      return send.call(this,task,...args);
+    };
+  });
+  await admin.goto(env.url('01_ADMIN/Admin.html'));
+  await prepare(admin,root,ka.filter(([filename])=>!/KA_001/i.test(filename)));
+  await choose(admin,root);
+  await click(admin,'dashboard-root','Stammordner verbunden');
+  await panel(admin,'wochenlauf');
+  await click(admin,'week-run','Version 1 automatisch veröffentlicht');
+  assert.equal(await admin.evaluate(()=>window.__kaLegacyAttempts),0);
+  const state=await saved(admin,root);
+  const result=state.results.find(([name])=>/^ka-view-[a-f0-9]{32}\.json$/.test(name));
+  const release=JSON.parse(result[1]);
+  assert.deepEqual(Object.keys(release.kpi.cubeBlocks).sort(),['KA_003','KA_005','KA_006']);
+  assert.equal(release.kpi.series.backlog.at(-1).values.stock,12);
+  assert.equal(release.kpi.series.booking.at(-1).values.stock,6);
+  assert.equal(release.kpi.series.forecastStats.at(-1).values.appointmentWeight,91);
+  assert.ok(release.kpi.series.orderLinks.length);
+  assert.ok(release.kpi.series.forecast.every(point=>point.values.actual===null && point.values.expected===null));
+  const viewer=await context.newPage();
+  await viewer.goto(env.url('04_RELEASE/Dashboard.html#booking'));
+  await choose(viewer,root);
+  await click(viewer,'dashboard-root-read','Freigaben geprüft');
+  await viewer.waitForFunction(()=>document.querySelector('[data-measure="count"] strong')?.textContent.trim()==='6');
+  await assertNoCubeHydration(context);
+  assert.deepEqual(env.errors,[]);
+  assert.deepEqual(env.external,[]);
  }finally{await env.close();}
 });

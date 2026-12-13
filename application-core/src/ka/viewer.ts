@@ -327,6 +327,7 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     if(!release.kpi)return;
     const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-Q-ALTER',...(release.kpi.series.scenario?.length?['KA-W033']:[])]:
       ['KA-W040','KA-W041','KA-W042','KA-W043','KA-W046'];
+    if(release.kpi.series.orderLinks?.at(-1)?.date===selected)ids.push('KA-Q-ORDER-LINKS','KA-Q-JOIN');
     for(const id of ids)detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
   }
   async function draw(){

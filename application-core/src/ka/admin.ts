@@ -2,6 +2,7 @@ import { queryCubeBlockHistogram, stagePeriodGroups } from './cube-blocks';
 import { stageInvoiceCube } from './ka001-cube-stream';
 import { stageSnapshotCube } from './ka-snapshot-cube-stream';
 import { stagePlanCube } from './ka005-cube-stream';
+import { orderRelations } from './order-relations-stream';
 import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
 import { invoiceVersions } from './invoice-history-spill';
 import { historyLeafBytes } from '../csv-spill';
@@ -1013,9 +1014,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
   const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
-  const mixedInvoice = Boolean(streamedKa && kaEntries.some(entry=>entry.kind!=='KA_001'));
+  const segmentedSnapshots = experimental && kaEntries.some(entry => entry.kind !== 'KA_001');
   const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
-  const cachedKa=!mixedInvoice&&!streamedKaFailure&&streamedKa?{key:kaKey,...streamedKa}:!mixedInvoice&&!streamedKaFailure&&kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
+  const cachedKa=!segmentedSnapshots&&!streamedKaFailure&&streamedKa?{key:kaKey,...streamedKa}:!segmentedSnapshots&&!streamedKaFailure&&kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
   const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
@@ -1068,7 +1069,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
 
-  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || mixedInvoice || streamedKaFailure && entry.kind==='KA_001')) &&
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || segmentedSnapshots || streamedKaFailure && entry.kind==='KA_001')) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
   const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
   const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
@@ -1109,16 +1110,17 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
   pairAggregateCache={key:pairKey,overlap};
-  if(mixedInvoice && streamedKa){
+  if(segmentedSnapshots){
     // Build each source from its ledger partitions. Until the historical
     // relationships and full series are integrated, they remain unavailable.
     const sourceFailure=kaFailure ?? 'Segmentierte Quellberechnung noch nicht bestätigt.';
-    failedKa=Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
-      .map(kind=>[kind,sourceFailure]));
+    failedKa={...Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
+      .map(kind=>[kind,sourceFailure])),...failedKa};
     const lw=result.kpi.report.lw;
-    const audit={...streamedKa.audit,series:streamedKa.audit.series.map(row=>({...row,totals:{...row.totals}}))};
+    const base=streamedKa ?? await runWorker([]);
+    const audit={...base.audit,series:base.audit.series.map(row=>({...row,totals:{...row.totals}}))};
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
-    const blocks={...streamedKa.kpi.report.cubeBlocks};
+    const blocks={...base.kpi.report.cubeBlocks};
     let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'|'forecast'> = {};
     const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'> = {};
     for(const kind of ['KA_003','KA_006'] as const){
@@ -1155,6 +1157,19 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         }
         delete failedKa[kind];
       }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];failedKa[kind]=userError(error);}
+    }
+    let relationSeries: Pick<Calculation['report']['series'],'joins'|'orderLinks'> = {};
+    if(blocks.KA_003 && blocks.KA_006 && privateHandle){
+      try {
+        const points=await orderRelations(kaEntries,store,privateHandle,signal);
+        if(points.length) relationSeries={
+          joins:publicSeries('joins',points.map(({date,joins})=>({date,values:joins}))),
+          orderLinks:publicSeries('orderLinks',points.map(({date,links})=>({date,values:links}))),
+        };
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Auftragsbeziehungen zwischen KA_003 und KA_006 nicht verfügbar: '+userError(error));
+      }
     }
     const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
     if(plans.length && privateHandle){
@@ -1198,7 +1213,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         planSeries={terms,forecastStats:[{date:latest.execution,values:{appointmentWeight:appointments,contractWeight,
           topWeek:topWeek?Number(topWeek[0].replaceAll('-','')):null,topWeekWeight:topWeek?.[1]??null,
           topMonth:topMonth?Number((topMonth[0]+'01').replace('-','')):null,topMonthWeight:topMonth?.[1]??null}}]};
-        const training=streamedKa.kpi.training;
+        const training=streamedKa?.kpi.training;
         if(training?.count){
           const cutoff=invoiceInputs.at(-1)!.execution>latest.execution?invoiceInputs.at(-1)!.execution:latest.execution;
           const predicted=expectedOutput([...termGroups.values()].sort((a,b)=>a.date.localeCompare(b.date)),training,cutoff);
@@ -1226,9 +1241,10 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           }
           monthlyPlans.set(version.date,totals);
         }
-        const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=invoiceInputs.at(-1)!.execution;
+        const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=streamedKa ? invoiceInputs.at(-1)?.execution : undefined;
         const evaluated: {target:string;forecast:number;actual:number}[]=[];
         try {
+          if(streamedKa && invoiceDay){
           const candidates=[...new Set([...invoiceInputs,...plans].map(entry=>entry.execution))].sort();
           let previousMonth='';const origins:{day:string;target:string;plan:typeof plans[number]}[]=[];
           for(const day of candidates){
@@ -1264,13 +1280,14 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
             evaluated.push({...origin,actual});
           }
           historicalBacktest={count:evaluated.length,mae:evaluated.length?evaluated.reduce((sum,item)=>sum+Math.abs(item.actual-item.forecast),0)/evaluated.length:null};
+          }
         }catch(error){signal?.throwIfAborted();dependencyWarnings.push('Historische Forecast-Rückprüfung nicht verfügbar: '+userError(error));}
         const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
         const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
         for(let key=earliest;key<=lastMonth;key=shiftMonth(key,1)){
           const chosen=pickPlan(planVersions,asOf,key,model.planChoice??'before',model.planDate);
           const planned=chosen ? monthlyPlans.get(chosen.date)?.get(key)??0 : null;
-          const actual=key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
+          const actual=streamedKa && invoiceDay && key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
           const staffPlan=staffing.get(key);
           if(!chosen && key<month && actual===null && !staffPlan && !points.has(key))continue;
           const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
@@ -1311,14 +1328,14 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const values=simulateWeek(stock,input);stock=values.stock;scenario.push({date,values});
       }
     }
-    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries,...snapshotSeries,...(scenario.length?{scenario}:{})},cubeBlocks:blocks,...(lw?{lw}:{})})}};
+    result={audit,kpi:{...base.kpi,report:checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},...(base.kpi.report.version===2?base.kpi.report:{}),series:{...base.kpi.report.series,...planSeries,...snapshotSeries,...relationSeries,...(scenario.length?{scenario}:{})},...(Object.keys(blocks).length?{cubeBlocks:blocks}:{}),...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;
-  if(!cachedKa && !kaFailure && !mixedInvoice && !failedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
-  const base=kaFailure || mixedInvoice || failedKa ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+  if(!cachedKa && !kaFailure && !segmentedSnapshots && !failedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+  const base=kaFailure || segmentedSnapshots || failedKa ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
   result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
-  if(mixedInvoice && streamedKa && !kaFailure && !failedKa){
+  if(segmentedSnapshots && streamedKa && !kaFailure){
     const report=result.kpi.report, invoice=streamedKa.kpi.report;
     if(report.version!==2 || invoice.version!==2 || !report.cube || !invoice.cubeBlocks?.KA_001 || !invoice.periodBlocks)
       fail('KA-Quellen können ohne bestätigtes gemeinsames Berichtsformat nicht veröffentlicht werden.');
@@ -1343,7 +1360,8 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   }
   if(streamedKaFailure && !kaFailure){
     const report=result.kpi.report,series={...report.series};
-    delete series.forecast;delete series.bookingLinks;delete series.bookingLinksWeekly;
+    if(!segmentedSnapshots)delete series.forecast;
+    delete series.bookingLinks;delete series.bookingLinksWeekly;
     for(const key of ['backlog','backlogWeekly'] as const)if(series[key])series[key]=series[key]!.map(point=>({...point,values:Object.fromEntries(
       Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
     result.kpi={...result.kpi,report:checkedReport({...report,series})};

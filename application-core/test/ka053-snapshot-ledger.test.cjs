@@ -70,3 +70,28 @@ test('KA006: fehlende Aufträge und Verträge bleiben als additive Merkmale im L
   assert.equal(actual.missingContract,1);assert.equal(actual.missingOrder,1);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('KA003/KA006: private partitionierte Auftragsbeziehungen entsprechen beiden Referenzberechnungen',async()=>{
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'ewd-order-relations-'));
+ try{
+  const day='2026-11-16';
+  const orders=[values.order('PRIVATE-A','PRIVATE-C'),values.order('PRIVATE-C','PRIVATE-C'),values.order('PRIVATE-D','')];
+  const bookings=[values.invoice('PRIVATE-R1','PRIVATE-A','PRIVATE-C','02.11.2026'),
+   values.invoice('PRIVATE-R2','PRIVATE-A','PRIVATE-WRONG','02.11.2026'),values.invoice('PRIVATE-R3','PRIVATE-B','','02.11.2026'),
+   values.invoice('PRIVATE-R4','','PRIVATE-C','02.11.2026'),values.invoice('PRIVATE-R5','PRIVATE-D','PRIVATE-C','02.11.2026'),
+   values.invoice('PRIVATE-R6',' PRIVATE-A ','PRIVATE-C','02.11.2026')];
+  const ledger=await new (out('ledger').KaLedger)(memory()).open(),parts=[];
+  for(const [kind,rows] of [['KA_003',orders],['KA_006',bookings]]){
+   const parsed=await out('schema').parseCSV(name(kind,day),new TextEncoder().encode(csv(kind,rows)).buffer);
+   await ledger.import(parsed);parts.push(parsed.partition);
+  }
+  const [actual]=await out('order-relations-stream').orderRelations(ledger.active(),ledger,scratch(dir));
+  assert.equal(actual.date,day);
+  assert.deepEqual(actual.links,out('relations').orderRelation(...parts));
+  const {onlyOrders,onlyBookings,qualified,conflicts,missingContract,multiple,...joins}=actual.joins;
+  assert.deepEqual(joins,out('snapshots').distinctOrders(...parts));
+  assert.deepEqual(actual.links,{orders:3,bookingOrders:4,intersection:2,union:5,withoutOrder:1,onlyOrders:1,onlyBookings:2,qualified:1,conflicts:1,missingContract:1,multiple:1});
+  assert.doesNotMatch(JSON.stringify(actual),/PRIVATE-/);
+  assert.deepEqual(await fs.readdir(dir),[]);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});

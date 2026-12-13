@@ -25,6 +25,9 @@ test('WIP: unabhängige KA001-, KA003- und KA006-Blöcke nach Ausfall des Altwor
     assert.ok(release.kpi.cubeBlocks[kind],kind);
   }
   assert.equal(release.kpi.cubeBlocks.KA_005.format,'ka-plan-segments-1');
+  assert.equal(release.kpi.series.forecastStats.at(-1).values.appointmentWeight,91);
+  assert.equal(release.kpi.series.forecastStats.at(-1).values.contractWeight,14);
+  assert.equal(release.kpi.series.terms.reduce((sum,point)=>sum+point.values.scheduled,0),91);
   assert.ok(!JSON.stringify(release).includes('SYN-A7'));
   const viewer=await context.newPage();await viewer.goto(env.url('04_RELEASE/Dashboard.html'));
   await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');

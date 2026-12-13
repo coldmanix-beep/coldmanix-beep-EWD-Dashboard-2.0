@@ -1117,6 +1117,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const audit={...streamedKa.audit,series:streamedKa.audit.series.map(row=>({...row,totals:{...row.totals}}))};
     const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
     const blocks={...streamedKa.kpi.report.cubeBlocks};
+    let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'> = {};
     for(const kind of ['KA_003','KA_006'] as const){
       const entries=kaEntries.filter(entry=>entry.kind===kind);
       if(!entries.length || !privateHandle)continue;
@@ -1135,8 +1136,36 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
     if(plans.length && privateHandle){
       try {
-        blocks.KA_005=await stagePlanCube(plans,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
+        const index=await stagePlanCube(plans,store,privateHandle,privateFolder!,model.mappings??[],signal,undefined,
           (phase,done)=>progress?.(done,0,'KA_005 · '+phase));
+        const latest=plans.at(-1)!, month=latest.execution.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
+        const byDay=new Map<string,Record<string,number>>();let contractWeight=0;
+        for await(const {partition} of store.parts(latest)){
+          signal?.throwIfAborted();
+          if(partition.kind!=='KA_005'||partition.execution!==latest.execution)fail('Planabschnitt widerspricht dem Lieferbeleg.');
+          const part=schedule(partition.rows,from,to,{mappings:model.mappings,openEnd:model.openEnd??true});
+          contractWeight+=part.contractWeight;if(!Number.isSafeInteger(contractWeight))fail('Das Plangewicht überschreitet die sichere Zahlengröße.');
+          for(const [day,values] of part.byDay){
+            const merged=byDay.get(day)??{};
+            for(const [field,value] of Object.entries(values)){
+              const next=(merged[field]??0)+value;if(!Number.isSafeInteger(next))fail('Die Terminmenge überschreitet die sichere Zahlengröße.');
+              merged[field]=next;
+            }
+            byDay.set(day,merged);
+          }
+        }
+        const terms=[...byDay].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
+        const weeks=new Map<string,number>(),months=new Map<string,number>();let appointments=0;
+        for(const {date,values} of terms){const count=values.scheduled??0;appointments+=count;
+          const w=week(date),m=date.slice(0,7);weeks.set(w,(weeks.get(w)??0)+count);months.set(m,(months.get(m)??0)+count);}
+        if(!Number.isSafeInteger(appointments)||[...weeks.values(),...months.values()].some(value=>!Number.isSafeInteger(value)))
+          fail('Die Terminmenge überschreitet die sichere Zahlengröße.');
+        const peak=(groups:Map<string,number>)=>[...groups].sort(([a,x],[b,y])=>y-x||a.localeCompare(b))[0];
+        const topWeek=peak(weeks),topMonth=peak(months);
+        planSeries={terms,forecastStats:[{date:latest.execution,values:{appointmentWeight:appointments,contractWeight,
+          topWeek:topWeek?Number(topWeek[0].replaceAll('-','')):null,topWeekWeight:topWeek?.[1]??null,
+          topMonth:topMonth?Number((topMonth[0]+'01').replace('-','')):null,topMonthWeight:topMonth?.[1]??null}}]};
+        blocks.KA_005=index;
         for(const entry of plans){
           let row=auditByDay.get(entry.execution);
           if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
@@ -1144,11 +1173,11 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
           row.totals.KA_005=entry.rows;
         }
         delete failedKa.KA_005;
-      }catch(error){signal?.throwIfAborted();failedKa.KA_005=userError(error);}
+      }catch(error){signal?.throwIfAborted();delete blocks.KA_005;planSeries={};failedKa.KA_005=userError(error);}
     }
     audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
     if(!Object.keys(failedKa).length)failedKa=undefined;
-    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,cubeBlocks:blocks,...(lw?{lw}:{})})}};
+    result={audit,kpi:{...streamedKa.kpi,report:checkedReport({...streamedKa.kpi.report,series:{...streamedKa.kpi.report.series,...planSeries},cubeBlocks:blocks,...(lw?{lw}:{})})}};
     kaFailure=undefined;
   }
   const {lw:_lw,...kaReport}=result.kpi.report;

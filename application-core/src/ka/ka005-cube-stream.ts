@@ -23,8 +23,8 @@ export async function stagePlanCube(entries:readonly Entry[],ledger:Pick<KaLedge
   async function own<T extends {close():Promise<void>}>(promise:Promise<T>){const resource=await promise;resources.push(resource);return resource;}
   try {
     const spill=await own(createHistorySpill(workspace,undefined,true));
-    const pairs=await own(createContractPairSort(workspace));
-    const patterns=await own(createContractPairSort(workspace));
+    const pairs=await own(createContractPairSort(workspace, signal));
+    const patterns=await own(createContractPairSort(workspace, signal));
     let rows=0;
     for(const entry of entries){
       const from=entry.execution.slice(0,4)+'-01-01',to=String(Number(entry.execution.slice(0,4))+2)+'-12-31';
@@ -102,7 +102,7 @@ export async function stagePlanCube(entries:readonly Entry[],ledger:Pick<KaLedge
       if(signature&&total>0)yield {cells,count:total};
     }
     const staged=await stageCubeStreams('KA_005',{meta:{observed,future:0,horizons,coverage,planning:1},
-      arrays:{cells:cells(),contracts:[],entities:[],weights:weights()}},target,blockBytes);
+      arrays:{cells:cells(),contracts:[],entities:[],weights:weights()}},target,blockBytes,signal,done=>progress('Ergebnisblöcke',done));
     const index=checkedCubeIndex({...staged,format:'ka-plan-segments-1'});
     await verifyCubeBlocks(target,index);
     return index;

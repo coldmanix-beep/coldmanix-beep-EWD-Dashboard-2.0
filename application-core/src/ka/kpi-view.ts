@@ -348,7 +348,7 @@ export function renderGrid(layout: Placement[], report: Report, start = '', end 
   return grid;
 }
 
-export function renderCatalog(target: HTMLElement) {
+export function renderCatalog(target: HTMLElement, renderTable: typeof table = table) {
   const order=Object.keys(sections), rank=(section:string)=>{const index=order.indexOf(section);return index<0?order.length:index;};
   const items = Object.entries(registry).sort(([a,x],[b,y])=>rank(x.section)-rank(y.section)||a.localeCompare(b,'de',{numeric:true})).map(([id, widget]) => [id, widget.sources] as const);
   const rows = items.map(([id, sources]) => {
@@ -356,5 +356,5 @@ export function renderCatalog(target: HTMLElement) {
     return [id, cubeScalarWidgets[id]?.label ?? title(id), sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
       missing?.type ?? 'Berechnet', [definition?.note, missing?.reason].filter(Boolean).join(' ')];
   });
-  table(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');
+  renderTable(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');
 }

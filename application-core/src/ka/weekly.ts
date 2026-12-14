@@ -8,7 +8,7 @@ import { applyBaseParts } from './base-parts';
 import { basePartIdentity, sameReferenceVersion } from '../export-contract';
 import type { ScratchFolder } from '../csv-spill';
 import { hashFile } from '../csv-stream';
-import { activeTrace, readBuffer } from '../io-metrics';
+import { activeTrace, readBuffer, type ProgressUnit } from '../io-metrics';
 import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
@@ -113,7 +113,7 @@ type Setup = {
   archivePart?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   verifyPartition?(store: KaLedger, entry: Entry): Promise<void>;
   fileStatus?(file: File, state: string): void;
-  progress(phase: string, step: number, done?: number, total?: number): void;
+  progress(phase: string, step: number, done?: number, total?: number, unit?: ProgressUnit): void;
 };
 const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Korrektur übernommen', 'Dublette']);
 
@@ -364,9 +364,11 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           return result;
         },
         progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = importPhaseLabel(item.phase);
-          api.progress((items[index].meta.kind ?? 'CSV')+' · '+label, 2, item.done, item.total);},
-        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);
-          api.progress((result.kind ?? 'CSV') + ' · ' + result.state + (result.acceptedRows === null ? '' : ' · Übernommene Datensätze: ' + numberText(result.acceptedRows)) + ' · Dateien bearbeitet', 2, index + 1, selected.length);}, begun: () => {},
+          const unit: ProgressUnit | undefined = label.endsWith(' · Byte') ? 'Byte' :
+            /Datensätze/.test(label) ? 'Datensätze' : /Partitionen/.test(label) ? 'Partitionen' : undefined;
+          api.progress((items[index].meta.kind ?? 'CSV')+' · '+label, 2, item.done, item.total, unit);},
+        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(result.state==='Abgebrochen')activeTrace.current.state='unterbrochen';else if(['Fehler','Speicherung prüfen'].includes(result.state))activeTrace.current.state='fehlgeschlagen';}fileStatus(items[index].file,result.state);
+          api.progress((result.kind ?? 'CSV') + ' · ' + result.state + (result.acceptedRows === null ? '' : ' · Übernommene Datensätze: ' + numberText(result.acceptedRows)) + ' · Dateien bearbeitet', 2, index + 1, selected.length, 'Dateien');}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
@@ -382,7 +384,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           const entry = reopened.entries.find(candidate => candidate.hash === verifiedSources.get(item.file) &&
             candidate.kind === source.kind && candidate.execution === source.execution);
           if (!entry) continue;
-          if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
+          if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length, 'Dateien');
           try {
             if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.verify(entry);
             const archived=await api.archive(source,entry);run.archive.push(archived);const record=records.get(item.file);if(record)record.archive=archived.detail;

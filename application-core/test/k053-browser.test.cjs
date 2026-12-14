@@ -11,15 +11,23 @@ test('Unterstützte Importprofile lassen sich per Tastatur lesen und schließen'
    await panel(page,'wochenlauf');
    const summary=page.locator('#import-profiles summary'),rows=page.locator('#import-profile-table tbody tr');
    await summary.focus();await summary.press('Enter');
-   assert.equal(await rows.count(),Object.keys(exportContracts).length+1);
+   assert.equal(await rows.count(),Object.keys(exportContracts).reduce((n,kind)=>n+headerRevisions(kind).length,1));
    for(const kind of Object.keys(exportContracts)){
-     const row=rows.filter({has:page.getByRole('cell',{name:kind,exact:true})});
-     assert.equal(await row.isVisible(),true);
-     const cells=await row.locator('td').allTextContents();
-     assert.equal(cells[3],sourceStrategy(kind));
-     for(const h of headerRevisions(kind))assert.ok(cells[2].includes(h.length+' Spalten'));
+     const matches=rows.filter({has:page.getByRole('cell',{name:kind,exact:true})});
+     for(const [index,header] of headerRevisions(kind).entries()){
+       const row=matches.nth(index);
+       assert.equal(await row.isVisible(),true);
+       const cells=await row.locator('td').allTextContents();
+       assert.equal(cells[4],sourceStrategy(kind));
+       assert.equal(Number(cells[2]),header.length);
+     }
    }
-   assert.match(await rows.last().innerText(),/Noch nicht freigeschaltet/);
+   const downloadPromise=page.waitForEvent('download');
+   await page.getByRole('button',{name:'LW_005 Revision 2 BASE CSV herunterladen'}).click();
+   const download=await downloadPromise;
+   assert.match(download.suggestedFilename(),/^LW_005_NEUKUNDENGEWINNUNG_BASE_\d{4}-\d{2}-\d{2}\.csv$/);
+   const data=await require('node:fs/promises').readFile(await download.path(),'utf8');
+   assert.equal(data,require('../dist/ka/test/import-template.cjs').csvHeader(headerRevisions('LW_005')[0]));   assert.match(await rows.last().innerText(),/Noch nicht freigeschaltet/);
    if(process.env.EWD_K053_SCREENSHOT) await page.locator('#import-profiles').screenshot({path:process.env.EWD_K053_SCREENSHOT});
    await summary.press('Space');assert.equal(await rows.first().isVisible(),false);
    assert.deepEqual(env.errors,[]);

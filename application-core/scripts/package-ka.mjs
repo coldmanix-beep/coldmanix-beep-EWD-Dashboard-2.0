@@ -50,7 +50,10 @@ async function checksum(path, name) {
   await writeFile(path + '.sha256', hash(await readFile(path)) + '  ' + name + '\n');
 }
 
-const update = 'EWD-Dashboard-' + version + '-Update.zip';
+const suffix = process.env.EWD_PACKAGE_SUFFIX ?? '';
+if (suffix && !/^-[a-z0-9][a-z0-9-]{0,40}$/.test(suffix)) throw Error('Ungültiger Paketsuffix.');
+const packageVersion = version + suffix;
+const update = 'EWD-Dashboard-' + packageVersion + '-Update.zip';
 const guide = join(dist, '08_DOKUMENTATION/P4_PRUEFUNG.html');
 const updatePath = archive(update, await withChecksums({ ...programInputs, 'UPDATE.html': updateDoc, '08_DOKUMENTATION/UPDATE.html': updateDoc,
   '08_DOKUMENTATION/P4_PRUEFUNG.html': guide, ...((version === '0.4.8' || ['0.4.9','0.4.10','0.5.0','0.5.1','0.5.2','0.5.3'].includes(version)) ? { '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root, '../docs/EXPORTVERTRAG.md') } : {}) }, 'update-SHA256SUMS.txt'), []);
@@ -61,7 +64,7 @@ if(['0.5.2','0.5.3'].includes(version)){
  let acceptance={status:'DEVELOPMENT_TEST_PACKAGE',internalTechnical:'PENDING',G11:'BLOCKED'};
  try{acceptance=JSON.parse(await readFile(join(root,'../docs/P5A_'+version.replaceAll('.','')+'_VERIFICATION.json'),'utf8'));}catch{}
  const programHashes={};for(const[name,path]of Object.entries({...programInputs,'08_DOKUMENTATION/UPDATE.html':updateDoc,'08_DOKUMENTATION/P4_PRUEFUNG.html':guide}))programHashes[name]=hash(await readFile(path));
- await writeFile(verification,JSON.stringify({version,kind:'program-and-source-verification-1',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),sourceDirty:Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()),calculationSourceFingerprint:fingerprint,syntheticOnly:true,acceptance,programHashes,note:'Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.'},null,2)+'\n');
+ await writeFile(verification,JSON.stringify({version,packageVersion,kind:'program-and-source-verification-1',sourceCommit:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),sourceDirty:Boolean(execFileSync('git',['status','--porcelain'],{cwd:root,encoding:'utf8'}).trim()),calculationSourceFingerprint:fingerprint,syntheticOnly:true,acceptance,programHashes,note:'Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.'},null,2)+'\n');
 }
 const fixtures = join(root, 'fixtures/ka');
 async function* find(directory, matches = /\.csv$/) {
@@ -231,5 +234,5 @@ inputs['QUELLCODE/docs/fachboards/kundenabrechnung/FACHKONZEPT_KA.md'] =
 inputs['QUELLCODE/docs/fachboards/kundenabrechnung/forecast_reference.synthetic.json'] =
   join(root, '../docs/fachboards/kundenabrechnung/forecast_reference.synthetic.json');
 const folders = ['01_ADMIN', '02_IMPORT', '03_DATA', '04_RELEASE', '05_UPDATE', '06_ARCHIV', '07_BACKUP', '08_DOKUMENTATION'];
-const name = 'EWD-Dashboard-' + version + '.zip';
+const name = 'EWD-Dashboard-' + packageVersion + '.zip';
 await checksum(archive(name, await withChecksums(inputs, 'install-SHA256SUMS.txt'), folders), name);

@@ -336,3 +336,9 @@ th[aria-sort="descending"] .table-sort::after { content: " ▼"; }
 .ka-metric.adverse strong{color:#bb3526}.ka-metric.favorable strong{color:#44751b}.ka-metric.neutral strong{color:#646b68}
 
 .table-tools{padding:.75rem;align-items:end;gap:.75rem}.table-tools input{max-width:22rem}.table-tools+ .table-scroll,.table-scroll{max-height:28rem;overflow:auto;overscroll-behavior:contain}.table-scroll thead th{position:sticky;top:0;background:#f0f5df;z-index:1}.table-scroll th button{font:inherit;text-align:inherit;border:0;background:none;color:inherit;padding:.25rem;white-space:normal;overflow-wrap:anywhere}
+.admin-table-scroll thead td{background:#f0f5df;padding:.25rem;vertical-align:top}
+.admin-table-scroll thead td input,.admin-table-scroll thead td select{box-sizing:border-box;display:block;width:100%;min-width:6rem;margin:.125rem 0}
+.admin-table-scroll thead td input[type=date]{min-width:8.5rem}
+.admin-table-scroll thead td input[type=number]{min-width:6rem}
+.admin-table-scroll th button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+#import-performance pre{max-height:24rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

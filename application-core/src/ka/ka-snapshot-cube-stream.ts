@@ -33,8 +33,8 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
   async function own<T extends {close():Promise<void>}>(value:Promise<T>){const v=await value;resources.push(v);return v;}
   try {
     const spill=await own(createHistorySpill(workspace,undefined,true));
-    const contracts=await own(createContractPairSort(workspace));
-    const entities=await own(createSnapshotEntityPatterns(()=>createContractPairSort(workspace),observed.length,signal,progress,onEntity));
+    const contracts=await own(createContractPairSort(workspace, signal, (phase,done)=>progress(kind+' '+phase,done)));
+    const entities=await own(createSnapshotEntityPatterns(()=>createContractPairSort(workspace, signal, (phase,done)=>progress(kind+' '+phase,done)),observed.length,signal,progress,onEntity));
     let rows=0,cellCount=0;
     for(const [day,entry] of entries.entries()){
       let delivered=0;
@@ -82,10 +82,11 @@ export async function stageSnapshotCube(kind:Kind, entries:readonly Entry[], led
       if(processed!==rows)fail('Snapshot-Partitionen sind unvollstaendig.');
     }
     const result=await stageCubeStreams(kind,{meta:{observed,future:0,horizons:{},coverage,catalog:errorCatalogVersion},
-      arrays:{cells:cells(),contracts:contractPatternSegments(contracts.pairs(),workspace,signal,n=>progress(kind+' Vertragsmuster',n)),
-        entities:entities.patterns(false),weights:[]}},target,blockBytes);
+      arrays:{cells:cells(),contracts:contractPatternSegments(contracts.pairs(),workspace,signal,(done,phase)=>progress(kind+' Vertragsmuster · '+phase,done)),
+        entities:entities.patterns(false),weights:[]}},target,blockBytes,signal,
+        done=>progress(kind+' Ergebnisblöcke',done));
     const snapshot={...result,format:'ka-snapshot-segments-1' as const};
-    await verifySnapshotEntities(target,snapshot,signal);
+    await verifySnapshotEntities(target,snapshot,signal,done=>progress(kind+' Entitätszuordnungen rücklesen und validieren',done));
     return snapshot;
   }finally{
     const cleanup=await Promise.allSettled(resources.map(r=>r.close()));

@@ -5,13 +5,13 @@ const root=path.resolve(__dirname,'../..'),version=require('../package.json').ve
 const code=String.raw`
 import hashlib,json,sys,zipfile
 from pathlib import Path
-root=Path(sys.argv[1]);version=sys.argv[2];tested=Path(sys.argv[3])if sys.argv[3] else None
+root=Path(sys.argv[1]);version=sys.argv[2];tested=Path(sys.argv[3])if sys.argv[3] else None;package_version=version+sys.argv[4]
 programs=['08_DOKUMENTATION/050_ANWENDERANLEITUNG.html','START_HIER.html','01_ADMIN/Admin.html','01_ADMIN/P2-Admin.html','04_RELEASE/Dashboard.html','04_RELEASE/P2-Dashboard.html','08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html','08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html','08_DOKUMENTATION/UPDATE.html','08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html','08_DOKUMENTATION/P410_WIEDERANLAUF.html','08_DOKUMENTATION/P4_PRUEFUNG.html']
 if version in ('0.5.1','0.5.2','0.5.3'):programs.append('08_DOKUMENTATION/051_ANWENDERANLEITUNG.html')
 if version in ('0.5.2','0.5.3'):programs.append('08_DOKUMENTATION/052_ANWENDERANLEITUNG.html')
 results=[]
 for suffix in ['', '-Update']:
- p=root/'application-core/dist/ka'/('EWD-Dashboard-'+version+suffix+'.zip');sha=hashlib.sha256(p.read_bytes()).hexdigest()
+ p=root/'application-core/dist/ka'/('EWD-Dashboard-'+package_version+suffix+'.zip');sha=hashlib.sha256(p.read_bytes()).hexdigest()
  assert p.with_suffix('.zip.sha256').read_text().split()[0]==sha,'External checksum'
  with zipfile.ZipFile(p)as z:
   assert z.testzip()is None
@@ -55,7 +55,7 @@ for suffix in ['', '-Update']:
     assert '08_DOKUMENTATION/LIZENZEN/noble-hashes-LICENSE.txt'in z.namelist()
    if version in ('0.5.2','0.5.3'):
     reports=['P5A_052_PRUEFSTAND.md','P5A_052_REDTEAM.md','P5A_052_PERFORMANCE.md','P5A_052_DATENSCHUTZ_INTEGRITAET.md','P5A_052_ABNAHME_LOKAL.md','P5A_052_BROWSER_GROSSIMPORT.json']
-    verification=json.loads(z.read('Verification.json'));assert verification['version']==version
+    verification=json.loads(z.read('Verification.json'));assert verification['version']==version and verification.get('packageVersion',version)==package_version
     for name in programs:assert hashlib.sha256(z.read(name)).hexdigest()==verification['programHashes'][name]
     for picture in (root/'docs/P5A_052_SCREENSHOTS').glob('*.jpg'):assert z.read('08_DOKUMENTATION/P5A_052_SCREENSHOTS/'+picture.name)==picture.read_bytes()
     catalog052=json.loads(z.read('08_DOKUMENTATION/P5A_052_KPI_WIDGET_KATALOG.json'));assert len(catalog052['definitions'])==78
@@ -69,4 +69,4 @@ for suffix in ['', '-Update']:
   results.append({'file':p.name,'sha256':sha,'bytes':p.stat().st_size,'members':len(z.namelist()),'checksummed':len(members),'testedProgramsUnchanged':True if tested else None,'sourceMatches':True if not suffix else None})
 print(json.dumps(results,indent=2))
 `;
-process.stdout.write(execFileSync('python3',['-c',code,root,version,process.env.EWD_PACKAGE_TESTED_DIR??''],{encoding:'utf8'}));
+process.stdout.write(execFileSync('python3',['-c',code,root,version,process.env.EWD_PACKAGE_TESTED_DIR??'',process.env.EWD_PACKAGE_SUFFIX??''],{encoding:'utf8'}));

@@ -76,11 +76,12 @@ type CubeStreams = {
   changes?: CubeStreams;
 };
 
-export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target: FileWriter, blockBytes = cubeBlockBytes): Promise<CubeSourceIndex> {
+export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target: FileWriter, blockBytes = cubeBlockBytes,
+    signal?: AbortSignal, progress?:(done:number)=>void): Promise<CubeSourceIndex> {
   if (!Number.isSafeInteger(blockBytes) || blockBytes < 512 || blockBytes > cubeBlockBytes) fail('Ungültiges KA-Blockbudget.');
   const names = new Set(await target.names());
   const encoder = new TextEncoder();
-  let totalBytes = 0;
+  let totalBytes = 0, completed=0;
   async function stageNode(streams: CubeStreams): Promise<Node> {
     const arrays = {} as Node['arrays'];
     for (const field of fields) {
@@ -89,13 +90,16 @@ export async function stageCubeStreams(kind: KaKind, source: CubeStreams, target
       async function flush() {
         if (!items.length) return;
         const text = '{"format":"ka-cube-block-1","items":['+items.join(',')+']}';
+        signal?.throwIfAborted();
         const block = await storeBlock(target,names,text,items.length);
         blocks.push(block);
         totalBytes += block.bytes;
+        progress?.(++completed);
         items = [];
         size = 64;
       }
       for await (const item of streams.arrays[field]) {
+        signal?.throwIfAborted();
         const text = json(item), bytes = encoder.encode(text).length;
         if (bytes+64 > blockBytes) fail('Ein KA-Einzelaggregat überschreitet das sichere Blockbudget.');
         if (items.length && size+bytes+1 > blockBytes) await flush();
@@ -124,8 +128,7 @@ export async function hydrateCube(reader:FileReader,index:CubeSourceIndex):Promi
 export function largeCube(source:SourceCube){let bytes=0;function test(s:SourceCube):boolean{for(const f of fields)for(const item of s[f]){bytes+=new TextEncoder().encode(json(item)).length;if(bytes>8*1024*1024)return true;}return Boolean(s.history&&test(s.history)||s.changes&&test(s.changes));}return test(source);}
 export async function stageReportCubes(report:Report,target:FileWriter):Promise<Report>{if(!report.cube||report.cube.version!==4)return report;const sources={...report.cube.sources},cubeBlocks={...report.cubeBlocks};for(const kind of Object.keys(sources) as KaKind[]){if(largeCube(sources[kind]!)){cubeBlocks[kind]=await stageCubeSource(kind,sources[kind]!,target);delete sources[kind];}}return{...report,cube:{...report.cube,sources},...(Object.keys(cubeBlocks).length?{cubeBlocks}:{})};}
 
-// For large indexes, retain only one validated result block while looking up
-// cohort ordinals. This avoids an allocation proportional to all source cells.
+// Bound repeated block lookup by both verified serialized bytes and block count.
 async function cellLookup(reader: FileReader, node: Node, kind: KaKind, signal?: AbortSignal) {
   const starts: number[] = [];
   let total = 0;
@@ -134,17 +137,29 @@ async function cellLookup(reader: FileReader, node: Node, kind: KaKind, signal?:
     total += block.count;
     if (!Number.isSafeInteger(total)) fail('Ungültige KA-Zellzahl.');
   }
-  let cached = -1, cells: SourceCube['cells'] = [];
+  const cache = new Map<number,SourceCube['cells']>();
+  let cachedBytes = 0;
   return async (ordinal: number) => {
     signal?.throwIfAborted();
     if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinal >= total) fail('Ungültige KA-Zellzuordnung.');
     let low = 0, high = starts.length;
     while (low + 1 < high) { const mid = Math.floor((low + high) / 2); if (starts[mid] <= ordinal) low = mid; else high = mid; }
-    if (cached !== low) {
-      const {items} = await readBlock(reader,node.arrays.cells[low]);
+    let cells = cache.get(low);
+    if (cells) {
+      cache.delete(low); // Refresh recency after a hit.
+    } else {
+      const block = node.arrays.cells[low];
+      while (cache.size && (cache.size >= 8 || cachedBytes + block.bytes > 8 * 1024 * 1024)) {
+        const oldest = cache.keys().next().value!;
+        cache.delete(oldest);
+        cachedBytes -= node.arrays.cells[oldest].bytes;
+      }
+      const {items} = await readBlock(reader,block);
       checkedCube({version:4,profile,sources:{[kind]:{...node.meta,cells:items,contracts:[],entities:[],weights:[]}}});
-      cells = items as SourceCube['cells']; cached = low;
+      cells = items as SourceCube['cells'];
+      cachedBytes += block.bytes;
     }
+    cache.set(low,cells);
     return cells[ordinal-starts[low]];
   };
 }
@@ -413,7 +428,7 @@ async function* snapshotEntities(reader:FileReader,index:CubeSourceIndex,signal?
   }
 }
 /** Verify per-day entity coverage and detect duplicate positions before publication. */
-export async function verifySnapshotEntities(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal){
+export async function verifySnapshotEntities(reader:FileReader,index:CubeSourceIndex,signal?:AbortSignal,progress?:(done:number)=>void){
   const {root,kind}=checkedCubeIndex(index);
   if(kind!=='KA_003'&&kind!=='KA_006')fail('Keine Snapshot-Quelle.');
   const totals=new Map(root.meta.observed.map(day=>[day,0]));
@@ -428,6 +443,7 @@ export async function verifySnapshotEntities(reader:FileReader,index:CubeSourceI
     }
   }
   const lookup=await cellLookup(reader,root,kind,signal), actual=new Map<string,number>();
+  let verified = 0;
   for await(const entity of snapshotEntities(reader,index,signal)){
     const seen=new Set<string>();
     for(const ordinal of entity.cells){
@@ -437,8 +453,13 @@ export async function verifySnapshotEntities(reader:FileReader,index:CubeSourceI
       const sum=(actual.get(cell.date)??0)+entity.count;
       if(!Number.isSafeInteger(sum))fail('Die Snapshot-Zahl überschreitet den sicheren Zahlenbereich.');
       actual.set(cell.date,sum);
+      if (++verified % 2048 === 0) {
+        progress?.(verified);
+        if(signal) await new Promise<void>(resolve=>setTimeout(resolve,0));
+      }
     }
   }
+  progress?.(verified);
   for(const [day,total] of totals)if((actual.get(day)??0)!==total)fail('Snapshot-Bestand und Entitätsmuster widersprechen sich.');
 }
 export async function querySnapshotMovement(reader:FileReader,index:CubeSourceIndex,query:Query,

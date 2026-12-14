@@ -62,9 +62,13 @@ test('Zeitbericht enthält weder Dateinamen noch Daten- und Geschäftsvolumen', 
     phases: [{ phase: 'SYN-PRIVAT', rows: 90000, readBytes: 80300 }],
   });
   assert.deepEqual(summary, {
-    schemaVersion: 1, programVersion: '0.5.1', status: 'BLOCK', durationMs: 23, maxHeartbeatDelayMs: null,
+    schemaVersion: 2, programVersion: '0.5.1', status: 'BLOCK', failureClass: 'BLOCKED',
+    durationMs: 23, maxHeartbeatDelayMs: null, displayElapsedMs: null,
+    phases: [{code:'OTHER',startOffsetMs:null,endOffsetMs:null,lastConfirmedOffsetMs:null,status:null,
+      durationMs:null,ioElapsedMs:null,maxIoMs:null,workerElapsedMs:null,progressUnit:null}],
     measurement: 'Zeitmessung der Anwendung im Browser; keine Speichermessung',
   });
+  assert.doesNotMatch(JSON.stringify(summary), /SYN-|90000|80300/);
 });
 
 test('Dateibasierter LW003-Schlüsselabgleich dedupliziert Abschnitte exakt und prüft Konflikte', async () => {

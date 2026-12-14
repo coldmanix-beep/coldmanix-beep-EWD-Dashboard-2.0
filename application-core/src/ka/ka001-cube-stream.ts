@@ -55,7 +55,7 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       await add(history,revision.row,observed[revision.ordinal]);
     }
     async function node(spill: typeof current, historical = false) {
-      const memberships = await createContractPairSort(workspace);
+      const memberships = await createContractPairSort(workspace, signal);
       temporary.push(memberships);
       let cellCount = 0;
       async function* cells(): AsyncGenerator<CubeCell> {
@@ -82,10 +82,11 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
           progress((historical?'Historische':'Aktuelle')+' Filterzellen · Blatt '+leafIndex+' bestätigt',rows);
         }
       }
-      async function* contracts() {
-        let rows=0;
-        yield* contractPatternSegments(memberships.pairs(),workspace,signal,done=>{rows=done;progress((historical?'Historische':'Aktuelle')+' Vertragszuordnungen · Blatt bestätigt',done);});
-        if(rows)progress((historical?'Historische':'Aktuelle')+' Vertragsmuster · Blatt bestätigt',rows);
+      function contracts() {
+        return contractPatternSegments(memberships.pairs(),workspace,signal,(done,phase)=>{
+          const label=phase==='Zuordnungen'?'Vertragszuordnungen':'Vertragsmuster · Mustervergleich';
+          progress((historical?'Historische':'Aktuelle')+' '+label+(done?' · bestätigt':''),done);
+        });
       }
       return {meta:{observed,future:historical?historicalFuture:future,horizons:{},coverage,...(historical?{mode:'register-history' as const}:{})},
         arrays:{cells:cells(),contracts:contracts(),entities:[],weights:[]}};
@@ -111,6 +112,6 @@ export async function stageInvoiceCube(entries: readonly Entry[], ledger: Pick<K
       }
     }
     return await stageCubeStreams('KA_001',{...root,history:historical,
-      changes:{meta:{observed,future:0,horizons:{},coverage},arrays:{cells:changeCells(),contracts:[],entities:[],weights:[]}}},target,blockBytes);
+      changes:{meta:{observed,future:0,horizons:{},coverage},arrays:{cells:changeCells(),contracts:[],entities:[],weights:[]}}},target,blockBytes,signal,done=>progress('Ergebnisblöcke',done));
   } finally { for (const spill of temporary) await spill.close(); }
 }

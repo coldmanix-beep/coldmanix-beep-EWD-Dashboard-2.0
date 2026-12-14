@@ -1183,7 +1183,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
       }
       const index=await stageSnapshotCube(kind,entries,store,scratch,privateFolder!,model.mappings??[],signal,undefined,
         (phase,done)=>progress?.(done,0,kind+' · '+phase,phase.endsWith('Mustervergleich')?'Muster':phase.endsWith('Zuordnungen')?'Zuordnungen':
-          phase.endsWith('Ergebnisblöcke')?'Ergebnisblöcke':phase.endsWith('Muster')?'Muster':/Sortierläufe/.test(phase)?'Sortierläufe':/Gleichheitsklassen|Entitätszuordnungen/.test(phase)?'Zuordnungen':'Datensätze'),(day,measures)=>{
+          phase.endsWith('Ergebnisblöcke')?'Ergebnisblöcke':/Entitaetsmuster/.test(phase)?'Muster':/Sortierläufe/.test(phase)?'Sortierläufe':/Gleichheitsklassen|Entitätszuordnungen/.test(phase)?'Zuordnungen':'Datensätze'),(day,measures)=>{
           if(day!==latest)return;
           for(const [field,amount] of Object.entries(measures)){
             const next=(values[field]??0)+amount;if(!Number.isSafeInteger(next))fail('Der Snapshotwert überschreitet die sichere Zahlengröße.');

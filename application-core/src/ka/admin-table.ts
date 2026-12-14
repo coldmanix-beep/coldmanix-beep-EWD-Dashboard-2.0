@@ -18,7 +18,7 @@ function raw(cell: AdminCell): Value {
 }
 const display = (cell: AdminCell): string => cell instanceof HTMLElement ? cell.textContent ?? '' :
   typeof cell === 'object' && cell ? cell.text : String(cell ?? '—');
-const tableStates = new WeakMap<HTMLElement, { columns: string; update(rows: readonly Row[], empty: string): void }>();
+const tableStates = new WeakMap<HTMLElement, { columns: string; toolbar: HTMLElement; update(rows: readonly Row[], empty: string): void }>();
 const pageSize = 50;
 
 function numeric(value: Value) {
@@ -48,7 +48,7 @@ export function adminTable(target: HTMLElement, columns: readonly Column[], rows
   const schema = columns.map(col => typeof col === 'string' ? {label:col,kind:infer(col)} : col);
   const key = JSON.stringify(schema);
   const previous = tableStates.get(target);
-  if (previous?.columns === key) { previous.update(rows, empty); return; }
+  if (previous?.columns === key && previous.toolbar.parentElement === target) { previous.update(rows, empty); return; }
 
   const toolbar = element('div', '', 'filters table-tools');
   const reset = element('button', 'Filter zurücksetzen'), back = element('button', 'Zurück'), next = element('button', 'Weiter');
@@ -167,7 +167,7 @@ export function adminTable(target: HTMLElement, columns: readonly Column[], rows
   };
   back.onclick = () => { page--; draw(); };
   next.onclick = () => { page++; draw(); };
-  tableStates.set(target, { columns:key, update(newRows, newEmpty) {
+  tableStates.set(target, { columns:key, toolbar, update(newRows, newEmpty) {
     data = newRows; emptyMessage = newEmpty; draw();
   }});
   draw();

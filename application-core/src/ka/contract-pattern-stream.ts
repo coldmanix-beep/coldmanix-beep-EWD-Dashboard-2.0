@@ -63,7 +63,10 @@ export async function* contractPatternSegments(pairs:AsyncIterable<[string,numbe
    if (++rows % 2048 === 0) progress(rows, 'Zuordnungen');
   }
   await closePattern();
-  if(rows)progress(rows, 'Zuordnungen');
+  if (rows) {
+   progress(rows, 'Zuordnungen');
+   await Promise.resolve();
+  }
   let compared = 0;
   if (rows) progress(0, 'Mustervergleich');
   let more=true;

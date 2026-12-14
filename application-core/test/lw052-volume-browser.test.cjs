@@ -3,6 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { createReadStream } = require('node:fs');
 const fs = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -44,7 +46,21 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     let context = await env.launch('de-DE'), admin = context.pages()[0];
     const root = 'SYN-052-LARGE';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
-    const companions = combined ? companionSources() : [];
+    let companions = combined ? companionSources() : [];
+    if(t06){
+      const fixturePath=process.env.EWD_KA053_FIXTURE;
+      assert.ok(fixturePath,'T06 benötigt den Generatorbeleg für KA001.');
+      const fixture=JSON.parse(await fs.readFile(fixturePath,'utf8'));
+      const stat=await fs.stat(fixture.path);
+      assert.ok(stat.size>=150_000_000 && stat.size===fixture.bytes,'KA001 benötigt mindestens 150 MB und einen passenden Beleg.');
+      const hash=createHash('sha256');
+      for await(const chunk of createReadStream(fixture.path))hash.update(chunk);
+      assert.equal(hash.digest('hex'),fixture.sha256,'KA001-Datei widerspricht dem Generatorbeleg.');
+      assert.ok(Number.isSafeInteger(fixture.rows) && fixture.rows>0);
+      companions=companions.filter(([filename])=>!/^KA_001_/i.test(filename));
+      await seedFromFiles(admin,root,[fixture.path]);
+      console.log(JSON.stringify({checkpoint:'T06 KA001 geprüft',bytes:stat.size,rows:fixture.rows,sha256:fixture.sha256}));
+    }
     if (!resume) await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
     let companionBytes=0;
     if (mixed && !resume) {
@@ -187,7 +203,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     }, root);
     assert.equal(index.generation, 1);
     console.log(JSON.stringify({checkpoint:'Marker geprüft',releaseMs:releasedMs,manifestBytes:index.manifestBytes,sources:index.sources}));
-    if (combined) assert.ok(['REF_001','LW_002','LW_003','LW_005','LW_006','LW_007','KA_001'].every(source=>index.sources.includes(source)));
+    if (combined) assert.ok(['REF_001','LW_002','LW_003','LW_005','LW_006','LW_007','KA_001','KA_003','KA_005','KA_006'].every(source=>index.sources.includes(source)));
     assert.equal(index.index.metadata.rows, expected.rows);
     assert.equal(index.index.projection,'lw-fixed-kpi-1');assert.equal(index.index.slices.length,1);
     assert.ok(index.index.slices.every(block => block.bytes <= 8 * 1024 ** 2));

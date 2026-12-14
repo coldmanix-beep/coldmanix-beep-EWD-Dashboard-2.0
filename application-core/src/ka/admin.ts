@@ -2065,11 +2065,14 @@ async function launchWeek(resume = false) {
     bar.removeAttribute('value');
     const showProgress = (phase: string, done?: number, total?: number, unit?: ProgressUnit) => {
       trace.phase(phase);
-      if (done !== undefined && unit) trace.progress(done,total,unit);
+      if (done !== undefined && unit) {
+        trace.progress(done,total,unit);
+        if (unit === 'Datensätze') trace.current.rows = done;
+      }
       if (unit && total && done !== undefined && done <= total) { bar.max = total; bar.value = done; }
       else bar.removeAttribute('value');
       byId('week-progress-label').textContent = phase + (done !== undefined && unit ?
-        ' · '+number(done)+(total? ' / '+number(total):'')+' '+unit : '');
+        (phase.endsWith(unit)?'':' · '+unit)+' · '+number(done)+(total? ' / '+number(total):'') : '');
     };
     try {
       if (rootHandle) {

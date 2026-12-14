@@ -1,7 +1,7 @@
-import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySnapshotGroups, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySourceGroups, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
 import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
 import { multiSelect } from './multi-select';
-import { labels as cubeLabels } from './cube';
+import { labels as cubeLabels,type Query } from './cube';
 import { periodEnd, type OutputPeriod } from './output';
 import { groupChart } from './charts';
 import type { KaKind } from './schema';
@@ -247,6 +247,59 @@ function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release
   return host;
 }
 /** Blockwise snapshot details. Evidence requiring other sources remains unavailable. */
+function attachBlockGrouping(host:HTMLElement,folder:FileReader,index:CubeSourceIndex){
+  const grouping=element('details','','card');grouping.append(element('summary','Fachliche Gruppierung'));
+  const groupingLabel=element('label','Gruppenansicht'),groupChoice=element('select');
+  groupChoice.id='ka-snapshot-group';
+  groupingLabel.htmlFor=groupChoice.id;
+  groupChoice.setAttribute('aria-label','Gruppenansicht');
+  groupingLabel.append(groupChoice);
+  const groupResults=element('div');
+  grouping.append(groupingLabel,groupResults);host.append(grouping);
+  let selection:{query:Query;date:string}|undefined;
+  let groupTurn=0,groupPending:AbortController|undefined;
+  async function drawGroups(){
+    groupPending?.abort();
+    const revision=++groupTurn,definition=cubeWidgetGroups[groupChoice.value];
+    groupResults.replaceChildren();
+    if(!grouping.open || !definition || !selection)return;
+    groupPending=new AbortController();
+    const signal=groupPending.signal;
+    groupResults.append(element('p','Geprüfte Gruppenwerte werden gelesen …','small'));
+    try {
+      const rows=await querySourceGroups(folder,index,selection.query,definition.dimension,signal);
+      if(groupTurn!==revision || !host.isConnected)return;
+      const names:Record<string,string>={count:index.kind==='KA_003'?'Aufträge':index.kind==='KA_005'?'Termine':'Rechnungen',contracts:'Verträge',weights:'Gewichtete Verträge',weight:'Gewichtete Verträge',errorStatus:'Fehlerstatus'};
+      const fields=definition.fields.map(field=>[field,names[field]??field] as [string,string]);
+      const value=(row:typeof rows[number],field:string)=>{
+        const metric=Reflect.get(row.values,field);
+        return typeof metric==='number'?metric:null;
+      };
+      const card=element('section','','card');card.dataset.kpi=groupChoice.value;
+      card.append(element('h2',title(groupChoice.value)),element('p',date(selection.date),'small'));
+      if(rows.length)card.append(groupChart(rows.map(row=>({label:row.labels.join(' · '),values:fields.map(([field])=>value(row,field))})),fields,''));
+      const grid=element('div','','table-scroll');
+      table(grid,['Gruppe',...fields.map(([,label])=>label)],rows.map(row=>[row.labels.join(' · '),...fields.map(([field])=>number(value(row,field)))]),'Keine passenden Gruppen.');
+      card.append(grid);groupResults.replaceChildren(card);
+    } catch(error) {
+      if(groupTurn===revision && !signal.aborted)groupResults.replaceChildren(element('p',userError(error),'notice'));
+    }
+  }
+  grouping.addEventListener('toggle',()=>void drawGroups());
+  groupChoice.addEventListener('change',()=>void drawGroups());
+  return {
+    configure(dimensions:Record<string,string[]>){
+      const groups=Object.entries(cubeWidgetGroups).filter(([,definition])=>
+        definition.source===index.kind && !definition.history && Object.hasOwn(dimensions,definition.dimension));
+      options(groupChoice,groups.map(([id])=>[id,title(id)]));
+      grouping.hidden=!groups.length;
+    },
+    draw(query:Query,day:string){
+      selection={query,date:day};
+      void drawGroups();
+    },
+  };
+}
 function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Release){
   const host=element('section','','card'), output=element('div','','ka-metrics');
   const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Planstand und Fachfilter'));
@@ -258,6 +311,7 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Releas
     element('p','Dargestellt sind geprüfte Planungstermine für zwölf Monate ab dem Monat des Planstands. Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.','notice'));
   const details=element('details','','card');details.append(element('summary','Weitere geprüfte Planwerte'));
   const detailValues=element('div');details.append(detailValues);host.append(details);
+  const grouping=attachBlockGrouping(host,folder,index);
   const filters:Record<string,string[]>={};let turn=0;
   function drawDetails(){
     detailValues.replaceChildren();if(!details.open)return;
@@ -272,7 +326,9 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Releas
     const revision=++turn;output.replaceChildren(element('p','Planergebnis wird geprüft …'));drawDetails();
     try{
       const month=day.value.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
-      const value=await queryCubeBlocks(folder,index,{origin:day.value,from,to,filters});
+      const query={origin:day.value,from,to,filters};
+      grouping.draw(query,day.value);
+      const value=await queryCubeBlocks(folder,index,query);
       if(revision!==turn || !host.isConnected || !value)return;
       output.replaceChildren(...[['count','Geplante Termine'],['weight','Gewichtete Verträge']].map(([field,title])=>{
         const box=element('div','','ka-metric');box.dataset.measure=field;const amount=Reflect.get(value,field);
@@ -284,6 +340,7 @@ function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Releas
   day.addEventListener('change',()=>void draw());
   void (async()=>{try{
     const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    grouping.configure(dimensions);
     for(const [key,values] of Object.entries(dimensions)){
       const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{
         filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();
@@ -311,43 +368,8 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     : 'Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
   const details=element('details','','card');details.append(element('summary','Weitere geprüfte Bestandswerte'));
   const detailValues=element('div');details.append(detailValues);host.append(details);
-  const grouping=element('details','','card');grouping.append(element('summary','Fachliche Gruppierung'));
-  const groupingLabel=element('label','Gruppenansicht'),groupChoice=element('select');
-  groupChoice.id='ka-snapshot-group';
-  groupingLabel.htmlFor=groupChoice.id;
-  groupChoice.setAttribute('aria-label','Gruppenansicht');
-  groupingLabel.append(groupChoice);
-  const groupResults=element('div');
-  grouping.append(groupingLabel,groupResults);host.append(grouping);
+  const grouping=attachBlockGrouping(host,folder,index);
   const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
-  let groupTurn=0,groupPending:AbortController|undefined;
-  async function drawGroups(selected:string){
-    groupPending?.abort();
-    const revision=++groupTurn,definition=cubeWidgetGroups[groupChoice.value];
-    groupResults.replaceChildren();
-    if(!grouping.open || !definition)return;
-    groupPending=new AbortController();
-    const signal=groupPending.signal;
-    groupResults.append(element('p','Geprüfte Gruppenwerte werden gelesen …','small'));
-    try {
-      const rows=await querySnapshotGroups(folder,index,{filters,from:selected,to:selected},definition.dimension,signal);
-      if(groupTurn!==revision || !host.isConnected)return;
-      const names:Record<string,string>={count:index.kind==='KA_003'?'Aufträge':'Rechnungen',contracts:'Verträge',errorStatus:'Fehlerstatus'};
-      const fields=definition.fields.map(field=>[field,names[field]??field] as [string,string]);
-      const value=(row:typeof rows[number],field:string)=>{
-        const metric=Reflect.get(row.values,field);
-        return typeof metric==='number'?metric:null;
-      };
-      const card=element('section','','card');card.dataset.kpi=groupChoice.value;
-      card.append(element('h2',title(groupChoice.value)),element('p',date(selected),'small'));
-      if(rows.length)card.append(groupChart(rows.map(row=>({label:row.labels.join(' · '),values:fields.map(([field])=>value(row,field))})),fields,''));
-      const grid=element('div','','table-scroll');
-      table(grid,['Gruppe',...fields.map(([,label])=>label)],rows.map(row=>[row.labels.join(' · '),...fields.map(([field])=>number(value(row,field)))]),'Keine passenden Gruppen.');
-      card.append(grid);groupResults.replaceChildren(card);
-    } catch(error) {
-      if(groupTurn===revision && !signal.aborted)groupResults.replaceChildren(element('p',userError(error),'notice'));
-    }
-  }
   function updateDates(){
     const dates=grain.value==='day'?index.root.meta.observed:[...new Map(index.root.meta.observed.map(value=>[grain.value==='week'?week(value):value.slice(0,7),value])).values()];
     const selected=dates.includes(day.value)?day.value:'';
@@ -378,7 +400,7 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
     pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;
     const {selected,before}=updateDates();
     drawDetails(selected);
-    void drawGroups(selected);
+    grouping.draw({filters,from:selected,to:selected},selected);
     output.replaceChildren(element('p','Geprüfte Ergebnisblöcke werden ausgewertet …'));movement.replaceChildren();
     if(before)movement.append(element('p','Neue Quellschlüssel werden geprüft …','small'));
     try{
@@ -396,14 +418,9 @@ function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Re
   day.addEventListener('change',()=>void draw());compare.addEventListener('change',()=>void draw());
   grain.addEventListener('change',()=>{day.value='';compare.value='';void draw();});updateDates();
   details.addEventListener('toggle',()=>drawDetails(updateDates().selected));
-  grouping.addEventListener('toggle',()=>void drawGroups(updateDates().selected));
-  groupChoice.addEventListener('change',()=>void drawGroups(updateDates().selected));
   void (async()=>{try{
     const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
-    const groups=Object.entries(cubeWidgetGroups).filter(([,definition])=>
-      definition.source===index.kind && !definition.history && Object.hasOwn(dimensions,definition.dimension));
-    options(groupChoice,groups.map(([id])=>[id,title(id)]));
-    grouping.hidden=!groups.length;
+    grouping.configure(dimensions);
     for(const [key,values] of Object.entries(dimensions)){
       const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();});return control;};
       controls.append(make());

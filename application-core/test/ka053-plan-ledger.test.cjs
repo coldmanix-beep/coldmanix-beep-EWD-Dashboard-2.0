@@ -20,6 +20,14 @@ test('KA005: segmentierte gewichtete Planstände entsprechen Cube-Referenz und b
   const reference=ref.finish().sources.KA_005;
   for(const origin of days)for(const query of [{origin},{origin,from:'2026-11-01',to:'2026-11-30'},{origin,filters:{sector:['Strom']}},{origin,filters:{sector:['Gas']}}])
    assert.deepEqual(await out('cube-blocks').queryCubeBlocks(target,index,query),out('cube').queryCube(reference,query));
+  for(const origin of days)for(const dimension of ['sector','version','meter']){
+   const query={origin,from:'2026-11-01',to:'2027-10-31'};
+   const exact=out('cube').groupCube(reference,query,[dimension]);
+   const actual=await out('cube-blocks').querySourceGroups(target,index,query,dimension);
+   const amounts=rows=>Object.fromEntries(rows.map(row=>[row.label,[row.values.count,row.values.weight]]));
+   assert.deepEqual(amounts(actual.map(row=>({...row,label:row.labels[0]}))),
+    amounts(exact.map(row=>({...row,label:row.dims[dimension]}))));
+  }
   for(const part of ledger.active())for await(const {partition} of ledger.parts(part))for(const row of partition.rows){
    const privateKey=out('schema').rowKey('KA_005',row);
    for(const text of target.files.values())assert.ok(!text.includes(privateKey),'Privater Planzeilenschlüssel darf nicht veröffentlicht werden.');

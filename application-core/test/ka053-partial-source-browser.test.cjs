@@ -97,6 +97,11 @@ test('WIP: vier segmentierte KA-Quellen ohne bisherigen Analyseworker', {timeout
     await viewer.waitForFunction(({field,expected})=>document.querySelector(`[data-measure="${field}"] strong`)?.textContent.trim()===expected,
       {field,expected},{timeout:30000});
   await viewer.getByText('Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.',{exact:false}).waitFor();
+  await viewer.getByText('Fachliche Gruppierung',{exact:true}).click();
+  await viewer.getByLabel('Gruppenansicht',{exact:true}).selectOption('KA-W061');
+  const planGroup=viewer.locator('[data-kpi="KA-W061"] tbody tr').filter({has:viewer.getByText('Strom',{exact:true})});
+  await planGroup.waitFor();
+  assert.deepEqual(await planGroup.locator('td').allTextContents(),['Strom','84']);
   await viewer.getByText('Weitere geprüfte Planwerte',{exact:true}).click();
   for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND','KA-W060','KA-W064','KA-W065','KA-W066','KA-W067','KA-W068','KA-W070','KA-W071','KA-W072','KA-W073','KA-W074']){
     await viewer.locator(`[data-kpi="${id}"]`).waitFor({state:'visible'});

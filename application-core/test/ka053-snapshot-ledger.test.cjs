@@ -27,7 +27,7 @@ test('KA003: Ledgerabschnitte, geprüfte Ergebnisblöcke und historische Bewegun
   for(const dimension of ['company','error'])for(const filters of [{},{sector:['Strom']},{error:['Ohne Fehlergrund']}]){
     const query={from:days[1],to:days[1],filters};
     const pairs=rows=>Object.fromEntries(rows.map(row=>[row.label,[row.values.count,row.values.contracts]]));
-    const actual=await out('cube-blocks').querySnapshotGroups(folder,index,query,dimension);
+    const actual=await out('cube-blocks').querySourceGroups(folder,index,query,dimension);
     assert.deepEqual(pairs(actual.map(row=>({...row,label:row.labels[0]}))),
       pairs(out('cube').groupCube(reference,query,[dimension]).map(row=>({...row,label:row.dims[dimension]}))));
   }

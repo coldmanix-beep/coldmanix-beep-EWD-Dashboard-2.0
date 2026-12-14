@@ -219,8 +219,8 @@ export async function queryInvoiceGroups(reader: FileReader, index: CubeSourceIn
   return queryBlockGroups(reader,index,query,dimensions,view,signal);
 }
 
-export async function querySnapshotGroups(reader: FileReader,index: CubeSourceIndex,query: Query,dimension: string,signal?: AbortSignal) {
-  if (index.kind !== 'KA_003' && index.kind !== 'KA_006') fail('Ungültige Bestandsgruppierung.');
+export async function querySourceGroups(reader: FileReader,index: CubeSourceIndex,query: Query,dimension: string,signal?: AbortSignal) {
+  if (index.kind !== 'KA_003' && index.kind !== 'KA_005' && index.kind !== 'KA_006') fail('Ungültige Bestands- oder Plangruppierung.');
   return queryBlockGroups(reader,index,query,[dimension],'current',signal);
 }
 
@@ -247,7 +247,7 @@ async function queryBlockGroups(reader: FileReader, index: CubeSourceIndex, quer
     }
     return labels;
   };
-  type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; index:number};
+  type Group = {labels:string[]; aggregate:ReturnType<typeof cubeQueryAccumulator>; contracts:number; weights:number; index:number};
   const groups = new Map<string,Group>();
   const ordered: Group[] = [];
   let histogramEntries = 0;
@@ -263,7 +263,7 @@ async function queryBlockGroups(reader: FileReader, index: CubeSourceIndex, quer
         let group = groups.get(key);
         if (!group) {
           if (groups.size >= 20000) fail('Die Gruppierung überschreitet das begrenzte Anzeigebudget.');
-          group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,index:ordered.length};
+          group = {labels,aggregate:cubeQueryAccumulator(selectedNode.meta,query),contracts:0,weights:0,index:ordered.length};
           groups.set(key,group); ordered.push(group);
         }
         const before = group.aggregate.histogramEntries;
@@ -277,8 +277,9 @@ async function queryBlockGroups(reader: FileReader, index: CubeSourceIndex, quer
       ordinal++;
     }
   }
-  let seen = new Set<number>();
-  for await (const item of cohortSegments(reader,selectedNode.arrays.contracts,count,signal)) {
+  for(const field of ['contracts','weights'] as const){
+    let seen = new Set<number>();
+    for await (const item of cohortSegments(reader,selectedNode.arrays[field],count,signal)) {
       for (const id of item.cells) {
         if (memberships) { if (memberships[id] >= 0) seen.add(memberships[id]); }
         else {
@@ -291,16 +292,17 @@ async function queryBlockGroups(reader: FileReader, index: CubeSourceIndex, quer
           }
         }
       }
-    if(item.weight!==undefined){
-      for (const id of seen) {
-        const total = ordered[id].contracts + item.weight;
-        if (!Number.isSafeInteger(total)) fail('Die Vertragsanzahl überschreitet den sicheren Zahlenbereich.');
-        ordered[id].contracts = total;
+      if(item.weight!==undefined){
+        for (const id of seen) {
+          const total=ordered[id][field]+item.weight;
+          if (!Number.isSafeInteger(total)) fail('Die Gruppenmitgliedschaften überschreiten den sicheren Zahlenbereich.');
+          ordered[id][field]=total;
+        }
+        seen=new Set<number>();
       }
-      seen = new Set<number>();
     }
   }
-  return ordered.map(group=>({labels:group.labels,values:group.aggregate.finish(group.contracts,0)}));
+  return ordered.map(group=>({labels:group.labels,values:group.aggregate.finish(group.contracts,group.weights)}));
 }
 
 export type PeriodGroup = {period: import('./output').OutputPeriod; date:string; prefix:string; values:import('./kpi').Point['values']};

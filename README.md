@@ -1,3 +1,9 @@
+## 0.4.12 · Prozessstammdaten
+
+Fortschreibung der fachlich freigegebenen 0.4.11 im KA-Zweig. Der Import REF_001 ist im Admin Center verfügbar. Unter Prozessstammdaten → Prozessstatus die Datei wählen, Vorschau prüfen und Referenz übernehmen. Status und Kennzeichen werden lokal versioniert. Die Referenz bleibt privat. [Exportvertrag](docs/EXPORTVERTRAG.md) und [Übergabe](docs/P412.md). Das separate LW-Board im Zweig p5a/lieferantenwechsel-053 bleibt unverändert. Kein Merge oder Produktivfreigabe.
+
+## Historischer Stand
+
 # EWD Dashboard 2.0
 
 Offline-Dashboard für das energiewirtschaftliche Qualitätsmanagement.

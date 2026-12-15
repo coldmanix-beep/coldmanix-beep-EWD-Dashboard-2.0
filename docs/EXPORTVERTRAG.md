@@ -90,3 +90,21 @@ Alle Grenzen bleiben erhalten. Die spätere Änderung einer Katalog-/Formatrevis
 Keine Änderung der CSV-Header, Strategien, BASE-/DELTA-/Snapshot-/Archiv-/Quellzeitverträge oder Schutzgrenzen. KA_001-Periodenleistung nutzt das aktuell bekannte deduplizierte Register mit RECHNUNGSDATUM; historische As-of-Daten bleiben für Audit/Prognose erhalten. Vollständigkeit weiterhin NOT_PROVEN. Neue interne Fehlerkatalogrevision `ka-errors-2026-12-05.2` behält Codes/Labels bei, erweitert bestätigte Varianten und prüft Teilmeldungen. Alte Revision `.1` wird explizit gelesen, nie rückwirkend umgedeutet; alte 0.4.9-Programme kennen die neue Revision nicht. Rückfall mit passendem vollständigen Sicherungsstand. Neue Regeln sind aus normalisierten privaten Daten ohne Original-CSV neu berechenbar. RC3.6.2-Vollständigkeit und lokale Echtabdeckung nicht behauptet.
 
 Private Laufbelege enthalten genaue Dateiidentität/Endzustände/Archiv-/Freigabebestätigung und Phasenmessungen, sind kein Bestandteil der Anwenderfreigabe. Originaldateien und Integritätsprüfungen bleiben geschützt. Keine neue Schlussrechnungs-Ersetzungsregel, keine tatsächliche Jahres-/Monatsturnusklassifikation. P5 STOP.
+
+
+## Ergänzung 0.4.11 · KA_003
+Die bisherige Regel ohne Turnusspalte wird für KA_003 erweitert. Die bisherigen 17 Felder bleiben Pflicht. Endrechnungsfrist/Turnus ist optional. Der Import ordnet nach Spaltenname zu, schützt vor doppelten und unbekannten Feldern und speichert das neue Feld am Ende der privaten Zeile. Keine Änderung an KA_001, KA_005 und KA_006.
+Nur die abgeleitete Kategorie gelangt in den Cube. SR hat Vorrang. JVA mit zum Monatsende ist monatlich, mit zum TT.MM. oder FIX zum TT.MM. jährlich. Kalendertag prüfen. Fehlend, leer, unendlich und unbekannt getrennt halten. Die Vertragsregel belegt keine tatsächliche Periodenlänge. Die Ergebnissicht erfordert das aktualisierte Dashboard. Altdaten bleiben lesbar.
+
+## REF_001 ab 0.4.12
+
+Separater privater Stammdatenimport über Prozessstammdaten → Prozessstatus. REF_001.csv oder REF_001_JJJJ-MM-TT.csv. Der Importzeitpunkt ist kein fachlicher Gültigkeitsbeginn. Die Datei enthält einen vollständigen Stand. Semikolon, UTF-8 oder Windows-1252, auch mit mehrzeiligen zitierten Feldern. Die 20 Pflichtfelder sind in src/ka/ref001.ts definiert. Weitere Felder werden nicht gespeichert. Status-ID als Textschlüssel, keine Auswertung von Rollen oder Bearbeitern. Alle zehn Kennzeichen unabhängig halten. Gleicher Inhalt in geänderter Zeilenfolge erzeugt keine neue Version. Der Dateiname des gespeicherten Standes identifiziert die Fassung.
+
+### LW-Anschluss
+
+Je Vorgang und Richtung die zugehörige Status-ID über resolveStatus nachschlagen. Wenn vorhanden, Prozess-ID und Gruppen-ID prüfen. Fehlend, unbekannt und widersprüchlich separat ausweisen. Keine Klassifizierung nach Textfragmenten. Die referenzierte Version für jeden künftigen LW-Snapshot festhalten. Altdaten nicht automatisch umdeuten. Nur Aggregate im Viewer.
+
+- LW_002 / LW_003 nutzen FXPROZESSSTATUSID mit FXPROZESSID und FXPROZESSGRUPPENID.
+- LW_006 verwendet STATUSID_AUSGEHEND und STATUSID_EINGEHEND getrennt.
+- LW_007 führt ANTWORT_PROZESSSTATUSID für die Antwort. Andere Richtungen nur über bestätigte Schlüssel.
+- LW_005 benötigt bestätigte IDs je Teilprozess. Bei reinen Statusbezeichnungen keine automatische Verknüpfung.

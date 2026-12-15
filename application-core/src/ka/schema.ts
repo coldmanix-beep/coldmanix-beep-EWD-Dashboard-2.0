@@ -1,4 +1,4 @@
-import { exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
+import { ka003Optional, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
 
 export const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
@@ -33,7 +33,7 @@ export function identity(name: string): { kind: Kind; execution: string; base?: 
   const found = identifyExport(name);
   return found ? { kind: found.id as Kind, execution: found.asOf, ...(found.filenameRole === 'BASE' ? { base: true as const } : {}) } : null;
 }
-export const cell = (kind: Kind, row: Row, name: string) => row[adapters[kind].columns.indexOf(name)] ?? null;
+export const cell = (kind: Kind, row: Row, name: string) => row[kind==='KA_003' && name===ka003Optional ? adapters[kind].columns.length : adapters[kind].columns.indexOf(name)] ?? null;
 export function rowKey(kind: Kind, row: Row): string {
   const key = adapters[kind].key;
   return key ? cell(kind, row, key)! : JSON.stringify(row.slice(1));
@@ -57,7 +57,7 @@ export function addAmounts(values: Cell[]): string | null {
   return (sum < 0n ? '-' : '') + number.slice(0, -scale) + ',' + number.slice(-scale);
 }
 
-function* records(text: string) {
+export function* records(text: string,maxSeparators=30) {
   // Slice whole spans instead of retaining a chain of character concatenations
   // for every CSV field. Quoted escapes add only actual string segments.
   let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
@@ -88,7 +88,7 @@ function* records(text: string) {
     } else if (char === '"' || mode === 'closed') {
       fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
     } else length++;
-    if (length > 65536 || fields.length > 30) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+    if (length > 65536 || fields.length > maxSeparators) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
   }
   if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
   if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
@@ -125,7 +125,7 @@ function resemblesUtf8(bytes: Uint8Array) {
   return false;
 }
 
-function decodeCsv(input: ArrayBuffer): { text: string; encoding: Encoding } {
+export function decodeCsv(input: ArrayBuffer): { text: string; encoding: Encoding } {
   const bytes = new Uint8Array(input);
   const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
   let encoding: Encoding = bom ? 'UTF-8 mit BOM' : 'UTF-8';
@@ -154,7 +154,14 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
   if (!['DELTA_UPSERT', 'SNAPSHOT', 'WEIGHTED_SNAPSHOT'].includes(definition.mode)) fail('Dieser Exportvertrag benötigt eine ausdrücklich geprüfte Ereignis- oder Mehrstichtags-Erweiterung der bestehenden Engine.');
   const csv = records(text);
   const header = csv.next().value?.fields;
-  if (!header || header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i])) {
+  if (!header) return fail('Zeile 1: Kopfzeile fehlt.');
+  const extended=id.kind==='KA_003' && header.includes(ka003Optional);
+  const columns=extended?[...definition.columns,ka003Optional]:definition.columns;
+  const order=columns.map(c=>header.indexOf(c));
+  if(id.kind==='KA_003'){
+    const missing=columns.filter((_,i)=>order[i]<0), extra=header.filter((c,i)=>!columns.includes(c)||header.indexOf(c)!==i);
+    if(missing.length||extra.length) return fail('Zeile 1: Kopfzeile prüfen. Fehlend: '+(missing.join(', ')||'–')+'. Unbekannt oder doppelt: '+(extra.join(', ').slice(0,200)||'–'));
+  }else if (header.length !== definition.columns.length || definition.columns.some((column, i) => column !== header[i])) {
     const index = definition.columns.findIndex((column, i) => column !== header?.[i]);
     return fail('Zeile 1: Prüfen Sie die Kopfzeile und Semikolons' + (index >= 0 ? '. Erwartete Spalte ' + (index + 1) + ': ' + definition.columns[index] : '') + '.');
   }
@@ -166,8 +173,8 @@ export async function parseCSV(name: string, input: ArrayBuffer, progress: Progr
     for (const { fields, line, offset } of csv) {
       if (fields.length === 1 && fields[0] === '') continue;
       if (++readRows > definition.maxRows) fail('Höchstens eine Million CSV-Zeilen pro Import.');
-      if (fields.length !== definition.columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
-      const row = fields.map((value, i) => normalize(definition.columns[i], value, line));
+      if (fields.length !== columns.length) fail('Zeile ' + line + ': Prüfen Sie die Zahl der Felder.');
+      const row = columns.map((column,i)=>normalize(column,fields[order[i]],line));
       if (input.byteLength > 64 * mib && cell(id.kind, row, 'EXPORT_TYP')?.trim() !== 'BASE') {
         fail('Dateien über 64 MiB sind ausschließlich als KA_001 BASE zulässig. Prüfen Sie EXPORT_TYP.');
       }

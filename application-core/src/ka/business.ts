@@ -139,13 +139,27 @@ export function businessSession(options: ModelOptions = {}, phase?: (name:string
       const forecast: Point[] = [];
       const scenario: Point[] = [];
       const earliest = shiftMonth(period, -23);
+      const monthTotals=new Map<object,Map<string,number|null>>();
       const lastPrediction = predicted && [...predicted.expected.keys()].sort().at(-1);
       for (let month = earliest; month <= (lastPrediction && lastPrediction > horizon ? lastPrediction : horizon);
         month = shiftMonth(month, 1)) {
         const choice = options.planChoice ?? 'before';
         const chosen = pickPlan(availablePlans, asOf, month, choice, options.planDate);
-        const planned = chosen ? schedule(chosen.part.rows, ...oneMonth(month), { details: false, openEnd: options.openEnd ?? true }) : undefined;
-        const total = planned ? finite(planned.terms.reduce((sum, term) => sum + term.weight, 0)) : null;
+        let planned=chosen && monthTotals.get(chosen.part);
+        if(chosen&&!planned){
+          planned=new Map();monthTotals.set(chosen.part,planned);
+          const limit=lastPrediction&&lastPrediction>horizon?lastPrediction:horizon;
+          let last=month;
+          while(last<limit && pickPlan(availablePlans,asOf,shiftMonth(last,1),choice,options.planDate)?.part===chosen.part) last=shiftMonth(last,1);
+          for(let first=month;first<=last;first=shiftMonth(first,12)){
+            const end=shiftMonth(first,11)<last?shiftMonth(first,11):last;
+            for(const term of schedule(chosen.part.rows,first+'-01',oneMonth(end)[1],{details:false,openEnd:options.openEnd??true}).terms){
+              const key=monthKey(term.date);
+              if(planned.get(key)!==null)planned.set(key,finite((planned.get(key)??0)+term.weight));
+            }
+          }
+        }
+        const total=planned?(planned.has(month)?planned.get(month)??null:0):null;
         const valid = month >= period && month <= horizon;
         const current = valid ? catalog?.terms.filter(term => monthKey(term.date) === month) : undefined;
         const latestWeight = (predicate: (term: NonNullable<typeof current>[number]) => boolean) => current ?

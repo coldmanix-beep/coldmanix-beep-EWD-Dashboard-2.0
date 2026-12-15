@@ -12,7 +12,20 @@ import { schedule } from './planning';
 import { type Mapping, targets } from './mappings';
 
 export const profile = 'ka-0.4.7-finance-v2' as const;
-export const labels: Record<string, string> = { company: 'Gesellschaft', sector: 'Sparte', version: 'Vertragsversion', invoice: 'Rechnungsart',
+export const periods=['Monatliche JVR','Jährliche JVR','Schlussrechnung','Altbestand ohne Turnus','Turnus unendlich','Turnus leer','Turnus ungeklärt','Andere Rechnungsart'];
+export function billingPeriod(row:Row){
+ const invoice=cell('KA_003',row,'Rechnungsart')?.trim().toUpperCase();
+ if(invoice==='SR')return periods[2];
+ if(invoice!=='JVA')return periods[7];
+ if(row.length===17)return periods[3];
+ const raw=cell('KA_003',row,'Endrechnungsfrist/Turnus')?.trim().replace(/\s+/g,' ').toLowerCase();
+ if(!raw)return periods[5];
+ if(raw==='unendlich')return periods[4];
+ if(raw==='zum monatsende')return periods[0];
+ const date=/^(?:fix )?zum (\d{2})\.(\d{2})\.$/.exec(raw);
+ return date&&isoDate('2000-'+date[2]+'-'+date[1])?periods[1]:periods[6];
+}
+export const labels: Record<string, string> = { turnus:'Abrechnungsturnus', company: 'Gesellschaft', sector: 'Sparte', version: 'Vertragsversion', invoice: 'Rechnungsart',
   classification: 'Forderung/Guthaben', error: 'Fehlergruppe', errorCluster: 'Fehler-Obergruppe', status: 'Buchungsstatus', age: 'Altersklasse', overdue: 'Fristüberschreitung',
   lock: 'Abrechnungssperre', meter: 'Ableseart', rule: 'Frist', flavor: 'Fristart', frequency: 'Fristfrequenz', plan: 'Planmonat', planYear: 'Planjahr' };
 export const profileColumns: Record<Kind, Record<string, string>> = {
@@ -56,6 +69,7 @@ function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]
     const local = mappings.findLast(rule => rule.kind === kind && rule.dimension === 'error' && rule.raw === (cell(kind, row, kind === 'KA_003' ? 'Fehlergrund' : 'FEHLERGRUND')?.trim() ?? ''));
     dims.errorCluster = local ? local.code ? 'Lokal freigegebene Fehlergruppe' : blockedError : classified.clusters.length === 1 ? classified.clusters[0] : 'Mehrere Fehler-Obergruppen';
   }
+  if(kind==='KA_003')dims.turnus=billingPeriod(row);
   if (kind === 'KA_003') dims.planYear = /^\d{4}-\d{2}$/.test(dims.plan) ? dims.plan.slice(0, 4) : 'Planjahr unbekannt';
   if (kind === 'KA_003' || kind === 'KA_006') {
     const start = dateOnly(cell(kind, row, kind === 'KA_003' ? 'Abrechnungsdatum' : 'ANGELEGTAM'));
@@ -182,9 +196,12 @@ export function cubeSession(mappings: Mapping[] = []) {
             // A finite three-year planning window per historical plan, including its whole calendar year.
             const from = part.execution.slice(0, 4) + '-01-01', to = String(Number(part.execution.slice(0, 4)) + 2) + '-12-31';
             source.horizons[part.execution] = [from, to];
+            const termCache=new Map<string,ReturnType<typeof schedule>>();
             for (const row of part.rows) {
               const dims = dimensions(kind, row, part.execution, mappings), weight = Number(cell(kind, row, 'ANZAHL_VERTRAEGE'));
-              const result = schedule([row], from, to, { openEnd: true, details: false });
+              const cacheKey=JSON.stringify([weight,cell(kind,row,'FRIST'),cell(kind,row,'VERTRAGSBEGINN'),cell(kind,row,'VERTRAGSENDE')]);
+              let result=termCache.get(cacheKey);
+              if(!result){result=schedule([row],from,to,{openEnd:true,details:false});if(termCache.size>=4096)termCache.clear();termCache.set(cacheKey,result);}
               const id = part.execution + '/' + rowKey(kind, row);
               const start = dateOnly(cell(kind, row, 'VERTRAGSBEGINN')), end = dateOnly(cell(kind, row, 'VERTRAGSENDE'));
               if (start && end && start <= end) {
@@ -374,10 +391,11 @@ export function checkedCube(value: unknown): Cube {
     }
     if (Object.hasOwn(source, 'mode') && (value.version !== 4 || kind !== 'KA_001' || source.mode !== 'register-history')) return invalid();
     const allowed = new Set([...Object.keys(profileColumns[kind as Kind]), ...(value.version === 4 && ['KA_003', 'KA_006'].includes(kind) ? ['errorCluster'] : []), ...(kind === 'KA_003' ? ['age', 'overdue', 'planYear'] : kind === 'KA_006' ? ['age'] : kind === 'KA_005' ? ['flavor', 'frequency'] : [])]);
+    if(kind==='KA_003' && value.version===4 && source.cells.some(g=>isRecord(g)&&isRecord(g.dims)&&Object.hasOwn(g.dims,'turnus')))allowed.add('turnus');
     for (const group of source.cells) {
       if (!isRecord(group) || !hasKeys(group, ['date', 'origin', 'dims', 'sums', 'hist', ...(Object.hasOwn(group, 'errors') ? ['errors', 'clusters'] : []), ...(Object.hasOwn(group, 'until') ? ['until'] : [])]) || typeof group.date !== 'string' || !isoDate(group.date) || (kind === 'KA_003' || kind === 'KA_006') && !source.observed.includes(group.date) || kind === 'KA_001' && group.date > String(source.observed.at(-1)) ||
         typeof group.origin !== 'string' || (kind === 'KA_005' || source.mode === 'register-history' ? !source.observed.includes(group.origin) : group.origin !== '') || !isRecord(group.dims) || !hasKeys(group.dims, [...allowed]) ||
-        Object.entries(group.dims).some(([dim, label]) => !allowed.has(dim) || typeof label !== 'string' || !label || !safeLabel(label)) ||
+        Object.entries(group.dims).some(([dim, label]) => !allowed.has(dim) || dim==='turnus'&&!periods.includes(String(label)) || typeof label !== 'string' || !label || !safeLabel(label)) ||
         !isRecord(group.sums) || Object.entries(group.sums).some(([field, amount]) => !numericFields.includes(field) || Number(value.version)<4 && ['termination','activeWeight','newIds','updatedIds','unchangedIds'].includes(field) || (!Number.isSafeInteger(amount) || !['volume', 'receivable', 'credit'].includes(field) && Number(amount) < 0)) || !isRecord(group.hist)) return invalid();
       if (Object.hasOwn(group, 'until') && (source.mode !== 'register-history' || typeof group.until !== 'string' || !source.observed.includes(group.until) || group.until <= group.origin)) return invalid();
       if (value.version === 4 && ['KA_003','KA_006'].includes(kind) && !Object.hasOwn(group,'errors')) return invalid();

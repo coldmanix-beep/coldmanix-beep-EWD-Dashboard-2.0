@@ -68,7 +68,7 @@ export async function decodePartition(text: string, entry: Entry): Promise<Parti
   const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(raw, 'decompress')));
   if (!isRecord(decoded) || !hasKeys(decoded, ['kind', 'execution', 'rows', ...(Object.hasOwn(decoded, 'source') ? ['source'] : [])]) || decoded.kind !== entry.kind ||
       decoded.execution !== entry.execution || !Array.isArray(decoded.rows) || decoded.rows.length !== entry.rows ||
-      !decoded.rows.every(row => Array.isArray(row) && row.length === adapters[entry.kind].columns.length &&
+      !decoded.rows.every(row => Array.isArray(row) && (row.length === adapters[entry.kind].columns.length || entry.kind==='KA_003' && row.length===adapters.KA_003.columns.length+1) &&
         row.every(value => value === null || typeof value === 'string'))) return fail('Die historische Partition hat ein ungültiges Schema.');
   if (Object.hasOwn(decoded, 'source')) {
     const source = checkedDelivery(decoded.source, adapters[entry.kind], entry.execution);

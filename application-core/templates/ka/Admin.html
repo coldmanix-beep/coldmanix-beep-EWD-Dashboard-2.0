@@ -9,9 +9,12 @@
 <nav id="admin-nav" aria-label="Administration">
 <div class="side-head"><a class="brand" href="#cockpit" aria-label="EWD Dashboard Cockpit"><span class="brand-mark" aria-hidden="true">ewd.</span><span class="nav-text"><strong>EWD Dashboard</strong><small>Administration</small></span></a></div>
 <div class="nav-links">
-<a href="#cockpit">Cockpit</a><a href="#import">Import Center</a><a href="#data">Data Manager</a>
-<a href="#analysis">KA-Validierung</a><a href="#performance">Performance Center</a><a href="#logs">Log Center</a>
-<a href="#layout">Boards und Layout</a><a href="#catalog">KPI-Katalog</a></div>
+<a href="#cockpit">Cockpit</a>
+<strong class="nav-text">Datenmanagement</strong><a href="#import">Import Center</a><a href="#data">Data Manager</a>
+<strong class="nav-text">Fachliche Validierung</strong><a href="#analysis">KA-Validierung</a><a href="#catalog">KPI-Katalog</a>
+<strong class="nav-text">Gestaltung</strong><a href="#layout">Boards und Layouts</a>
+<strong class="nav-text">Prozessstammdaten</strong><a href="#statusgruppen">Prozessstatus</a><a href="#geo">Geodaten</a>
+<strong class="nav-text">System &amp; Performance</strong><a href="#performance">Performance Center</a><a href="#logs">Log Center</a></div>
 <div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
 </nav>
 <div class="main-frame">
@@ -30,7 +33,7 @@
 <label class="inline"><input id="remember-consent" type="checkbox"> Das Unternehmen erlaubt gespeicherte Ordnerzugriffe.</label>
 <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
 </section>
-<section id="wochenlauf" data-panel hidden>
+<section id="wochenlauf" data-panel hidden><div id="import-warning" role="alert" hidden></div>
 <div class="page-head"><div><p class="eyebrow">Kundenabrechnung</p><h1>Import Center</h1><p class="lead">Ein Start prüft alle CSV-Dateien im Eingang. Gültige Änderungen werden im verbundenen Ergebnisordner veröffentlicht.</p></div></div>
 <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
 <label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
@@ -126,8 +129,13 @@
 <div class="actions"><button id="draft">Entwurf speichern</button><button id="publish" class="primary">Entwurf veröffentlichen</button><button id="simulate">Veröffentlichung absichtlich unterbrechen</button><button id="manual">Ergebnispaket herunterladen</button></div>
 <p id="release-status"></p></div>
 <div class="card"><h2>Versionen im Ergebnisordner</h2><div class="actions"><button id="refresh">Versionen prüfen</button><label>Frühere Version <select id="versions"></select></label><label>Grund des Rückfalls <input id="rollback-reason" maxlength="240"></label><label class="inline"><input id="rollback-confirm" type="checkbox"> Frühere Freigabe geprüft und Rückfall bewusst bestätigen</label><button id="rollback">Rückfall veröffentlichen</button><p>Ein Rückfall korrigiert keine Quelldaten. Der nächste automatische Lauf bleibt bis zur dokumentierten Auflösung gesperrt.</p><label>Auflösung / geprüfte Datenkorrektur <input id="rollback-resolution" maxlength="240"></label><label class="inline"><input id="rollback-resolved" type="checkbox"> Ursache geprüft, Datenstand aufgelöst; nächste Neuberechnung ausdrücklich erlauben</label></div><div id="release-history" class="table-scroll"></div></div></section>
+<section id="statusgruppen" data-panel hidden><h1>Prozessstammdaten · Prozessstatus</h1><div class="card"><h2>REF_001 · FirstSale</h2><p>Für alle Teams. Stammordner verbinden und die Referenzdatei hier auswählen. Der Import ist unabhängig vom Wochenlauf. Die Zuordnung erfolgt über die ProzessStatus_ID. Mehrere Kennzeichen können gleichzeitig gelten.</p>
+<div class="filters"><label>Referenzdatei <input id="psref-file" type="file" accept=".csv"></label><button id="psref-preview">Vorschau prüfen</button><button id="psref-save" class="primary">Referenz übernehmen</button></div>
+<div class="filters"><label>Importzeitpunkt <select id="psref-version"></select></label><button id="psref-load">Stand anzeigen</button></div><p id="psref-info" role="status">Zuerst Stammordner verbinden.</p></div>
+<div class="card"><div class="filters"><label>Status, ID oder Prozess <input type="search" id="psref-search"></label><label>Prozessgruppe <select id="psref-group"></select></label><label>Kennzeichen <select id="psref-flag"></select></label></div><h2 id="psref-count"></h2><div class="table-scroll" id="psref-grid"></div></div></section>
+<section id="geo" data-panel hidden><h1>Prozessstammdaten · Geodaten</h1><article class="card"><h2>PLZ und Gemeinde</h2><p>Vorbereitung für alle Fachboards. PLZ werden als fünfstelliger Text mit führenden Nullen vorgesehen. Mehrdeutige Zuordnungen sollen in der fachlichen Validierung erscheinen.</p><p>Die Übernahme von Geodaten ist für einen späteren Ausbauschritt vorgesehen.</p></article></section>
 <section id="layout" data-panel hidden>
-<h1>Boards und Layout</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
+<h1>Gestaltung · Boards und Layouts</h1><div class="card"><h2>Darstellung für die nächste Version</h2><p>Die Bausteine werden im Programm festgelegt. Die gespeicherte Layoutwahl gilt für neue Entwürfe.</p>
 <div class="filters"><label>Layout <select id="layout-choice"><option value="compact">Kompakt</option><option value="wide">Breite Diagramme</option></select></label><button id="layout-save">Layout speichern</button></div><ul id="registry"></ul></div>
 <div class="card"><h2>KA-Board gestalten</h2><p>Wählen Sie ein Board. Ziehen Sie registrierte Bausteine im Raster oder nutzen Sie die Schaltflächen zum Verschieben und Skalieren.</p>
 <div class="filters"><label>Board <select id="designer-board"></select></label><label>Baustein im Layout <select id="designer-widget"></select></label>
@@ -137,7 +145,7 @@
 <p id="designer-status" role="status"></p><div id="designer-grid" class="designer-grid" aria-label="Raster mit zwölf Spalten"></div>
 <div class="actions"><button id="designer-reset">Standardlayout laden</button><button id="designer-preview">Vorschau zeigen</button><button id="designer-save" class="primary">Board-Entwurf speichern</button></div>
 <div id="designer-preview-area"></div></div></section>
-<section id="catalog" data-panel hidden><h1>KPI-Katalog</h1>
+<section id="catalog" data-panel hidden><h1>KPI-Katalog</h1><details class="card"><summary>KA_003 · Abrechnungsturnus</summary><p>Je Snapshot zählt eine AbrechnungID einmal. JVA mit „zum Monatsende“ gilt als monatliche JVR, „zum TT.MM.“ oder „FIX zum TT.MM.“ als jährliche JVR. SR bleibt Schlussrechnung. Altbestand, leere Werte, unendlich und ungeklärte Angaben stehen separat. Verträge je Gruppe werden eindeutig gezählt und dürfen gruppenübergreifend nicht addiert werden.</p></details>
 <div class="card"><h2>Fachlich freigegebene Zuordnungen</h2><p>Hinterlegen Sie bestätigte exakte Zuordnungen. Der Quellwert bleibt privat. Gesellschaft, Version, Rechnungs- und Ableseart verwenden im neuen Profil automatisch zulässige Originalbezeichnungen. Fehlertexte müssen hier einmalig geprüft und ausdrücklich freigegeben werden. Frühere A–D-Zuordnungen bleiben lesbar. Keine Kundendaten in Gruppenbezeichnungen.</p>
 <div class="filters"><label>Exporttyp <select id="mapping-kind"><option>KA_001</option><option>KA_003</option><option>KA_005</option><option>KA_006</option></select></label>
 <label>Merkmal <select id="mapping-dimension"></select></label><label>Quellwert <input id="mapping-raw" maxlength="512" autocomplete="off"></label>

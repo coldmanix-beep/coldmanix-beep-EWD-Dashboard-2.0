@@ -32,6 +32,7 @@ const roles = {
 };
 // Future boards add only reviewed contracts here. No future business strategies
 // or schemas are inferred from a board name. The existing CSV engine is reused.
+export const ka003Optional = 'Endrechnungsfrist/Turnus';
 export const exportContracts = Object.fromEntries(Object.entries(definitions).map(([id, definition]) => [id, {
   ...definition, id, board: 'KA', revision: 1, exportName: id + '_' + definition.prefix,
   keyColumns: definition.key ? [definition.key] : definition.columns.slice(1),

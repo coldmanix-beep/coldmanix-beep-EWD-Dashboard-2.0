@@ -1,0 +1,13 @@
+diff --git a/application-core/src/ka/admin.ts b/application-core/src/ka/admin.ts
+index 78b2d36..5bd4849 100644
+--- a/application-core/src/ka/admin.ts
++++ b/application-core/src/ka/admin.ts
+@@ -1426,7 +1426,7 @@ async function launchWeek() {
+       }
+       const target = archiveHandle && archiveTarget(archiveHandle);
+       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
+-      const incoming = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
++      const incoming: SourceFile[] = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
+       intakeStatus.clear();intakeLive=true;
+       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
+       displayIntake(incoming);

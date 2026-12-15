@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.6.0-alpha.2';
+export const version = '0.6.0-alpha.3';
 const dist = 'dist/ka';
 const read = file => readFile(join(root, file), 'utf8');
 const css = await read('templates/style.css') + '\n' + await read('templates/ka/style.css');

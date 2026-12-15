@@ -1,5 +1,5 @@
-# Isolated approved Alpha.3 CI branch; no production data or merge.
-name: P5A Beta.1 internal foundation verification
+# Isolated approved Beta.1 CI branch; no production data or merge.
+name: P5A Beta.1 internal acquisition cohort verification
 on:
   push:
     branches: [ci/p5a-beta1]
@@ -56,12 +56,20 @@ jobs:
           test "$(git rev-parse fd3257fd37f5c809f941ad1812096d37502d4649^{tree})" = 04d4c81dba13838955e15c39a2ecd66b109d3ea2
           git apply --check docs/ci/0010-beta1-foundation.patch
           git apply docs/ci/0010-beta1-foundation.patch
+          git rev-parse --verify 2ec6fa3712c73ddae660a81fe4d0dd61cc3f9988^{commit}
+          test "$(git rev-parse 2ec6fa3712c73ddae660a81fe4d0dd61cc3f9988^)" = fd3257fd37f5c809f941ad1812096d37502d4649
+          test "$(git rev-parse 2ec6fa3712c73ddae660a81fe4d0dd61cc3f9988^{tree})" = 620337acbe9806fbe9e50ffd35443086823047aa
+          fix_patch=$(mktemp)
+          git diff --binary fd3257fd37f5c809f941ad1812096d37502d4649 2ec6fa3712c73ddae660a81fe4d0dd61cc3f9988 > "$fix_patch"
+          git apply --check "$fix_patch"
+          git apply "$fix_patch"
           export GIT_INDEX_FILE=$(mktemp)
           rm "$GIT_INDEX_FILE"
           git read-tree 32c30f021ab2cdde0d7f79f9374244ed51ebe650
           git apply --cached docs/ci/0010-beta1-foundation.patch
-          test "$(git write-tree)" = 04d4c81dba13838955e15c39a2ecd66b109d3ea2
-          rm "$GIT_INDEX_FILE"
+          git apply --cached "$fix_patch"
+          test "$(git write-tree)" = 620337acbe9806fbe9e50ffd35443086823047aa
+          rm "$GIT_INDEX_FILE" "$fix_patch"
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:ka

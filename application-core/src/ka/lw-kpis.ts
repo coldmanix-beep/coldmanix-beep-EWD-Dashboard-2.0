@@ -8,6 +8,7 @@ import { inKeyScratch, KeyBuckets } from './lw-key-buckets';
 import { lwMetricDefinitions, type LwMetricId } from './lw-kpi-catalog';
 import {readLwSettings,resolveLwClass} from './lw-settings';
 import type { Progress } from './schema';
+import { acquisitionMetrics, type AcquisitionScope } from './lw-acquisition';
 export type LwMetricValue={id:LwMetricId;value:number|null;source:string;asOf:string|null;state:'observed-incomplete'|'not-available';coverage:'NOT_PROVEN';detail:string;ruleVersion?:string;referenceVersions?:string[];groups?:Record<string,number>};
 const result=(id:LwMetricId,source:string,asOf:string|null,value:number|null,detail:string,groups?:Record<string,number>):LwMetricValue=>({id,source,asOf,value,state:value===null?'not-available':'observed-incomplete',coverage:'NOT_PROVEN',detail,...(groups?{groups}:{})});
 export function ageGroup(created:string|null,day:string):string{if(!created||!calendarDate(created.slice(0,10))||!calendarDate(day))return 'Unbekannt';const n=(Date.parse(day+'T00:00:00Z')-Date.parse(created.slice(0,10)+'T00:00:00Z'))/86400000;return n<0?'Nach Quelltag':n<=7?'0–7':n<=30?'8–30':n<=90?'31–90':n<=365?'91–365':'>365';}
@@ -17,11 +18,12 @@ type Parent={day:string;scope:string|null;status:string|null;statusState:string;
 function merge(old:Parent|undefined,v:Parent):Parent{if(!old)return v;if(v.day<old.day)fail('LW-KPI: falsche Beobachtungsreihenfolge.');if(v.day===old.day){if(v.scope!==old.scope||v.status!==old.status||v.created!==old.created)fail('LW-KPI: widersprüchlicher Kopf.');return old;}return {...v,conflict:old.conflict||Boolean(old.created&&v.created&&old.created!==v.created)};}
 /** Compute only explicitly implemented measures. Per-source latest observed register,
  * no cross-source additions. The data folder is private and scratch bounded. */
-export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,progress:Progress=()=>{}):Promise<LwMetricValue[]>{
+export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,progress:Progress=()=>{},acquisitionScope:AcquisitionScope={}):Promise<LwMetricValue[]>{
  const reg=await lwBaseRegistry(folder),hist=await readLwHistory(folder,reg),settings=await readLwSettings(folder),out:LwMetricValue[]=[];
  for(const source of ['LW_002','LW_003','LW_005','LW_006','LW_007']){
   const h=hist.summaries.get(source);if(!h)continue;const day=h.lastObservation;
-  if(source==='LW_003'||source==='LW_005'){out.push(result(source==='LW_003'?'LW-M011':'LW-M015',source,day,h.currentParents,'Bekannte eindeutige Vorgänge; keine Aussage über Vollständigkeit des Lieferzeitraums.',h.createdMonths));continue;}
+  if(source==='LW_005'){out.push(...await acquisitionMetrics(folder,acquisitionScope,signal,progress,reg));continue;}
+  if(source==='LW_003'){out.push(result('LW-M011',source,day,h.currentParents,'Bekannte eindeutige Vorgänge; keine Aussage über Vollständigkeit des Lieferzeitraums.',h.createdMonths));continue;}
   const entries=reg.entries.filter(e=>e.manifest.source===source&&(source!=='LW_002'||e.manifest.asOf===day)).sort((a,b)=>a.manifest.asOf.localeCompare(b.manifest.asOf));
   const total=entries.reduce((n,e)=>n+e.manifest.rows,0);let done=0;
   const groups:Record<string,number>=Object.create(null),ages:Record<string,number>=Object.create(null);let count=0,mass=0,operative=0;const classes:Record<string,number>=Object.create(null);
@@ -36,7 +38,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
  }
  const coverage=Object.fromEntries(lwProfiles.map(p=>[p.id,hist.summaries.has(p.id)?1:0]));out.push(result('LW-M040','alle LW-Quellen',null,null,'Vorhandene Historienbelege je Quelle; Lieferzeitraum nicht als vollständig nachgewiesen.',coverage));
  const seen=new Set(out.map(x=>x.id));for(const d of lwMetricDefinitions){if(d.implementation==='observed'&&!seen.has(d.id))out.push(result(d.id,d.sources.join(', '),null,null,'Kein bestätigter Historienbeleg vorhanden.'));}
- return out.map(v=>({...v,ruleVersion:settings.active||'builtin-1',referenceVersions:[...new Set(reg.entries.filter(e=>v.source===e.manifest.source||v.source==='alle LW-Quellen').map(e=>e.manifest.referenceVersion).filter((r):r is string=>Boolean(r)))].sort()})).sort((a,b)=>a.id.localeCompare(b.id));
+ return out.map(v=>({...v,ruleVersion:settings.active||'builtin-1',referenceVersions:v.referenceVersions??[...new Set(reg.entries.filter(e=>v.source===e.manifest.source||v.source==='alle LW-Quellen').map(e=>e.manifest.referenceVersion).filter((r):r is string=>Boolean(r)))].sort()})).sort((a,b)=>a.id.localeCompare(b.id));
 }
 export type LwScenario={fte:number;days:number;productiveShare:number;hoursPerDay:number;casesPerProductiveDay:number;minutesPerCase:number;stock:number;inflow:number;months:3|6|12};
 export function lwScenario(v:LwScenario){const numbers=[v.fte,v.days,v.hoursPerDay,v.casesPerProductiveDay,v.minutesPerCase,v.stock,v.inflow];if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||!Number.isFinite(v.productiveShare)||v.productiveShare<0||v.productiveShare>1||v.hoursPerDay>24||![3,6,12].includes(v.months)||!Number.isSafeInteger(v.stock)||!Number.isSafeInteger(v.inflow))return fail('Ungültige Szenarioannahmen.');

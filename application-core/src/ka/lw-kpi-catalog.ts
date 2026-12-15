@@ -169,61 +169,61 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M016",
     "title": "Aufträge mit Anmeldevorgang",
     "rule": "distinct CRMAUFTRAGSID mit mindestens einer ANMELDUNG_ID zum as-of",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
   {
     "id": "LW-M017",
     "title": "Anmeldeversuche",
     "rule": "Eindeutige beobachtete ANMELDUNG_ID, Versuchshistorie nur soweit geliefert/beobachtet.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "ANMELDUNG_ID",
+    "timeBasis": "Anlagekohorte des Auftrags / Wissensstichtag"
   },
   {
     "id": "LW-M018",
     "title": "Aufträge mit positiver Anmeldung",
     "rule": "Distinct CRMAUFTRAGSID mit AA_STATUS_ID 11003237 oder 11000480 zum Wissensstichtag.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
   {
     "id": "LW-M019",
     "title": "Anmeldequote",
     "rule": "M018 / M015 in gleicher Auftragskohorte, Scope und Wissensstand; Reife/Abdeckung anzeigen.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "M018 / M015",
+    "timeBasis": "gleiche Anlagekohorte / Wissensstichtag"
   },
   {
     "id": "LW-M020",
     "title": "Aufträge ohne Anmeldevorgang",
     "rule": "M015 minus M016 bei identischer Kohorte",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
   {
     "id": "LW-M021",
     "title": "Altlieferantenkündigung",
     "rule": "Flag ALTLIEFKUENDIGUNG, Geschäftsvorfall und vorhandene KUENDIGUNG_ID; fehlend nur bei bestätigter Erforderlichkeit.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
   {
     "id": "LW-M022",
@@ -283,11 +283,11 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M027",
     "title": "Lieferbeginne nach bestätigtem Termin",
     "rule": "Maßgeblicher Lieferbeginn gemäß bestätigtem Termin: M018 plus gültiges AA_GEMELDETER_BEGINN bis Stichtag, distinct Aufträge nach Lieferterminperiode. Kein unabhängiger Ist-Nachweis.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "bestätigter Liefertermin bis Wissensstichtag"
   },
   {
     "id": "LW-M028",
@@ -429,21 +429,21 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M041",
     "title": "Bestätigte Lieferbeginne aus Auftragskohorte",
     "rule": "Bestätigte Lieferbeginne bis Stichtag nach ursprünglicher Auftragskohorte; kein tatsächlicher Kundenbestand.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "ursprüngliche Anlagekohorte / bestätigter Termin"
   },
   {
     "id": "LW-M042",
     "title": "Geplante bestätigte Lieferbeginne",
     "rule": "AA_STATUS_ID in freigegebenen IDs, AA_GEMELDETER_BEGINN nach Stichtag; distinct CRMAUFTRAGSID.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005"],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "bestätigter Termin nach Wissensstichtag"
   },
   {
     "id": "LW-M043",

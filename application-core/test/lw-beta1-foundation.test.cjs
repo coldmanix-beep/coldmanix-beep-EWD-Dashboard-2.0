@@ -36,7 +36,7 @@ test('beta1 exact age boundaries, technical status and no inferred operative cla
  assert.equal(classifyLwStatus('11002361',new Map([['11002361','operative']])),'technical');assert.equal(classifyLwStatus('101'),'unclassified');assert.equal(classifyLwStatus('101',new Map([['101','operative']])),'operative');
 });
 test('beta1 missing sources stay missing; a known zero is not a missing value',async()=>{
- const s=store();const missing=await observedLwMetrics(s);assert.equal(missing.length,10);assert.ok(missing.every(x=>x.value===null));
+ const s=store();const missing=await observedLwMetrics(s);assert.equal(missing.length,lwMetricDefinitions.filter(d=>d.implementation==='observed').length);assert.ok(missing.every(x=>x.value===null));
  await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101'}]));await refreshLwHistory(s);const v=Object.fromEntries((await observedLwMetrics(s)).map(x=>[x.id,x]));assert.equal(v['LW-M001'].value,1);assert.equal(v['LW-M002'].value,0);assert.equal(v['LW-M003'].value,1);assert.equal(v['LW-M011'].value,null);assert.equal(v['LW-M040'].groups.LW_002,1);assert.equal(v['LW-M040'].groups.LW_003,0);
 });
 test('beta1 snapshot vs accumulated register, dedupe, scope and no cross-source addition',async()=>{
@@ -62,4 +62,43 @@ test('beta1 sealed exact reference and alias rules, draft/approve/rollback and s
  const d2=await writeLwSettings(s,a.latest,'draft','',emptyLwSettings());const a2=await writeLwSettings(s,d2.latest,'approve',d2.draft);assert.deepEqual(a2.settings,emptyLwSettings());const r2=await writeLwSettings(s,a2.latest,'rollback',a.active);assert.deepEqual(r2.settings,cfg);
  await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}]),{version:rv,rows:[ref]});await refreshLwHistory(s);const k=(await observedLwMetrics(s)).find(x=>x.id==='LW-M004');assert.equal(k.value,1);assert.equal(k.ruleVersion,r2.active);
  const b=store(),out=store();await fullBackup(s,undefined,b,'0.6.0-alpha.3');await fullRestore(b,out);assert.deepEqual((await readLwSettings(out)).settings,cfg);assert.deepEqual(await observedLwMetrics(out),await observedLwMetrics(s));
+});
+
+const {acquisitionMetrics,checkedAcquisitionScope}=require('../dist/ka/test/lw-acquisition.cjs');
+const metricMap=async(s,filter={})=>Object.fromEntries((await acquisitionMetrics(s,filter)).map(v=>[v.id,v]));
+test('beta1 acquisition cohort, attempts and positive answers are independently deduplicated',async()=>{
+ const s=store();
+ await ingest(s,make('LW_005',[
+ {CRMAUFTRAGSID:'001',CRM_ANGELEGTAM:'01.10.2026 10:00:00',ANMELDUNG_ID:'100',ANMELDUNG_ANTWORT_ID:'201',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'01.11.2026',ALTLIEFKUENDIGUNG:'-1',KUENDIGUNG_ID:'301'},
+ {CRMAUFTRAGSID:'001',CRM_ANGELEGTAM:'01.10.2026 10:00:00',ANMELDUNG_ID:'100',ANMELDUNG_ANTWORT_ID:'201',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'01.11.2026',ALTLIEFKUENDIGUNG:'-1',KUENDIGUNG_ID:'301'},
+ {CRMAUFTRAGSID:'001',CRM_ANGELEGTAM:'01.10.2026 10:00:00',ANMELDUNG_ID:'101',ALTLIEFKUENDIGUNG:'-1',KUENDIGUNG_ID:'301'},
+ {CRMAUFTRAGSID:'002',CRM_ANGELEGTAM:'01.11.2026 10:00:00',SPARTE:'Gas',ANMELDUNG_ID:'102',ANMELDUNG_ANTWORT_ID:'202',AA_STATUS_ID:'11000480',AA_GEMELDETER_BEGINN:'01.01.2027'},
+ {CRMAUFTRAGSID:'003',CRM_ANGELEGTAM:'01.11.2026 10:00:00'}
+ ]));
+ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',CRM_ANGELEGTAM:'01.10.2026 10:00:00',ANMELDUNG_ID:'101',ALTLIEFKUENDIGUNG:'-1'}],{day:'2026-12-08',base:false}));
+ let v=await metricMap(s);
+ for(const [id,n] of Object.entries({'LW-M015':3,'LW-M016':2,'LW-M017':3,'LW-M018':2,'LW-M020':1,'LW-M021':1,'LW-M027':1,'LW-M041':1,'LW-M042':1}))assert.equal(v[id].value,n,id);
+ assert.equal(v['LW-M019'].value,200/3);assert.equal(v['LW-M027'].groups['2026-11'],1);assert.equal(v['LW-M041'].groups['2026-10'],1);
+ v=await metricMap(s,{from:'2026-11-01',to:'2026-11-30',sector:'Gas',knowledge:'2026-12-01'});
+ assert.equal(v['LW-M015'].value,1);assert.equal(v['LW-M018'].value,1);assert.equal(v['LW-M019'].value,100);assert.equal(v['LW-M042'].value,1);
+ v=await metricMap(s,{knowledge:'2026-11-30'});assert.ok(Object.values(v).every(x=>x.value===null));
+ v=await metricMap(s,{from:'2026-01-01',to:'2026-01-31'});assert.equal(v['LW-M015'].value,0);assert.equal(v['LW-M019'].value,null);
+ assert.throws(()=>checkedAcquisitionScope({from:'2026-02-30'}));assert.throws(()=>checkedAcquisitionScope({from:'2026-03-01',to:'2026-01-01'}));
+});
+test('beta1 acquisition uses latest observation of the same answer and does not invent a delivery date',async()=>{
+ const s=store();
+ await ingest(s,make('LW_005',[
+ {CRMAUFTRAGSID:'001',ANMELDUNG_ID:'100',ANMELDUNG_ANTWORT_ID:'201',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'01.11.2026'},
+ {CRMAUFTRAGSID:'002',ANMELDUNG_ID:'102',ANMELDUNG_ANTWORT_ID:'202',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'01.11.2026'},
+ {CRMAUFTRAGSID:'002',ANMELDUNG_ID:'103',ANMELDUNG_ANTWORT_ID:'203',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'01.12.2026'}
+ ]));
+ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'100',ANMELDUNG_ANTWORT_ID:'201',AA_STATUS_ID:'999',AA_GEMELDETER_BEGINN:'01.11.2026'}],{day:'2026-12-08',base:false}));
+ let v=await metricMap(s,{knowledge:'2026-12-01'});assert.equal(v['LW-M018'].value,2);assert.equal(v['LW-M027'].value,1);
+ v=await metricMap(s);assert.equal(v['LW-M018'].value,1);assert.equal(v['LW-M027'].value,0);assert.equal(v['LW-M042'].value,0);assert.match(v['LW-M027'].detail,/1 positive Aufträge ohne eindeutig/);
+});
+test('beta1 acquisition fails closed on an attempt ID reused by a different parent',async()=>{
+ const s=store();
+ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'100'}]));
+ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'002',ANMELDUNG_ID:'100'}],{day:'2026-12-08',base:false}));
+ await assert.rejects(acquisitionMetrics(s),/widersprüchliche Zuordnung/);
 });

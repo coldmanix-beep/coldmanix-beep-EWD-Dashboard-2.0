@@ -144,3 +144,5 @@ Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380
 
 ### P5A: zusammenhängender Entwicklungsauftrag bis 0.6.0-beta.3 (15.12.2026)
 Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synthetischer LW003-Zeilen. Technischer Zwischenstand, keine Anwenderabnahme. Matthias autorisiert Beta.1 bis Beta.3 sequenziell nach technischen Gates; keine Zwischenlieferungen an ihn, kein Merge, RC.1 / finale Version / P5B gesperrt. Beta.1-Arbeitsstand 01 siehe P5A_BETA1.md: Katalog, beobachtete erste Kennzahlen, Regelversionierung und Layoutgrundlage implementiert; noch kein vollständiges Beta.1-Gate.
+
+- P5A Beta.1 Arbeitsstand 02: private LW005-Kohorten-/Anmeldekennzahlen erweitert, drei neue Tests vorbereitet; native CI ausstehend. Keine Zwischenlieferung. #49, #51, #52, GO bis Beta.3.

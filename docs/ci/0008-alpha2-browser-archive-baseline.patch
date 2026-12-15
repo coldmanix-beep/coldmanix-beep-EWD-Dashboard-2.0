@@ -1,0 +1,18 @@
+diff --git a/application-core/test/lw-alpha2-browser.test.cjs b/application-core/test/lw-alpha2-browser.test.cjs
+--- a/application-core/test/lw-alpha2-browser.test.cjs
++++ b/application-core/test/lw-alpha2-browser.test.cjs
+@@ -210,11 +210,12 @@
+  const env=await environment();try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha2Migration';page.setDefaultTimeout(20000);
+  await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,profileFiles);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+- await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');const before=await saved(page,root);
++ await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');const before=await saved(page,root),beforeArchives=await archiveNames(page,root);
++ assert.ok(beforeArchives.length>0,'KA fixture must contain existing archive files');
+  await inbox(page,root,[]);await seedOldReceipts(page,root,four());
+  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+  assert.equal(await page.locator('#lw-stage-history tbody tr').count(),4);await click(page,'week-run','BASE: 4 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');
+- const after=await saved(page,root);assert.equal(receipts(after).length,4);assert.equal(normalized(after).length,4);assert.deepEqual(after.results,before.results);assert.deepEqual(await archiveNames(page,root),[]);
++ const after=await saved(page,root);assert.equal(receipts(after).length,4);assert.equal(normalized(after).length,4);assert.deepEqual(after.results,before.results);assert.deepEqual(await archiveNames(page,root),beforeArchives);
+  await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.match(await page.locator('#lw-base-inventory').textContent(),/4 Quellen mit aktivem BASE/);
+  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.deepEqual((await saved(page,root)).results,before.results);
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha2-migration');

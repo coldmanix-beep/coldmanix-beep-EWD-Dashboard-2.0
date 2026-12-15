@@ -1,3 +1,8 @@
+import { readRef, versions as referenceVersions } from './ref001';
+import type { LwPreview, LwReference } from './lw-preview';
+import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
+import {stageLw} from './lw-stage';
+import {previewDeliveryGroups} from './lw-preview';
 import {connectRef,previewRef,activateRef,historicRef} from './ref-ui';
 import { errorCoverageSession } from './error-coverage';
 import { queryCube } from './cube';
@@ -252,7 +257,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['lw-preview-run','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
@@ -452,6 +457,7 @@ async function connect(folder: FileWriter) {
   const lastBatch = recent[0] && await measurements.open(recent[0]);
   ledger = next;
   privateFolder = folder;
+  renderLwPreview([]);input('lw-preview-files').value='';input('lw-stage-confirm').checked=false;byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';await renderLwStage(folder);
   await connectRef(folder);
   batchJournal = measurements;
   batchList = recent;
@@ -1552,3 +1558,64 @@ action('error-coverage-save','Lokale Abdeckungsübersicht speichern',()=>{if(!la
 action('psref-preview','Referenz prüfen',previewRef);
 action('psref-save','Prozessstatus speichern',()=>activateRef(privateFolder));
 action('psref-load','Version anzeigen',historicRef);
+
+
+// Alpha.1: optional private staging only. The existing KA weekly run remains unchanged.
+let lwPreviewCancelled=false;
+let lwStageAbort:AbortController|undefined;
+input('lw-preview-files').addEventListener('change',()=>{renderLwPreview([]);byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';});
+button('lw-preview-cancel').addEventListener('click',()=>{
+ lwPreviewCancelled=true;button('lw-preview-cancel').disabled=true;cancel?.();lwStageAbort?.abort();
+ byId('lw-preview-progress-label').textContent='Abbruch angefordert.';
+});
+action('lw-preview-run','LW-Strukturprüfung',async()=>{
+ renderLwPreview([]);
+ const selected=Array.from(input('lw-preview-files').files??[]);
+ if(!selected.length)return 'Bitte LW-Dateien auswählen.';
+ if(selected.length>2000)return fail('Höchstens 2.000 Dateien je Prüfung.');
+ if(!privateFolder)return fail('Zuerst den geschützten Datenordner verbinden (oder ausschließlich synthetische Tests im Fenster).');
+ const persist=input('lw-stage-confirm').checked;
+ if(persist&&(!privateHandle||memory))return fail('Private Bereitstellung benötigt einen verbundenen geschützten Datenordner.');
+ const workspace=privateFolder;
+ lwStageAbort=new AbortController();
+ lwPreviewCancelled=false;button('lw-preview-cancel').disabled=false;
+ const items:LwPreviewItem[]=[];
+ const bar=byId<HTMLProgressElement>('lw-preview-progress');bar.max=1;bar.value=0;
+ try{
+  const version=(await referenceVersions(privateFolder))[0];
+  const reference:LwReference|undefined=version?{version,rows:(await readRef(privateFolder,version)).rows}:undefined;
+  for(let i=0;i<selected.length&&!lwPreviewCancelled;i++){
+   const file=selected[i];bar.max=1;bar.value=0;
+   byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name;
+   try{
+    const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>{
+     bar.max=phase.total||1;bar.value=phase.done;
+     byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total);
+    },true);
+    if(lwPreviewCancelled)break;
+    items.push({name:file.name,result});
+   }catch(error){
+    if(lwPreviewCancelled)break;
+    items.push({name:file.name,error:userError(error)});
+   }
+   renderLwPreview(items);
+  }
+  const passed=items.filter(i=>i.result).length;
+  let staged=0,duplicates=0,blocked=0;
+  if(persist&&!lwPreviewCancelled){
+   const conflicts=new Set(previewDeliveryGroups(items.flatMap(item=>item.result?[item.result]:[])).filter(g=>g.state==='Konflikt').map(g=>g.source+'/'+g.asOf));
+   for(let i=0;i<items.length&&!lwPreviewCancelled;i++){
+    const item=items[i],r=item.result;if(!r)continue;
+    if(conflicts.has(r.source+'/'+r.asOf)){item.stage='Zurückgestellt: mehrere Originalhashes für denselben Quelltag in dieser Auswahl.';blocked++;continue;}
+    try{const result=await stageLw(workspace,selected[i],r,lwStageAbort.signal,(phase,done,total)=>{bar.max=total||1;bar.value=done;byId('lw-preview-progress-label').textContent=selected[i].name+' · '+phase;});
+     if(result.state==='duplicate'){duplicates++;item.stage='Identisch bereits privat bereitgestellt.';}else{staged++;item.stage='Originalbytes und Abschlussbeleg privat bestätigt.';}
+    }catch(error){blocked++;item.stage='Nicht bestätigt: '+userError(error);}
+    renderLwPreview(items);
+   }
+   renderLwPreview(items);await renderLwStage(workspace);
+  }
+  const message=(lwPreviewCancelled?'LW-Prüfung abgebrochen. ':'LW-Prüfung beendet. ')+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+(persist?number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. ':'')+'Keine fachliche Freigabe.';
+  byId('lw-preview-progress-label').textContent=message;
+  return message;
+ }finally{button('lw-preview-cancel').disabled=true;input('lw-preview-files').value='';input('lw-stage-confirm').checked=false;lwStageAbort=undefined;}
+},'click',false);

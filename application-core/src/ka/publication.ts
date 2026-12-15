@@ -39,7 +39,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
       (value.rule !== 1 && value.rule !== 2) ||
       typeof value.week !== 'string' || !isoDate(value.week) || week(value.week) !== value.week ||
       typeof value.cutoff !== 'string' || !isoDate(value.cutoff) || !isHash(value.fingerprint) || !isHash(value.policyHash) || !count(value.mappingRevision) ||
-      typeof value.program !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.program) || !isRecord(value.sources)) {
+      typeof value.program !== 'string' || !/^\d+\.\d+\.\d+(?:-alpha\.\d+)?$/.test(value.program) || !isRecord(value.sources)) {
     return fail('Die Herkunftsangaben für den Importlauf sind ungültig.');
   }
   const sources = Object.entries(value.sources);

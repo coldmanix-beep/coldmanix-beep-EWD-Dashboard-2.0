@@ -49,6 +49,10 @@
 <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
 <button id="week-save-policy">Lieferregel speichern</button>
 </details></div>
+<div class="card" id="lw-preview-card"><h2>Lieferantenwechsel · BASE und laufende Lieferungen</h2><p>Alpha.1: Prüft LW_002, LW_003, LW_005, LW_006 und LW_007 lokal im vorhandenen Verarbeitungsdienst. Optional werden die geprüften Originale im geschützten Admin-Datenordner bereitgestellt. Keine fachliche Aktivierung, keine Archivlöschung, keine Änderung an KA oder einer Freigabe.</p>
+<p class="small">Nur genehmigte Daten im geschützten lokalen Adminbereich; für Entwickler ausschließlich synthetische Daten. Verwenden Sie die registrierten Langnamen mit BASE_YYYY-MM-DD oder YYYY-MM-DD. Datumslose BASE-Dateien sind nicht zulässig. Die Prüfung umfasst keine geografische Verortung.</p>
+<div class="actions"><label>LW-CSV-Dateien <input id="lw-preview-files" type="file" accept=".csv,text/csv" multiple></label><label class="inline"><input id="lw-stage-confirm" type="checkbox"> Nach der Prüfung Originale privat bereitstellen (keine Veröffentlichung)</label><button id="lw-preview-run">LW-Dateien prüfen</button><button id="lw-preview-cancel" disabled>LW-Prüfung abbrechen</button></div>
+<p id="lw-preview-progress-label" role="status">Bereit</p><progress id="lw-preview-progress" max="1" value="0" aria-label="Fortschritt der LW-Strukturprüfung"></progress><div id="lw-preview-results"></div><h3>Private Bereitstellungen</h3><div id="lw-stage-history"></div></div>
 <div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
 <div class="table-scroll" id="week-sources"></div>
 <details><summary>Dateiprüfung, Archiv und Laufzeit</summary><div class="table-scroll" id="week-archive"></div><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Importprotokoll speichern</button></details>

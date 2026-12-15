@@ -1,4 +1,4 @@
-name: P5A Alpha.1 technical verification and package
+name: P5A Alpha.1 correction 1 unified import verification
 on:
   push:
     branches:
@@ -50,6 +50,9 @@ jobs:
           echo '452cfd029f9dd3a17a96c2aafaea5da650175cce179e3ad0c94191ae4d48ce34  docs/ci/0004-alpha1-stage-delivery.patch' | sha256sum -c
           git apply --check docs/ci/0004-alpha1-stage-delivery.patch
           git apply docs/ci/0004-alpha1-stage-delivery.patch
+          echo '6c0f2d642f7c6be9826ed6c44176409385dac276b1e942cbda47dfb582ae7154  docs/ci/0005-alpha1-korrektur1-importcenter.patch' | sha256sum -c
+          git apply --check docs/ci/0005-alpha1-korrektur1-importcenter.patch
+          git apply docs/ci/0005-alpha1-korrektur1-importcenter.patch
           git diff --stat
       - name: Candidate typecheck and native build
         run: |
@@ -74,11 +77,11 @@ jobs:
       - name: Verify package checksums and safe contents
         run: |
           cd dist/ka
-          sha256sum -c EWD-Dashboard-0.6.0-alpha.1.zip.sha256
-          sha256sum -c EWD-Dashboard-0.6.0-alpha.1-Update.zip.sha256
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.1-Korrektur1.zip.sha256
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.1-Korrektur1-Update.zip.sha256
           python3 - <<'PY'
           import zipfile, hashlib
-          for name in ['EWD-Dashboard-0.6.0-alpha.1.zip','EWD-Dashboard-0.6.0-alpha.1-Update.zip']:
+          for name in ['EWD-Dashboard-0.6.0-alpha.1-Korrektur1.zip','EWD-Dashboard-0.6.0-alpha.1-Korrektur1-Update.zip']:
               with zipfile.ZipFile(name) as z:
                   assert z.testzip() is None
                   files=[x for x in z.namelist() if not x.endswith('/')]
@@ -92,17 +95,18 @@ jobs:
                   assert set(sums)==set(files)-{'SHA256SUMS.txt'}
                   for file,expected in sums.items(): assert hashlib.sha256(z.read(file)).hexdigest()==expected
                   assert '01_ADMIN/Admin.html' in files and '04_RELEASE/Dashboard.html' in files
-                  assert b'0.6.0-alpha.1' in z.read('START_HIER.html')
+                  assert b'0.6.0-alpha.1' in z.read('START_HIER.html') and b'Korrektur 1' in z.read('START_HIER.html')
+                  assert b'id="lw-preview-run"' not in z.read('01_ADMIN/Admin.html') and b'id="week-run"' in z.read('01_ADMIN/Admin.html')
                   print(name,len(files),'files verified')
           PY
       - name: Upload tested Alpha.1 package
         uses: actions/upload-artifact@v4
         with:
-          name: EWD-Dashboard-0.6.0-alpha.1-Pruefbuild
+          name: EWD-Dashboard-0.6.0-alpha.1-Korrektur1-Pruefbuild
           path: |
-            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1.zip
-            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1.zip.sha256
-            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Update.zip
-            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Update.zip.sha256
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Korrektur1.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Korrektur1.zip.sha256
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Korrektur1-Update.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Korrektur1-Update.zip.sha256
           if-no-files-found: error
           retention-days: 30

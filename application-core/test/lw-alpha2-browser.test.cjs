@@ -264,3 +264,26 @@ test('alpha.3: migrate normalized Alpha.2 delivery; yearly and overlapping regul
  const scratch=await page.evaluate(async root=>{const d=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('03_DATA');const result=[];for await(const[n,e]of d.entries())if(e.kind==='directory'&&n.startsWith('lw-scratch-'))result.push(n);return result;},root);assert.deepEqual(scratch,[]);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close()}
 });
+
+test('beta.1: private graphical mapping and widget instance draft, collision and reopen',async()=>{
+ const env=await environment();try{
+ const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwBeta1Editor';page.setDefaultTimeout(20000);
+ await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'catalog');
+ await click(page,'lw-settings-load','Regelstand gelesen');
+ await page.locator('#lw-editor-alias-source').evaluate(e=>e.closest('details').open=true);
+ await page.locator('#lw-editor-alias-source').selectOption('LW_005');await page.locator('#lw-editor-alias-dimension').selectOption('product');await page.locator('#lw-editor-alias-field').selectOption('TARIF');
+ await page.locator('#lw-editor-alias-raw').fill('Testtarif');await page.locator('#lw-editor-alias-code').fill('T1');await page.locator('#lw-editor-alias-label').fill('Testprodukt');await click(page,'lw-editor-alias-set');
+ assert.match(await page.locator('#lw-editor-alias-count').textContent(),/1 Regeln/);
+ await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);
+ await page.locator('#lw-editor-board').selectOption('clarification');await page.locator('#lw-editor-widget').selectOption('LW-W001');await click(page,'lw-editor-add');await click(page,'lw-editor-duplicate');
+ assert.equal(await page.locator('#lw-editor-grid [data-instance]').count(),2);assert.equal(await page.locator('#lw-editor-widget option[value="LW-W031"]').count(),0);
+ await page.locator('#lw-editor-x').fill('0');await click(page,'lw-editor-position');assert.match(await page.locator('#lw-editor-notice').textContent(),/überlappendes/);
+ await page.locator('#lw-editor-x').fill('4');await page.locator('#lw-editor-y').fill('4');await page.locator('#lw-editor-w').fill('6');await click(page,'lw-editor-position');assert.match(await page.locator('#lw-editor-notice').textContent(),/Layout im Arbeitsentwurf/);
+ const initial=await saved(page,root);assert.equal(initial.data.filter(([n])=>n.startsWith('ka-lw-settings-')).length,0);
+ await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');const draft=await saved(page,root);assert.equal(draft.data.filter(([n])=>n.startsWith('ka-lw-settings-')).length,1);assert.deepEqual(draft.results,initial.results);
+ await page.locator('#lw-settings-confirm').check();await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
+ await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'catalog');await click(page,'lw-settings-load','Regelstand gelesen');
+ await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);await page.locator('#lw-editor-board').selectOption('clarification');assert.equal(await page.locator('#lw-editor-grid [data-instance]').count(),2);assert.match(await page.locator('#lw-editor-alias-count').textContent(),/1 Regeln/);
+ assert.deepEqual((await saved(page,root)).results,initial.results);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'beta1-editor');
+ }finally{await env.close()}
+});

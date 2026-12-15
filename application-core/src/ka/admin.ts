@@ -1,3 +1,4 @@
+import { lwSettingsEditor } from './lw-settings-editor';
 import {checkedLwSettings,emptyLwSettings,readLwSettings,writeLwSettings} from './lw-settings';
 import { checkLwCatalog, lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
 import { observedLwMetrics } from './lw-kpis';
@@ -131,17 +132,20 @@ renderCatalog(byId('kpi-catalog'));
 checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)=>all.indexOf(id)===i));
 table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
 table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
-action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');const host=byId('lw-kpi-result');host.replaceChildren(element('p','Berechnung läuft.'));try{const r=await observedLwMetrics(privateFolder,undefined,()=>{}, {knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|''});table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung'],r.map(v=>[v.id,v.source,date(v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,v.ruleVersion??'—',Object.entries(v.groups??{}).map(([k,n])=>k+': '+number(n)).join(' · ')]),'Keine Ergebnisse.');return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';}catch(e){host.replaceChildren(element('p',userError(e)));throw e;}},'click',false);
+const lwEditor=lwSettingsEditor();
+action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');const host=byId('lw-kpi-result');host.replaceChildren(element('p','Berechnung läuft.'));try{const r=await observedLwMetrics(privateFolder,undefined,()=>{}, {knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|''});lwEditor.setValues(r);table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung'],r.map(v=>[v.id,v.source,date(v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,v.ruleVersion??'—',Object.entries(v.groups??{}).map(([k,n])=>k+': '+number(n)).join(' · ')]),'Keine Ergebnisse.');return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';}catch(e){host.replaceChildren(element('p',userError(e)));throw e;}},'click',false);
 
 let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
 async function showLwSettings(){
- const host=byId('lw-settings-state');lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
+ const host=byId('lw-settings-state');lwEditor.clear();lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
  if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
  try{const state=await readLwSettings(privateFolder);lwSettingsView=state;host.append(element('p','Aktive Regelversion: '+(state.active||'keine')+' · Entwurf: '+(state.draft||'keiner')));
  const t=element('div','','table-scroll');host.append(t);table(t,['Version','Art','Statusregeln','Zuordnungen','Layouts'],[...state.events].reverse().map(([n,e])=>[n,e.kind,number(e.settings.status.length),number(e.settings.aliases.length),number(Object.keys(e.settings.boards).length)]),'Noch keine Versionen.');
  options(select('lw-settings-rollback-target'),[...state.events].reverse().filter(([n,e])=>e.kind!=='draft'&&n!==state.active).map(([n,e])=>[n,n+' · '+e.kind]));
- }catch(e){host.textContent=userError(e);}
+ lwEditor.load(state.draft?state.events.get(state.draft)!.settings:state.settings,await referenceVersions(privateFolder),state.latest,state.draft?'Gespeicherter Entwurf':'Aktiver Stand');
+ }catch(e){lwEditor.clear();host.textContent=userError(e);}
 }
+action('lw-editor-save','Grafischen LW-Entwurf speichern',async()=>{if(!privateFolder)return fail('Zuerst Datenordner verbinden.');const edit=lwEditor.value();await writeLwSettings(privateFolder,edit.expected,'draft','',edit.settings);input('lw-settings-confirm').checked=false;await showLwSettings();return 'Grafischer LW-Entwurf gespeichert, noch nicht aktiv.';},'click',false);
 action('lw-settings-load','LW-Regelstand lesen',async()=>{await showLwSettings();return 'Regelstand gelesen.';},'click',false);
 byId('lw-settings-template').addEventListener('click',()=>download('LW-Regelentwurf.json',JSON.stringify(lwSettingsView?.settings??emptyLwSettings(),null,2)));
 action('lw-settings-draft','LW-Regelentwurf speichern',async()=>{if(!privateFolder||!lwSettingsView)return fail('Zuerst Regelstand lesen.');const file=input('lw-settings-file').files?.[0];if(!file||file.size>32*1024*1024)return fail('JSON-Regelentwurf bis 32 MiB auswählen.');const value=checkedLwSettings(JSON.parse(await file.text()));await writeLwSettings(privateFolder,lwSettingsView.latest,'draft','',value);input('lw-settings-file').value='';input('lw-settings-confirm').checked=false;await showLwSettings();return 'LW-Regelentwurf gespeichert, noch nicht aktiv.';},'click',false);
@@ -282,7 +286,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['lw-editor-save','lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 

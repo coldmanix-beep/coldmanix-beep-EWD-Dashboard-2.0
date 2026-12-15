@@ -1,0 +1,1936 @@
+diff --git a/application-core/package.json b/application-core/package.json
+index 9b49595..3f900c9 100644
+--- a/application-core/package.json
++++ b/application-core/package.json
+@@ -31,7 +31,9 @@
+     "test:p410:browser": "node --test test/stabilization-browser.test.cjs",
+     "benchmark:p410:browser": "node --test test/import-performance-browser.test.cjs",
+     "benchmark:instrumentation": "node scripts/benchmark-instrumentation.cjs",
+-    "verify:p410:package": "node scripts/verify-ka-delivery.cjs"
++    "verify:p410:package": "node scripts/verify-ka-delivery.cjs",
++    "test:lw-alpha1": "node --test test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs",
++    "benchmark:lw-alpha1": "node scripts/benchmark-lw-alpha1.cjs"
+   },
+   "devDependencies": {
+     "esbuild": "0.27.3",
+diff --git a/application-core/scripts/benchmark-lw-alpha1.cjs b/application-core/scripts/benchmark-lw-alpha1.cjs
+new file mode 100644
+index 0000000..d6a49e8
+--- /dev/null
++++ b/application-core/scripts/benchmark-lw-alpha1.cjs
+@@ -0,0 +1,20 @@
++'use strict';
++// Synthetic developer fixtures only, no source CSVs or real IDs.
++const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
++const assert=require('node:assert/strict'),{createHash}=require('node:crypto'),{performance}=require('node:perf_hooks');
++const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
++const {lwProfiles,nativeLwContract}=require('../dist/ka/test/export-contract.cjs');
++const mib=1048576,targets=[['LW_002',13],['LW_005',80],['LW_006',34],['LW_007',67]];
++const root=fs.mkdtempSync(path.join(os.tmpdir(),'lw-preview-synthetic-'));let peak=process.memoryUsage().rss;
++const sample=()=>peak=Math.max(peak,process.memoryUsage().rss);
++const reference={version:'synthetic-ref',rows:[{id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]}]};
++function generate(p,target,file){
++ const rev=p.revisions[0],h=rev.columns,contract=nativeLwContract(p,rev),dates=new Set(Object.values(contract.dateRoles)),children=new Set(Object.values(p.relations)),status=new Set(p.statusFields);
++ const free=h.find(c=>['KURZBEZEICHNUNG','CRM_STATUS_TEXT','EBD_BESCHREIBUNG','PRUEFFRAGE'].includes(c));
++ assert.ok(free);
++ const values=h.map(c=>c===p.key?'000000000000':dates.has(c)?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:00:00'):status.has(c)?'101':children.has(c)?'200000001':c==='FXPROZESSID'?'11':c==='FXPROZESSGRUPPENID'?'10':c==='SPARTE'?'Strom':c==='LIEFERSTELLE_PLZ'?'01234':c==='LIEFERSTELLE_ORT'?'Testort':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':c===free?'"Test;\r\nText"':'TEST-WERT-000000');
++ const template=values.join(';')+'\r\n',fd=fs.openSync(file,'w');let n=0,bytes=0;
++ try{bytes+=fs.writeSync(fd,h.join(';')+'\r\n');let batch=[];while(bytes<target*mib){batch.push(template.replace('000000000000',String(++n).padStart(12,'0')));if(batch.length>=512){bytes+=fs.writeSync(fd,batch.join(''));batch=[];}}if(batch.length)bytes+=fs.writeSync(fd,batch.join(''));return{n,bytes};}finally{fs.closeSync(fd);}
++}
++(async()=>{let totalBytes=0,totalRows=0,totalMs=0;try{for(const [id,target]of targets){const p=lwProfiles.find(p=>p.id===id),name=p.exportName+'_BASE_2026-12-01.csv',file=path.join(root,name),f=generate(p,target,file);sample();const sha=createHash('sha256');for await(const chunk of fs.createReadStream(file))sha.update(chunk);const expectedSha256=sha.digest('hex');const blob=await fs.openAsBlob(file);Object.defineProperty(blob,'name',{value:name});const start=performance.now();const result=await previewLw(blob,reference,()=>sample(),{expectedSha256});sample();const ms=Math.round(performance.now()-start);assert.equal(result.bytes,f.bytes);assert.equal(result.sha256,expectedSha256);assert.equal(result.readRows,f.n);assert.equal(result.distinctParents,f.n);assert.equal(result.conflictingParents,0);assert.ok(result.status.every(s=>s.matched===f.n));assert.ok(result.relations.every(r=>r.links===f.n));if(result.geo.collected)assert.equal(result.geo.unique,f.n);if(result.scope)assert.equal(result.scope.eligible,f.n);assert.equal(result.warnings.length,0);totalBytes+=f.bytes;totalRows+=f.n;totalMs+=ms;console.log(JSON.stringify({source:id,synthetic:true,bytes:f.bytes,rows:f.n,uniqueParents:result.distinctParents,columns:result.columns,sha256Verified:true,statusAndRelationsVerified:true,ms,sampledPeakProcessRssMiB:Math.round(peak/mib)}));fs.unlinkSync(file);}
++console.log(JSON.stringify({totalBytes,totalMiB:totalBytes/mib,totalRows,totalMs,sampledPeakProcessRssMiB:Math.round(peak/mib),node:process.version,platform:process.platform,scope:'File-backed synthetic blob; actual previewLw with hash, parser, keys, relations, dates and REF_001. No browser, persistence, archiving or release. Native expected hash and fixture generation excluded.'}));}finally{fs.rmSync(root,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
+diff --git a/application-core/scripts/build-ka.mjs b/application-core/scripts/build-ka.mjs
+index 0ab1ad1..8919770 100644
+--- a/application-core/scripts/build-ka.mjs
++++ b/application-core/scripts/build-ka.mjs
+@@ -41,7 +41,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
+ await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
+   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
+ await build({
+-  absWorkingDir: root, entryPoints: Object.fromEntries([...['ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
+-    .map(file => [file, 'src/ka/' + file + '.ts']), ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
++  absWorkingDir: root, entryPoints: Object.fromEntries([...['lw-preview','worker','ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
++    .map(file => [file, 'src/ka/' + file + '.ts']), ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts'], ['csv-records','src/csv-records.ts'], ['csv-encoding','src/csv-encoding.ts'], ['csv-sha256','src/csv-sha256.ts'], ['lw-import-profiles','src/lw-import-profiles.ts']]),
+   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
+ });
+diff --git a/application-core/src/csv-encoding.ts b/application-core/src/csv-encoding.ts
+new file mode 100644
+index 0000000..e076ab2
+--- /dev/null
++++ b/application-core/src/csv-encoding.ts
+@@ -0,0 +1,123 @@
++/** Shared streaming decoding candidate. Same conservative encoding policy as
++ * 0.4.12 decodeCsv(), but it never decodes the complete original into one string.
++ * This is a private read-only primitive, not a second import engine.
++ */
++import { CsvSha256 } from './csv-sha256';
++export type CsvEncoding = 'UTF-8' | 'UTF-8 mit BOM' | 'Windows-1252';
++const forbidden = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\uFEFF\uFFFD]/;
++const corrupt = 'Die Zeichencodierung ist beschädigt oder gemischt. Lassen Sie den Export erneut erstellen.';
++const invalidChars = 'Die Datei enthält unzulässige Steuer- oder Ersatzzeichen. Lassen Sie den Export erneut erstellen.';
++const cancelled = (signal?: AbortSignal) => { if (signal?.aborted) throw new DOMException('Import abgebrochen.', 'AbortError'); };
++async function* byteChunks(file: Blob, chunkBytes: number, signal?: AbortSignal): AsyncGenerator<Uint8Array> {
++  if (!Number.isSafeInteger(chunkBytes) || chunkBytes < 4 || chunkBytes > 8 * 1024 * 1024) throw new Error('Ungültige Chunkgröße.');
++  const size = file.size;
++  if (!Number.isSafeInteger(size) || size < 0) throw new Error('Ungültige Dateigröße.');
++  for (let offset = 0; offset < size; offset += chunkBytes) {
++    cancelled(signal);
++    const end = Math.min(size,offset + chunkBytes);
++    const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
++    cancelled(signal);
++    if (bytes.length !== end - offset || file.size !== size) throw new Error('Datei konnte nicht vollständig und unverändert gelesen werden.');
++    yield bytes;
++  }
++  cancelled(signal);
++  if (file.size !== size) throw new Error('Dateigröße hat sich beim Lesen geändert.');
++}
++function resemblesUtf8(bytes: Uint8Array): boolean {
++  const continuation = (value: number) => value >= 0x80 && value <= 0xbf;
++  for (let i = 0; i + 1 < bytes.length; i++) {
++    const a = bytes[i], b = bytes[i + 1];
++    if (!continuation(b)) continue;
++    if (a >= 0xc2 && a <= 0xdf) return true;
++    if (!continuation(bytes[i + 2])) continue;
++    if (a >= 0xe0 && a <= 0xef && (a !== 0xe0 || b >= 0xa0) && (a !== 0xed || b <= 0x9f)) return true;
++    if (a >= 0xf0 && a <= 0xf4 && (a !== 0xf0 || b >= 0x90) && (a !== 0xf4 || b <= 0x8f) && continuation(bytes[i + 3])) return true;
++  }
++  return false;
++}
++/** First pass: strict UTF-8 test, preserving the original BOM and mixed-encoding rule.
++ * The decoder's partial state and a three-byte lookbehind cover chunk boundaries.
++ * Optional hashing uses exactly the bytes passed to this inspection.
++ */
++async function inspectEncoding(file: Blob, chunkBytes: number, signal: AbortSignal | undefined, progress: (bytes: number) => void, hash?: CsvSha256): Promise<CsvEncoding> {
++  if (!file.size) throw new Error('Die CSV muss gefüllt sein.');
++  cancelled(signal);
++  let bom = false;
++  const decoder = new TextDecoder('utf-8', { fatal: true });
++  let valid = true, utf8Evidence = false, badChars = false, read = 0, tail = new Uint8Array(0);
++  for await (const bytes of byteChunks(file, chunkBytes, signal)) {
++    if (!read) bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
++    hash?.update(bytes);
++    if (!utf8Evidence) {
++      const joined = new Uint8Array(tail.length + bytes.length);
++      joined.set(tail); joined.set(bytes, tail.length);
++      utf8Evidence = resemblesUtf8(joined);
++      tail = joined.slice(Math.max(0, joined.length - 3));
++    }
++    if (valid) {
++      try { if (forbidden.test(decoder.decode(bytes, {stream:true}))) badChars = true; }
++      catch { valid = false; }
++    }
++    read += bytes.length; progress(read); cancelled(signal);
++  }
++  if (valid) { try { if (forbidden.test(decoder.decode())) badChars = true; } catch { valid = false; } }
++  if (valid) { if (badChars) throw new Error(invalidChars); return bom ? 'UTF-8 mit BOM' : 'UTF-8'; }
++  if (bom || utf8Evidence) throw new Error(corrupt);
++  return 'Windows-1252';
++}
++export async function inspectCsvEncoding(file: Blob, chunkBytes = 1024 * 1024, signal?: AbortSignal, progress: (bytes: number) => void = () => {}): Promise<CsvEncoding> {
++  return inspectEncoding(file,chunkBytes,signal,progress);
++}
++/** Second pass: bounded decode. The consumer must discard staging on any error. */
++async function* decodeChunks(file: Blob, encoding: CsvEncoding, chunkBytes: number, signal: AbortSignal | undefined, progress: (bytes: number) => void, hash?: CsvSha256): AsyncGenerator<string> {
++  const decoder = new TextDecoder(encoding === 'Windows-1252' ? 'windows-1252' : 'utf-8', {fatal:true});
++  let read = 0;
++  for await (const bytes of byteChunks(file, chunkBytes, signal)) {
++    hash?.update(bytes);
++    let decoded: string;
++    try { decoded = decoder.decode(bytes, {stream:true}); } catch { throw new Error(corrupt); }
++    if (forbidden.test(decoded)) throw new Error(invalidChars);
++    read += bytes.length; progress(read); cancelled(signal);
++    if (decoded) yield decoded;
++  }
++  let rest: string;
++  try { rest = decoder.decode(); } catch { throw new Error(corrupt); }
++  if (forbidden.test(rest)) throw new Error(invalidChars);
++  if (rest) yield rest;
++}
++
++export async function* decodeCsvChunks(file: Blob, encoding: CsvEncoding, chunkBytes = 1024 * 1024, signal?: AbortSignal, progress: (bytes: number) => void = () => {}): AsyncGenerator<string> {
++  yield* decodeChunks(file,encoding,chunkBytes,signal,progress);
++}
++
++export type VerifiedCsvRead = { encoding: CsvEncoding; bytes: number; sha256: string };
++export type CsvReadOptions = {
++  chunkBytes?: number;
++  signal?: AbortSignal;
++  expectedSha256?: string;
++  progress?: (phase: 'inspect' | 'decode', bytes: number, total: number) => void;
++};
++/** Both passes hash the actual read bytes, including BOM and CRLF. A result is
++ * returned ONLY after successful consumption and final hash agreement.
++ * consume() may write to PRIVATE, disposable staging only; the caller must
++ * finish/validate the record scanner and discard staging on ANY rejection.
++ * No publication, archive deletion or ledger commit is performed here.
++ */
++export async function readVerifiedCsv(file: Blob, consume: (text: string) => void | Promise<void>, options: CsvReadOptions = {}): Promise<VerifiedCsvRead> {
++  const {chunkBytes=1024*1024, signal, expectedSha256, progress=()=>{}} = options;
++  if (expectedSha256 !== undefined && !/^[a-f0-9]{64}$/.test(expectedSha256)) throw new Error('Ungültiger erwarteter SHA-256-Wert.');
++  const size = file.size;
++  const first = new CsvSha256();
++  const encoding = await inspectEncoding(file,chunkBytes,signal,n=>progress('inspect',n,size),first);
++  const sha256 = first.digestHex();
++  if (first.byteLength !== size || file.size !== size || expectedSha256 !== undefined && expectedSha256 !== sha256) throw new Error('Datei stimmt nicht mit dem erwarteten Original überein.');
++  const second = new CsvSha256();
++  for await (const chunk of decodeChunks(file,encoding,chunkBytes,signal,n=>progress('decode',n,size),second)) {
++    cancelled(signal);
++    await consume(chunk);
++    cancelled(signal);
++  }
++  cancelled(signal);
++  if (second.byteLength !== size || file.size !== size || second.digestHex() !== sha256) throw new Error('Datei hat sich zwischen den Lesephasen geändert. Import zurückstellen.');
++  return {encoding,bytes:size,sha256};
++}
+diff --git a/application-core/src/csv-records.ts b/application-core/src/csv-records.ts
+new file mode 100644
+index 0000000..e4f618c
+--- /dev/null
++++ b/application-core/src/csv-records.ts
+@@ -0,0 +1,106 @@
++/** Shared CSV record scanner for the existing import worker (candidate, P5A #43).
++ * It retains only the current field, current logical record and one pending CR.
++ * Consumers must exhaust each feed() iterator before feeding the next chunk.
++ * Offsets are decoded UTF-16 code units, as in 0.4.12 records(), not byte counts.
++ */
++export type CsvRecord = { fields: string[]; line: number; offset: number };
++const FIELD_LIMIT = 65536;
++export class CsvRecordScanner {
++  private mode: 'plain' | 'quoted' | 'closed' = 'plain';
++  private fields: string[] = [];
++  private parts: string[] = [];
++  private length = 0;
++  private physicalLine = 1;
++  private rowLine = 1;
++  private offset = 0;
++  private previousCR = false;
++  private pending: CsvRecord | null = null;
++  private finished = false;
++  private active = false;
++  private poisoned = false;
++  constructor(private readonly maxSeparators = 30) {
++    if (!Number.isSafeInteger(maxSeparators) || maxSeparators < 0) throw new Error('Ungültige CSV-Spaltengrenze.');
++  }
++  private quoteError(open = false): never {
++    throw new Error('Zeile ' + this.rowLine + ': ' + (open ? 'Schließen Sie die Anführungszeichen in Spalte ' : 'Prüfen Sie die Anführungszeichen in Spalte ') + (this.fields.length + 1) + '.');
++  }
++  private limit() {
++    if (this.length > FIELD_LIMIT || this.fields.length > this.maxSeparators) throw new Error('Zeile ' + this.rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
++  }
++  private append(s: string) { if (s.length) this.parts.push(s); }
++  private endField() {
++    this.fields.push(this.parts.join(''));
++    this.parts = []; this.length = 0; this.mode = 'plain';
++  }
++  private endRow(offset: number): CsvRecord {
++    const result = { fields: this.fields, line: this.rowLine, offset };
++    this.fields = []; this.rowLine = ++this.physicalLine;
++    return result;
++  }
++  *feed(chunk: string): Generator<CsvRecord, void, unknown> {
++    if (this.finished || this.active || this.poisoned) throw new Error('CSV-Scanner: ungültige Aufrufreihenfolge.');
++    this.active = true;
++    let span = 0;
++    let complete = false;
++    try {
++      for (let i = 0; i < chunk.length; i++) {
++        const ch = chunk[i];
++        if (this.pending) {
++          const row = this.pending; this.pending = null;
++          if (ch === '\n') {
++            row.offset = this.offset + i + 1;
++            span = i + 1; this.previousCR = false;
++            yield row;
++            continue;
++          }
++          this.previousCR = false;
++          yield row;
++        }
++        if (this.mode === 'quoted') {
++          if (ch === '"') {
++            this.append(chunk.slice(span, i)); span = i + 1; this.mode = 'closed';
++          } else {
++            this.length++;
++            if (ch === '\r' || ch === '\n' && !this.previousCR) this.physicalLine++;
++          }
++        } else if (ch === ';' || ch === '\r' || ch === '\n') {
++          if (this.mode === 'plain') this.append(chunk.slice(span, i));
++          this.endField(); span = i + 1;
++          if (ch === ';') this.limit();
++          else {
++            const row = this.endRow(this.offset + i + 1);
++            if (ch === '\r') this.pending = row;
++            else yield row;
++          }
++        } else if (this.mode === 'closed' && ch === '"') {
++          this.append('"'); this.length++; this.mode = 'quoted'; span = i + 1;
++        } else if (this.mode === 'plain' && ch === '"' && this.length === 0) {
++          this.mode = 'quoted'; span = i + 1;
++        } else if (ch === '"' || this.mode === 'closed') this.quoteError();
++        else this.length++;
++        this.previousCR = ch === '\r';
++        this.limit();
++      }
++      if (this.mode !== 'closed') this.append(chunk.slice(span));
++      this.offset += chunk.length;
++      complete = true;
++    } finally { this.active = false; if (!complete) this.poisoned = true; }
++  }
++  *finish(): Generator<CsvRecord, void, unknown> {
++    if (this.finished || this.active || this.poisoned) throw new Error('CSV-Scanner: ungültige Aufrufreihenfolge.');
++    this.finished = true;
++    if (this.pending) { yield this.pending; this.pending = null; }
++    if (this.mode === 'quoted') this.quoteError(true);
++    if (this.fields.length || this.length || this.mode === 'closed') {
++      this.endField();
++      yield { fields: this.fields, line: this.rowLine, offset: this.offset };
++      this.fields = [];
++    }
++  }
++}
++/** Compatibility wrapper for KA and REF_001, to be activated only after G0. */
++export function* records(text: string, maxSeparators = 30): Generator<CsvRecord, void, unknown> {
++  const scanner = new CsvRecordScanner(maxSeparators);
++  yield* scanner.feed(text);
++  yield* scanner.finish();
++}
+diff --git a/application-core/src/csv-sha256.ts b/application-core/src/csv-sha256.ts
+new file mode 100644
+index 0000000..8a03091
+--- /dev/null
++++ b/application-core/src/csv-sha256.ts
+@@ -0,0 +1,77 @@
++/** Incremental SHA-256 over ORIGINAL bytes, local component candidate #43.
++ * Standard SHA-256 compression, no network/dependency, no entire-file buffer.
++ * Not a signature or authentication mechanism. Review before native activation.
++ */
++const K = new Uint32Array([
++  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
++  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
++  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
++  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
++  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
++  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
++  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
++  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
++]);
++const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
++export class CsvSha256 {
++  private readonly h = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
++  private readonly w = new Uint32Array(64);
++  private readonly block = new Uint8Array(64);
++  private used = 0;
++  private bytes = 0;
++  private finalized = false;
++  get byteLength() { return this.bytes; }
++  private compress(input: Uint8Array, offset: number) {
++    const w = this.w, h = this.h;
++    for (let i = 0; i < 16; i++) {
++      const p = offset + i * 4;
++      w[i] = (input[p] << 24) | (input[p+1] << 16) | (input[p+2] << 8) | input[p+3];
++    }
++    for (let i = 16; i < 64; i++) {
++      const x = w[i-15], y = w[i-2];
++      const s0 = rotr(x,7) ^ rotr(x,18) ^ (x >>> 3);
++      const s1 = rotr(y,17) ^ rotr(y,19) ^ (y >>> 10);
++      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
++    }
++    let [a,b,c,d,e,f,g,j] = h;
++    for (let i = 0; i < 64; i++) {
++      const s1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
++      const ch = (e & f) ^ (~e & g);
++      const t1 = (j + s1 + ch + K[i] + w[i]) >>> 0;
++      const s0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
++      const maj = (a & b) ^ (a & c) ^ (b & c);
++      const t2 = (s0 + maj) >>> 0;
++      j=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
++    }
++    h[0]+=a; h[1]+=b; h[2]+=c; h[3]+=d; h[4]+=e; h[5]+=f; h[6]+=g; h[7]+=j;
++  }
++  update(input: Uint8Array): this {
++    if (this.finalized) throw new Error('SHA-256 bereits abgeschlossen.');
++    if (!Number.isSafeInteger(this.bytes + input.length)) throw new Error('SHA-256: Dateigröße außerhalb des unterstützten Bereichs.');
++    this.bytes += input.length;
++    let p = 0;
++    if (this.used) {
++      const count = Math.min(input.length, 64 - this.used);
++      this.block.set(input.subarray(0,count), this.used); this.used += count; p += count;
++      if (this.used === 64) { this.compress(this.block,0); this.used=0; }
++    }
++    for (; p + 64 <= input.length; p += 64) this.compress(input,p);
++    if (p < input.length) { this.block.set(input.subarray(p),0); this.used=input.length-p; }
++    return this;
++  }
++  digestHex(): string {
++    if (this.finalized) throw new Error('SHA-256 bereits abgeschlossen.');
++    this.finalized = true;
++    this.block[this.used++] = 0x80;
++    if (this.used > 56) {
++      this.block.fill(0,this.used); this.compress(this.block,0); this.used=0;
++    }
++    this.block.fill(0,this.used,56);
++    // Encode the 64-bit bit count, without a lossy JS multiplication by eight.
++    const view = new DataView(this.block.buffer);
++    view.setUint32(56,Math.floor(this.bytes / 0x20000000),false);
++    view.setUint32(60,(this.bytes % 0x20000000) * 8,false);
++    this.compress(this.block,0);
++    return Array.from(this.h, x=>x.toString(16).padStart(8,'0')).join('');
++  }
++}
+diff --git a/application-core/src/export-contract.ts b/application-core/src/export-contract.ts
+index c74f131..9adcdc7 100644
+--- a/application-core/src/export-contract.ts
++++ b/application-core/src/export-contract.ts
+@@ -1,4 +1,5 @@
+ import { fail, hasKeys, isRecord } from './contracts';
++export { lwProfiles, lwStagingCatalog, matchLwHeader, nativeLwContract, lwFieldPositions } from './lw-import-profiles';
+ 
+ const invoiceTail = 'GESAMTSUMME;GESAMTSTEUERN;GESAMTRECHNUNG;RESTBETRAG;VERTRAGSID;VERTRAG;VERTRAGSVERSION;VERTRAGSART;VERTRAGSBEGINN;VERTRAGSENDE;LIEFERANT;Gutschrift/Forderung;RECHNUNGSART;EXPORT_GRUND;LATENZ_RECHNUNG_TAGE;LATENZ_NACH_ANLAGE_TAGE;EXPORT_TYP';
+ const invoice = 'RECHNUNGSID;ABRAUFTRAGID;RECHNUNG;RECHNUNGSDATUM;RECHNUNGSSTATUS;VON;BIS';
+diff --git a/application-core/src/ka/admin.ts b/application-core/src/ka/admin.ts
+index 36bb9be..e774b3e 100644
+--- a/application-core/src/ka/admin.ts
++++ b/application-core/src/ka/admin.ts
+@@ -1,3 +1,6 @@
++import { readRef, versions as referenceVersions } from './ref001';
++import type { LwPreview, LwReference } from './lw-preview';
++import { renderLwPreview, type LwPreviewItem } from './lw-preview-ui';
+ import {connectRef,previewRef,activateRef,historicRef} from './ref-ui';
+ import { errorCoverageSession } from './error-coverage';
+ import { queryCube } from './cube';
+@@ -452,6 +455,7 @@ async function connect(folder: FileWriter) {
+   const lastBatch = recent[0] && await measurements.open(recent[0]);
+   ledger = next;
+   privateFolder = folder;
++  renderLwPreview([]);input('lw-preview-files').value='';byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';
+   await connectRef(folder);
+   batchJournal = measurements;
+   batchList = recent;
+@@ -1552,3 +1556,46 @@ action('error-coverage-save','Lokale Abdeckungsübersicht speichern',()=>{if(!la
+ action('psref-preview','Referenz prüfen',previewRef);
+ action('psref-save','Prozessstatus speichern',()=>activateRef(privateFolder));
+ action('psref-load','Version anzeigen',historicRef);
++
++
++// Alpha.1: private validation only. The existing KA weekly run remains unchanged.
++let lwPreviewCancelled=false;
++input('lw-preview-files').addEventListener('change',()=>{renderLwPreview([]);byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';});
++button('lw-preview-cancel').addEventListener('click',()=>{
++ lwPreviewCancelled=true;button('lw-preview-cancel').disabled=true;cancel?.();
++ byId('lw-preview-progress-label').textContent='Abbruch angefordert.';
++});
++action('lw-preview-run','LW-Strukturprüfung',async()=>{
++ renderLwPreview([]);
++ const selected=Array.from(input('lw-preview-files').files??[]);
++ if(!selected.length)return 'Bitte LW-Dateien auswählen.';
++ if(selected.length>2000)return fail('Höchstens 2.000 Dateien je Prüfung.');
++ if(!privateFolder)return fail('Zuerst den geschützten Datenordner verbinden (oder ausschließlich synthetische Tests im Fenster).');
++ lwPreviewCancelled=false;button('lw-preview-cancel').disabled=false;
++ const items:LwPreviewItem[]=[];
++ const bar=byId<HTMLProgressElement>('lw-preview-progress');bar.max=1;bar.value=0;
++ try{
++  const version=(await referenceVersions(privateFolder))[0];
++  const reference:LwReference|undefined=version?{version,rows:(await readRef(privateFolder,version)).rows}:undefined;
++  for(let i=0;i<selected.length&&!lwPreviewCancelled;i++){
++   const file=selected[i];bar.max=1;bar.value=0;
++   byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name;
++   try{
++    const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>{
++     bar.max=phase.total||1;bar.value=phase.done;
++     byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total);
++    },true);
++    if(lwPreviewCancelled)break;
++    items.push({name:file.name,result});
++   }catch(error){
++    if(lwPreviewCancelled)break;
++    items.push({name:file.name,error:userError(error)});
++   }
++   renderLwPreview(items);
++  }
++  const passed=items.filter(i=>i.result).length;
++  const message=(lwPreviewCancelled?'LW-Prüfung abgebrochen. ':'LW-Prüfung beendet. ')+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. Keine Daten übernommen oder freigegeben.';
++  byId('lw-preview-progress-label').textContent=message;
++  return message;
++ }finally{button('lw-preview-cancel').disabled=true;input('lw-preview-files').value='';}
++},'click',false);
+diff --git a/application-core/src/ka/lw-preview-ui.ts b/application-core/src/ka/lw-preview-ui.ts
+new file mode 100644
+index 0000000..7eb3685
+--- /dev/null
++++ b/application-core/src/ka/lw-preview-ui.ts
+@@ -0,0 +1,40 @@
++/** A private preview in the existing Import Center, not a second import engine. */
++import { byId, element, table } from '../ui';
++import { bytes, date, number } from '../locale';
++import { previewDeliveryGroups, type LwPreview } from './lw-preview';
++export type LwPreviewItem={name:string; result?:LwPreview; error?:string};
++export function renderLwPreview(items:LwPreviewItem[]){
++ const host=byId('lw-preview-results');host.replaceChildren();
++ if(!items.length){host.append(element('p','Keine LW-Dateien geprüft.','small'));return;}
++ const groups=previewDeliveryGroups(items.flatMap(item=>item.result?[item.result]:[]));
++ if(groups.length){
++  host.append(element('h3','Gleiche Quelle und gleicher Stichtag in dieser Auswahl'));
++  const summary=element('div','','table-scroll');host.append(summary);
++  table(summary,['Quelle','Stichtag','Dateien','Verschiedene Originalhashes','Bewertung'],groups.map(g=>[g.source,date(g.asOf),number(g.count),number(g.distinctHashes),g.state]),'Keine Konflikte.');
++  host.append(element('p','Nur diese Auswahl verglichen, kein Abgleich mit gespeicherter Historie. Kein Stand wurde übernommen.','small'));
++ }
++ for(const item of items){
++  const box=element('details');box.open=true;box.append(element('summary',item.name+' · '+(item.error?'Nicht geprüft':item.result?.warnings.length?'Geprüft mit Hinweisen':'Struktur geprüft')));
++  if(item.error){box.append(element('p',item.error));host.append(box);continue;}
++  const r=item.result!;
++  box.append(element('p',r.source+' · '+r.role+' · Quellstichtag '+date(r.asOf)+' · Revision '+r.revision+' ('+r.columns+' Spalten) · '+r.encoding+' · '+bytes(r.bytes)));
++  box.append(element('p','Originalhash (privat): '+r.sha256+' · Vollständigkeit nicht belegt. Keine Speicherung oder Freigabe.','small'));
++  const summary=element('div','','table-scroll');box.append(summary);
++  table(summary,['Prüfung','Anzahl'],[['Logische CSV-Datensätze',number(r.readRows)],['Eindeutige Haupt-IDs',number(r.distinctParents)],['Weitere Zeilen mit gleicher Haupt-ID',number(r.repeatedParentRows)],['Haupt-IDs mit widersprüchlichen Kopffeldern',number(r.conflictingParents)],['GEO-Kandidaten eindeutig (nur PLZ/Ort)',number(r.geo.unique)],['GEO-Kandidaten widersprüchlich',number(r.geo.conflicting)],['Haupt-IDs ohne gültiges PLZ-/Ort-Paar',number(r.geo.withoutValidPair)],['Zeilen mit unvollständigem/ungültigem GEO-Paar',number(r.geo.invalidPairRows)]],'Keine Daten.');
++  if(r.scope){
++   box.append(element('h3','Fachlicher Geltungsbereich · '+r.scope.field+' (eindeutige Haupt-IDs)'));
++   const scope=element('div','','table-scroll');box.append(scope);
++   table(scope,['Gruppe','Anzahl'],[[r.source==='LW_006'?'E02-Abmeldeaufträge':'IST_KUENDIGUNG = 1',number(r.scope.eligible)],['Andere',number(r.scope.other)],['Unbekannt/fehlend',number(r.scope.unknown)],['Widersprüchlich',number(r.scope.conflicting)]],'Keine Daten.');
++  }
++  box.append(element('h3','Zeiten (je CSV-Zeile)'));
++  const dates=element('div','','table-scroll');box.append(dates);
++  table(dates,['Zeitrolle','Von','Bis','Gültig','Fehlt','Ungültig','Nach Quelltag'],Object.entries(r.dateRoles).map(([k,a])=>[k,date(a.first),date(a.last),number(a.valid),number(a.missing),number(a.invalid),number(a.future)]),'Keine Zeitfelder.');
++  box.append(element('h3','REF_001 – '+(r.referenceVersion?'geprüfte Version '+r.referenceVersion:'kein aktiver Referenzstand')));
++  const states=element('div','','table-scroll');box.append(states);
++  table(states,['Statusfeld (je Zeile)','Zuordnung','Fehlt','Nicht erhoben','Ohne Referenz','Unbekannt','Konflikt'],r.status.map(s=>[s.field,number(s.matched),number(s.missing),number(s.notCollected),number(s.noReference),number(s.unknown),number(s.conflict)]),'Keine Statusfelder.');
++  const links=element('div','','table-scroll');box.append(element('h3','Beziehungen (eindeutig je Haupt-/Ausgangs-/Kind-ID)'),links);
++  table(links,['Feld','Beziehungen','Zeilen ohne gültigen Ausgang','Zeilen mit ungültiger ID'],r.relations.map(a=>[a.field,number(a.links),number(a.missingParentRows),number(a.invalidIdRows)]),'Keine Kindbeziehungen im Profil.');
++  if(r.warnings.length){const ul=element('ul');for(const w of r.warnings)ul.append(element('li',w));box.append(ul);}
++  host.append(box);
++ }
++}
+diff --git a/application-core/src/ka/lw-preview.ts b/application-core/src/ka/lw-preview.ts
+new file mode 100644
+index 0000000..797b93b
+--- /dev/null
++++ b/application-core/src/ka/lw-preview.ts
+@@ -0,0 +1,156 @@
++/** P5A #43: private, disposable import validation. No ledger/write/release. */
++import { calendarDate, identifyExport, lwProfiles, lwStagingCatalog, matchLwHeader, nativeLwContract, validateExportContract } from '../export-contract';
++import { CsvRecordScanner, type CsvRecord } from '../csv-records';
++import { readVerifiedCsv, type CsvReadOptions } from '../csv-encoding';
++import { localDate, type Progress } from './schema';
++import { resolveStatus, type StatusRow } from './ref001';
++import type { LwRevision } from '../lw-import-profiles';
++
++export type LwReference = { version: string; rows: StatusRow[] };
++type DateAudit = { first: string | null; last: string | null; valid: number; missing: number; invalid: number; future: number };
++type StatusAudit = { field: string; notCollected: number; missing: number; noReference: number; unknown: number; conflict: number; matched: number };
++type RelationAudit = { role: string; field: string; links: number; missingParentRows: number; invalidIdRows: number };
++export type LwPreview = {
++  source: string; revision: number; columns: number; role: 'BASE' | 'REGULAR'; asOf: string;
++  strategy: string; completeness: 'NOT_PROVEN'; encoding: string; bytes: number; sha256: string;
++  readRows: number; distinctParents: number; repeatedParentRows: number; conflictingParents: number;
++  dateRoles: Record<string, DateAudit>; status: StatusAudit[]; referenceVersion: string | null;
++  relations: RelationAudit[]; geo: { collected: boolean; unique: number | null; conflicting: number | null; withoutValidPair: number | null; invalidPairRows: number | null };
++  scope: { field:string; eligible:number; other:number; unknown:number; conflicting:number } | null;
++  warnings: string[];
++};
++const idPattern = /^\d{1,64}$/;
++const emptyDate = (): DateAudit => ({first:null,last:null,valid:0,missing:0,invalid:0,future:0});
++function dateValue(value: string) {
++  if (calendarDate(value)) return value;
++  return localDate(value)?.slice(0,10) ?? null;
++}
++function addDate(a: DateAudit, value: string, asOf: string) {
++  if (!value) {a.missing++;return;}
++  const day=dateValue(value);
++  if (!day) {a.invalid++;return;}
++  a.valid++;
++  if (!a.first || day<a.first) a.first=day;
++  if (!a.last || day>a.last) a.last=day;
++  if (day>asOf) a.future++;
++}
++const parentField: Record<string,string> = {cancellation_response:'KUENDIGUNG_ID',registration_response:'ANMELDUNG_ID'};
++const additionalParentFields = ['SPARTE','KATEGORIE_CODE','CRM_KATEGORIE','NAKATEGORIE','NATRANSAKTIONSGRUND'];
++
++/** The active KA catalog stays unchanged. LW uses the same filename contract,
++ * shared scanner and existing worker; only a verified aggregate is returned.
++ * Parent and relation keys exist only in the worker's temporary memory. */
++export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>={}): Promise<LwPreview> {
++  const identity=identifyExport(file.name,lwStagingCatalog);
++  const profile=identity && lwProfiles.find(p=>p.id===identity.id);
++  if(!identity || !profile) throw new Error('LW-Dateiname nicht erkannt. Verwenden Sie den registrierten Langnamen mit gültigem ISO-Quellstichtag.');
++  if(!file.size || file.size>profile.maxBytes) throw new Error('LW-Datei leer oder größer als die Profilgrenze von '+profile.maxBytes/1048576+' MiB.');
++  const scanner=new CsvRecordScanner(Math.max(...profile.revisions.map(r=>r.columns.length))-1);
++  const refIndex=reference ? new Map(reference.rows.map(r=>[r.id,r])) : undefined;
++  let revision:LwRevision|undefined, indices:Map<string,number>|undefined;
++  let readRows=0,invalidPairRows=0;
++  let dates:Record<string,DateAudit>={},dateFields:Record<string,string>={};
++  let status:StatusAudit[]=[],relationStates:{audit:RelationAudit;keys:Set<string>;parentColumn:string|null}[]=[];
++  let geoCollected=false;
++  const parentSignatures=new Map<string,string>(),conflicts=new Set<string>();
++  const geo=new Map<string,string>(),geoConflict=new Set<string>();
++  let parentColumns:string[]=[];
++  const scopeField=profile.id==='LW_006'?'CRM_KATEGORIE':profile.id==='LW_007'?'IST_KUENDIGUNG':null;
++  const scopeStates=new Map<string,number>();
++  const consumeRecord=({fields,line}:CsvRecord)=>{
++    if(!revision){
++      const matched=matchLwHeader(profile,fields);
++      if(!matched)throw new Error('Zeile 1: LW-Kopfzeile entspricht keiner registrierten Revision. Original unverändert lassen.');
++      revision=matched;indices=new Map(matched.columns.map((c,i)=>[c,i]));
++      const contract=validateExportContract(nativeLwContract(profile,matched));dateFields=contract.dateRoles;
++      dates=Object.fromEntries(Object.keys(dateFields).map(k=>[k,emptyDate()]));
++      status=profile.statusFields.map(field=>({field,notCollected:0,missing:0,noReference:0,unknown:0,conflict:0,matched:0}));
++      relationStates=Object.entries(profile.relations).map(([role,field])=>({audit:{role,field,links:0,missingParentRows:0,invalidIdRows:0},keys:new Set<string>(),parentColumn:parentField[role]??(profile.id==='LW_006'&&role==='response'?'KUENDIGUNG_ID':null)}));
++      geoCollected=indices.has('LIEFERSTELLE_PLZ')&&indices.has('LIEFERSTELLE_ORT');
++      parentColumns=[profile.creationField,...additionalParentFields,...(profile.id==='LW_002'||profile.id==='LW_003'?['FXPROZESSSTATUSID','FXPROZESSID','FXPROZESSGRUPPENID']:profile.id==='LW_005'?['CRM_STATUS_ID']:profile.id==='LW_006'?['CRM_STATUSID']:['EINGANG_PROZESSSTATUSID'])].filter(f=>indices!.has(f));
++      return;
++    }
++    if(fields.length===1 && fields[0]==='')return;
++    if(++readRows>profile.maxRows)throw new Error('LW-Datei überschreitet die registrierte Anzahl logischer Datensätze.');
++    if(fields.length!==revision.columns.length)throw new Error('Zeile '+line+': Spaltenzahl entspricht nicht der registrierten LW-Revision.');
++    const at=(name:string)=>{const index=indices!.get(name);return index===undefined?'':fields[index].trim();};
++    const key=at(profile.key);
++    if(!idPattern.test(key))throw new Error('Zeile '+line+', Spalte '+profile.key+': Pflichtschlüssel fehlt oder ist keine numerische Text-ID (max. 64 Stellen).');
++    if(scopeField){
++      const raw=at(scopeField).toUpperCase();
++      const state=profile.id==='LW_006'?raw==='E02'?1:raw?2:4:raw==='1'?1:raw==='0'?2:4;
++      scopeStates.set(key,(scopeStates.get(key)??0)|state);
++    }
++    const signature=JSON.stringify(parentColumns.map(at));
++    if(!parentSignatures.has(key))parentSignatures.set(key,signature);
++    else if(parentSignatures.get(key)!==signature)conflicts.add(key);
++    for(const [role,field] of Object.entries(dateFields))addDate(dates[role],at(field),identity.asOf);
++    for(const item of status){
++      if(!indices!.has(item.field)){item.notCollected++;continue;}
++      const value=at(item.field);
++      if(!value){item.missing++;continue;}
++      if(!refIndex){item.noReference++;continue;}
++      const result=resolveStatus(refIndex,value,item.field==='FXPROZESSSTATUSID'?at('FXPROZESSID'):'',item.field==='FXPROZESSSTATUSID'?at('FXPROZESSGRUPPENID'):'');
++      if(result.state==='zugeordnet')item.matched++;
++      else if(result.state==='Konflikt')item.conflict++;
++      else if(result.state==='unbekannt')item.unknown++;
++      else item.missing++;
++    }
++    for(const state of relationStates){
++      const value=at(state.audit.field);
++      if(!value)continue;
++      if(!idPattern.test(value)){state.audit.invalidIdRows++;continue;}
++      const parent=state.parentColumn?at(state.parentColumn):null;
++      if(state.parentColumn&&(!parent||!idPattern.test(parent))){state.audit.missingParentRows++;continue;}
++      // A reference response is tied to its outgoing process where supplied.
++      // The same IDs in different parents do not collapse into one relation.
++      state.keys.add(JSON.stringify([key,parent,value]));
++    }
++    if(geoCollected){
++      const plz=at('LIEFERSTELLE_PLZ'),place=at('LIEFERSTELLE_ORT');
++      if(/^\d{5}$/.test(plz)&&place){
++        const pair=JSON.stringify([plz,place.normalize('NFC').replace(/\s+/g,' ').toLocaleLowerCase('de-DE')]);
++        if(!geo.has(key))geo.set(key,pair);
++        else if(geo.get(key)!==pair)geoConflict.add(key);
++      }else if(plz||place)invalidPairRows++;
++    }
++  };
++  const verified=await readVerifiedCsv(file,chunk=>{for(const r of scanner.feed(chunk))consumeRecord(r);},{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)});
++  for(const record of scanner.finish())consumeRecord(record);
++  if(!revision)throw new Error('Zeile 1: Kopfzeile fehlt.');
++  const finalRevision:LwRevision=revision;
++  const scope=scopeField?{field:scopeField,eligible:0,other:0,unknown:0,conflicting:0}:null;
++  if(scope)for(const state of scopeStates.values()){
++    if((state&3)===3)scope.conflicting++;
++    else if(state&4)scope.unknown++;
++    else if(state===1)scope.eligible++;
++    else scope.other++;
++  }
++  const warnings:string[]=[];
++  if(scope&&(scope.unknown||scope.conflicting))warnings.push('Fachlicher Geltungsbereich nicht für alle Haupt-IDs eindeutig belegt.');
++  if(!readRows)warnings.push('Nur Kopfzeile: keine Geschäftsdatensätze; keine Aussage über Bestand oder Vollständigkeit.');
++  if(conflicts.size)warnings.push('Widersprüchliche Kopffelder innerhalb gleicher Haupt-ID: vor späterer Übernahme fachlich prüfen.');
++  if((profile.id==='LW_002'||profile.id==='LW_003')&&parentSignatures.size!==readRows)warnings.push('Mehrfachzeilen bei erwarteten Einzelvorgängen: keine automatische Bereinigung.');
++  if(dates.created.missing||dates.created.invalid||dates.created.future)warnings.push('Fehlende, ungültige oder nach Quellstichtag angelegte Vorgänge: Zeitbezug prüfen.');
++  if(Object.values(dates).some(a=>a.invalid))warnings.push('Mindestens ein geprüftes Zeitfeld enthält ungültige Datumsangaben.');
++  if(!reference)warnings.push('Keine aktive REF_001-Version: Statuszuordnung nicht prüfbar.');
++  if(status.some(s=>s.unknown||s.conflict))warnings.push('Unbekannte oder widersprüchliche Statuszuordnungen: REF_001 prüfen.');
++  if(status.some(s=>s.notCollected))warnings.push('Registrierte Altrevision: mindestens ein Statusfeld wurde noch nicht geliefert.');
++  if(geoConflict.size||invalidPairRows)warnings.push('Geografische Zuordnungskandidaten unvollständig oder widersprüchlich; keine automatische Ortswahl.');
++  if(relationStates.some(x=>x.audit.missingParentRows||x.audit.invalidIdRows))warnings.push('Antwortbeziehungen ohne gültigen Ausgang oder ungültige Beziehungs-ID: fachlich prüfen.');
++  return {source:profile.id,revision:finalRevision.revision,columns:finalRevision.columns.length,role:identity.filenameRole,asOf:identity.asOf,strategy:profile.mode,completeness:'NOT_PROVEN',...verified,readRows,distinctParents:parentSignatures.size,repeatedParentRows:readRows-parentSignatures.size,conflictingParents:conflicts.size,dateRoles:dates,status,referenceVersion:reference?.version??null,relations:relationStates.map(s=>({...s.audit,links:s.keys.size})),geo:{collected:geoCollected,unique:geoCollected?geo.size-geoConflict.size:null,conflicting:geoCollected?geoConflict.size:null,withoutValidPair:geoCollected?parentSignatures.size-geo.size:null,invalidPairRows:geoCollected?invalidPairRows:null},scope,warnings};
++}
++
++
++/** Comparison of successful previews in this selection only, not ledger history.
++ * Identical original bytes on different source dates are different observations. */
++export function previewDeliveryGroups(results:readonly LwPreview[]) {
++  const groups=new Map<string,{source:string;asOf:string;count:number;hashes:Set<string>}>();
++  for(const r of results){
++    const key=JSON.stringify([r.source,r.asOf]);
++    let g=groups.get(key);
++    if(!g){g={source:r.source,asOf:r.asOf,count:0,hashes:new Set()};groups.set(key,g);}
++    g.count++;g.hashes.add(r.sha256);
++  }
++  return [...groups.values()].filter(g=>g.count>1).map(g=>({source:g.source,asOf:g.asOf,count:g.count,distinctHashes:g.hashes.size,state:g.hashes.size===1?'identisch':'Konflikt'}));
++}
+diff --git a/application-core/src/ka/schema.ts b/application-core/src/ka/schema.ts
+index 1a346d9..baefdaa 100644
+--- a/application-core/src/ka/schema.ts
++++ b/application-core/src/ka/schema.ts
+@@ -1,5 +1,7 @@
+ import { ka003Optional, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
+ import { fail, digest } from '../contracts';
++import { records } from '../csv-records';
++export { records };
+ 
+ export const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
+ export type Kind = typeof types[number];
+@@ -57,43 +59,6 @@ export function addAmounts(values: Cell[]): string | null {
+   return (sum < 0n ? '-' : '') + number.slice(0, -scale) + ',' + number.slice(-scale);
+ }
+ 
+-export function* records(text: string,maxSeparators=30) {
+-  // Slice whole spans instead of retaining a chain of character concatenations
+-  // for every CSV field. Quoted escapes add only actual string segments.
+-  let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
+-  let mode: 'plain' | 'quoted' | 'closed' = 'plain';
+-  let physicalLine = 1, rowLine = 1;
+-  for (let i = 0; i < text.length; i++) {
+-    const char = text[i];
+-    if (mode === 'quoted') {
+-      if (char === '"' && text[i + 1] === '"') {
+-        parts.push(text.slice(segment, i), '"'); segment = i + 2; i++; length++;
+-      } else if (char === '"') {
+-        parts.push(text.slice(segment, i)); segment = i + 1; mode = 'closed';
+-      } else {
+-        length++;
+-        if (char === '\n' || char === '\r' && text[i + 1] !== '\n') physicalLine++;
+-      }
+-    } else if (char === ';' || char === '\r' || char === '\n') {
+-      fields.push(mode === 'closed' ? parts.join('') : text.slice(segment, i));
+-      parts = []; length = 0; mode = 'plain';
+-      if (char !== ';') {
+-        if (char === '\r' && text[i + 1] === '\n') i++;
+-        yield { fields, line: rowLine, offset: i + 1 };
+-        fields = []; rowLine = ++physicalLine;
+-      }
+-      segment = i + 1;
+-    } else if (char === '"' && length === 0 && mode === 'plain') {
+-      mode = 'quoted'; segment = i + 1;
+-    } else if (char === '"' || mode === 'closed') {
+-      fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
+-    } else length++;
+-    if (length > 65536 || fields.length > maxSeparators) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
+-  }
+-  if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
+-  if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
+-}
+-
+ function normalize(name: string, text: string, line: number): Cell {
+   if (!text.length) return null;
+   let normalized: Cell = text;
+diff --git a/application-core/src/ka/worker.ts b/application-core/src/ka/worker.ts
+index 3dfb525..6cfe556 100644
+--- a/application-core/src/ka/worker.ts
++++ b/application-core/src/ka/worker.ts
+@@ -1,3 +1,4 @@
++import { previewLw, type LwReference } from './lw-preview';
+ import { kpiSession } from './kpi';
+ import type { Filter } from './snapshots';
+ import type { ModelOptions } from './business';
+@@ -6,14 +7,17 @@ import type { Fristart } from './forecast';
+ import { csvLimit, identity, parseCSV, type Partition } from './schema';
+ import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
+ 
+-type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
++type Task = { previewLwFile: File; reference?: LwReference } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
+ let kpis: ReturnType<typeof kpiSession> | undefined;
+ let analysis: ReturnType<typeof analysisSession> | undefined;let taskMeasuredMs=0;
+ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
+   let system = false;taskMeasuredMs=0;const started=performance.now();let ioMs=0;
+   const respond=(result:unknown)=>self.postMessage({result,workerMs:Math.max(0,performance.now()-started-ioMs-taskMeasuredMs)});
+   try {
+-    if ('file' in data) {
++    if ('previewLwFile' in data) {
++      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}));
++      respond(result);
++    } else if ('file' in data) {
+       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
+       if (data.file.size > limit) throw new Error('Die Datei ist größer als ' + limit / (1024 * 1024) + ' MiB.');
+       self.postMessage({ progress: { phase: 'Datei lesen', done: 0, total: data.file.size } });
+diff --git a/application-core/src/lw-import-profiles.ts b/application-core/src/lw-import-profiles.ts
+new file mode 100644
+index 0000000..a9b2636
+--- /dev/null
++++ b/application-core/src/lw-import-profiles.ts
+@@ -0,0 +1,818 @@
++/** P5A #43 structural profile candidate, generated from IMPORTPROFILE_ALPHA1.json.
++ * Revisions are newly proposed stable per-source IDs: LW007 89/93/94 -> 1/2/3;
++ * other target profiles -> 1. No previous 0.5 implementation is reused.
++ * The LW catalog must stay separate from the active KA adapter set until the
++ * worker, staging and ledger are widened and G0/regression gates pass.
++ */
++export type LwRevision = { revision: number; columns: readonly string[] };
++export type LwProfile = {
++  id: string; exportName: string; mode: 'SNAPSHOT' | 'DELTA_UPSERT';
++  key: string; creationField: string; statusFields: readonly string[];
++  relations: Readonly<Record<string, string>>; revisions: readonly LwRevision[];
++  maxBytes: number; maxRows: number; phase: 'STAGING_ONLY'; dateFormat: 'ISO' | 'DE';
++};
++export const lwProfiles: readonly LwProfile[] = [
++  {
++    "id": "LW_002",
++    "exportName": "LW_002_VERSORGERWECHSEL_KLAERFAELLE",
++    "mode": "SNAPSHOT",
++    "key": "GPKUWECHSELID",
++    "creationField": "TAG",
++    "statusFields": [
++      "FXPROZESSSTATUSID"
++    ],
++    "relations": {},
++    "revisions": [
++      {
++        "revision": 1,
++        "columns": [
++          "TAG",
++          "GPKUWECHSELID",
++          "NAKATEGORIE",
++          "NATRANSAKTIONSGRUND",
++          "NAANTWORTSTATUS",
++          "PRUEFIDENT",
++          "KURZBEZEICHNUNG",
++          "PROZESSSCHRITT",
++          "KOMMUNIKATION",
++          "SENDER",
++          "SENDER_ROLLE",
++          "EMPFAENGER",
++          "EMPFAENGER_ROLLE",
++          "FXPROZESSSTATUSID",
++          "PROZESS_STATUS",
++          "FXPROZESSID",
++          "PROZESS",
++          "FXPROZESSGRUPPENID",
++          "PROZESSGRUPPE",
++          "SPARTE"
++        ]
++      }
++    ],
++    "maxBytes": 67108864,
++    "maxRows": 1000000,
++    "phase": "STAGING_ONLY",
++    "dateFormat": "ISO"
++  },
++  {
++    "id": "LW_003",
++    "exportName": "LW_003_VERSORGERWECHSEL",
++    "mode": "DELTA_UPSERT",
++    "key": "GPKUWECHSELID",
++    "creationField": "TAG",
++    "statusFields": [
++      "FXPROZESSSTATUSID"
++    ],
++    "relations": {},
++    "revisions": [
++      {
++        "revision": 1,
++        "columns": [
++          "TAG",
++          "GPKUWECHSELID",
++          "NAKATEGORIE",
++          "NATRANSAKTIONSGRUND",
++          "NAANTWORTSTATUS",
++          "PRUEFIDENT",
++          "KURZBEZEICHNUNG",
++          "PROZESSSCHRITT",
++          "KOMMUNIKATION",
++          "SENDER",
++          "SENDER_ROLLE",
++          "EMPFAENGER",
++          "EMPFAENGER_ROLLE",
++          "FXPROZESSSTATUSID",
++          "PROZESS_STATUS",
++          "FXPROZESSID",
++          "PROZESS",
++          "FXPROZESSGRUPPENID",
++          "PROZESSGRUPPE",
++          "SPARTE"
++        ]
++      }
++    ],
++    "maxBytes": 67108864,
++    "maxRows": 1000000,
++    "phase": "STAGING_ONLY",
++    "dateFormat": "ISO"
++  },
++  {
++    "id": "LW_005",
++    "exportName": "LW_005_NEUKUNDENGEWINNUNG",
++    "mode": "DELTA_UPSERT",
++    "key": "CRMAUFTRAGSID",
++    "creationField": "CRM_ANGELEGTAM",
++    "statusFields": [
++      "CRM_STATUS_ID",
++      "K_STATUS_ID",
++      "KA_STATUS_ID",
++      "A_STATUS_ID",
++      "AA_STATUS_ID"
++    ],
++    "relations": {
++      "cancellation": "KUENDIGUNG_ID",
++      "cancellation_response": "KUENDIGUNG_ANTWORT_ID",
++      "registration": "ANMELDUNG_ID",
++      "registration_response": "ANMELDUNG_ANTWORT_ID"
++    },
++    "revisions": [
++      {
++        "revision": 1,
++        "columns": [
++          "CRMAUFTRAGSID",
++          "TAG",
++          "MONAT",
++          "JAHR",
++          "KALENDERWOCHE",
++          "KW_JAHR",
++          "CRM_ANGELEGTAM",
++          "DATUM",
++          "ANZAHL",
++          "SPARTE",
++          "LIEFERANTCODENR",
++          "LIEFERANT",
++          "VNBCODENR",
++          "NETZBETREIBER",
++          "LIEFERSTELLE_PLZ",
++          "LIEFERSTELLE_ORT",
++          "TARIF",
++          "VERTRAGSVERSION",
++          "TARIF_LT_AUFTRAG",
++          "ALTLIEFCODE",
++          "ALTLIEFKUENDIGUNG",
++          "ALTLIEFERANT",
++          "ALTLIEFERANT_TREFFER",
++          "ALTVERTRAGENDE",
++          "KATEGORIE",
++          "KATEGORIE_CODE",
++          "KATEGORIE_NAME",
++          "KATEGORIE_BESCHREIBUNG",
++          "KATEGORIE_TREFFER",
++          "TRANSAKTIONSGRUND",
++          "TRANSAKTIONSGRUND_CODE",
++          "UMZUGSART",
++          "KUNDENNRANDERESABRSYS",
++          "CRM_MAKOVORGANGSID",
++          "WUNSCH_LIEFERBEGINN",
++          "EINZUGSDATUM",
++          "VNBANMELDUNG",
++          "CRM_EXPORTIERTAM",
++          "CRM_FEHLERTEST",
++          "CRM_STATUS_ID",
++          "CRM_STATUS",
++          "CRM_STATUS_TEXT",
++          "CRM_STATUS_BESCHREIBUNG",
++          "CRM_PROZESS",
++          "CRM_WARTET_EXTERN",
++          "CRM_WARTET_INTERN",
++          "CRM_KRITISCH",
++          "CRM_KLAERFALL",
++          "CRM_VERWORFEN",
++          "CRM_POSITIV_BEENDET",
++          "CRM_NEGATIV_BEENDET",
++          "CRM_BEENDET",
++          "CRM_FORTSCHRITT",
++          "CRM_ALTER_TAGE",
++          "KUENDIGUNG_ID",
++          "KUENDIGUNG_VORGANGSID",
++          "KUENDIGUNG_KATEGORIE",
++          "KUENDIGUNG_GRUND",
++          "KUENDIGUNG_PRUEFIDENT",
++          "KUENDIGUNG_PRUEFIDENT_TEXT",
++          "K_STATUS_ID",
++          "STATUS_KUENDIGUNG_AUSGANG",
++          "K_STATUS_TEXT",
++          "PROZESS_KUENDIGUNG_AUSGANG",
++          "K_STATUS_BEWERTUNG",
++          "K_WARTET_EXTERN",
++          "K_WARTET_INTERN",
++          "K_KLAERFALL",
++          "K_KRITISCH",
++          "K_PRUEFFS",
++          "K_EBD_ID",
++          "K_EBD_TEXT",
++          "K_EBD_VERSION",
++          "K_EBD_TREFFER",
++          "K_EBD_ZUORDNUNG",
++          "K_ANGELEGTAM",
++          "K_VERSAND",
++          "K_AKTUELLEFRIST",
++          "K_WARTENBIS",
++          "K_GEWUENSCHTES_ENDE",
++          "K_EXPORTFEHLER",
++          "K_FEHLERDETAIL",
++          "KUENDIGUNG_ANTWORT_ID",
++          "K_ANZAHL_REFERENZMELDUNGEN",
++          "KUENDIGUNG_ANTWORT_KATEGORIE",
++          "KUENDIGUNG_ANTWORT_GRUND",
++          "KUENDIGUNG_ANTWORT_STATUS",
++          "K_ANTWORT_PRUEFIDENT",
++          "K_ANTWORT_PRUEFIDENT_TEXT",
++          "K_ANTWORT_PRUEFFS",
++          "KA_EBD_ID",
++          "KA_EBD_TEXT",
++          "KA_EBD_VERSION",
++          "KA_EBD_TREFFER",
++          "KA_EBD_ZUORDNUNG",
++          "KA_STATUS_ID",
++          "STATUS_KUENDIGUNG_ANTWORT",
++          "KA_STATUS_TEXT",
++          "PROZESS_KUENDIGUNG_ANTWORT",
++          "KA_STATUS_BEWERTUNG",
++          "KA_ANGELEGTAM",
++          "KA_EINGANGSDATUM",
++          "KA_DOKUMENTENDATUM",
++          "KA_GEMELDETES_ENDE",
++          "KA_NAECHSTES_ENDE",
++          "KA_ABWEICHUNGSTYP",
++          "KA_ABWEICHUNGSTEXT",
++          "KA_FEHLERDETAIL",
++          "K_ANTWORTLAUFZEIT_STUNDEN",
++          "K_KOMMUNIKATIONSSTAND",
++          "ANMELDUNG_ID",
++          "ANMELDUNG_VORGANGSID",
++          "ANMELDUNG_KATEGORIE",
++          "ANMELDUNG_GRUND",
++          "ANMELDUNG_PRUEFIDENT",
++          "ANMELDUNG_PRUEFIDENT_TEXT",
++          "A_STATUS_ID",
++          "STATUS_ANMELDUNG_AUSGANG",
++          "A_STATUS_TEXT",
++          "PROZESS_ANMELDUNG_AUSGANG",
++          "A_STATUS_BEWERTUNG",
++          "A_WARTET_EXTERN",
++          "A_WARTET_INTERN",
++          "A_KRITISCH",
++          "A_KLAERFALL",
++          "A_PRUEFFS",
++          "A_EBD_ID",
++          "A_EBD_TEXT",
++          "A_EBD_VERSION",
++          "A_EBD_TREFFER",
++          "A_EBD_ZUORDNUNG",
++          "A_ANGELEGTAM",
++          "A_VERSAND",
++          "A_AKTUELLEFRIST",
++          "A_WARTENBIS",
++          "A_GEWUENSCHTER_BEGINN",
++          "A_EXPORTFEHLER",
++          "A_FEHLERDETAIL",
++          "ANMELDUNG_ANTWORT_ID",
++          "A_ANZAHL_REFERENZMELDUNGEN",
++          "ANMELDUNG_ANTWORT_KATEGORIE",
++          "ANMELDUNG_ANTWORT_GRUND",
++          "ANMELDUNG_ANTWORT_STATUS",
++          "A_ANTWORT_PRUEFIDENT",
++          "A_ANTWORT_PRUEFIDENT_TEXT",
++          "A_ANTWORT_PRUEFFS",
++          "AA_EBD_ID",
++          "AA_EBD_TEXT",
++          "AA_EBD_VERSION",
++          "AA_EBD_TREFFER",
++          "AA_EBD_ZUORDNUNG",
++          "AA_STATUS_ID",
++          "STATUS_ANMELDUNG_ANTWORT",
++          "AA_STATUS_TEXT",
++          "PROZESS_ANMELDUNG_ANTWORT",
++          "AA_STATUS_BEWERTUNG",
++          "AA_ANGELEGTAM",
++          "AA_EINGANGSDATUM",
++          "AA_DOKUMENTENDATUM",
++          "AA_GEMELDETER_BEGINN",
++          "AA_BILANZIERUNGSBEGINN",
++          "AA_ABWEICHUNGSTYP",
++          "AA_ABWEICHUNGSTEXT",
++          "AA_FEHLERDETAIL",
++          "A_ANTWORTLAUFZEIT_STUNDEN",
++          "A_KOMMUNIKATIONSSTAND",
++          "CRM_GESAMTSTATUS",
++          "AUFTRAG_BIS_ANMELDUNG_STD",
++          "AUFTRAG_BIS_ANTWORT_STD",
++          "LIEFERBEGINN_ABWEICHUNG_TAGE",
++          "DQ_MARKTPARTNER_MEHRDEUTIG",
++          "DQ_KATEGORIE_MEHRDEUTIG",
++          "DQ_K_MEHRERE_REFERENZEN",
++          "DQ_A_MEHRERE_REFERENZEN",
++          "DQ_EBD_MEHRDEUTIG"
++        ]
++      }
++    ],
++    "maxBytes": 100663296,
++    "maxRows": 1000000,
++    "phase": "STAGING_ONLY",
++    "dateFormat": "DE"
++  },
++  {
++    "id": "LW_006",
++    "exportName": "LW_006_KUENDIGUNGEN_CRM",
++    "mode": "DELTA_UPSERT",
++    "key": "CRMAUFTRAGSID",
++    "creationField": "ANGELEGTAM",
++    "statusFields": [
++      "CRM_STATUSID",
++      "STATUSID_AUSGEHEND",
++      "STATUSID_EINGEHEND"
++    ],
++    "relations": {
++      "output": "KUENDIGUNG_ID",
++      "response": "ANTWORT_ID"
++    },
++    "revisions": [
++      {
++        "revision": 1,
++        "columns": [
++          "TAG",
++          "MONAT",
++          "JAHR",
++          "DATUM",
++          "KALENDERWOCHE",
++          "ANGELEGTAM",
++          "CRMAUFTRAGSID",
++          "LIEFERSTELLE_PLZ",
++          "LIEFERSTELLE_ORT",
++          "TARIF",
++          "VERTRAGSVERSION",
++          "CRM_KATEGORIE",
++          "CRM_KATEGORIE_TEXT",
++          "CRM_GRUND",
++          "CRM_GRUND_TEXT",
++          "CRM_STATUSID",
++          "CRM_STATUS",
++          "CRM_STATUS_TEXT",
++          "CRM_POSITIV_BEENDET",
++          "CRM_NEGATIV_BEENDET",
++          "CRM_KLAERFALL",
++          "CRM_KRITISCH",
++          "ABSENDER",
++          "EMPFAENGER",
++          "SPARTE",
++          "ABSENDER_ID",
++          "EMPFAENGER_ID",
++          "KUENDIGUNG_ID",
++          "MAKO_VORGANGSID",
++          "KUENDIGUNG_KATEGORIE",
++          "KUENDIGUNG_KATEGORIE_TEXT",
++          "KUENDIGUNG_TRANSAKTIONSGRUND",
++          "KUENDIGUNG_GRUND_TEXT",
++          "KUENDIGUNG_PRUEFIDENT",
++          "PRUEFIDENTID_AUSGEHEND",
++          "KUENDIGUNG_PRUEFIDENT_TEXT",
++          "RICHTUNG_AUSGEHEND",
++          "PID_SCHRITT_AUSGEHEND",
++          "UTILMD_RICHTUNG_AUSGEHEND",
++          "STATUSID_AUSGEHEND",
++          "PROZESSSTATUS_AUSGEHEND",
++          "STATUS_TEXT_AUSGEHEND",
++          "PROZESSID_AUSGEHEND",
++          "PROZESS_AUSGEHEND",
++          "AG_WARTET_EXTERN",
++          "AG_WARTET_INTERN",
++          "AG_POSITIV_BEENDET",
++          "AG_NEGATIV_BEENDET",
++          "AG_BEENDET",
++          "AG_VERWORFEN",
++          "AG_KLAERFALL",
++          "AG_KRITISCH",
++          "AUSGANG_ANGELEGTAM",
++          "AUSGANG_EXPORTAM",
++          "AUSGANG_AKTUELLEFRIST",
++          "AUSGANG_FEHLERDETAIL",
++          "ANTWORT_ID",
++          "ANTWORT_REFERENZID",
++          "ANZAHL_REFERENZMELDUNGEN",
++          "ANTWORT_REIHENFOLGE",
++          "ANTWORT_ABSENDER",
++          "ANTWORT_EMPFAENGER",
++          "ANTWORT_KATEGORIE",
++          "ANTWORT_KATEGORIE_TEXT",
++          "ANTWORT_TRANSAKTIONSGRUND",
++          "ANTWORT_TRANSAKTIONSGRUND_TEXT",
++          "NAANTWORTSTATUS",
++          "ANTWORT_PRUEFIDENT",
++          "PRUEFIDENTID_EINGEHEND",
++          "ANTWORT_PRUEFIDENT_TEXT",
++          "RICHTUNG_EINGEHEND",
++          "PID_SCHRITT_EINGEHEND",
++          "UTILMD_RICHTUNG_EINGEHEND",
++          "STATUSID_EINGEHEND",
++          "PROZESSSTATUS_EINGEHEND",
++          "STATUS_TEXT_EINGEHEND",
++          "PROZESS_EINGEHEND",
++          "EG_POSITIV_BEENDET",
++          "EG_NEGATIV_BEENDET",
++          "EG_BEENDET",
++          "EG_VERWORFEN",
++          "EG_KLAERFALL",
++          "EG_KRITISCH",
++          "EG_WARTET_EXTERN",
++          "EG_WARTET_INTERN",
++          "ANTWORT_ANGELEGTAM",
++          "ANTWORT_EINGANGSDATUM",
++          "ANTWORT_FEHLERDETAIL",
++          "ANTWORT_ABWEICHUNGSTEXT",
++          "EBD_ROHFELD_NAPRUEFFS",
++          "EBD_ID",
++          "EBD_PRUEFFS",
++          "EBD_VERSION",
++          "EBD_BESCHREIBUNG",
++          "EBD_GUELTIGVON",
++          "EBD_GUELTIGBIS",
++          "EBD_AKTIV",
++          "EBD_QUELLE",
++          "PRUEFVORGANG_ANZAHL",
++          "PRUEFERGEBNIS_ANZAHL",
++          "PRUEFERGEBNIS_PASSEND",
++          "OPERATIVE_VERSIONEN",
++          "OPERATIVE_AUSGAENGE",
++          "KATALOG_VERSIONEN",
++          "KATALOG_AUSGAENGE",
++          "PRUEFVORGANGID",
++          "PRUEFERGEBNISID",
++          "PRUEFPROZESSAUSGANGID",
++          "PRUEFPROZESSAKTIONENID",
++          "PRUEFSCHRITT",
++          "PRUEFFRAGE",
++          "EINDEUTIGER_AUSGANGSCODE",
++          "EBD_ANTWORTGRUND",
++          "EBD_ANTWORTCLUSTER",
++          "EBD_FACHLICHES_ERGEBNIS",
++          "ZUSTIMMUNG_DETAIL",
++          "EBD_GRUNDGRUPPE",
++          "MELDCODE_KATALOG_ANZAHL",
++          "MELDCODE_KATALOG",
++          "MELDCODE_KATALOG_TITEL",
++          "MELDCODE_KATALOG_GRUPPE",
++          "MELDCODE_GRUPPEN_ANZAHL",
++          "EBD_CODE_PRUEFUNG",
++          "TRANSAKTIONSGRUND_PRUEFUNG",
++          "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
++          "EWD_MATRIX_PRUEFUNG",
++          "EBD_QUELLENPRUEFUNG",
++          "AUFTRAG_BIS_EXPORT_STD",
++          "ANTWORTLAUFZEIT_STUNDEN",
++          "AUFTRAG_BIS_ANTWORT_STD",
++          "FRIST_UEBERSCHRITTEN",
++          "ANZAHL_AUFTRAEGE",
++          "ANZAHL_REFERENZEN"
++        ]
++      }
++    ],
++    "maxBytes": 67108864,
++    "maxRows": 1000000,
++    "phase": "STAGING_ONLY",
++    "dateFormat": "DE"
++  },
++  {
++    "id": "LW_007",
++    "exportName": "LW_007_EINGEHENDE_KUENDIGUNGEN",
++    "mode": "DELTA_UPSERT",
++    "key": "GPKUWECHSELID",
++    "creationField": "ANGELEGTAM",
++    "statusFields": [
++      "EINGANG_PROZESSSTATUSID",
++      "ANTWORT_PROZESSSTATUSID"
++    ],
++    "relations": {
++      "response": "ANTWORT_ID"
++    },
++    "revisions": [
++      {
++        "revision": 3,
++        "columns": [
++          "TAG",
++          "MONAT",
++          "JAHR",
++          "DATUM",
++          "ANGELEGTAM",
++          "GPKUWECHSELID",
++          "NAKATEGORIE",
++          "NATRANSAKTIONSGRUND",
++          "EINGANG_GRUND_TEXT",
++          "EINGANG_KATEGORIE_TEXT",
++          "ANTWORT_KATEGORIE_TEXT",
++          "EINGANG_PROZESSSTATUSID",
++          "STATUS_EINGANG",
++          "PROZESS",
++          "PRUEFIDENT_EINGANG",
++          "PRUEFIDENTIFIKATOR_EINGANG",
++          "PRUEFIDENTID_EINGANG",
++          "NAPRUEFIDENT_EINGANG",
++          "RICHTUNG_EINGANG",
++          "SPARTENID",
++          "IST_KUENDIGUNG",
++          "ANGEFRAGTES_ENDE",
++          "ANTWORT_ENDE",
++          "NAECHSTMOEGLICHES_ENDE",
++          "ANTWORT_VERSAND",
++          "ANTWORTLAUFZEIT_STD",
++          "OFFENE_FRIST_UEBERSCHRITTEN",
++          "SPARTE",
++          "ABSENDER",
++          "LIEFERANT",
++          "CRMAUFTRAGSID",
++          "CRM_PLZ",
++          "CRM_ORT",
++          "MAKO_PLZ",
++          "MAKO_ORT",
++          "LIEFERSTELLE_PLZ",
++          "LIEFERSTELLE_ORT",
++          "CRM_ANZAHL",
++          "ANTWORT_ANZAHL",
++          "EINGANG_FRIST",
++          "ANTWORT_ANGELEGTAM",
++          "ANLAGEABSTAND_STD",
++          "EBD_ID",
++          "EBD_VERSION",
++          "EBD_QUELLE",
++          "PRUEFVORGANGID",
++          "PRUEFERGEBNISID",
++          "PRUEFPROZESSAUSGANGID",
++          "PRUEFPROZESSAKTIONENID",
++          "PRUEFSCHRITT",
++          "PRUEFFRAGE",
++          "PRUEFERGEBNIS_PASSEND",
++          "OPERATIVE_VERSIONEN",
++          "OPERATIVE_AUSGAENGE",
++          "KATALOG_VERSIONEN",
++          "ANTWORT_REIHENFOLGE",
++          "MELDCODE_KATALOG_ANZAHL",
++          "MELDCODE_KATALOG_GRUPPE",
++          "EBD_CODE_TREFFER",
++          "EBD_SYSTEM_ANTWORTGRUND",
++          "EBD_SYSTEM_CLUSTER",
++          "EINGANG_POSITIV",
++          "EINGANG_NEGATIV",
++          "ANTWORT_POSITIV",
++          "ANTWORT_NEGATIV",
++          "ANTWORT_ID",
++          "ANTWORT_KATEGORIE",
++          "ANTWORT_GRUND",
++          "ANTWORT_TRANSAKTIONSGRUND_TEXT",
++          "ANTWORT_STATUS",
++          "ANTWORT_PRUEFFS",
++          "PRUEFIDENTID_ANTWORT",
++          "NAPRUEFIDENT_ANTWORT",
++          "ANTWORT_PROZESSSTATUSID",
++          "STATUS_ANTWORT",
++          "EBD_PRUEFPROZESS",
++          "EBD_BESCHREIBUNG",
++          "PRUEFIDENT_ANTWORT",
++          "PRUEFIDENTIFIKATOR_ANTWORT",
++          "RICHTUNG_ANTWORT",
++          "PRUEFIDENT_STAMMDATENPRUEFUNG",
++          "EBD_STAMMDATENPRUEFUNG",
++          "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
++          "EWD_G0008_GRUNDPRUEFUNG",
++          "UTILMD_RICHTUNG_AUSGEHEND",
++          "UTILMD_RICHTUNG_EINGEHEND",
++          "EBD_ANTWORTGRUND",
++          "EBD_TEXTQUELLE",
++          "EBD_GRUNDGRUPPE",
++          "EBD_FACHLICHES_ERGEBNIS",
++          "EWD_ALT_ERGEBNIS",
++          "EBD_CODE_PRUEFUNG",
++          "EBD_QUELLENPRUEFUNG",
++          "EWD_SYSTEM_VERGLEICH"
++        ]
++      },
++      {
++        "revision": 2,
++        "columns": [
++          "TAG",
++          "MONAT",
++          "JAHR",
++          "DATUM",
++          "ANGELEGTAM",
++          "GPKUWECHSELID",
++          "NAKATEGORIE",
++          "NATRANSAKTIONSGRUND",
++          "EINGANG_GRUND_TEXT",
++          "EINGANG_KATEGORIE_TEXT",
++          "ANTWORT_KATEGORIE_TEXT",
++          "STATUS_EINGANG",
++          "PROZESS",
++          "PRUEFIDENT_EINGANG",
++          "PRUEFIDENTIFIKATOR_EINGANG",
++          "PRUEFIDENTID_EINGANG",
++          "NAPRUEFIDENT_EINGANG",
++          "RICHTUNG_EINGANG",
++          "SPARTENID",
++          "IST_KUENDIGUNG",
++          "ANGEFRAGTES_ENDE",
++          "ANTWORT_ENDE",
++          "NAECHSTMOEGLICHES_ENDE",
++          "ANTWORT_VERSAND",
++          "ANTWORTLAUFZEIT_STD",
++          "OFFENE_FRIST_UEBERSCHRITTEN",
++          "SPARTE",
++          "ABSENDER",
++          "LIEFERANT",
++          "CRMAUFTRAGSID",
++          "CRM_PLZ",
++          "CRM_ORT",
++          "MAKO_PLZ",
++          "MAKO_ORT",
++          "LIEFERSTELLE_PLZ",
++          "LIEFERSTELLE_ORT",
++          "CRM_ANZAHL",
++          "ANTWORT_ANZAHL",
++          "EINGANG_FRIST",
++          "ANTWORT_ANGELEGTAM",
++          "ANLAGEABSTAND_STD",
++          "EBD_ID",
++          "EBD_VERSION",
++          "EBD_QUELLE",
++          "PRUEFVORGANGID",
++          "PRUEFERGEBNISID",
++          "PRUEFPROZESSAUSGANGID",
++          "PRUEFPROZESSAKTIONENID",
++          "PRUEFSCHRITT",
++          "PRUEFFRAGE",
++          "PRUEFERGEBNIS_PASSEND",
++          "OPERATIVE_VERSIONEN",
++          "OPERATIVE_AUSGAENGE",
++          "KATALOG_VERSIONEN",
++          "ANTWORT_REIHENFOLGE",
++          "MELDCODE_KATALOG_ANZAHL",
++          "MELDCODE_KATALOG_GRUPPE",
++          "EBD_CODE_TREFFER",
++          "EBD_SYSTEM_ANTWORTGRUND",
++          "EBD_SYSTEM_CLUSTER",
++          "EINGANG_POSITIV",
++          "EINGANG_NEGATIV",
++          "ANTWORT_POSITIV",
++          "ANTWORT_NEGATIV",
++          "ANTWORT_ID",
++          "ANTWORT_KATEGORIE",
++          "ANTWORT_GRUND",
++          "ANTWORT_TRANSAKTIONSGRUND_TEXT",
++          "ANTWORT_STATUS",
++          "ANTWORT_PRUEFFS",
++          "PRUEFIDENTID_ANTWORT",
++          "NAPRUEFIDENT_ANTWORT",
++          "ANTWORT_PROZESSSTATUSID",
++          "STATUS_ANTWORT",
++          "EBD_PRUEFPROZESS",
++          "EBD_BESCHREIBUNG",
++          "PRUEFIDENT_ANTWORT",
++          "PRUEFIDENTIFIKATOR_ANTWORT",
++          "RICHTUNG_ANTWORT",
++          "PRUEFIDENT_STAMMDATENPRUEFUNG",
++          "EBD_STAMMDATENPRUEFUNG",
++          "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
++          "EWD_G0008_GRUNDPRUEFUNG",
++          "UTILMD_RICHTUNG_AUSGEHEND",
++          "UTILMD_RICHTUNG_EINGEHEND",
++          "EBD_ANTWORTGRUND",
++          "EBD_TEXTQUELLE",
++          "EBD_GRUNDGRUPPE",
++          "EBD_FACHLICHES_ERGEBNIS",
++          "EWD_ALT_ERGEBNIS",
++          "EBD_CODE_PRUEFUNG",
++          "EBD_QUELLENPRUEFUNG",
++          "EWD_SYSTEM_VERGLEICH"
++        ]
++      },
++      {
++        "revision": 1,
++        "columns": [
++          "TAG",
++          "MONAT",
++          "JAHR",
++          "DATUM",
++          "ANGELEGTAM",
++          "GPKUWECHSELID",
++          "NAKATEGORIE",
++          "NATRANSAKTIONSGRUND",
++          "EINGANG_GRUND_TEXT",
++          "EINGANG_KATEGORIE_TEXT",
++          "ANTWORT_KATEGORIE_TEXT",
++          "STATUS_EINGANG",
++          "PROZESS",
++          "PRUEFIDENT_EINGANG",
++          "PRUEFIDENTIFIKATOR_EINGANG",
++          "PRUEFIDENTID_EINGANG",
++          "NAPRUEFIDENT_EINGANG",
++          "RICHTUNG_EINGANG",
++          "SPARTENID",
++          "IST_KUENDIGUNG",
++          "ANGEFRAGTES_ENDE",
++          "ANTWORT_ENDE",
++          "NAECHSTMOEGLICHES_ENDE",
++          "ANTWORT_VERSAND",
++          "ANTWORTLAUFZEIT_STD",
++          "OFFENE_FRIST_UEBERSCHRITTEN",
++          "SPARTE",
++          "ABSENDER",
++          "LIEFERANT",
++          "CRMAUFTRAGSID",
++          "LIEFERSTELLE_PLZ",
++          "LIEFERSTELLE_ORT",
++          "CRM_ANZAHL",
++          "ANTWORT_ANZAHL",
++          "EINGANG_FRIST",
++          "ANTWORT_ANGELEGTAM",
++          "ANLAGEABSTAND_STD",
++          "EBD_ID",
++          "EBD_VERSION",
++          "EBD_QUELLE",
++          "PRUEFVORGANGID",
++          "PRUEFERGEBNISID",
++          "PRUEFPROZESSAUSGANGID",
++          "PRUEFPROZESSAKTIONENID",
++          "PRUEFSCHRITT",
++          "PRUEFFRAGE",
++          "PRUEFERGEBNIS_PASSEND",
++          "OPERATIVE_VERSIONEN",
++          "OPERATIVE_AUSGAENGE",
++          "KATALOG_VERSIONEN",
++          "ANTWORT_REIHENFOLGE",
++          "MELDCODE_KATALOG_ANZAHL",
++          "MELDCODE_KATALOG_GRUPPE",
++          "EBD_CODE_TREFFER",
++          "EBD_SYSTEM_ANTWORTGRUND",
++          "EBD_SYSTEM_CLUSTER",
++          "EINGANG_POSITIV",
++          "EINGANG_NEGATIV",
++          "ANTWORT_POSITIV",
++          "ANTWORT_NEGATIV",
++          "ANTWORT_ID",
++          "ANTWORT_KATEGORIE",
++          "ANTWORT_GRUND",
++          "ANTWORT_TRANSAKTIONSGRUND_TEXT",
++          "ANTWORT_STATUS",
++          "ANTWORT_PRUEFFS",
++          "PRUEFIDENTID_ANTWORT",
++          "NAPRUEFIDENT_ANTWORT",
++          "ANTWORT_PROZESSSTATUSID",
++          "STATUS_ANTWORT",
++          "EBD_PRUEFPROZESS",
++          "EBD_BESCHREIBUNG",
++          "PRUEFIDENT_ANTWORT",
++          "PRUEFIDENTIFIKATOR_ANTWORT",
++          "RICHTUNG_ANTWORT",
++          "PRUEFIDENT_STAMMDATENPRUEFUNG",
++          "EBD_STAMMDATENPRUEFUNG",
++          "EBD_TRANSAKTIONSGRUND_PRUEFUNG",
++          "EWD_G0008_GRUNDPRUEFUNG",
++          "UTILMD_RICHTUNG_AUSGEHEND",
++          "UTILMD_RICHTUNG_EINGEHEND",
++          "EBD_ANTWORTGRUND",
++          "EBD_TEXTQUELLE",
++          "EBD_GRUNDGRUPPE",
++          "EBD_FACHLICHES_ERGEBNIS",
++          "EWD_ALT_ERGEBNIS",
++          "EBD_CODE_PRUEFUNG",
++          "EBD_QUELLENPRUEFUNG",
++          "EWD_SYSTEM_VERGLEICH"
++        ]
++      }
++    ],
++    "maxBytes": 100663296,
++    "maxRows": 1000000,
++    "phase": "STAGING_ONLY",
++    "dateFormat": "DE"
++  }
++];
++
++/** Header match is exact, ordered and version-specific. */
++export function matchLwHeader(profile: LwProfile, header: readonly string[]): LwRevision | null {
++  return profile.revisions.find(rev => rev.columns.length === header.length && rev.columns.every((column, i) => column === header[i])) ?? null;
++}
++
++/** Native export-contract.ts shape, to be type-checked against the existing
++ * ExportContract interface on activation. Do NOT merge into exportContracts
++ * until the current KA-only identity(), Kind, worker and ledger are widened.
++ * Key is the parent identity; it is NOT a promise of one raw row per parent.
++ */
++export function nativeLwContract(profile: LwProfile, revision: LwRevision) {
++  const dateRoles: Record<string, string> = { created: profile.creationField };
++  if (profile.id === 'LW_005') {
++    dateRoles.requestedStart = 'WUNSCH_LIEFERBEGINN';
++    dateRoles.reportedStart = 'AA_GEMELDETER_BEGINN';
++    dateRoles.balanceStart = 'AA_BILANZIERUNGSBEGINN';
++  }
++  if (profile.id === 'LW_007') {
++    dateRoles.requestedEnd = 'ANGEFRAGTES_ENDE';
++    dateRoles.reportedEnd = 'ANTWORT_ENDE';
++    dateRoles.nextPossibleEnd = 'NAECHSTMOEGLICHES_ENDE';
++  }
++  return {
++    id: profile.id, board: 'LW' as const, revision: revision.revision,
++    exportName: profile.exportName, prefix: profile.exportName.slice(profile.id.length + 1),
++    mode: profile.mode, key: profile.key, keyColumns: [profile.key], columns: revision.columns,
++    dateRoles, exportTypeColumn: null, exportTypes: [] as string[],
++    maxBytes: profile.maxBytes, maxRows: profile.maxRows, observationField: null, eventTimeField: null,
++    base: profile.mode === 'SNAPSHOT' ? 'ONE_OBSERVATION' as const : 'REGISTER_NO_DELETE' as const,
++  };
++}
++export const lwStagingCatalog = Object.fromEntries(lwProfiles.map(p => [p.id, nativeLwContract(p, p.revisions[0])]));
++/** Old header absence is distinct from an empty field in a registered schema. */
++export function lwFieldPositions(profile: LwProfile, revision: LwRevision) {
++  const pos = (field: string) => {const i = revision.columns.indexOf(field); return i < 0 ? null : i;};
++  return {
++    key: pos(profile.key), created: pos(profile.creationField),
++    status: Object.fromEntries(profile.statusFields.map(field => [field, pos(field)])),
++    relations: Object.fromEntries(Object.entries(profile.relations).map(([role, field]) => [role, pos(field)])),
++  };
++}
+diff --git a/application-core/templates/ka/Admin.html b/application-core/templates/ka/Admin.html
+index 7eee6e1..36d9c08 100644
+--- a/application-core/templates/ka/Admin.html
++++ b/application-core/templates/ka/Admin.html
+@@ -49,6 +49,10 @@
+ <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
+ <button id="week-save-policy">Lieferregel speichern</button>
+ </details></div>
++<div class="card" id="lw-preview-card"><h2>Lieferantenwechsel · Strukturprüfung</h2><p>Alpha.1-Entwicklungskandidat: Prüft LW_002, LW_003, LW_005, LW_006 und LW_007 lokal im vorhandenen Verarbeitungsdienst. Keine Datenübernahme, keine Archivierung, keine Änderung an KA oder einer Freigabe.</p>
++<p class="small">Nur genehmigte Daten im geschützten lokalen Adminbereich; für Entwickler ausschließlich synthetische Daten. Verwenden Sie die registrierten Langnamen mit BASE_YYYY-MM-DD oder YYYY-MM-DD. Datumslose BASE-Dateien sind nicht zulässig. Die Prüfung umfasst keine geografische Verortung.</p>
++<div class="actions"><label>LW-CSV-Dateien <input id="lw-preview-files" type="file" accept=".csv,text/csv" multiple></label><button id="lw-preview-run">LW-Dateien prüfen (ohne Übernahme)</button><button id="lw-preview-cancel" disabled>LW-Prüfung abbrechen</button></div>
++<p id="lw-preview-progress-label" role="status">Bereit</p><progress id="lw-preview-progress" max="1" value="0" aria-label="Fortschritt der LW-Strukturprüfung"></progress><div id="lw-preview-results"></div></div>
+ <div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
+ <div class="table-scroll" id="week-sources"></div>
+ <details><summary>Dateiprüfung, Archiv und Laufzeit</summary><div class="table-scroll" id="week-archive"></div><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Importprotokoll speichern</button></details>
+diff --git a/application-core/test/lw-alpha1-components.test.cjs b/application-core/test/lw-alpha1-components.test.cjs
+new file mode 100644
+index 0000000..f5946e8
+--- /dev/null
++++ b/application-core/test/lw-alpha1-components.test.cjs
+@@ -0,0 +1,85 @@
++const {test}=require('node:test');
++const assert=require('node:assert/strict');
++const {CsvRecordScanner,records}=require('../dist/ka/test/csv-records.cjs');
++const {inspectCsvEncoding,decodeCsvChunks}=require('../dist/ka/test/csv-encoding.cjs');
++const {lwProfiles,matchLwHeader}=require('../dist/ka/test/lw-import-profiles.cjs');
++const fail=message=>{throw new Error(message)};
++// Exact algorithm from 0.4.12 application-core/src/ka/schema.ts, blob
++// 1a346d94d85dfbd3bc7475e4c444676cdf5e5c9c, as reviewed via GitHub API.
++// This independent differential reference preserves the original 0.4.12 scanner behavior.
++function* legacyRecords(text,maxSeparators=30) {
++  let fields=[],parts=[],segment=0,length=0;
++  let mode='plain',physicalLine=1,rowLine=1;
++  for(let i=0;i<text.length;i++){
++    const char=text[i];
++    if(mode==='quoted'){
++      if(char==='"'&&text[i+1]==='"'){parts.push(text.slice(segment,i),'"');segment=i+2;i++;length++;}
++      else if(char==='"'){parts.push(text.slice(segment,i));segment=i+1;mode='closed';}
++      else{length++;if(char==='\n'||char==='\r'&&text[i+1]!=='\n')physicalLine++;}
++    }else if(char===';'||char==='\r'||char==='\n'){
++      fields.push(mode==='closed'?parts.join(''):text.slice(segment,i));parts=[];length=0;mode='plain';
++      if(char!==';'){if(char==='\r'&&text[i+1]==='\n')i++;yield {fields,line:rowLine,offset:i+1};fields=[];rowLine=++physicalLine;}
++      segment=i+1;
++    }else if(char==='"'&&length===0&&mode==='plain'){mode='quoted';segment=i+1;}
++    else if(char==='"'||mode==='closed')fail('Zeile '+rowLine+': Prüfen Sie die Anführungszeichen in Spalte '+(fields.length+1)+'.');
++    else length++;
++    if(length>65536||fields.length>maxSeparators)fail('Zeile '+rowLine+': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
++  }
++  if(mode==='quoted')fail('Zeile '+rowLine+': Schließen Sie die Anführungszeichen in Spalte '+(fields.length+1)+'.');
++  if(fields.length||length||mode==='closed')yield {fields:[...fields,mode==='closed'?parts.join(''):text.slice(segment)],line:rowLine,offset:text.length};
++}
++function chunked(text,size,max=30){const s=new CsvRecordScanner(max);const rows=[];for(let i=0;i<text.length;i+=size)rows.push(...s.feed(text.slice(i,i+size)));rows.push(...s.finish());return rows;}
++function capture(fn){try{return {rows:fn()}}catch(e){return {error:e.message}}}
++const examples=['','\n','\r','\r\n',';',';;','a;b\r\nc;d','""','"";','"a;b";"a""b"','"a\r\nb";z\r\nq;r','"a\rb\nc"\rX\n','"😀";SÜD','a;"unterminated','"a"x','a"b','"""','a;"b";\r\n','\r\n\r\n','"\r"\r\n"\n"\r','""""','x\rY','x\r\nY','"a\r\n";"";','x;"a\r\n""b";z\n','a;\r\nb;\r','a;b;c;d'];
++test('01 differential: exact KA records + offsets for all chunk sizes',()=>{
++ for(const x of examples){const expected=capture(()=>[...legacyRecords(x)]);for(let n=1;n<=Math.max(1,x.length+1);n++)assert.deepEqual(capture(()=>chunked(x,n)),expected,JSON.stringify([x,n]));assert.deepEqual(capture(()=>[...records(x)]),expected);}
++});
++test('02 differential: deterministic exhaustive 5-character syntax combinations',()=>{
++ const alphabet=['a',';','"','\n','\r'];let strings=[''];for(let i=0;i<5;i++)strings=strings.flatMap(x=>alphabet.map(y=>x+y));
++ for(const x of strings){const expected=capture(()=>[...legacyRecords(x)]);for(const n of [1,2,3,7])assert.deepEqual(capture(()=>chunked(x,n)),expected,JSON.stringify([x,n]));}
++});
++test('03 exact field and separator limits, including chunk boundaries',()=>{
++ for(const x of ['a'.repeat(65536),'a'.repeat(65537),'"'+ 'x'.repeat(65536)+'"','"'+ 'x'.repeat(65536)+'"""','a;'.repeat(30)+'b','a;'.repeat(31)+'b'])assert.deepEqual(capture(()=>chunked(x,127)),capture(()=>[...legacyRecords(x)]));
++ assert.throws(()=>chunked(Array(175).fill('X').join(';'),17),/Spaltenanzahl/);
++ assert.equal(chunked(Array(175).fill('X').join(';'),17,174)[0].fields.length,175);
++});
++test('04 all five exact profiles and known 89/93/94 LW007 revisions',()=>{
++ assert.deepEqual(lwProfiles.map(p=>[p.id,p.revisions[0].columns.length]),[['LW_002',20],['LW_003',20],['LW_005',175],['LW_006',133],['LW_007',94]]);
++ assert.deepEqual(lwProfiles[0].revisions[0].columns,lwProfiles[1].revisions[0].columns);assert.notEqual(lwProfiles[0].mode,lwProfiles[1].mode);
++ assert.equal(lwProfiles.reduce((n,p)=>n+p.statusFields.length,0),12);
++ for(const p of lwProfiles){assert.equal(p.phase,'STAGING_ONLY');for(const r of p.revisions){assert.equal(new Set(r.columns).size,r.columns.length);assert.equal(matchLwHeader(p,r.columns),r);assert.equal(matchLwHeader(p,[...r.columns].reverse()),null);assert.equal(matchLwHeader(p,r.columns.slice(1)),null);assert.equal(matchLwHeader(p,[...r.columns,'UNKNOWN']),null);assert.ok(r.columns.includes(p.key));assert.ok(r.columns.includes(p.creationField));}}
++ assert.deepEqual(lwProfiles[4].revisions.map(r=>r.columns.length),[94,93,89]);assert.ok(!lwProfiles[4].revisions[1].columns.includes('EINGANG_PROZESSSTATUSID'));
++});
++test('05 synthetic wide CSV headers and preserve blank, zero, text ID, PLZ, umlauts',()=>{
++ for(const p of lwProfiles){for(const rev of p.revisions){const h=rev.columns;const vals=h.map(c=>c===p.key?'000007':c==='LIEFERSTELLE_PLZ'?'01234':c===p.creationField?'2026-01-01':c==='SPARTE'?'Strom':'');const encoded=h.join(';')+'\r\n'+vals.join(';')+'\r\n';let rows=chunked(encoded,29,h.length-1);assert.deepEqual(rows[0].fields,h);assert.deepEqual(rows[1].fields,vals);assert.equal(rows.length,2);}}
++ assert.deepEqual(chunked('00123;0;-1;"Köln;\r\nNord";',3)[0].fields,['00123','0','-1','Köln;\r\nNord','']);
++});
++async function decode(file,n){const enc=await inspectCsvEncoding(file,n);let text='';for await(const s of decodeCsvChunks(file,enc,n))text+=s;return {enc,text};}
++test('06 streaming strict UTF8 and BOM, Unicode across byte boundaries',async()=>{
++ const t='AB;Köln;SÜD;😀\r\n"a\r\nb";1';for(const n of [4,5,7,13,64]){assert.deepEqual(await decode(new Blob([t]),n),{enc:'UTF-8',text:t});assert.deepEqual(await decode(new Blob([Uint8Array.of(0xef,0xbb,0xbf),t]),n),{enc:'UTF-8 mit BOM',text:t});}
++});
++test('07 CP1252 with German umlauts, reject mixed encoding, invalid BOM and controls',async()=>{
++ const cp=new Blob([Uint8Array.of(0x41,0x3b,0x4b,0xf6,0x6c,0x6e,0x3b,0xdc,0x0d,0x0a)]);assert.deepEqual(await decode(cp,4),{enc:'Windows-1252',text:'A;Köln;Ü\r\n'});
++ for(const bytes of [Uint8Array.of(0x41,0x41,0x41,0xc3,0xb6,0xff),Uint8Array.of(0xef,0xbb,0xbf,0xff),Uint8Array.of(0x41,0x00,0x42),Uint8Array.of(0x41,0x81,0xff)])await assert.rejects(()=>decode(new Blob([bytes]),4));
++});
++test('08 aborted encoding/decoding, invalid chunk size, empty input',async()=>{
++ const blob=new Blob(['AB;XY\r\n'.repeat(50)]);const ctrl=new AbortController();await assert.rejects(()=>inspectCsvEncoding(blob,4,ctrl.signal,()=>ctrl.abort()),{name:'AbortError'});await assert.rejects(()=>inspectCsvEncoding(blob,3));await assert.rejects(()=>inspectCsvEncoding(new Blob([])));
++ const other=new AbortController();await assert.rejects(async()=>{for await(const x of decodeCsvChunks(blob,'UTF-8',4,other.signal)){other.abort();}},{name:'AbortError'});
++});
++test('09 original 0.4.12 filename contract: all five LW sources and stable revisions',()=>{
++ const {identifyExport,validateExportContract,nativeLwContract,lwStagingCatalog:checkedCatalog}=require('../dist/ka/test/export-contract.cjs');
++ const allContracts=lwProfiles.flatMap(p=>p.revisions.map(r=>validateExportContract(nativeLwContract(p,r))));
++ assert.equal(allContracts.length,7);
++ for(const p of lwProfiles){
++  for(const [suffix,role,date] of [['_BASE_2026-11-29.csv','BASE','2026-11-29'],['_2026-12-06.csv','REGULAR','2026-12-06'],['_2024-02-29 (1).CSV','REGULAR','2024-02-29'],['_BASE_2026-11-29(2).csv','BASE','2026-11-29']]){const result=identifyExport(p.exportName+suffix,checkedCatalog);assert.equal(result.id,p.id);assert.equal(result.filenameRole,role);assert.equal(result.asOf,date);}
++  for(const suffix of ['_BASE.csv','_BASE_2026-02-29.csv','_2026.11.29.csv','_2026-13-01.csv','_2026-11-31.csv','_2026-11-29.csv.bak'])assert.equal(identifyExport(p.exportName+suffix,checkedCatalog),null);
++ }
++ assert.equal(identifyExport('UNKNOWN_BASE_2026-11-29.csv',checkedCatalog),null);
++});
++test('10 absent old schema status stays distinct from a present column',()=>{
++ const {lwFieldPositions}=require('../dist/ka/test/lw-import-profiles.cjs');const p=lwProfiles[4];assert.equal(lwFieldPositions(p,p.revisions[0]).status.EINGANG_PROZESSSTATUSID,p.revisions[0].columns.indexOf('EINGANG_PROZESSSTATUSID'));assert.equal(lwFieldPositions(p,p.revisions[1]).status.EINGANG_PROZESSSTATUSID,null);assert.equal(lwFieldPositions(p,p.revisions[2]).status.EINGANG_PROZESSSTATUSID,null);assert.equal(p.revisions[0].revision,3);assert.equal(p.revisions[1].revision,2);assert.equal(p.revisions[2].revision,1);
++});
++test('11 partial consumer or parser failure cannot be resumed with a corrupted cursor',()=>{
++ const s=new CsvRecordScanner(2);for(const row of s.feed('a;b\nx;y\n')){assert.deepEqual(row.fields,['a','b']);break;}assert.throws(()=>[...s.feed('z;w')],/Aufrufreihenfolge/);assert.throws(()=>[...s.finish()],/Aufrufreihenfolge/);
++ const e=new CsvRecordScanner();assert.throws(()=>[...e.feed('x"y')],/Anführungszeichen/);assert.throws(()=>[...e.feed('next')],/Aufrufreihenfolge/);
++});
+diff --git a/application-core/test/lw-alpha1-preview.test.cjs b/application-core/test/lw-alpha1-preview.test.cjs
+new file mode 100644
+index 0000000..de42029
+--- /dev/null
++++ b/application-core/test/lw-alpha1-preview.test.cjs
+@@ -0,0 +1,93 @@
++'use strict';
++const {test}=require('node:test'),assert=require('node:assert/strict');
++const {createHash}=require('node:crypto');
++const {previewLw,previewDeliveryGroups}=require('../dist/ka/test/lw-preview.cjs');
++const {lwProfiles,identifyExport,exportContracts,lwStagingCatalog}=require('../dist/ka/test/export-contract.cjs');
++const {parseRef}=require('../dist/ka/test/ref001.cjs');
++const profile=id=>lwProfiles.find(p=>p.id===id);
++const quote=s=>/[;"\r\n]/.test(String(s))?'"'+String(s).replaceAll('"','""')+'"':String(s);
++function fixture(id,rows,opts={}){
++ const p=profile(id),rev=p.revisions.find(r=>r.revision===opts.revision)||p.revisions[0];
++ const header=opts.header||rev.columns;
++ const base={[p.key]:'000001',[p.creationField]:p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:00:00',SPARTE:'Strom'};
++ const text=[header.join(';'),...rows.map(r=>rev.columns.map(c=>quote({...base,...r}[c]??'')).join(';'))].join('\r\n')+(opts.noFinalNewline?'':'\r\n');
++ const data=opts.cp1252?Buffer.from(text,'latin1'):Buffer.from(text);
++ const content=opts.bom?Buffer.concat([Buffer.from([239,187,191]),data]):data;
++ return new File([content],opts.name||p.exportName+'_BASE_2026-12-01.csv',{type:'text/csv'});
++}
++const refHeader='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet';
++const refRow='101;SYN;Kurz;A;11;Test;10;Team;12;Tabelle;False;False;True;False;True;True;False;False;False;False';
++const reference={version:'synthetic-ref',rows:parseRef(new TextEncoder().encode(refHeader+'\r\n'+refRow).buffer).rows};
++const states=(r,f)=>r.status.find(s=>s.field===f);
++const link=(r,role)=>r.relations.find(s=>s.role===role);
++const verify=async(file,ref)=>previewLw(file,ref,()=>{},{chunkBytes:13});
++test('20 native central filename catalog isolates existing KA and LW previews',async()=>{
++ assert.deepEqual(Object.keys(exportContracts),['KA_001','KA_003','KA_005','KA_006']);
++ for(const p of lwProfiles){const file=fixture(p.id,[{}]);assert.equal(identifyExport(file.name),null);assert.equal(identifyExport(file.name,lwStagingCatalog).id,p.id);const r=await verify(file);assert.equal(r.source,p.id);assert.equal(r.readRows,1);assert.equal(r.distinctParents,1);assert.equal(r.columns,p.revisions[0].columns.length);assert.equal(r.revision,p.revisions[0].revision);assert.equal(r.sha256,createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex'));assert.equal(r.completeness,'NOT_PROVEN');assert.equal(r.referenceVersion,null);}
++});
++test('21 native REF_001 status, process and group match, unknown, conflict, missing and no reference',async()=>{
++ const file=fixture('LW_002',[{GPKUWECHSELID:'01',FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'},{GPKUWECHSELID:'02',FXPROZESSSTATUSID:'101',FXPROZESSID:'12'},{GPKUWECHSELID:'03',FXPROZESSSTATUSID:'999'},{GPKUWECHSELID:'04'}]);
++ const r=await verify(file,reference);assert.equal(r.strategy,'SNAPSHOT');assert.equal(r.referenceVersion,reference.version);assert.deepEqual(states(r,'FXPROZESSSTATUSID'),{field:'FXPROZESSSTATUSID',notCollected:0,missing:1,noReference:0,unknown:1,conflict:1,matched:1});
++ const without=await verify(file);assert.equal(states(without,'FXPROZESSSTATUSID').noReference,3);assert.equal(states(without,'FXPROZESSSTATUSID').unknown,0);
++ const regular=fixture('LW_003',[{}],{name:profile('LW_003').exportName+'_2026-12-01 (1).CSV'});const period=await verify(regular);assert.equal(period.role,'REGULAR');assert.equal(period.strategy,'DELTA_UPSERT');
++});
++test('22 schema revisions 89/93/94 and status absence are not empty values',async()=>{
++ for(const rev of profile('LW_007').revisions){const r=await verify(fixture('LW_007',[{}],{revision:rev.revision}),reference);assert.equal(r.columns,rev.columns.length);const state=states(r,'EINGANG_PROZESSSTATUSID');assert.equal(state.notCollected,rev.revision===3?0:1);assert.equal(state.missing,rev.revision===3?1:0);}
++});
++test('23 LW007 repeated parent and response, valid plus blank GEO, conflicting GEO, missing pairs',async()=>{
++ const r=await verify(fixture('LW_007',[{GPKUWECHSELID:'01',ANTWORT_ID:'11'},{GPKUWECHSELID:'01',ANTWORT_ID:'11',LIEFERSTELLE_PLZ:'01234',LIEFERSTELLE_ORT:'Teststadt'},{GPKUWECHSELID:'01',ANTWORT_ID:'12',LIEFERSTELLE_PLZ:'01234',LIEFERSTELLE_ORT:'teststadt'},{GPKUWECHSELID:'02',ANTWORT_ID:'21',LIEFERSTELLE_PLZ:'00001',LIEFERSTELLE_ORT:'Test A'},{GPKUWECHSELID:'02',ANTWORT_ID:'21',LIEFERSTELLE_PLZ:'00002',LIEFERSTELLE_ORT:'Test B'},{GPKUWECHSELID:'03',LIEFERSTELLE_PLZ:'123'}]),reference);
++ assert.equal(r.readRows,6);assert.equal(r.distinctParents,3);assert.equal(r.repeatedParentRows,3);assert.equal(r.conflictingParents,0);assert.equal(link(r,'response').links,3);assert.deepEqual(r.geo,{collected:true,unique:1,conflicting:1,withoutValidPair:1,invalidPairRows:1});assert.equal(r.geo.unique+r.geo.conflicting+r.geo.withoutValidPair,r.distinctParents);
++ // No raw parent/child IDs, addresses or rows are returned as results.
++ assert.ok(!JSON.stringify(r).includes('Teststadt'));assert.ok(!('rows'in r));assert.ok(!('partition'in r));
++});
++test('24 LW005 and LW006 relations are scoped to parent and outgoing, orphan response flagged',async()=>{
++ const a=await verify(fixture('LW_005',[{CRMAUFTRAGSID:'01',ANMELDUNG_ID:'10',ANMELDUNG_ANTWORT_ID:'20'},{CRMAUFTRAGSID:'01',ANMELDUNG_ID:'10',ANMELDUNG_ANTWORT_ID:'21'},{CRMAUFTRAGSID:'01',ANMELDUNG_ID:'11',ANMELDUNG_ANTWORT_ID:'20'},{CRMAUFTRAGSID:'02',ANMELDUNG_ANTWORT_ID:'99'}]));
++ assert.equal(a.distinctParents,2);assert.equal(link(a,'registration').links,2);assert.equal(link(a,'registration_response').links,3);assert.equal(link(a,'registration_response').missingParentRows,1);
++ const b=await verify(fixture('LW_006',[{CRMAUFTRAGSID:'01',KUENDIGUNG_ID:'10',ANTWORT_ID:'20',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'01',KUENDIGUNG_ID:'10',ANTWORT_ID:'21',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'01',KUENDIGUNG_ID:'10',ANTWORT_ID:'bad',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'02',ANTWORT_ID:'20',CRM_KATEGORIE:'E02'}]));
++ assert.equal(b.distinctParents,2);assert.equal(link(b,'output').links,1);assert.equal(link(b,'response').links,2);assert.equal(link(b,'response').invalidIdRows,1);assert.equal(link(b,'response').missingParentRows,1);
++});
++test('25 dates, later delivery date and conflicting parent fields are separate from as-of',async()=>{
++ const r=await verify(fixture('LW_005',[{CRMAUFTRAGSID:'01',CRM_ANGELEGTAM:'01.01.2026 10:15:00',AA_GEMELDETER_BEGINN:'01.02.2027'},{CRMAUFTRAGSID:'01',CRM_ANGELEGTAM:'03.12.2026 00:01:00'},{CRMAUFTRAGSID:'02',CRM_ANGELEGTAM:'31.02.2026'},{CRMAUFTRAGSID:'03',CRM_ANGELEGTAM:''}]));
++ assert.equal(r.asOf,'2026-12-01');assert.equal(r.conflictingParents,1);assert.deepEqual(r.dateRoles.created,{first:'2026-01-01',last:'2026-12-03',valid:2,missing:1,invalid:1,future:1});assert.equal(r.dateRoles.reportedStart.future,1);assert.equal(r.dateRoles.reportedStart.invalid,0);
++});
++test('26 missing and invalid key, wrong header/filename, corrupt width/quote reject, empty registered header distinct',async()=>{
++ const p=profile('LW_005');
++ await assert.rejects(verify(fixture(p.id,[{CRMAUFTRAGSID:''}])),/Pflichtschlüssel/);
++ await assert.rejects(verify(fixture(p.id,[{CRMAUFTRAGSID:'abc'}])),/Pflichtschlüssel/);
++ await assert.rejects(verify(fixture(p.id,[{}],{header:[...p.revisions[0].columns].reverse()})),/Kopfzeile/);
++ await assert.rejects(verify(fixture(p.id,[{}],{name:p.exportName+'_BASE.csv'})),/Dateiname/);
++ await assert.rejects(verify(new File([p.revisions[0].columns.join(';')+'\r\n1;2'],p.exportName+'_BASE_2026-12-01.csv')),/Spaltenzahl/);
++ await assert.rejects(verify(new File([p.revisions[0].columns.join(';')+'\r\n"abc'],p.exportName+'_BASE_2026-12-01.csv')),/Anführungszeichen/);
++ const r=await verify(fixture(p.id,[]));assert.equal(r.readRows,0);assert.ok(r.warnings.some(w=>w.includes('Nur Kopfzeile')));
++});
++test('27 CP1252, BOM, multiline quoted field, leading zero ID and PLZ, no terminal newline',async()=>{
++ const rows=[{CRMAUFTRAGSID:'00001',LIEFERSTELLE_PLZ:'01234',LIEFERSTELLE_ORT:'Süd',EBD_ANTWORTGRUND:'"Text;\r\nTest"'},{CRMAUFTRAGSID:'1',LIEFERSTELLE_PLZ:'01234',LIEFERSTELLE_ORT:'Süd'}];
++ for(const opts of [{cp1252:true},{bom:true},{noFinalNewline:true}]){const r=await verify(fixture('LW_006',rows,opts));assert.equal(r.readRows,2);assert.equal(r.distinctParents,2);assert.equal(r.geo.unique,2);assert.equal(r.encoding,opts.cp1252?'Windows-1252':opts.bom?'UTF-8 mit BOM':'UTF-8');}
++});
++test('28 abort, expected hash and source limits reject before preview',async()=>{
++ const file=fixture('LW_007',[{}]);const abort=new AbortController();abort.abort();await assert.rejects(previewLw(file,reference,()=>{},{signal:abort.signal}),{name:'AbortError'});await assert.rejects(previewLw(file,reference,()=>{},{expectedSha256:'0'.repeat(64)}),/Original/);
++ const tooLarge={name:file.name,size:97*1024*1024,slice(){throw Error('must not read oversized file');}};await assert.rejects(previewLw(tooLarge),/Profilgrenze/);
++});
++test('29 actual worker dispatcher: LW read-only result and unchanged KA route',async()=>{
++ const sent=[];let handler;global.self={addEventListener(type,fn){assert.equal(type,'message');handler=fn;},postMessage(msg){sent.push(msg);}};
++ try{require('../dist/ka/test/worker.cjs');const file=fixture('LW_002',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}]);await handler({data:{previewLwFile:file,reference}});const result=sent.at(-1).result;assert.equal(result.source,'LW_002');assert.equal(result.distinctParents,1);assert.equal(result.status[0].matched,1);assert.ok(sent.some(x=>x.progress));assert.ok(!('partition'in result));assert.ok(!('payload'in result));
++ const {csv,name,values}=require('../scripts/fixtures-ka.cjs');sent.length=0;await handler({data:{file:new File([csv('KA_003',[values.order('SYN-A','SYN-B')])],name('KA_003','2026-12-01'))}});assert.equal(sent.at(-1).result.parsed.partition.kind,'KA_003');assert.equal(sent.at(-1).result.parsed.partition.rows.length,1);assert.ok(typeof sent.at(-1).result.payload==='string');
++ sent.length=0;await handler({data:{previewLwFile:fixture('LW_002',[{GPKUWECHSELID:''}])}});assert.match(sent.at(-1).error,/Pflichtschlüssel/);assert.equal(sent.at(-1).system,false);
++ }finally{delete global.self;}
++});
++
++test('30 source-scope classification preserves distinct E02 and actual incoming cancellations',async()=>{
++ const a=await verify(fixture('LW_006',[{CRMAUFTRAGSID:'01',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'01',CRM_KATEGORIE:'e02'},{CRMAUFTRAGSID:'02',CRM_KATEGORIE:'E01'},{CRMAUFTRAGSID:'03',CRM_KATEGORIE:''},{CRMAUFTRAGSID:'04',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'04',CRM_KATEGORIE:'E01'},{CRMAUFTRAGSID:'05',CRM_KATEGORIE:'E02'},{CRMAUFTRAGSID:'05',CRM_KATEGORIE:''}]));
++ assert.deepEqual(a.scope,{field:'CRM_KATEGORIE',eligible:1,other:1,unknown:2,conflicting:1});
++ const b=await verify(fixture('LW_007',[{GPKUWECHSELID:'01',IST_KUENDIGUNG:'1'},{GPKUWECHSELID:'01',IST_KUENDIGUNG:'1'},{GPKUWECHSELID:'02',IST_KUENDIGUNG:'0'},{GPKUWECHSELID:'03',IST_KUENDIGUNG:'1'},{GPKUWECHSELID:'03',IST_KUENDIGUNG:'0'},{GPKUWECHSELID:'04',IST_KUENDIGUNG:''}]));
++ assert.deepEqual(b.scope,{field:'IST_KUENDIGUNG',eligible:1,other:1,unknown:1,conflicting:1});
++});
++
++test('31 batch selection same source/date conflict, identical hash and different date preserved',async()=>{
++ const a=await verify(fixture('LW_002',[{}])),b=await verify(fixture('LW_002',[{GPKUWECHSELID:'02'}]));
++ const c=await verify(fixture('LW_002',[{}],{name:profile('LW_002').exportName+'_2026-12-02.csv'}));
++ const d=await verify(fixture('LW_003',[{}]));
++ assert.equal(a.sha256,c.sha256);assert.deepEqual(previewDeliveryGroups([a,c,d]),[]);
++ assert.deepEqual(previewDeliveryGroups([a,a,c]),[{source:'LW_002',asOf:'2026-12-01',count:2,distinctHashes:1,state:'identisch'}]);
++ assert.deepEqual(previewDeliveryGroups([a,b,a,c]),[{source:'LW_002',asOf:'2026-12-01',count:3,distinctHashes:2,state:'Konflikt'}]);
++});
+diff --git a/application-core/test/lw-alpha1-verified.test.cjs b/application-core/test/lw-alpha1-verified.test.cjs
+new file mode 100644
+index 0000000..e81d037
+--- /dev/null
++++ b/application-core/test/lw-alpha1-verified.test.cjs
+@@ -0,0 +1,63 @@
++// Independent oracle: Node's native SHA-256. All fixtures synthetic.
++const {test}=require('node:test');
++const assert=require('node:assert/strict');
++const {createHash}=require('node:crypto');
++const {CsvSha256}=require('../dist/ka/test/csv-sha256.cjs');
++const {readVerifiedCsv}=require('../dist/ka/test/csv-encoding.cjs');
++const {CsvRecordScanner}=require('../dist/ka/test/csv-records.cjs');
++const native=b=>createHash('sha256').update(b).digest('hex');
++function incremental(bytes,n){const hash=new CsvSha256();for(let i=0;i<bytes.length;i+=n)hash.update(bytes.subarray(i,i+n));assert.equal(hash.byteLength,bytes.length);return hash.digestHex();}
++test('12 SHA-256 known answers and million-byte vector',()=>{
++ for(const [text,expected] of [['','e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],['abc','ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],['abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq','248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],['a'.repeat(1000000),'cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0']]){
++  const b=Buffer.from(text);assert.equal(native(b),expected);assert.equal(incremental(b,257),expected);
++ }
++});
++test('13 SHA-256 block/padding boundaries, byte subviews, varied chunks',()=>{
++ let seed=123456789;const source=Buffer.alloc(4099);for(let i=0;i<source.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;source[i]=seed>>>24;}
++ for(const len of [0,1,7,54,55,56,57,62,63,64,65,66,119,120,121,127,128,129,255,256,257,1023,4096]){
++  const view=source.subarray(3,3+len),expected=native(view);
++  for(const n of [1,2,3,7,31,55,56,63,64,65,127,128,255,1024,5000]) assert.equal(incremental(view,n),expected,`${len}/${n}`);
++ }
++ const h=new CsvSha256();h.update(Buffer.from('a'));h.update(Buffer.alloc(0));assert.equal(h.digestHex(),native('a'));assert.throws(()=>h.digestHex(),/abgeschlossen/);assert.throws(()=>h.update(Buffer.from('b')),/abgeschlossen/);
++});
++test('14 verified read hashes original BOM, CP1252, CRLF and UTF8 bytes',async()=>{
++ const t='A;B\r\n0007;"Köln\r\nTest"\r\n';
++ for(const [bytes,encoding] of [[Buffer.from(t),'UTF-8'],[Buffer.concat([Buffer.from([239,187,191]),Buffer.from(t)]),'UTF-8 mit BOM'],[Buffer.from(t,'latin1'),'Windows-1252']]){
++  for(const n of [4,5,7,63,64,65,1024]){
++   const records=[],scanner=new CsvRecordScanner(1),progress=[];
++   const result=await readVerifiedCsv(new Blob([bytes]),text=>{for(const r of scanner.feed(text))records.push(r.fields);},{chunkBytes:n,expectedSha256:native(bytes),progress:(...a)=>progress.push(a)});
++   for(const r of scanner.finish())records.push(r.fields);
++   assert.deepEqual(result,{encoding,bytes:bytes.length,sha256:native(bytes)});assert.deepEqual(records,[['A','B'],['0007','Köln\r\nTest']]);
++   for(const phase of ['inspect','decode']){const events=progress.filter(x=>x[0]===phase);assert.equal(events.at(-1)[1],bytes.length);assert.ok(events.every((x,i)=>x[2]===bytes.length&&(!i||x[1]>events[i-1][1])));}
++  }
++ }
++});
++test('15 expected hash mismatch/invalid hash fails before staging',async()=>{
++ let called=0;const b=new Blob(['A;B\n1;2\n']);
++ for(const hash of ['0'.repeat(64),'not-a-hash']) await assert.rejects(readVerifiedCsv(b,()=>called++,{expectedSha256:hash}));
++ assert.equal(called,0);
++});
++test('16 changed same-length original between passes never returns verification',async()=>{
++ const a=Buffer.from('A;B\n1;2\n'),b=Buffer.from('A;B\n1;3\n');let read=0;
++ const source={size:a.length,slice(start,end){const bytes=read>=a.length?b:a;const part=bytes.subarray(start,end);read+=part.length;return new Blob([part]);}};
++ await assert.rejects(readVerifiedCsv(source,()=>{},{chunkBytes:4}),/zwischen den Lesephasen/);
++ assert.equal(read,a.length*2);
++});
++test('17 short read, changing size, failed read fail closed',async()=>{
++ const source={size:8,slice(){return new Blob(['x'])}};
++ await assert.rejects(readVerifiedCsv(source,()=>{},{chunkBytes:4}),/vollständig/);
++ const resize={size:8,slice(){this.size=9;return new Blob(['ABCD']);}};
++ await assert.rejects(readVerifiedCsv(resize,()=>{},{chunkBytes:4}),/unverändert/);
++ const io={size:8,slice(){throw new Error('test read failure');}};
++ await assert.rejects(readVerifiedCsv(io,()=>{},{chunkBytes:4}),/test read failure/);
++});
++test('18 cancellation on last chunk in either phase or async staging callback',async()=>{
++ const source=new Blob(['A;B\n1;2\n']);
++ for(const phase of ['inspect','decode']){const c=new AbortController();await assert.rejects(readVerifiedCsv(source,()=>{},{chunkBytes:4,signal:c.signal,progress:(p,n,total)=>{if(p===phase&&n===total)c.abort();}}),{name:'AbortError'});}
++ const c=new AbortController();await assert.rejects(readVerifiedCsv(source,async()=>{await Promise.resolve();c.abort();},{chunkBytes:4,signal:c.signal}),{name:'AbortError'});
++ await assert.rejects(readVerifiedCsv(source,async()=>{throw new Error('staging rejected');},{chunkBytes:4}),/staging rejected/);
++});
++test('19 invalid encoding, missing input and malformed chunks are rejected',async()=>{
++ for(const b of [new Blob([]),new Blob([Uint8Array.of(0xef,0xbb,0xbf,0xff)]),new Blob([Uint8Array.of(0x41,0x81,0xff)])])await assert.rejects(readVerifiedCsv(b,()=>{},{chunkBytes:4}));
++ await assert.rejects(readVerifiedCsv(new Blob(['ABCD']),()=>{},{chunkBytes:0}),/Chunkgröße/);
++});
+diff --git a/docs/EXPORTVERTRAG.md b/docs/EXPORTVERTRAG.md
+index 33329fa..c0b361d 100644
+--- a/docs/EXPORTVERTRAG.md
++++ b/docs/EXPORTVERTRAG.md
+@@ -108,3 +108,8 @@ Je Vorgang und Richtung die zugehörige Status-ID über resolveStatus nachschlag
+ - LW_006 verwendet STATUSID_AUSGEHEND und STATUSID_EINGEHEND getrennt.
+ - LW_007 führt ANTWORT_PROZESSSTATUSID für die Antwort. Andere Richtungen nur über bestätigte Schlüssel.
+ - LW_005 benötigt bestätigte IDs je Teilprozess. Bei reinen Statusbezeichnungen keine automatische Verknüpfung.
++
++
++## P5A-Neustart · Alpha.1-Kandidat (noch keine produktive LW-Uebernahme)
++
++Issue #43 / Basis 0.4.12. Die LW-Staging-Profile erweitern die deklarativen Metadaten des zentralen Vertrags: LW002/003 20, LW005 175, LW006 133, LW007 94 Spalten; LW007-Altversionen 89/93 explizit registriert. Keine Aenderung des aktiven KA-Katalogs oder seiner Schutzgrenzen. Nur private Vorschau im vorhandenen Worker und Import Center, kein zweiter Schreibpfad. LW002 Snapshot, LW003/005/006/007 Register ohne Loeschung als spaetere Fachstrategie; keine Persistenz aktiviert. Kandidatenlimits 64/96 MiB und 1 Mio. Zeilen je Profil, kein grosser Jahres-BASE-Nachweis. Pflicht-Haupt-ID numerischer Text, 1-64 Stellen, getrimmt, fuehrende Nullen erhalten. Exakter Header, zweiphasige Originalhash-Pruefung, logische CSV-Datensaetze, REF_001-Referenzversion, Mengen-/Zeiten-/Beziehungs-/Scope-/Geo-Qualitaet. Auswahlintern gleicher Quelltag + unterschiedlicher Hash als Konflikt, noch keine Ledger-Historie oder Korrekturentscheidung. Vollstaendigkeit NOT_PROVEN; technischer Ausfuehrungszeitpunkt nicht erfunden. Keine EBD-Auswertung, keine LW-Partition/Archivierung/Freigabe. [Arbeitsstand 03 und Abnahmegrenzen](P5A_ALPHA1_ARBEITSSTAND03.md).
+diff --git a/docs/P5A_ALPHA1_ARBEITSSTAND03.md b/docs/P5A_ALPHA1_ARBEITSSTAND03.md
+new file mode 100644
+index 0000000..dda0e3d
+--- /dev/null
++++ b/docs/P5A_ALPHA1_ARBEITSSTAND03.md
+@@ -0,0 +1,59 @@
++# P5A Neustart - Arbeitsstand 03 / 15.12.2026
++
++Status: `LOCAL_INTEGRATION_CANDIDATE / G0_PARTIAL / NOT_A_BUILD`.
++Issue #43, Ziel 0.6.0-alpha.1. Basis 0.4.12, PR #42, Commit
++`3c0f211fc4f5ed886fa3ee0552decefbc8b38fe8`, Tree
++`859ba7454644fe392e0d415a2dc987de0f60f793`. P6 #31 verworfen, alter 0.5-Strang verworfen; Alpha.2, Folgephasen und P5B gesperrt.
++
++## Basis und Gate
++
++Das vom Produktverantwortlichen gelieferte GitHub-Archiv wurde vollstaendig geprueft: 667 Dateien, Git-Tree exakt identisch mit der live verifizierten Basis. ZIP-SHA-256 `fc43bc6da76580fd023bc6c4d877eeab63be60921ec454eda7299bc134a23a9b`; enthaltenes 0.4.12-Update SHA-256 `85cfcb2e3eccc70948905cba43cf53ea596c1c5857885700b823f8e728dfaf9c` stimmt mit der Soll-Pruefsumme ueberein. Keine Git-Historie im Archiv. Keine alte 0.5-Implementierung verwendet.
++
++`npm ci` offline scheitert an fehlenden Paketen (ENOTCACHED), regulaer an DNS (`EAI_AGAIN registry.npmjs.org`). Festgeschriebene Versionen esbuild 0.27.3, TS 5.9.3, ECharts 6.1.0, Playwright 1.61.1 nicht installiert. Verwendet wurden Node 22.16.0, globale TS 5.8.3, alternative CJS-Testtranspilation ohne Aenderung der Originaltestbehauptungen. Originalbrowser-Test mit vorhandenem Playwright 1.57.0-beta / Chromium 144, Sandbox aktiviert, Loopback: `ERR_BLOCKED_BY_ADMINISTRATOR`. Keine Umgehung, kein nativer Build, kein lauffaehiges Alpha.1-Update. Programmversionsnummer 0.4.12 und Lockfile unveraendert. Kein Remote-Branch/Commit/PR vor bestandenem G0.
++
++## Konkrete Aenderungen
++
++| ID | Pfad (unter application-core, sofern nicht anders angegeben) | Aenderung |
++|---|---|---|
++| A03-01 | src/csv-records.ts | Patch 0001 integriert: gemeinsamer CSV-Chunk-Scanner und kompatibler records()-Wrapper. Generator-Rueckgabetyp explizit void/unknown, um implizites any bei bisherigen next().value-Nutzern zu verhindern. |
++| A03-02 | src/ka/schema.ts | Bisherigen Record-Scanner durch gemeinsamen Import/Export ersetzen; KA-Fachlogik, Grenzen und parseCSV unveraendert. |
++| A03-03 | src/csv-encoding.ts | Patch 0001+0002: begrenzte Dekodierung, exakte Slice-Laengen, Originalhash beider Durchlaeufe, Fehler/Abbruch. |
++| A03-04 | src/csv-sha256.ts | Patch 0002: inkrementeller SHA-256, weiterhin Review-Kandidat und kein Herkunftsnachweis. |
++| A03-05 | src/lw-import-profiles.ts | Fuenf Zielprofile 20/20/175/133/94, LW007 Altversionen 89/93, 12 Statusfelder, Schluessel und Zeitrollen; keine Aktivierung in KA-Katalog. |
++| A03-06 | src/export-contract.ts | Export der LW-Staging-Vertraege aus dem zentralen Katalog. Native identifyExport/validateExportContract verwendet; KA-Defaultkatalog unveraendert. |
++| A03-07 | src/ka/lw-preview.ts | Private, verwerfbare Vorschau: Dateiname, registrierter Header, SHA, logische Records, Text-IDs, Mengen, Kopffeldkonflikte, Zeitrollen, getrennte Eltern-/Ausgangs-/Antwortbeziehungen, aktive REF_001 resolveStatus, PLZ/Ort-Paare, E02-/IST_KUENDIGUNG-Kontrollmengen und Vergleich innerhalb gleicher Quelle/Stichtag. Keine Persistenz, keine Rohdaten im Ergebnis. |
++| A03-08 | src/ka/worker.ts | Neuer read-only Nachrichtentyp previewLwFile im bestehenden Worker; unveraenderter KA-file-Zweig. |
++| A03-09 | src/ka/admin.ts | Bestehende action()/worker()-Steuerung nutzen, Dateiauswahl nacheinander pruefen, aktive private Referenz versioniert lesen, Abbruch, Auswahl/Arbeitsstandswechsel loescht Vorschau. Kein Schreibpfad fuer LW. |
++| A03-10 | src/ka/lw-preview-ui.ts | Aggregierte private Ergebnisdarstellung, Fehler/Warnungen, REF, Zeit, Beziehungen, GEO-Kandidaten, fachlicher Geltungsbereich und Hash-Konfliktgruppen; native table()/deutsches Zahlenformat, textContent statt HTML aus Quelldaten. |
++| A03-11 | templates/ka/Admin.html | Eigene LW-Pruefkarte im vorhandenen Import Center mit klarer Vorschau-/Nichtuebernahme-Kennzeichnung. Keine zweite Anwendung. |
++| A03-12 | scripts/build-ka.mjs | Native Testbundles um neue Module und Worker erweitern, kein Versionsbump. |
++| A03-13 | package.json | Nur test:lw-alpha1 und benchmark:lw-alpha1 ergaenzt, Abhaengigkeiten/Version unveraendert. |
++| A03-14 | test/lw-alpha1-components.test.cjs | 11 bisherige Tests auf native Artefaktpfade portiert; echte zentrale identifyExport/validateExportContract statt rekonstruierter Vertragsreferenz. |
++| A03-15 | test/lw-alpha1-verified.test.cjs | 8 bisherige Originalbyte-/Hash-Tests auf native Artefaktpfade portiert. |
++| A03-16 | test/lw-alpha1-preview.test.cjs | 12 neue Tests: alle Profile, native REF, Altversionen, Geo, Beziehungen, Zeit, Fehler, Kodierung, Abbruch/Limit, Worker-Routing, Scope, Lieferkonflikte. |
++| A03-17 | scripts/benchmark-lw-alpha1.cjs | Reproduzierbarer synthetischer Lasttest der tatsaechlichen Vorschau, nativer erwarteter Hash als Referenz. |
++| A03-18 | docs/P5A_ALPHA1_ARBEITSSTAND03.md | Vollstaendiger Arbeitsstand und Grenzen. |
++| A03-19 | docs/PROJECT_STATUS.md | Neuer Kandidatenstatus, unveraenderte Historie. |
++| A03-20 | docs/EXPORTVERTRAG.md | Staging-only-Vertrag und explizite Grenzen, bestehende KA-Vertraege bleiben erhalten. |
++
++## Fachliche/technische Entscheidungen
++
++- Kandidatenlimits: LW002/003/006 64 MiB, LW005/007 96 MiB, je 1 Mio. logische Zeilen. Der grosse LW003-Jahresbestand (Alpha.3) bleibt ausserhalb des Lastnachweises. Keine globale Lockerung der KA-Grenzen.
++- Dateiname gemaess 0.4.8, Stichtag nicht aus TAG erfinden. Vollstaendigkeit NOT_PROVEN. Alte LW007-Revisionen 1=89, 2=93, 3=94. Fehlende Spalte vs leerer Wert getrennt.
++- Hauptschluessel: getrimmte numerische Text-ID mit 1-64 Stellen; fuehrende Nullen bleiben erhalten. Ungueltiger Pflichtschluessel sperrt die Vorschau. Neue 64-Stellen-Schutzgrenze als bewusst vorgeschlagene, vor Echtdatenabnahme zu bestaetigende Regel. Keine numerische Umwandlung. Mehrfachzeilen sind keine Mehrfachgeschaeftsvorfaelle; keine Loeschung oder willkuerliche Zeilenwahl. Kopffeldkonflikt prueft ausgewaehlte Zeit-, Kategorie-, Status- und Spartenfelder, nicht alle Rohspalten. Beziehungen mit ungueltiger ID/fehlendem Ausgang als Warnung, nicht als akzeptierte Beziehung. Keine komplette Normalisierung oder Historisierung.
++- Status- und Datumsqualitaet je logischer CSV-Zeile, nicht je Geschaeftsvorfall. Pinned aktive REF_001-Referenz je Auswahl; historische Anzeige wird nicht als aktive Version verwendet. Unbekannt, fehlt, nicht erhoben, ohne Referenz, Konflikt und Treffer getrennt. Nur bei LW002/003 gelieferte Prozess-/Gruppen-IDs mitpruefen. Keine EBD-Auswertung.
++- GEO nur formale 5-stellige PLZ und nichtleerer Ort, Schreibweise fuer Vergleich getrimmt/NFC/Whitespace/kleingeschrieben. Leerer Kandidat plus gueltiger Kandidat gilt nicht als Konflikt; mehrere verschiedene gueltige Paare bleiben Konflikt. Keine Kartenverortung oder Zuordnung zu einer echten Gemeinde. Keine genaue Kundenadresse.
++- Scope LW006 E02, LW007 IST_KUENDIGUNG=1, keine Doppelsumme; sonstige/fehlende/widerspruechliche IDs getrennt. E02-Kontrollmenge ohne Filterung/Loeschung von Rohzeilen. Kein KPI aus Vorschau als final bewerten.
++- Zwei verifizierte Lesedurchlaeufe; Vorschau nur nach Abschluss von Hash- und Record-Validierung. Kopffelder und Beziehungs-/GEO-Kandidaten temporaer als Maps/Sets im Worker; kein vollstaendiges Rohzeilenregister im Speicher. Mehrfachdatei-Konflikte gelten nur innerhalb der aktuellen Auswahl, noch kein Ledger-/Korrekturgate.
++- Ausschliesslich bestehende KA-Engine fuer operative Importe. Neue LW-Karte nur private Strukturpruefung, bestehender Ordnerlauf bleibt KA-only. Keine LW-Partition, kein Roharchiv, keine Datenuebernahme, kein Release, kein Speichern der Vorschau im lokalen Anwendercache. Sichere Staging-Persistenz, Wiederanlauf und Korrekturen bleiben offen; keine Alpha.2-Freigabe.
++
++## Ausgefuehrte Pruefungen
++
++- Vollstaendige Patch-Anwendung 0001/0002 gegen exakten Quell-Tree PASS. Alternative Quelle-zu-CJS-Tests der 12 vorhandenen Core-/Fachtestdateien: 91/91 vor Aenderung, 91/91 nach 0001/0002, 91/91 nach finaler Integration. Keine native esbuild-/Browser-Regression behauptet.
++- 31/31 Alpha.1-Tests: 19 wiederholte + 12 neue, echter zentraler Katalog und native REF_001-Implementierung, Worker-Handler unter Node simuliert (kein echter Browser-Worker).
++- Strikte gezielte Typpruefung der neuen Module einschliesslich Worker und UI PASS. Vollstaendige Typpruefung vor/nach jeweils dieselben 5 Fehler wegen fehlender ECharts-Typen (4 Modulfehler, 1 implizites any). Nicht bestanden als Gesamtprojekt.
++- Finaler synthetischer Lasttest 205.340.250 Bytes (195,83 MiB), 142.336 logische Datensaetze/Haupt-IDs; 19.576 ms Summe, 172 MiB stichprobenartiger Spitzen-RSS. Vorherige Wiederholung 17.883 ms / 169 MiB. Node/Linux, dateigebundene Blobs, SHA-256 beider Lesedurchlaeufe gegen native Referenz, Struktur/Identitaet/Beziehungen/Zeiten/REF/GEO. Keine Firmenperformance-Zusage, keine Speicherung/Freigabe oder Browserpruefung. Fixture-Erstellung und native Referenzhashberechnung nicht gemessen.
++
++## STOP
++
++G0 teilweise erfuellt, native Toolchain und Browser-Gate weiterhin blockiert. Lokaler Integrationskandidat, kein Produktbuild. Nach verfuegbaren Originalabhaengigkeiten: unveraenderte Basis nativ bauen/testen, dedizierten Branch auf exaktem SHA erstellen, Patch gegen Bestand pruefen/anwenden, Browser-/Offline-/P4-/Update-Regression und verbleibende Alpha.1-Integrationsanforderungen (insbesondere sichere Staging-/Ledger-/Wiederanlauf-/Archiv-/Release-Grenzen) abschliessen. Nicht als Version 0.6.0-alpha.1 fertig markieren. Kein Merge oder Produktiv-GO, keine Alpha.2/P5B/P6-Umsetzung.
+diff --git a/docs/PROJECT_STATUS.md b/docs/PROJECT_STATUS.md
+index 125a56a..882f53c 100644
+--- a/docs/PROJECT_STATUS.md
++++ b/docs/PROJECT_STATUS.md
+@@ -1,3 +1,7 @@
++## 0.6.0-alpha.1 · P5A Neustart, lokaler Integrationskandidat (15.12.2026)
++
++Issue #43: GO nur Alpha.1. Exakter 0.4.12-Quellbaum aus PR #42 geprueft; Arbeitsstaende 01/02 lokal integriert, private LW-Strukturpruefung im gemeinsamen Worker/Import Center vorbereitet. 91 unveraenderte Core-/Fachtests plus 31 Alpha.1-Tests mit alternativer TS-Toolchain bestanden. Native npm-Toolchain und Browserpruefung blockiert. **Keine Versionslieferung, kein Remote-Commit, keine Produktivfreigabe.** P6/#31 verworfen; weitere Stufen und P5B gesperrt. [Arbeitsstand 03](P5A_ALPHA1_ARBEITSSTAND03.md).
++
+ ## 0.4.12 · Prozessstammdaten
+ 
+ Fortschreibung der fachlich freigegebenen 0.4.11 im KA-Zweig. Der Import REF_001 ist im Admin Center verfügbar. Unter Prozessstammdaten → Prozessstatus die Datei wählen, Vorschau prüfen und Referenz übernehmen. Status und Kennzeichen werden lokal versioniert. Die Referenz bleibt privat. [Exportvertrag](EXPORTVERTRAG.md) und [Übergabe](P412.md). Das separate LW-Board im Zweig p5a/lieferantenwechsel-053 bleibt unverändert. Kein Merge oder Produktivfreigabe.

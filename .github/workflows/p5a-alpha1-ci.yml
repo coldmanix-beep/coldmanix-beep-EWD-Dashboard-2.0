@@ -1,0 +1,42 @@
+name: P5A Alpha.1 technical baseline
+on:
+  push:
+    branches:
+      - ci/p5a-alpha1-0412
+permissions:
+  contents: read
+concurrency:
+  group: p5a-alpha1-ci
+  cancel-in-progress: false
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm baseline source
+        working-directory: .
+        run: |
+          git diff --exit-code 3c0f211fc4f5ed886fa3ee0552decefbc8b38fe8 HEAD -- application-core
+          (cd application-core/delivery && sha256sum -c EWD-Dashboard-0.4.12-Update.zip.sha256)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs
+      - name: Install locked Playwright Chromium
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Browser baseline
+        env:
+          EWD_P31_MODE: loopback
+        run: npm run test:ref412:browser

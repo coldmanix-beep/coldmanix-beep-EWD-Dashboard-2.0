@@ -48,12 +48,20 @@ export async function lwStageRegistry(folder:FileReader) {
  }
  return {receipts,files:[...referenced].sort(),orphanParts:names.filter(n=>stagePartPattern.test(n)&&!referenced.has(n)).length};
 }
-export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal){
+/** Only a completely consumed stream is verified. Consumers must not commit
+ * before the final hash and original reference version have been checked. */
+export async function* readLwStageOriginal(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal):AsyncGenerator<Uint8Array>{
+ checkedReceipt(receiptName(r.id),r);
  const hash=new CsvSha256();
- for(let i=0;i<r.parts.length;i++){signal?.throwIfAborted();hash.update(await readPart(folder,r,i));}
+ for(let i=0;i<r.parts.length;i++){
+  signal?.throwIfAborted();const raw=await readPart(folder,r,i);hash.update(raw);yield raw;
+ }
  if(hash.byteLength!==r.preview.bytes||hash.digestHex()!==r.preview.sha256)fail('LW-Original konnte nicht bestätigt werden.');
  if(r.preview.referenceVersion){const ref={names:()=>folder.names(),read:(n:string)=>folder.read(n),async create(){return fail('Nur Lesezugriff.');}};await readRef(ref,r.preview.referenceVersion);}
  signal?.throwIfAborted();
+}
+export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal){
+ for await(const _ of readLwStageOriginal(folder,r,signal)){ /* Verify all bytes, bounded memory. */ }
 }
 export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,signal?:AbortSignal,progress:Progress=()=>{}) {
  signal?.throwIfAborted();const p=checkedPreview(file.name,preview);

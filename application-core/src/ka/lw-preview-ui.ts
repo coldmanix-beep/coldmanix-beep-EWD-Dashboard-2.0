@@ -2,17 +2,31 @@
 import { byId, element, table } from '../ui';
 import { bytes, date, number } from '../locale';
 import { previewDeliveryGroups, type LwPreview } from './lw-preview';
-import {lwStageRegistry} from './lw-stage';
+import {lwBaseRegistry} from './lw-base';
+import {lwArchiveStates} from './lw-archive';
+import {lwProfiles} from '../export-contract';
 import type {FileReader} from '../contracts';
 import {userError} from '../ui';
 export type LwPreviewItem={name:string; result?:LwPreview; error?:string; stage?:string};
 export async function renderLwStage(folder?:FileReader){
- const host=byId('lw-stage-history');host.replaceChildren();
- if(!folder){host.append(element('p','Kein privater Datenordner verbunden.'));return;}
- try{const r=await lwStageRegistry(folder);
-  host.append(element('p',number(r.receipts.length)+' gespeicherte Bereitstellungsbelege; '+number(r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Freigabe.'));
-  table(host,['Quelle','Quelltag','Lieferrolle','Zeilen','Haupt-IDs','Dateigröße'],r.receipts.map(x=>[x.preview.source,date(x.preview.asOf),x.preview.role,number(x.preview.readRows),number(x.preview.distinctParents),bytes(x.preview.bytes)]),'Noch keine LW-Bereitstellungen.');
- }catch(e){host.append(element('p','LW-Bereitstellungsregister nicht lesbar: '+userError(e)));}
+ const host=byId('lw-stage-history'),inventory=byId('lw-base-inventory');host.replaceChildren();inventory.replaceChildren();
+ if(!folder){for(const node of [host,inventory])node.append(element('p','Kein privater Datenordner verbunden.'));return;}
+ try{const r=await lwBaseRegistry(folder),archive=await lwArchiveStates(folder,r.entries),byStage=new Map(r.entries.map(e=>[e.receipt.id,e.manifest]));
+  const state=(id:string)=>{const m=byStage.get(id);return !m?'Privat bereitgestellt':r.active.get(m.source)?.stageId===id?'Aktiver BASE-Stand':'Früherer BASE-Stand';};
+  const arch=(id:string)=>archive.get(id)==='archived'?'Entfernung belegt':archive.get(id)==='copy-only'?'Archivkopie belegt':'Noch nicht belegt';
+  const deliveries=[...r.staged.receipts].sort((a,b)=>a.preview.source.localeCompare(b.preview.source)||b.preview.asOf.localeCompare(a.preview.asOf));
+  host.append(element('p',number(r.staged.receipts.length)+' gespeicherte Bereitstellungen; '+number(r.entries.length)+' normalisierte BASE-Stände; '+number(r.staged.orphanParts+r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Anwenderfreigabe.'));
+  const stageTable=element('div','','table-scroll');host.append(stageTable);
+  table(stageTable,['Quelle','Quelltag','Lieferrolle','Zeilen','Haupt-IDs','Dateigröße','Datenstatus','Archivbeleg'],deliveries.map(x=>[x.preview.source,date(x.preview.asOf),x.preview.role,number(x.preview.readRows),number(x.preview.distinctParents),bytes(x.preview.bytes),state(x.id),arch(x.id)]),'Noch keine LW-Bereitstellungen.');
+  inventory.append(element('p','LW-Datenhaltung · '+number(r.active.size)+' Quellen mit aktivem BASE. Umfang bezieht sich auf den jeweiligen Quellstand; Vollständigkeit des Lieferzeitraums nicht belegt. Archivbelege sind historische Nachweise, keine aktuelle Prüfung des Archivordners.'));
+  const inventoryRows=lwProfiles.flatMap(profile=>{
+   const records=deliveries.filter(x=>x.preview.source===profile.id);
+   if(!records.length)return [[profile.id,'—',profile.id==='LW_003'?'Jahresbestand in Alpha.3':'Keine Bereitstellung','—','—','—','—','—','—','—']];
+   return records.map(x=>{const p=x.preview,d=p.dateRoles.created;return[p.source+' / '+p.revision,date(p.asOf),state(x.id),date(d?.first)+' – '+date(d?.last),number(p.readRows),number(p.distinctParents),number(p.relations.reduce((n,k)=>n+k.links,0)),p.referenceVersion?number(p.status.reduce((n,k)=>n+k.unknown+k.conflict+k.noReference,0))+' nicht zugeordnet':'Keine REF-Version',p.geo.collected?number(p.geo.conflicting)+' Konflikte / '+number(p.geo.withoutValidPair)+' ohne Paar':'Nicht erhoben',arch(x.id)];});
+  });
+  const baseTable=element('div','','table-scroll');inventory.append(baseTable);
+  table(baseTable,['Quelle / Revision','Quelltag','Datenstatus','Anlagezeitraum','Zeilen','Haupt-IDs','Beziehungen (je Rolle summiert)','REF-Hinweise','GEO-Hinweise','Archivbeleg'],inventoryRows,'Noch keine LW-Datenbestände.');
+ }catch(e){for(const node of [host,inventory])node.append(element('p','LW-Register nicht lesbar: '+userError(e)));}
 }
 export function renderLwPreview(items:LwPreviewItem[]){
  const host=byId('lw-preview-results');host.replaceChildren();

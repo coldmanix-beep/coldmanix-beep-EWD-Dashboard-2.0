@@ -1,10 +1,10 @@
 /** P5A #43: private, disposable import validation. No ledger/write/release. */
 import { calendarDate, identifyExport, lwProfiles, lwStagingCatalog, matchLwHeader, nativeLwContract, validateExportContract } from '../export-contract';
 import { CsvRecordScanner, type CsvRecord } from '../csv-records';
-import { readVerifiedCsv, type CsvReadOptions } from '../csv-encoding';
+import { readVerifiedCsv, type CsvReadOptions, type VerifiedCsvRead } from '../csv-encoding';
 import { localDate, type Progress } from './schema';
 import { resolveStatus, type StatusRow } from './ref001';
-import type { LwRevision } from '../lw-import-profiles';
+import type { LwProfile, LwRevision } from '../lw-import-profiles';
 
 export type LwReference = { version: string; rows: StatusRow[] };
 type DateAudit = { first: string | null; last: string | null; valid: number; missing: number; invalid: number; future: number };
@@ -41,10 +41,19 @@ const additionalParentFields = ['SPARTE','KATEGORIE_CODE','CRM_KATEGORIE','NAKAT
  * shared scanner and existing worker; only a verified aggregate is returned.
  * Parent and relation keys exist only in the worker's temporary memory. */
 export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>={}): Promise<LwPreview> {
-  const identity=identifyExport(file.name,lwStagingCatalog);
+  return auditLwStream(file.name,file.size,reference,consume=>readVerifiedCsv(file,consume,{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)}));
+}
+
+/** Shared schema/audit path for the original file and verified Alpha.1 parts.
+ * Consumers may create uncommitted private parts only; the verified result and
+ * final scanner completion must both succeed before any activation. */
+export async function auditLwStream(name:string,size:number,reference:LwReference|undefined,
+  read:(consume:(chunk:string)=>Promise<void>)=>Promise<VerifiedCsvRead>,
+  accept?:(profile:LwProfile,revision:LwRevision,fields:string[],line:number)=>void|Promise<void>):Promise<LwPreview>{
+  const identity=identifyExport(name,lwStagingCatalog);
   const profile=identity && lwProfiles.find(p=>p.id===identity.id);
   if(!identity || !profile) throw new Error('LW-Dateiname nicht erkannt. Verwenden Sie den registrierten Langnamen mit gültigem ISO-Quellstichtag.');
-  if(!file.size || file.size>profile.maxBytes) throw new Error('LW-Datei leer oder größer als die Profilgrenze von '+profile.maxBytes/1048576+' MiB.');
+  if(!size || size>profile.maxBytes) throw new Error('LW-Datei leer oder größer als die Profilgrenze von '+profile.maxBytes/1048576+' MiB.');
   const scanner=new CsvRecordScanner(Math.max(...profile.revisions.map(r=>r.columns.length))-1);
   const refIndex=reference ? new Map(reference.rows.map(r=>[r.id,r])) : undefined;
   let revision:LwRevision|undefined, indices:Map<string,number>|undefined;
@@ -57,7 +66,7 @@ export async function previewLw(file: File, reference?: LwReference, progress: P
   let parentColumns:string[]=[];
   const scopeField=profile.id==='LW_006'?'CRM_KATEGORIE':profile.id==='LW_007'?'IST_KUENDIGUNG':null;
   const scopeStates=new Map<string,number>();
-  const consumeRecord=({fields,line}:CsvRecord)=>{
+  const consumeRecord=async({fields,line}:CsvRecord)=>{
     if(!revision){
       const matched=matchLwHeader(profile,fields);
       if(!matched)throw new Error('Zeile 1: LW-Kopfzeile entspricht keiner registrierten Revision. Original unverändert lassen.');
@@ -114,9 +123,11 @@ export async function previewLw(file: File, reference?: LwReference, progress: P
         else if(geo.get(key)!==pair)geoConflict.add(key);
       }else if(plz||place)invalidPairRows++;
     }
+    if(accept)await accept(profile,revision,fields,line);
   };
-  const verified=await readVerifiedCsv(file,chunk=>{for(const r of scanner.feed(chunk))consumeRecord(r);},{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)});
-  for(const record of scanner.finish())consumeRecord(record);
+  const verified=await read(async chunk=>{for(const r of scanner.feed(chunk))await consumeRecord(r);});
+  if(verified.bytes!==size)throw new Error('LW-Lesemenge stimmt nicht mit Original überein.');
+  for(const record of scanner.finish())await consumeRecord(record);
   if(!revision)throw new Error('Zeile 1: Kopfzeile fehlt.');
   const finalRevision:LwRevision=revision;
   const scope=scopeField?{field:scopeField,eligible:0,other:0,unknown:0,conflicting:0}:null;

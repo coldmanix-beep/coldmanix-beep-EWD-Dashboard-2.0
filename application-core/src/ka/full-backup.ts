@@ -4,6 +4,8 @@ import { KaLedger, seal, unseal } from './ledger';
 import { releases } from './publication';
 import { verifyLwStage, stagePartPattern, stageReceiptPattern } from './lw-stage';
 import { lwBaseRegistry, verifyLwBase, lwBaseManifestPattern, lwBasePartPattern } from './lw-base';
+import { readLwHistory, historySummaryPattern } from './lw-history';
+import type { ScratchHost } from './lw-key-buckets';
 import { lwArchiveStates } from './lw-archive';
 import { archiveEvidencePattern } from './intake-archive';
 
@@ -16,10 +18,10 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name));
+const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name));
 async function managed(role:Role, folder:FileReader){
  const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&archiveEvidencePattern.test(name));
- if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files);}
+ if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
  return files.sort();
 }
 type Progress = (done: number, total: number) => void;
@@ -42,15 +44,16 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
   return value as { members: Member[]; version: string };
 }
 
-async function verifiedHistory(folder: FileWriter) {
+async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folder) {
   const ledger = await new KaLedger(folder).open();
   ledger.assertReadableHistory();
   const lw=await lwBaseRegistry(folder),staged=lw.staged;
   if (!ledger.entries.length && !staged.receipts.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
   const activeIds=new Set(lw.entries.map(e=>e.receipt.id));
   for(const receipt of staged.receipts)if(!activeIds.has(receipt.id))await verifyLwStage(folder,receipt);
-  for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest);
+  for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest,undefined,scratchOwner);
   await lwArchiveStates(folder,lw.entries);
+  await readLwHistory(folder,lw);
   const checked = new Set<string>();
   for (const entry of ledger.entries) {
     if (!checked.has(entry.payloadHash)) await ledger.load(entry);
@@ -89,7 +92,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
     read(name) { return target.read(segment(role, name)); },
     async create() { fail('Die Sicherung kann hier nur geprüft werden.'); },
   });
-  await verifiedHistory(view('workspace'));
+  await verifiedHistory(view('workspace'),workspace);
   if (results) await verifiedResults(view('results'));
   for (const { role, folder, files } of members) {
     if (JSON.stringify(await managed(role,folder)) !== JSON.stringify(files)) {

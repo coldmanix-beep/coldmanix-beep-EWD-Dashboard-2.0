@@ -2,6 +2,7 @@
 import { byId, element, table } from '../ui';
 import { bytes, date, number } from '../locale';
 import { previewDeliveryGroups, type LwPreview } from './lw-preview';
+import {readLwHistory} from './lw-history';
 import {lwBaseRegistry} from './lw-base';
 import {lwArchiveStates} from './lw-archive';
 import {lwProfiles} from '../export-contract';
@@ -9,24 +10,29 @@ import type {FileReader} from '../contracts';
 import {userError} from '../ui';
 export type LwPreviewItem={name:string; result?:LwPreview; error?:string; stage?:string};
 export async function renderLwStage(folder?:FileReader){
- const host=byId('lw-stage-history'),inventory=byId('lw-base-inventory');host.replaceChildren();inventory.replaceChildren();
- if(!folder){for(const node of [host,inventory])node.append(element('p','Kein privater Datenordner verbunden.'));return;}
+ const host=byId('lw-stage-history'),inventory=byId('lw-base-inventory'),history=byId('lw-history-inventory');for(const node of [host,inventory,history])node.replaceChildren();
+ if(!folder){for(const node of [host,inventory,history])node.append(element('p','Kein privater Datenordner verbunden.'));return;}
  try{const r=await lwBaseRegistry(folder),archive=await lwArchiveStates(folder,r.entries),byStage=new Map(r.entries.map(e=>[e.receipt.id,e.manifest]));
-  const state=(id:string)=>{const m=byStage.get(id);return !m?'Privat bereitgestellt':r.active.get(m.source)?.stageId===id?'Aktiver BASE-Stand':'Früherer BASE-Stand';};
+  const state=(id:string)=>{const m=byStage.get(id);return !m?'Privat bereitgestellt':r.active.get(m.source)?.stageId===id?'Neueste Beobachtung':r.base.get(m.source)?.stageId===id?'Letzter BASE-Stand':'Früherer Lieferstand';};
   const arch=(id:string)=>archive.get(id)==='archived'?'Entfernung belegt':archive.get(id)==='copy-only'?'Archivkopie belegt':'Noch nicht belegt';
   const deliveries=[...r.staged.receipts].sort((a,b)=>a.preview.source.localeCompare(b.preview.source)||b.preview.asOf.localeCompare(a.preview.asOf));
-  host.append(element('p',number(r.staged.receipts.length)+' gespeicherte Bereitstellungen; '+number(r.entries.length)+' normalisierte BASE-Stände; '+number(r.staged.orphanParts+r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Anwenderfreigabe.'));
+  host.append(element('p',number(r.staged.receipts.length)+' gespeicherte Bereitstellungen; '+number(r.entries.length)+' normalisierte Lieferstände; '+number(r.staged.orphanParts+r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Anwenderfreigabe.'));
   const stageTable=element('div','','table-scroll');host.append(stageTable);
   table(stageTable,['Quelle','Quelltag','Lieferrolle','Zeilen','Haupt-IDs','Dateigröße','Datenstatus','Archivbeleg'],deliveries.map(x=>[x.preview.source,date(x.preview.asOf),x.preview.role,number(x.preview.readRows),number(x.preview.distinctParents),bytes(x.preview.bytes),state(x.id),arch(x.id)]),'Noch keine LW-Bereitstellungen.');
-  inventory.append(element('p','LW-Datenhaltung · '+number(r.active.size)+' Quellen mit aktivem BASE. Umfang bezieht sich auf den jeweiligen Quellstand; Vollständigkeit des Lieferzeitraums nicht belegt. Archivbelege sind historische Nachweise, keine aktuelle Prüfung des Archivordners.'));
+  inventory.append(element('p','LW-Datenhaltung · '+number(r.active.size)+' Quellen mit bestätigter Übernahme. Umfang bezieht sich auf den jeweiligen Quellstand; Vollständigkeit des Lieferzeitraums nicht belegt. Archivbelege sind historische Nachweise, keine aktuelle Prüfung des Archivordners.'));
   const inventoryRows=lwProfiles.flatMap(profile=>{
    const records=deliveries.filter(x=>x.preview.source===profile.id);
-   if(!records.length)return [[profile.id,'—',profile.id==='LW_003'?'Jahresbestand in Alpha.3':'Keine Bereitstellung','—','—','—','—','—','—','—']];
-   return records.map(x=>{const p=x.preview,d=p.dateRoles.created;return[p.source+' / '+p.revision,date(p.asOf),state(x.id),date(d?.first)+' – '+date(d?.last),number(p.readRows),number(p.distinctParents),number(p.relations.reduce((n,k)=>n+k.links,0)),p.referenceVersion?number(p.status.reduce((n,k)=>n+k.unknown+k.conflict+k.noReference,0))+' nicht zugeordnet':'Keine REF-Version',p.geo.collected?number(p.geo.conflicting)+' Konflikte / '+number(p.geo.withoutValidPair)+' ohne Paar':'Nicht erhoben',arch(x.id)];});
+   if(!records.length)return [[profile.id,'—','—','Keine Bereitstellung','—','—','—','—','—','—','—']];
+   return records.map(x=>{const p=x.preview,d=p.dateRoles.created;return[p.source+' / '+p.revision,date(p.asOf),p.role==='BASE'?'BASE':'Laufend',state(x.id),date(d?.first)+' – '+date(d?.last),number(p.readRows),number(p.distinctParents),number(p.relations.reduce((n,k)=>n+k.links,0)),p.referenceVersion?number(p.status.reduce((n,k)=>n+k.unknown+k.conflict+k.noReference,0))+' nicht zugeordnet':'Keine REF-Version',p.geo.collected?number(p.geo.conflicting)+' Konflikte / '+number(p.geo.withoutValidPair)+' ohne Paar':'Nicht erhoben',arch(x.id)];});
   });
   const baseTable=element('div','','table-scroll');inventory.append(baseTable);
-  table(baseTable,['Quelle / Revision','Quelltag','Datenstatus','Anlagezeitraum','Zeilen','Haupt-IDs','Beziehungen (je Rolle summiert)','REF-Hinweise','GEO-Hinweise','Archivbeleg'],inventoryRows,'Noch keine LW-Datenbestände.');
- }catch(e){for(const node of [host,inventory])node.append(element('p','LW-Register nicht lesbar: '+userError(e)));}
+  table(baseTable,['Quelle / Revision','Quelltag','Lieferrolle','Datenstatus','Anlagezeitraum','Zeilen','Haupt-IDs','Beziehungen (je Rolle summiert)','REF-Hinweise','GEO-Hinweise','Archivbeleg'],inventoryRows,'Noch keine LW-Datenbestände.');
+  const h=await readLwHistory(folder,r);history.append(element('p','Aktuelle Sicht: LW_002 = letzte Beobachtung des Bestands; andere Quellen = deduplizierte bekannte Vorgänge und Beziehungen aller bestätigten Lieferungen. Eine fehlende ID ist kein Erledigungsbeweis. Unterschiedliche Kopfstatus-IDs zwischen Beobachtungen belegen keinen tatsächlichen Ereigniszeitpunkt.'));
+  const hTable=element('div','','table-scroll');history.append(hTable);
+  table(hTable,['Quelle','Strategie','Beobachtung von – bis','BASE / laufend','Aktuell bekannte Haupt-IDs','Historisch beobachtete Haupt-IDs','Haupt-ID-Beobachtungen','Beziehungen aktuell','Kopfstatus-ID geändert / gleich / nicht vergleichbar','Anlagezeitkonflikte'],lwProfiles.map(p=>{const s=h.summaries.get(p.id);return s?[p.id,p.mode==='SNAPSHOT'?'Letzter Bestand':'Register ohne Löschung',date(s.firstObservation)+' – '+date(s.lastObservation),number(s.baseDeliveries)+' / '+number(s.regularDeliveries),number(s.currentParents),number(s.historicalParents),number(s.parentObservations),number(Object.values(s.currentRelations).reduce((a,b)=>a+b,0)),number(s.parentStatusChanges)+' / '+number(s.parentStatusUnchanged)+' / '+number(s.parentStatusNotComparable),number(s.creationConflicts)]:[p.id,r.active.has(p.id)?'Historienabgleich offen':'Keine Übernahme','—','—','—','—','—','—','—','—'];}),'Keine bestätigte Historie.');
+  for(const s of h.summaries.values()){const box=element('details');box.append(element('summary',s.source+' · Anlagezeitraum der aktuellen Sicht'));const t=element('div','','table-scroll');box.append(t);table(t,['Anlagemonat','Eindeutige Haupt-IDs'],Object.entries(s.createdMonths).map(([m,n])=>[m==='unknown'?'Ungeklärt':m.slice(5)+'.'+m.slice(0,4),number(n)]),'Keine Vorgänge.');history.append(box);}
+
+ }catch(e){for(const node of [host,inventory,history])node.append(element('p','LW-Register nicht lesbar: '+userError(e)));}
 }
 export function renderLwPreview(items:LwPreviewItem[]){
  const host=byId('lw-preview-results');host.replaceChildren();

@@ -47,7 +47,7 @@ test('04 all five exact profiles and known 89/93/94 LW007 revisions',()=>{
  assert.deepEqual(lwProfiles.map(p=>[p.id,p.revisions[0].columns.length]),[['LW_002',20],['LW_003',20],['LW_005',175],['LW_006',133],['LW_007',94]]);
  assert.deepEqual(lwProfiles[0].revisions[0].columns,lwProfiles[1].revisions[0].columns);assert.notEqual(lwProfiles[0].mode,lwProfiles[1].mode);
  assert.equal(lwProfiles.reduce((n,p)=>n+p.statusFields.length,0),12);
- for(const p of lwProfiles){assert.equal(p.phase,'STAGING_ONLY');for(const r of p.revisions){assert.equal(new Set(r.columns).size,r.columns.length);assert.equal(matchLwHeader(p,r.columns),r);assert.equal(matchLwHeader(p,[...r.columns].reverse()),null);assert.equal(matchLwHeader(p,r.columns.slice(1)),null);assert.equal(matchLwHeader(p,[...r.columns,'UNKNOWN']),null);assert.ok(r.columns.includes(p.key));assert.ok(r.columns.includes(p.creationField));}}
+ for(const p of lwProfiles){assert.equal(p.phase,'PRIVATE_HISTORY');for(const r of p.revisions){assert.equal(new Set(r.columns).size,r.columns.length);assert.equal(matchLwHeader(p,r.columns),r);assert.equal(matchLwHeader(p,[...r.columns].reverse()),null);assert.equal(matchLwHeader(p,r.columns.slice(1)),null);assert.equal(matchLwHeader(p,[...r.columns,'UNKNOWN']),null);assert.ok(r.columns.includes(p.key));assert.ok(r.columns.includes(p.creationField));}}
  assert.deepEqual(lwProfiles[4].revisions.map(r=>r.columns.length),[94,93,89]);assert.ok(!lwProfiles[4].revisions[1].columns.includes('EINGANG_PROZESSSTATUSID'));
 });
 test('05 synthetic wide CSV headers and preserve blank, zero, text ID, PLZ, umlauts',()=>{

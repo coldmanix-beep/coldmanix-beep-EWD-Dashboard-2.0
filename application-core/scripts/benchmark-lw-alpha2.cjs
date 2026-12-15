@@ -6,6 +6,7 @@ const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
 const {lwProfiles,nativeLwContract}=require('../dist/ka/test/export-contract.cjs');
 const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
 const {activateLwBase,lwBaseRegistry,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
+const {refreshLwHistory}=require('../dist/ka/test/lw-history.cjs');
 const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
 const {Readable}=require('node:stream'),{pipeline}=require('node:stream/promises');
 const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
@@ -13,7 +14,7 @@ const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
 const mib=1048576,targets=[['LW_002',13],['LW_005',80],['LW_006',34],['LW_007',67]];
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'lw-preview-synthetic-'));let peak=process.memoryUsage().rss;
 const work=path.join(root,'private');fs.mkdirSync(work);
-const writer={async names(){return fs.promises.readdir(work)},async read(n){return fs.promises.readFile(path.join(work,n),'utf8')},async create(n,v){await fs.promises.writeFile(path.join(work,n),v,{flag:'wx'})}};
+const writerFor=dir=>({async names(){return fs.promises.readdir(dir)},async read(n){return fs.promises.readFile(path.join(dir,n),'utf8')},async create(n,v){await fs.promises.writeFile(path.join(dir,n),v,{flag:'wx'})},async withScratch(run){const temp=await fs.promises.mkdtemp(path.join(root,'scratch-'));try{return await run(writerFor(temp));}finally{await fs.promises.rm(temp,{recursive:true,force:true});}}});const writer=writerFor(work);
 const sample=()=>peak=Math.max(peak,process.memoryUsage().rss);
 const reference={version:'synthetic-ref',rows:[{id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]}]};
 function generate(p,target,file){
@@ -36,6 +37,7 @@ const target=async seg=>{const dir=path.join(diskArchive,...seg);await fs.promis
   assert.ok(result.status.every(s=>s.matched===generated.n));assert.ok(result.relations.every(r=>r.links===generated.n));
   t=performance.now();const {receipt}=await stageLw(writer,blob,result,undefined,()=>sample());const stageMs=Math.round(performance.now()-t);
   t=performance.now();const {manifest}=await activateLwBase(writer,receipt,undefined,()=>sample());const activateMs=Math.round(performance.now()-t);assert.equal(manifest.rows,generated.n);assert.equal(manifest.parents,generated.n);
+  await refreshLwHistory(writer,undefined,()=>sample());
   t=performance.now();let removed=false;const archived=await archiveLwBase({file:blob,relativePath:name,reread:()=>open(file,name),async remove(){await fs.promises.unlink(file);removed=true;}},receipt,manifest,writer,target,new AbortController().signal,true);const archiveMs=Math.round(performance.now()-t);assert.equal(archived.state,'archived',archived.detail);assert.ok(removed);
   const paths=await fs.promises.readdir(path.join(diskArchive,'2026','KW_49'));const archiveName=paths.find(n=>n===name);assert.ok(archiveName);const h=createHash('sha256');for await(const chunk of fs.createReadStream(path.join(diskArchive,'2026','KW_49',archiveName)))h.update(chunk);assert.equal(h.digest('hex'),expectedSha256);
   t=performance.now();const reg=await lwBaseRegistry(writer);assert.equal(reg.active.get(id).stageId,receipt.id);await verifyLwBase(writer,receipt,manifest);assert.equal((await lwArchiveStates(writer,reg.entries)).get(receipt.id),'archived');const reopenMs=Math.round(performance.now()-t);sample();

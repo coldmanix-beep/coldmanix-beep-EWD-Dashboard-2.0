@@ -39,12 +39,12 @@ async function readPart(folder:FileReader,receipt:LwStageReceipt,index:number):P
 }
 /** Validate all active receipts; orphaned part files are not successful staging. */
 export async function lwStageRegistry(folder:FileReader) {
- const names=(await folder.names()).sort(), receipts:LwStageReceipt[]=[], identities=new Set<string>(), referenced=new Set<string>();
+ const names=(await folder.names()).sort(),nameSet=new Set(names), receipts:LwStageReceipt[]=[], identities=new Set<string>(), referenced=new Set<string>();
  for(const name of names.filter(n=>stageReceiptPattern.test(n))){
   const r=checkedReceipt(name,await unseal(await folder.read(name)));
   if(identities.has(key(r.preview)))fail('Widersprüchliche LW-Bereitstellungsbelege desselben Quelltags. Keine weitere Übernahme.');
   identities.add(key(r.preview));receipts.push(r);referenced.add(name);
-  for(let i=0;i<r.parts.length;i++){const part=partName(r.id,i);if(!names.includes(part))fail('Ein bestätigter LW-Teil fehlt. Keine weitere Übernahme.');referenced.add(part);}
+  for(let i=0;i<r.parts.length;i++){const part=partName(r.id,i);if(!nameSet.has(part))fail('Ein bestätigter LW-Teil fehlt. Keine weitere Übernahme.');referenced.add(part);}
  }
  return {receipts,files:[...referenced].sort(),orphanParts:names.filter(n=>stagePartPattern.test(n)&&!referenced.has(n)).length};
 }
@@ -60,15 +60,15 @@ export async function* readLwStageOriginal(folder:FileReader,r:LwStageReceipt,si
  if(r.preview.referenceVersion){const ref={names:()=>folder.names(),read:(n:string)=>folder.read(n),async create(){return fail('Nur Lesezugriff.');}};await readRef(ref,r.preview.referenceVersion);}
  signal?.throwIfAborted();
 }
-export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal){
- for await(const _ of readLwStageOriginal(folder,r,signal)){ /* Verify all bytes, bounded memory. */ }
+export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal,progress:Progress=()=>{}){
+ let done=0;for await(const part of readLwStageOriginal(folder,r,signal)){done+=part.length;progress('LW-Originalteile ruecklesen und verifizieren',done,r.preview.bytes);}
 }
 export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,signal?:AbortSignal,progress:Progress=()=>{}) {
  signal?.throwIfAborted();const p=checkedPreview(file.name,preview);
  if(file.size!==p.bytes)fail('LW-Datei seit Prüfung geändert.');
  const before=await lwStageRegistry(folder), prior=before.receipts.find(r=>key(r.preview)===key(p));
  // The selected original must be verified even for an idempotent retry.
- if(prior&&prior.preview.sha256!==p.sha256)fail('LW-Konflikt: anderer Originalhash am selben Quelltag. Bisherige Bereitstellung bleibt erhalten.');
+ if(prior&&(prior.preview.sha256!==p.sha256||prior.preview.role!==p.role))fail('LW-Konflikt: abweichender Originalhash oder Lieferrolle am selben Quelltag. Bisherige Bereitstellung bleibt erhalten.');
  const r:LwStageReceipt={schema:'ewd-lw-stage-1',id:newId(),originalName:file.name,importedAt:new Date().toISOString(),parts:[],preview:p};
  const hash=new CsvSha256();
  for(let offset=0,index=0;offset<p.bytes;offset+=partSize,index++){
@@ -84,8 +84,8 @@ export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,sign
  }
  if(hash.digestHex()!==p.sha256||file.size!==p.bytes)fail('LW-Datei seit Strukturprüfung inhaltlich geändert. Keine Bereitstellung bestätigt.');
  signal?.throwIfAborted();
- if(prior){await verifyLwStage(folder,prior,signal);return {state:'duplicate' as const,receipt:prior};}
- await verifyLwStage(folder,r,signal);
+ if(prior){await verifyLwStage(folder,prior,signal,progress);return {state:'duplicate' as const,receipt:prior};}
+ await verifyLwStage(folder,r,signal,progress);
  const after=await lwStageRegistry(folder);
  if(JSON.stringify(before.receipts)!==JSON.stringify(after.receipts))fail('LW-Bereitstellungsstand wurde während des Schreibens geändert. Erneut prüfen.');
  signal?.throwIfAborted();const name=receiptName(r.id),text=await seal(r);await folder.create(name,text);

@@ -4,6 +4,7 @@ const {lwProfiles}=require('../dist/ka/test/export-contract.cjs');
 const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
 const {stageLw,lwStageRegistry,verifyLwStage}=require('../dist/ka/test/lw-stage.cjs');
 const {activateLwBase,lwBaseRegistry,lwBaseRows,verifyLwBase,lwBasePartPattern,lwBaseManifestPattern}=require('../dist/ka/test/lw-base.cjs');
+const {refreshLwHistory}=require('../dist/ka/test/lw-history.cjs');
 const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
 const {fullBackup,fullRestore}=require('../dist/ka/test/full-backup.cjs');
 const {saveRef,versions,readRef}=require('../dist/ka/test/ref001.cjs');
@@ -21,7 +22,7 @@ const refRows=[{id:'101',name:'Test',short:'Test',key:'A',processId:'11',process
 async function putRef(s){await saveRef(s,refRows,'');const version=(await versions(s))[0];return{version,rows:refRows};}
 async function staged(s,f,reference){return (await stageLw(s,f,await previewLw(f,reference))).receipt;}
 async function rows(s,m){const out=[];for await(const r of lwBaseRows(s,m))out.push(r);return out;}
-async function base(s,f,ref){const r=await staged(s,f,ref);return{r,m:(await activateLwBase(s,r)).manifest};}
+async function base(s,f,ref){const r=await staged(s,f,ref),m=(await activateLwBase(s,r)).manifest;await refreshLwHistory(s);return{r,m};}
 function archiveSim(f){let input=f,removed=0,writes=0;const archive=new Map(),controller=new AbortController();return {archive,controller,get removed(){return removed;},get writes(){return writes;},change(v){input=v;},source:{file:f,relativePath:f.name,async reread(){if(!input)throw Error('missing original');return input;},async remove(){if(!input)throw Error('missing original');removed++;input=null;}},target:async segments=>({async inspect(n){return archive.get(segments.join('/')+'/'+n)??null;},async write(n,file){const path=segments.join('/')+'/'+n;if(archive.has(path))throw Error('overwrite');writes++;archive.set(path,new File([file],n,{lastModified:file.lastModified}));}})};}
 const a=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,sim.controller.signal,exclusive);
 
@@ -50,9 +51,9 @@ test('42 same receipt idempotent and older BASE retained, no automatic deletion'
  const a2=await base(s,make('LW_002',[{GPKUWECHSELID:'999'}],{day:'2026-12-02'}));const r=await lwBaseRegistry(s);assert.equal(r.entries.length,2);assert.equal(r.active.get('LW_002').stageId,a2.r.id);assert.equal((await rows(s,a1.m))[0].parent,'0001');
  const old=await base(s,make('LW_002',[{GPKUWECHSELID:'777'}],{day:'2026-11-01'}));assert.equal((await lwBaseRegistry(s)).active.get('LW_002').stageId,a2.r.id);await verifyLwBase(s,old.r,old.m);
 });
-test('43 incompatible regular and LW003 never activate; legacy LW007 distinguishes uncollected status',async()=>{
- const s=store();for(const f of [make('LW_003'),make('LW_002',[{}],{base:false})]){const r=await staged(s,f);await assert.rejects(activateLwBase(s,r),/Alpha.3/);}
- const {m}=await base(s,make('LW_007',[{ANTWORT_ID:'001'}],{revision:1}));const [r]=await rows(s,m);assert.equal(r.statuses.EINGANG_PROZESSSTATUSID.state,'nicht-erhoben');assert.equal(r.statuses.ANTWORT_PROZESSSTATUSID.state,'fehlt');assert.equal((await lwBaseRegistry(s)).entries.length,1);
+test('43 regular and LW003 now activate; legacy LW007 distinguishes uncollected status',async()=>{
+ const s=store();for(const f of [make('LW_003'),make('LW_002',[{}],{base:false})]){const r=await staged(s,f);assert.equal((await activateLwBase(s,r)).state,'activated');}
+ const {m}=await base(s,make('LW_007',[{ANTWORT_ID:'001'}],{revision:1}));const [r]=await rows(s,m);assert.equal(r.statuses.EINGANG_PROZESSSTATUSID.state,'nicht-erhoben');assert.equal(r.statuses.ANTWORT_PROZESSSTATUSID.state,'fehlt');assert.equal((await lwBaseRegistry(s)).entries.length,3);
 });
 test('44 conflict on same source day and invalid edges preserve prior confirmed data',async()=>{
  const s=store(),first=await base(s,make('LW_005'));

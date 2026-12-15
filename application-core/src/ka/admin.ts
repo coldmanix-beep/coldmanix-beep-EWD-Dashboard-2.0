@@ -2,6 +2,7 @@ import { readRef, versions as referenceVersions } from './ref001';
 import type { LwPreview, LwReference } from './lw-preview';
 import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
 import {stageLw} from './lw-stage';
+import {readLwHistory,refreshLwHistory} from './lw-history';
 import {activateLwBase,isLwBaseEligible,lwBaseRegistry} from './lw-base';
 import {archiveLwBase} from './lw-archive';
 import {previewDeliveryGroups} from './lw-preview';
@@ -1443,7 +1444,8 @@ async function launchWeek() {
         renderLwPreview([]);byId('lw-preview-progress-label').textContent='Keine LW-Dateien in diesem Lauf.';
         const pendingLw=await lwBaseRegistry(workspace);
         const existing=new Set(pendingLw.entries.map(e=>e.receipt.id));
-        if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))){
+        const knownHistory=await readLwHistory(workspace,pendingLw);
+        if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))||knownHistory.summaries.size!==pendingLw.active.size){
           lwWork=true;await store.assertUnchanged();await checkScope(workspace,pilotScope);
           trace.phase('LW-Dateien prüfen und privat bereitstellen');
           const result=await processLwInbox(lw,workspace,signal,bar,target,exclusive);
@@ -1604,7 +1606,7 @@ action('psref-load','Version anzeigen',historicRef);
 
 
 // Alpha.1: same folder scan, writer lock, cancellation and progress as KA.
-// Alpha.2 reuses existing staging and normalizes private BASEs; runWeek remains the sole KA write/release path.
+// Alpha.3 reuses existing staging and normalizes all registered observations; runWeek remains the sole KA write/release path.
 async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:AbortSignal,bar:HTMLProgressElement,target:((segments:string[])=>Promise<Destination>)|undefined,exclusive:boolean){
  const items:LwPreviewItem[]=[];let staged=0,duplicates=0,blocked=0,activated=0,alreadyActive=0,activationIssues=0,archived=0,copyOnly=0,archiveOpen=0;
  const fromInbox=new Map<string,{source:SourceFile;item:LwPreviewItem}[]>();
@@ -1623,8 +1625,9 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
    const id=identifyExport(file.name,lwStagingCatalog);
    if(!id)throw new Error('LW-Dateiname nicht erkannt. Registrierten Langnamen und gültigen ISO-Quelltag verwenden.');
    if(file.size===0)throw new Error('LW-Datei ist leer.');
-   if(file.size>id.contract.maxBytes)throw new Error('LW-Datei überschreitet die Profilgrenze von '+number(id.contract.maxBytes/1048576)+' MiB.'+(id.id==='LW_003'?' Vollständiger LW_003-Jahres-BASE folgt in Alpha.3.':''));
-   const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>progress(prefix+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total),phase.done,phase.total),true);
+   if(file.size>id.contract.maxBytes)throw new Error('LW-Datei überschreitet die Profilgrenze von '+number(id.contract.maxBytes/1048576)+' MiB.');
+   const inspect=(scratchDirectory?:Directory)=>worker<LwPreview>({previewLwFile:file,reference,scratchDirectory},phase=>progress(prefix+' · '+phase.phase+' · '+number(phase.done)+' / '+number(phase.total),phase.done,phase.total),true);
+   const result=id.id==='LW_003'?await openWriter(privateHandle!,192*1024*1024).withScratch(scratch=>inspect(scratch.directory)):await inspect();
    signal.throwIfAborted();items.push({name:file.name,result});mark(file,'LW-Struktur geprüft');
   }catch(error){signal.throwIfAborted();items.push({name:file.name,error:userError(error)});mark(file,'LW nicht geprüft: '+userError(error));}
   finally{signal.removeEventListener('abort',abort);}
@@ -1652,6 +1655,7 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
  const registry=await lwBaseRegistry(workspace),known=new Set(registry.entries.map(e=>e.receipt.id));
  const candidates=registry.staged.receipts.filter(r=>isLwBaseEligible(r)&&(!known.has(r.id)||fromInbox.has(r.id))&&!conflicts.has(r.preview.source+'/'+r.preview.asOf)).sort((a,b)=>a.preview.asOf.localeCompare(b.preview.asOf));
  const extraNotes:string[]=[];
+ const confirmed:{receipt:typeof candidates[number];manifest:Awaited<ReturnType<typeof activateLwBase>>['manifest'];group:{source:SourceFile;item:LwPreviewItem}[]}[]=[];
  for(const receipt of candidates){
   signal.throwIfAborted();const group=fromInbox.get(receipt.id)??[];
   try{
@@ -1659,19 +1663,28 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
    if(result.state==='activated')activated++;else alreadyActive++;
    if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+' aus privater Bereitstellung übernommen; keine Eingangsdatei zur Archivprüfung.');
    for(const {source,item} of group){
-    const stageText=result.state==='activated'?'LW-BASE fachlich übernommen.':'LW-BASE bereits aktiv übernommen.';
+    const stageText=result.state==='activated'?'LW-Lieferstand fachlich übernommen.':'LW-Lieferstand bereits übernommen.';
     item.stage=(item.stage??'')+' '+stageText;mark(source.file,result.state==='activated'?'LW fachlich übernommen':'LW aktiv vorhanden');
-    if(target){progress(source.file.name+' · Verifizierte Archivierung',0,source.file.size);
-     const archive=await archiveLwBase(source,receipt,result.manifest,workspace,target,signal,exclusive);
-     if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
-     lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();
-    }else{archiveOpen++;lwArchiveStatus.set(source.file,'Kein Archivordner verbunden. Original bleibt erhalten.');}
    }
+   confirmed.push({receipt,manifest:result.manifest,group});
   }catch(error){signal.throwIfAborted();activationIssues++;const reason=userError(error);if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+': '+reason);for(const {source,item}of group){item.stage=(item.stage??'')+' LW-Datenübernahme zurückgestellt: '+reason;mark(source.file,'LW zurückgestellt: '+reason);}}
   renderLwPreview(items);scheduleIntake();
  }
+ // Only archive after the exact source history for the complete activated manifest set is confirmed.
+ let histories:Awaited<ReturnType<typeof refreshLwHistory>>|undefined;
+ try{histories=await refreshLwHistory(workspace,signal,progress);}
+ catch(error){signal.throwIfAborted();activationIssues++;extraNotes.push('LW-Historienabgleich offen: '+userError(error));}
+ for(const {receipt,manifest,group}of confirmed)for(const {source,item}of group){
+  signal.throwIfAborted();
+  if(!histories?.summaries.has(receipt.preview.source)){archiveOpen++;lwArchiveStatus.set(source.file,'Historienabgleich offen. Original bleibt erhalten.');continue;}
+  if(!target){archiveOpen++;lwArchiveStatus.set(source.file,'Kein Archivordner verbunden. Original bleibt erhalten.');continue;}
+  progress(source.file.name+' · Verifizierte Archivierung',0,source.file.size);
+  const archive=await archiveLwBase(source,receipt,manifest,workspace,target,signal,exclusive,(phase,n,total)=>progress(source.file.name+' · '+phase,n,total));
+  if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
+  lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();renderLwPreview(items);scheduleIntake();
+ }
  renderLwPreview(items);await renderLwStage(workspace);
- const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. BASE: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
+ const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Datenstände: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
  byId('lw-preview-progress-label').textContent=message;
  return {message,issues:blocked>0||passed<selected.length||activationIssues>0||archiveOpen>0};
 }

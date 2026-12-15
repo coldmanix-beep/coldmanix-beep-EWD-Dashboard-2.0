@@ -4,6 +4,8 @@ import { CsvRecordScanner, type CsvRecord } from '../csv-records';
 import { readVerifiedCsv, type CsvReadOptions, type VerifiedCsvRead } from '../csv-encoding';
 import { localDate, type Progress } from './schema';
 import { resolveStatus, type StatusRow } from './ref001';
+import { KeyBuckets, exactParents } from './lw-key-buckets';
+import type { FileWriter } from '../contracts';
 import type { LwProfile, LwRevision } from '../lw-import-profiles';
 
 export type LwReference = { version: string; rows: StatusRow[] };
@@ -39,9 +41,10 @@ const additionalParentFields = ['SPARTE','KATEGORIE_CODE','CRM_KATEGORIE','NAKAT
 
 /** The active KA catalog stays unchanged. LW uses the same filename contract,
  * shared scanner and existing worker; only a verified aggregate is returned.
- * Parent and relation keys exist only in the worker's temporary memory. */
-export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>={}): Promise<LwPreview> {
-  return auditLwStream(file.name,file.size,reference,consume=>readVerifiedCsv(file,consume,{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)}));
+ * LW003 parent keys are reduced in bounded private scratch partitions; other
+ * per-file audit sets retain their original profile limits. */
+export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>&{scratch?:FileWriter}={}): Promise<LwPreview> {
+  return auditLwStream(file.name,file.size,reference,consume=>readVerifiedCsv(file,consume,{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)}),undefined,options.scratch,options.signal,(done,total)=>progress('LW-Schluesselpartitionen abgleichen',done,total));
 }
 
 /** Shared schema/audit path for the original file and verified Alpha.1 parts.
@@ -49,7 +52,7 @@ export async function previewLw(file: File, reference?: LwReference, progress: P
  * final scanner completion must both succeed before any activation. */
 export async function auditLwStream(name:string,size:number,reference:LwReference|undefined,
   read:(consume:(chunk:string)=>Promise<void>)=>Promise<VerifiedCsvRead>,
-  accept?:(profile:LwProfile,revision:LwRevision,fields:string[],line:number)=>void|Promise<void>):Promise<LwPreview>{
+  accept?:(profile:LwProfile,revision:LwRevision,fields:string[],line:number)=>void|Promise<void>,scratch?:FileWriter,signal?:AbortSignal,keyProgress?:(done:number,total:number)=>void):Promise<LwPreview>{
   const identity=identifyExport(name,lwStagingCatalog);
   const profile=identity && lwProfiles.find(p=>p.id===identity.id);
   if(!identity || !profile) throw new Error('LW-Dateiname nicht erkannt. Verwenden Sie den registrierten Langnamen mit gültigem ISO-Quellstichtag.');
@@ -61,6 +64,9 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
   let dates:Record<string,DateAudit>={},dateFields:Record<string,string>={};
   let status:StatusAudit[]=[],relationStates:{audit:RelationAudit;keys:Set<string>;parentColumn:string|null}[]=[];
   let geoCollected=false;
+  // LW003 uses the exact external reduction even for unsorted and repeated IDs.
+  const external=profile.id==='LW_003'?new KeyBuckets<string>(scratch,signal):undefined;
+  if(external&&!scratch&&size>8*1024*1024)throw new Error('LW_003 benoetigt den geschuetzten Schluesselarbeitsordner.');
   const parentSignatures=new Map<string,string>(),conflicts=new Set<string>();
   const geo=new Map<string,string>(),geoConflict=new Set<string>();
   let parentColumns:string[]=[];
@@ -91,7 +97,8 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
       scopeStates.set(key,(scopeStates.get(key)??0)|state);
     }
     const signature=JSON.stringify(parentColumns.map(at));
-    if(!parentSignatures.has(key))parentSignatures.set(key,signature);
+    if(external){const pending=external.add(key,signature);if(pending)await pending;}
+    else if(!parentSignatures.has(key))parentSignatures.set(key,signature);
     else if(parentSignatures.get(key)!==signature)conflicts.add(key);
     for(const [role,field] of Object.entries(dateFields))addDate(dates[role],at(field),identity.asOf);
     for(const item of status){
@@ -137,11 +144,12 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
     else if(state===1)scope.eligible++;
     else scope.other++;
   }
+  const totals=external?await exactParents(external,keyProgress):{count:parentSignatures.size,conflicts:conflicts.size};
   const warnings:string[]=[];
   if(scope&&(scope.unknown||scope.conflicting))warnings.push('Fachlicher Geltungsbereich nicht für alle Haupt-IDs eindeutig belegt.');
   if(!readRows)warnings.push('Nur Kopfzeile: keine Geschäftsdatensätze; keine Aussage über Bestand oder Vollständigkeit.');
-  if(conflicts.size)warnings.push('Widersprüchliche Kopffelder innerhalb gleicher Haupt-ID: vor späterer Übernahme fachlich prüfen.');
-  if((profile.id==='LW_002'||profile.id==='LW_003')&&parentSignatures.size!==readRows)warnings.push('Mehrfachzeilen bei erwarteten Einzelvorgängen: keine automatische Bereinigung.');
+  if(totals.conflicts)warnings.push('Widersprüchliche Kopffelder innerhalb gleicher Haupt-ID: vor späterer Übernahme fachlich prüfen.');
+  if((profile.id==='LW_002'||profile.id==='LW_003')&&totals.count!==readRows)warnings.push('Mehrfachzeilen bei erwarteten Einzelvorgängen: keine automatische Bereinigung.');
   if(dates.created.missing||dates.created.invalid||dates.created.future)warnings.push('Fehlende, ungültige oder nach Quellstichtag angelegte Vorgänge: Zeitbezug prüfen.');
   if(Object.values(dates).some(a=>a.invalid))warnings.push('Mindestens ein geprüftes Zeitfeld enthält ungültige Datumsangaben.');
   if(!reference)warnings.push('Keine aktive REF_001-Version: Statuszuordnung nicht prüfbar.');
@@ -149,19 +157,19 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
   if(status.some(s=>s.notCollected))warnings.push('Registrierte Altrevision: mindestens ein Statusfeld wurde noch nicht geliefert.');
   if(geoConflict.size||invalidPairRows)warnings.push('Geografische Zuordnungskandidaten unvollständig oder widersprüchlich; keine automatische Ortswahl.');
   if(relationStates.some(x=>x.audit.missingParentRows||x.audit.invalidIdRows))warnings.push('Antwortbeziehungen ohne gültigen Ausgang oder ungültige Beziehungs-ID: fachlich prüfen.');
-  return {source:profile.id,revision:finalRevision.revision,columns:finalRevision.columns.length,role:identity.filenameRole,asOf:identity.asOf,strategy:profile.mode,completeness:'NOT_PROVEN',...verified,readRows,distinctParents:parentSignatures.size,repeatedParentRows:readRows-parentSignatures.size,conflictingParents:conflicts.size,dateRoles:dates,status,referenceVersion:reference?.version??null,relations:relationStates.map(s=>({...s.audit,links:s.keys.size})),geo:{collected:geoCollected,unique:geoCollected?geo.size-geoConflict.size:null,conflicting:geoCollected?geoConflict.size:null,withoutValidPair:geoCollected?parentSignatures.size-geo.size:null,invalidPairRows:geoCollected?invalidPairRows:null},scope,warnings};
+  return {source:profile.id,revision:finalRevision.revision,columns:finalRevision.columns.length,role:identity.filenameRole,asOf:identity.asOf,strategy:profile.mode,completeness:'NOT_PROVEN',...verified,readRows,distinctParents:totals.count,repeatedParentRows:readRows-totals.count,conflictingParents:totals.conflicts,dateRoles:dates,status,referenceVersion:reference?.version??null,relations:relationStates.map(s=>({...s.audit,links:s.keys.size})),geo:{collected:geoCollected,unique:geoCollected?geo.size-geoConflict.size:null,conflicting:geoCollected?geoConflict.size:null,withoutValidPair:geoCollected?totals.count-geo.size:null,invalidPairRows:geoCollected?invalidPairRows:null},scope,warnings};
 }
 
 
 /** Comparison of successful previews in this selection only, not ledger history.
  * Identical original bytes on different source dates are different observations. */
 export function previewDeliveryGroups(results:readonly LwPreview[]) {
-  const groups=new Map<string,{source:string;asOf:string;count:number;hashes:Set<string>}>();
+  const groups=new Map<string,{source:string;asOf:string;count:number;hashes:Set<string>;roles:Set<string>}>();
   for(const r of results){
     const key=JSON.stringify([r.source,r.asOf]);
     let g=groups.get(key);
-    if(!g){g={source:r.source,asOf:r.asOf,count:0,hashes:new Set()};groups.set(key,g);}
-    g.count++;g.hashes.add(r.sha256);
+    if(!g){g={source:r.source,asOf:r.asOf,count:0,hashes:new Set(),roles:new Set()};groups.set(key,g);}
+    g.count++;g.hashes.add(r.sha256);g.roles.add(r.role);
   }
-  return [...groups.values()].filter(g=>g.count>1).map(g=>({source:g.source,asOf:g.asOf,count:g.count,distinctHashes:g.hashes.size,state:g.hashes.size===1?'identisch':'Konflikt'}));
+  return [...groups.values()].filter(g=>g.count>1).map(g=>({source:g.source,asOf:g.asOf,count:g.count,distinctHashes:g.hashes.size,state:g.hashes.size===1&&g.roles.size===1?'identisch':'Konflikt'}));
 }

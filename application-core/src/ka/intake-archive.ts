@@ -15,7 +15,8 @@ export function archiveSlot(day: string) {
   return [match[2], 'KW_' + match[1]];
 }
 
-export type Destination = { inspect(name: string): Promise<File | null>; write(name: string, file: File): Promise<void> };
+type CopyOptions={signal:AbortSignal;progress:(done:number,total:number)=>void};
+export type Destination = { inspect(name: string): Promise<File | null>; write(name: string, file: File, options?:CopyOptions): Promise<void> };
 export function archiveTarget(root: Directory) {
   return async (segments: string[]): Promise<Destination> => {
     const location=root.name+'/'+segments.join('/');let directory = root;
@@ -28,10 +29,14 @@ export function archiveTarget(root: Directory) {
           throw error;
         }
       },
-      async write(name, file) {
+      async write(name, file, options) {
         const handle = await ioMeasure('Archivdatei anlegen',location+'/'+name,()=>directory.getFileHandle(name, { create: true }));
         const writable = await ioMeasure('Archivstrom öffnen',location+'/'+name,()=>handle.createWritable());
-        try { await ioMeasure('Archivinhalt schreiben',location+'/'+name,()=>writable.write(file),()=>({written:file.size})); await ioMeasure('Archiv abschließen',location+'/'+name,()=>writable.close()); }
+        try {
+          if(options){for(let offset=0;offset<file.size;offset+=1024*1024){options.signal.throwIfAborted();const chunk=file.slice(offset,offset+1024*1024);await ioMeasure('LW-Archivteil schreiben',location+'/'+name,()=>writable.write(chunk),()=>({written:chunk.size}));options.progress(offset+chunk.size,file.size);}options.signal.throwIfAborted();}
+          else await ioMeasure('Archivinhalt schreiben',location+'/'+name,()=>writable.write(file),()=>({written:file.size}));
+          await ioMeasure('Archiv abschließen',location+'/'+name,()=>writable.close());
+        }
         catch (error) { await ioMeasure('Archiv-Schreibstrom abbrechen',location+'/'+name,()=>writable.abort()).catch(() => {}); throw error; }
       },
     };
@@ -51,10 +56,10 @@ export async function archiveIntake(source: Intake, entry: Entry, workspace: Fil
 export type ArchiveProof<K extends string=string>={kind:K;execution:string;bytes:number;hash:string;contract:string;role:string|null;partition:string;entry:string};
 export type VerifiedArchiveResult<K extends string=string>={kind:K;execution:string;state:'archived'|'copy-only'|'open';detail:string};
 export const archiveEvidencePattern=/^ka-lw-archive-\d{13}-[a-f0-9]{32}-(prepared|removed)\.json$/;
-async function verifiedStream(file:File|null,size:number,hash:string,signal:AbortSignal){
+async function verifiedStream(file:File|null,size:number,hash:string,signal:AbortSignal,progress:(done:number,total:number)=>void=()=>{}){
  if(!file||file.size!==size)return false;
  const h=new CsvSha256();
- for(let offset=0;offset<size;offset+=1024*1024){signal.throwIfAborted();const raw=new Uint8Array(await file.slice(offset,offset+1024*1024).arrayBuffer());if(raw.length!==Math.min(1024*1024,size-offset)||file.size!==size)return false;h.update(raw);}
+ for(let offset=0;offset<size;offset+=1024*1024){signal.throwIfAborted();const raw=new Uint8Array(await file.slice(offset,offset+1024*1024).arrayBuffer());if(raw.length!==Math.min(1024*1024,size-offset)||file.size!==size)return false;h.update(raw);progress(offset+raw.length,size);}
  signal.throwIfAborted();return h.byteLength===size&&h.digestHex()===hash;
 }
 /** Same archive slot, collision policy, original recheck and prepared/removed
@@ -62,10 +67,10 @@ async function verifiedStream(file:File|null,size:number,hash:string,signal:Abor
  * before copying and before removing and hashes in bounded chunks. */
 export async function archiveVerified<K extends string>(source:Intake,entry:ArchiveProof<K>,workspace:FileWriter,
  destination:(segments:string[])=>Promise<Destination>,signal:AbortSignal,removeAllowed:boolean,
- verifyStorage?:()=>Promise<void>):Promise<VerifiedArchiveResult<K>>{
+ verifyStorage?:()=>Promise<void>,progress:(phase:string,done:number,total:number)=>void=()=>{}):Promise<VerifiedArchiveResult<K>>{
   const common = { kind: entry.kind, execution: entry.execution };
   const path = archiveSlot(entry.execution);
-  const verify=(file:File|null)=>verifyStorage?verifiedStream(file,entry.bytes,entry.hash,signal):verified(file,entry.bytes,entry.hash);
+  const verify=(file:File|null,label='LW-Archivoriginal verifizieren')=>verifyStorage?verifiedStream(file,entry.bytes,entry.hash,signal,(n,total)=>progress(label,n,total)):verified(file,entry.bytes,entry.hash);
   const started = Date.now(), journalId = newId();
   try {
     signal.throwIfAborted();
@@ -79,18 +84,18 @@ export async function archiveVerified<K extends string>(source:Intake,entry:Arch
     for (let revision = 0; ; revision++) {
       if (revision > 100) fail('Zu viele Namenskollisionen im Archiv.');
       const current = await target.inspect(name);
-      if (await verify(current)) break;
+      if (await verify(current,'Vorhandene LW-Archivkopie pruefen')) break;
       if (!current) {
         signal.throwIfAborted();
         // A second probe guards a late collision. External archive writers
         // still require the existing cooperative exclusivity contract.
         if(verifyStorage&&await target.inspect(name))fail('Archivziel wurde gleichzeitig belegt. Eingang bleibt erhalten.');
-        await target.write(name, original);
+        await target.write(name, original,verifyStorage?{signal,progress:(n,total)=>progress('LW-Archivkopie schreiben',n,total)}:undefined);
         break;
       }
       name = original.name.replace(/\.csv$/i, '') + '--' + entry.hash.slice(0, 12) + (revision ? '-' + revision : '') + '.csv';
     }
-    if (!await verify(await target.inspect(name))) fail('Die Archivkopie konnte nicht bestätigt werden.');
+    if (!await verify(await target.inspect(name),'LW-Archivkopie ruecklesen')) fail('Die Archivkopie konnte nicht bestätigt werden.');
     const evidence = { version: 2, ...common, hash: entry.hash, bytes: entry.bytes,
       originalName: original.name, contract: entry.contract, role: entry.role, partition: entry.partition, entry: entry.entry,
       source: source.relativePath ?? original.name, target: [...path, name], at: new Date().toISOString() };
@@ -116,7 +121,7 @@ export async function archiveVerified<K extends string>(source:Intake,entry:Arch
     if (latest.name!==original.name || latest.lastModified !== original.lastModified || !await verify(latest)) {
       fail('Die Quelle wurde seit der Archivprüfung geändert und bleibt im Eingang.');
     }
-    if(verifyStorage&&!await verify(await target.inspect(name)))fail('Archivkopie hat sich geändert. Eingang bleibt erhalten.');
+    if(verifyStorage&&!await verify(await target.inspect(name),'LW-Archivkopie ruecklesen'))fail('Archivkopie hat sich geändert. Eingang bleibt erhalten.');
     signal.throwIfAborted();
     await source.remove();
     try { await record('removed'); }

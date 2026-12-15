@@ -1,4 +1,6 @@
 import { previewLw, type LwReference } from './lw-preview';
+import { openWriter } from '../write-files';
+import type { Directory } from '../files';
 import { kpiSession } from './kpi';
 import type { Filter } from './snapshots';
 import type { ModelOptions } from './business';
@@ -7,7 +9,7 @@ import type { Fristart } from './forecast';
 import { csvLimit, identity, parseCSV, type Partition } from './schema';
 import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
 
-type Task = { previewLwFile: File; reference?: LwReference } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
+type Task = { previewLwFile: File; reference?: LwReference; scratchDirectory?:Directory } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
 let kpis: ReturnType<typeof kpiSession> | undefined;
 let analysis: ReturnType<typeof analysisSession> | undefined;let taskMeasuredMs=0;
 self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
@@ -15,7 +17,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
   const respond=(result:unknown)=>self.postMessage({result,workerMs:Math.max(0,performance.now()-started-ioMs-taskMeasuredMs)});
   try {
     if ('previewLwFile' in data) {
-      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}));
+      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}),{scratch:data.scratchDirectory?openWriter(data.scratchDirectory,48*1024*1024):undefined});
       respond(result);
     } else if ('file' in data) {
       const limit = csvLimit(identity(data.file.name)?.kind ?? null);

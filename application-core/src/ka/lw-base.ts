@@ -10,6 +10,7 @@ import { readLwStageOriginal, lwStageRegistry, verifyLwStage, type LwStageReceip
 import { localDate, type Progress } from './schema';
 import { resolveStatus, readRef, type StatusRow } from './ref001';
 import { seal, unseal } from './ledger';
+import { KeyBuckets, exactParents, inKeyScratch, type ScratchHost } from './lw-key-buckets';
 import type { CsvEncoding } from '../csv-encoding';
 
 export const lwBaseManifestPattern=/^ka-lw-base-([a-f0-9]{32})\.json$/;
@@ -18,8 +19,9 @@ const manifestName=(stageId:string)=>'ka-lw-base-'+stageId+'.json';
 const partName=(attempt:string,i:number)=>'ka-lw-base-part-'+attempt+'-'+String(i).padStart(6,'0')+'.json';
 const idPattern=/^\d{1,64}$/;
 const validCount=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
-const supportedSources=new Set(['LW_002','LW_005','LW_006','LW_007']);
-export const isLwBaseEligible=(r:LwStageReceipt)=>supportedSources.has(r.preview.source)&&r.preview.role==='BASE';
+// Schema 1 stays readable: role is already bound to the verified original receipt.
+const supportedSources=new Set(['LW_002','LW_003','LW_005','LW_006','LW_007']);
+export const isLwBaseEligible=(r:LwStageReceipt)=>supportedSources.has(r.preview.source)&&['BASE','REGULAR'].includes(r.preview.role);
 const responseParent:Record<string,string>={cancellation_response:'KUENDIGUNG_ID',registration_response:'ANMELDUNG_ID'};
 const rowLimit=512, charLimit=1024*1024; // max ~2 MiB of UTF-16 JSON text per part before sealing; huge single field is guarded below.
 const largeRowLimit=4*1024*1024;
@@ -75,9 +77,10 @@ export async function lwBaseRegistry(folder:FileReader){
   for(let i=0;i<manifest.parts.length;i++){const part=partName(manifest.attempt,i);if(!nameSet.has(part))fail('Bestätigter LW-BASE-Teil fehlt.');files.add(part);}
   entries.push({manifest,receipt});
  }
- const active=new Map<string,LwBaseManifest>();
- for(const {manifest:m} of entries)if(!active.has(m.source)||active.get(m.source)!.asOf<m.asOf)active.set(m.source,m);
- return{entries,active,files:[...files].sort(),orphanParts:names.filter(n=>lwBasePartPattern.test(n)&&!files.has(n)).length,staged};
+ // Latest observation is NOT the complete current register of a DELTA source.
+ const active=new Map<string,LwBaseManifest>(),base=new Map<string,LwBaseManifest>();
+ for(const {manifest:m,receipt:r} of entries){if(!active.has(m.source)||active.get(m.source)!.asOf<m.asOf)active.set(m.source,m);if(r.preview.role==='BASE'&&(!base.has(m.source)||base.get(m.source)!.asOf<m.asOf))base.set(m.source,m);}
+ return{entries,active,base,files:[...files].sort(),orphanParts:names.filter(n=>lwBasePartPattern.test(n)&&!files.has(n)).length,staged};
 }
 async function readNormalizedPart(folder:FileReader,m:LwBaseManifest,i:number):Promise<LwBaseRow[]>{
  const d=m.parts[i],text=await folder.read(partName(m.attempt,i));if(await digest(text)!==d.sha256)fail('LW-BASE-Teil wurde verändert.');
@@ -91,27 +94,32 @@ function profileFor(r:LwStageReceipt){const profile=lwProfiles.find(p=>p.id===r.
 export async function* lwBaseRows(folder:FileReader,m:LwBaseManifest,signal?:AbortSignal):AsyncGenerator<LwBaseRow>{
  for(let i=0;i<m.parts.length;i++){signal?.throwIfAborted();for(const row of await readNormalizedPart(folder,m,i)){signal?.throwIfAborted();yield row;}}
 }
-async function verifyParts(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal){
+async function verifyParts(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal,scratchOwner:ScratchHost=folder,progress:Progress=()=>{}){
+ const run=async(scratch?:FileWriter)=>{
  checkManifest(manifestName(r.id),m,r);const {profile,revision}=profileFor(r),ref=r.preview.referenceVersion?await readRef(asWriter(folder),r.preview.referenceVersion):undefined,normalize=normalizer(profile,revision,ref?.index);
- let count=0;const parents=new Set<string>(),links=Object.fromEntries(Object.keys(profile.relations).map(role=>[role,new Set<string>()]));
+ let count=0;const parents=new Set<string>(),external=m.source==='LW_003'?new KeyBuckets<string>(scratch,signal):undefined,links=Object.fromEntries(Object.keys(profile.relations).map(role=>[role,new Set<string>()]));
  for await(const row of lwBaseRows(folder,m,signal)){
   if(!isRecord(row)||!Array.isArray(row.raw)||!same(row,normalize(row.raw,++count)))fail('LW-BASE-Normalisierung oder Reihenfolge stimmt nicht.');
-  parents.add(row.parent);for(const [role,edge] of Object.entries(row.relations))if(edge.state==='valid')links[role].add(JSON.stringify([row.parent,edge.outgoing,edge.id]));
+  if(external){const pending=external.add(row.parent,'');if(pending)await pending;}else parents.add(row.parent);for(const [role,edge] of Object.entries(row.relations))if(edge.state==='valid')links[role].add(JSON.stringify([row.parent,edge.outgoing,edge.id]));
+  if(count%512===0||count===m.rows)progress('LW-Normalpartitionen ruecklesen und verifizieren',count,m.rows);
  }
- if(count!==m.rows||parents.size!==m.parents||!same(Object.fromEntries(Object.entries(links).map(([role,set])=>[role,set.size])),m.relations))fail('LW-BASE-Kontrollmengen stimmen nicht.');
+ const distinct=external?(await exactParents(external,(n,total)=>progress('LW-Schluesselkontrolle der Normalpartitionen',n,total))).count:parents.size;
+ if(count!==m.rows||distinct!==m.parents||!same(Object.fromEntries(Object.entries(links).map(([role,set])=>[role,set.size])),m.relations))fail('LW-BASE-Kontrollmengen stimmen nicht.');
  signal?.throwIfAborted();
+ };
+ if(m.source==='LW_003')await inKeyScratch(scratchOwner,run,r.preview.bytes>8*1024*1024||m.rows>=50000);else await run();
 }
-export async function verifyLwBase(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal){
+export async function verifyLwBase(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal,scratchOwner:ScratchHost=folder,progress:Progress=()=>{}){
  const saved=checkManifest(manifestName(r.id),await unseal(await folder.read(manifestName(r.id))),r);if(!same(saved,m))fail('LW-BASE-Abschlussbeleg wurde geändert.');
- await verifyLwStage(folder,r,signal);await verifyParts(folder,r,m,signal);
+ await verifyLwStage(folder,r,signal,progress);await verifyParts(folder,r,m,signal,scratchOwner,progress);
 }
 export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,signal?:AbortSignal,progress:Progress=()=>{}){
- if(!isLwBaseEligible(receipt))return fail('Diese LW-Lieferung bleibt bis Alpha.3 privat bereitgestellt (kein BASE der vier freigegebenen Quellen).');
+ if(!isLwBaseEligible(receipt))return fail('Diese LW-Lieferung ist nicht fuer die Historisierung registriert.');
  signal?.throwIfAborted();
  const before=await lwBaseRegistry(folder),r=before.staged.receipts.find(r=>r.id===receipt.id);
  if(!r||!same(r,receipt))return fail('Privater Originalbeleg wurde geändert.');
  const prior=before.entries.find(e=>e.manifest.stageId===r.id);
- if(prior){await verifyLwBase(folder,r,prior.manifest,signal);return{state:'duplicate' as const,manifest:prior.manifest};}
+ if(prior){await verifyLwBase(folder,r,prior.manifest,signal,folder,progress);return{state:'duplicate' as const,manifest:prior.manifest};}
  const p=r.preview;
  // No arbitrary winner for conflicting parent records or invalid edge keys.
  if(p.conflictingParents||p.relations.some(x=>x.invalidIdRows||x.missingParentRows))fail('LW-BASE enthält widersprüchliche Kopffelder oder ungültige Beziehungen. Private Bereitstellung bleibt erhalten.');
@@ -125,7 +133,7 @@ export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,si
   await folder.create(name,text);const stored=await folder.read(name);if(stored!==text)fail('LW-BASE-Normalpartition konnte nicht bestätigt werden.');
   m.parts.push({rows:rows.length,first:rows[0].ordinal,sha256:await digest(text)});rows=[];chars=0;progress('LW-BASE-Partitionen schreiben und rücklesen',ordinal,p.readRows);signal?.throwIfAborted();
  };
- const audit=await auditLwStream(r.originalName,p.bytes,ref?{version:ref.file,rows:ref.rows}:undefined,async consume=>{
+ const auditRun=(scratch?:FileWriter)=>auditLwStream(r.originalName,p.bytes,ref?{version:ref.file,rows:ref.rows}:undefined,async consume=>{
   const decoder=new TextDecoder(encoding==='Windows-1252'?'windows-1252':'utf-8',{fatal:true});
   for await(const bytes of readLwStageOriginal(folder,r,signal)){read+=bytes.length;const text=decoder.decode(bytes,{stream:true});await consume(text);progress('LW-Originalteile normalisieren',read,p.bytes);}
   await consume(decoder.decode());return {encoding,bytes:read,sha256:p.sha256};
@@ -134,11 +142,12 @@ export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,si
   const row=normalize(fields,++ordinal),size=JSON.stringify(row).length;
   if(size>largeRowLimit)fail('LW-BASE: einzelne normalisierte Zeile überschreitet Schutzgrenze.');
   if(rows.length&&(rows.length>=rowLimit||chars+size>charLimit))await flush();rows.push(row);chars+=size;
- });
+ },scratch,signal,(done,total)=>progress('LW-Schluesselpartitionen abgleichen',done,total));
+ const audit=p.source==='LW_003'?await inKeyScratch(folder,auditRun,p.bytes>8*1024*1024||p.readRows>=50000):await auditRun();
  await flush();
  // Reuse the exact audit from Alpha.1; all structural and status/geo totals must match.
  if(!same(audit,p))fail('LW-BASE: Kontrollwerte stimmen nicht mit der verifizierten Originalprüfung überein.');
- await verifyParts(folder,r,m,signal);
+ await verifyParts(folder,r,m,signal,folder,progress);
  const after=await lwBaseRegistry(folder);
  if(!same(before.entries,after.entries)||!same(before.staged.receipts,after.staged.receipts))fail('LW-Datenstand während Aktivierung geändert. Erneut prüfen.');
  signal?.throwIfAborted();const name=manifestName(r.id),sealed=await seal(m);await folder.create(name,sealed);

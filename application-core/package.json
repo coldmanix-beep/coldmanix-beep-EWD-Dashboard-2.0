@@ -1,6 +1,6 @@
 {
   "name": "ewd-application-core",
-  "version": "0.6.0-alpha.2",
+  "version": "0.6.0-alpha.3",
   "private": true,
   "scripts": {
     "test:ref412": "node --test test/ref412-core.test.cjs",
@@ -37,7 +37,10 @@
     "benchmark:lw-alpha1": "node scripts/benchmark-lw-alpha1.cjs",
     "test:lw-alpha2": "node --test test/lw-alpha2-base.test.cjs",
     "test:lw-alpha2:browser": "node --test test/lw-alpha2-browser.test.cjs",
-    "benchmark:lw-alpha2": "node scripts/benchmark-lw-alpha2.cjs"
+    "benchmark:lw-alpha2": "node scripts/benchmark-lw-alpha2.cjs",
+    "test:lw-alpha3": "node --test test/lw-alpha3-history.test.cjs",
+    "test:lw-alpha3:browser": "node --test test/lw-alpha2-browser.test.cjs",
+    "benchmark:lw-alpha3": "node scripts/benchmark-lw-alpha3.cjs"
   },
   "devDependencies": {
     "esbuild": "0.27.3",

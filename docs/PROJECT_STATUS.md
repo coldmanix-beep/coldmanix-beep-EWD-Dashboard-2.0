@@ -138,3 +138,6 @@ Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der
 ## P5A Alpha.2 – Entwicklungsfreigabe / lokaler Kandidat
 
 15.12.2026: Matthias hat Alpha.1 Korrektur 1 abgenommen und Alpha.2 gemaess #45 ausdruecklich freigegeben. Basis `70417db6b64912fa8ce8e7af1bb4af97dd6c7c58`, lokaler Tree `cc14e59cf47a45e75ef96a6661fe03d1e7dc363f`. Gemeinsamer KA/LW-Echtdatenimport, KA-Darstellung und LW-Wiederöffnung vom Anwender bestaetigt. Lokaler Alpha.2-Kandidat siehe [Entwicklungs- und Pruefstand](P5A_ALPHA2.md). Native CI/Build/Paketpruefung noch offen; kein testbereites Update. Keine Remote-Aenderung wegen Schnittstellen-Timeouts. Alpha.3+ und P5B gesperrt; P6 verworfen; kein Merge.
+
+## P5A · Alpha.3 · GO 15.12.2026
+Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Issue #47: LW003-Jahresdatei, bounded Schlüsselprüfung, historische Lieferbeobachtungen aller fünf Quellen, sichere Archivierung und Wiederöffnung. Arbeitsstand und Grenzen siehe P5A_ALPHA3.md. Native Vollprüfung und Paketierung erforderlich; erst danach Anwenderabnahme. Beta.1+ und P5B bleiben gesperrt.

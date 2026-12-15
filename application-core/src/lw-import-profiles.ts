@@ -9,7 +9,7 @@ export type LwProfile = {
   id: string; exportName: string; mode: 'SNAPSHOT' | 'DELTA_UPSERT';
   key: string; creationField: string; statusFields: readonly string[];
   relations: Readonly<Record<string, string>>; revisions: readonly LwRevision[];
-  maxBytes: number; maxRows: number; phase: 'STAGING_ONLY'; dateFormat: 'ISO' | 'DE';
+  maxBytes: number; maxRows: number; phase: 'PRIVATE_HISTORY'; dateFormat: 'ISO' | 'DE';
 };
 export const lwProfiles: readonly LwProfile[] = [
   {
@@ -51,7 +51,7 @@ export const lwProfiles: readonly LwProfile[] = [
     ],
     "maxBytes": 67108864,
     "maxRows": 1000000,
-    "phase": "STAGING_ONLY",
+    "phase": "PRIVATE_HISTORY",
     "dateFormat": "ISO"
   },
   {
@@ -91,9 +91,9 @@ export const lwProfiles: readonly LwProfile[] = [
         ]
       }
     ],
-    "maxBytes": 67108864,
-    "maxRows": 1000000,
-    "phase": "STAGING_ONLY",
+    "maxBytes": 1342177280,
+    "maxRows": 3500000,
+    "phase": "PRIVATE_HISTORY",
     "dateFormat": "ISO"
   },
   {
@@ -299,7 +299,7 @@ export const lwProfiles: readonly LwProfile[] = [
     ],
     "maxBytes": 100663296,
     "maxRows": 1000000,
-    "phase": "STAGING_ONLY",
+    "phase": "PRIVATE_HISTORY",
     "dateFormat": "DE"
   },
   {
@@ -459,7 +459,7 @@ export const lwProfiles: readonly LwProfile[] = [
     ],
     "maxBytes": 67108864,
     "maxRows": 1000000,
-    "phase": "STAGING_ONLY",
+    "phase": "PRIVATE_HISTORY",
     "dateFormat": "DE"
   },
   {
@@ -770,7 +770,7 @@ export const lwProfiles: readonly LwProfile[] = [
     ],
     "maxBytes": 100663296,
     "maxRows": 1000000,
-    "phase": "STAGING_ONLY",
+    "phase": "PRIVATE_HISTORY",
     "dateFormat": "DE"
   }
 ];

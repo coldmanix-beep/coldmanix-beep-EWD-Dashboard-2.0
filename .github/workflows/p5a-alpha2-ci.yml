@@ -1,0 +1,111 @@
+# ENTWURF: Nur im genehmigten separaten CI-Zweig aus Alpha.1 Korrektur 1.
+# Patch unter docs/ci/0007-alpha2-base-integration.patch ablegen.
+name: P5A Alpha.2 native candidate verification
+on:
+  push:
+    branches: [ci/p5a-alpha2]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p5a-alpha2
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm accepted basis
+        working-directory: .
+        run: |
+          git rev-parse --verify 70417db6b64912fa8ce8e7af1bb4af97dd6c7c58^{commit}
+          test "$(git rev-parse 70417db6b64912fa8ce8e7af1bb4af97dd6c7c58^{tree})" = cc14e59cf47a45e75ef96a6661fe03d1e7dc363f
+          git diff --exit-code 70417db6b64912fa8ce8e7af1bb4af97dd6c7c58 HEAD -- application-core docs ':!docs/ci'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Baseline core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs
+      - name: Install locked Playwright Chromium with sandbox enabled
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Baseline browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha1:browser
+      - name: Apply exact Alpha.2 source candidate
+        working-directory: .
+        run: |
+          echo '532e8cc1ba8fa5fd81fb860a15d0bae2e30ba96e3086f7451e65b59d0047b3df  docs/ci/0007-alpha2-base-integration.patch' | sha256sum -c
+          git apply --check docs/ci/0007-alpha2-base-integration.patch
+          git apply docs/ci/0007-alpha2-base-integration.patch
+          export GIT_INDEX_FILE=$(mktemp)
+          rm "$GIT_INDEX_FILE"
+          git read-tree 70417db6b64912fa8ce8e7af1bb4af97dd6c7c58
+          git apply --cached docs/ci/0007-alpha2-base-integration.patch
+          test "$(git write-tree)" = 81e2446e29d59bc914e6d82aa3fdb466dca231da
+          rm "$GIT_INDEX_FILE"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Candidate core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs test/lw-alpha2-base.test.cjs
+      - name: Candidate browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha2:browser
+      - name: Full synthetic load and archive test
+        run: npm run benchmark:lw-alpha2
+      - name: Build full and update ZIP
+        run: npm run package:ka
+      - name: Verify package checksums and safe contents
+        run: |
+          cd dist/ka
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.2.zip.sha256
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.2-Update.zip.sha256
+          python3 - <<'PY'
+          import hashlib, zipfile
+          for name in ['EWD-Dashboard-0.6.0-alpha.2.zip','EWD-Dashboard-0.6.0-alpha.2-Update.zip']:
+              with zipfile.ZipFile(name) as z:
+                  assert z.testzip() is None
+                  files=[x for x in z.namelist() if not x.endswith('/')]
+                  assert len(files)==len(set(files))
+                  for x in files:
+                      assert '..' not in x.split('/') and not x.startswith('/')
+                      assert not x.lower().endswith(('.csv','.zip','.sqlite','.db'))
+                      assert not x.startswith(('02_IMPORT/','06_ARCHIV/','07_BACKUP/'))
+                      if 'Update.zip' in name:
+                          assert not x.startswith('03_DATA/') and x!='04_RELEASE/ewd-p2-ordner.json'
+                  sums=dict((p.split('  ',1)[1],p.split('  ',1)[0]) for p in z.read('SHA256SUMS.txt').decode().splitlines())
+                  assert set(sums)==set(files)-{'SHA256SUMS.txt'}
+                  for file,expected in sums.items():
+                      assert hashlib.sha256(z.read(file)).hexdigest()==expected
+                  assert '01_ADMIN/Admin.html' in files and '04_RELEASE/Dashboard.html' in files
+                  assert b'0.6.0-alpha.2' in z.read('START_HIER.html')
+                  print(name,len(files),'files verified')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EWD-Dashboard-0.6.0-alpha.2-Pruefbuild
+          path: |
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.2.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.2.zip.sha256
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.2-Update.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.2-Update.zip.sha256
+          if-no-files-found: error
+          retention-days: 30

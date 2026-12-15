@@ -1,0 +1,474 @@
+diff --git a/application-core/scripts/package-ka.mjs b/application-core/scripts/package-ka.mjs
+index ac01596..ba6d6a4 100644
+--- a/application-core/scripts/package-ka.mjs
++++ b/application-core/scripts/package-ka.mjs
+@@ -57,12 +57,13 @@ if (version === '0.6.0-alpha.1') {
+     '08_DOKUMENTATION/P4_PRUEFUNG.html': join(dist,'08_DOKUMENTATION/P4_PRUEFUNG.html'),
+     '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root,'../docs/EXPORTVERTRAG.md'),
+     '08_DOKUMENTATION/ALPHA1_PRUEFSTAND.md': join(root,'../docs/P5A_ALPHA1_ARBEITSSTAND04.md'),
++    '08_DOKUMENTATION/ALPHA1_KORREKTUR1.md': join(root,'../docs/P5A_ALPHA1_KORREKTUR1.md'),
+   };
+   for(const [component,file] of [['echarts','LICENSE'],['echarts','NOTICE'],['zrender','LICENSE'],['tslib','LICENSE.txt']]) docs['08_DOKUMENTATION/LIZENZEN/'+component+'-'+file+'.txt']=join(root,'node_modules',component,file);
+   const members={...programInputs,...docs};
+-  const updateName='EWD-Dashboard-'+version+'-Update.zip';
++  const updateName='EWD-Dashboard-'+version+'-Korrektur1-Update.zip';
+   await checksum(archive(updateName,await withChecksums(members,'update-SHA256SUMS.txt'),[]),updateName);
+-  const name='EWD-Dashboard-'+version+'.zip';
++  const name='EWD-Dashboard-'+version+'-Korrektur1.zip';
+   await checksum(archive(name,await withChecksums({...members,'03_DATA/ewd-p2-ordner.json':join(dist,'03_DATA/ewd-p2-ordner.json'),'04_RELEASE/ewd-p2-ordner.json':join(dist,'04_RELEASE/ewd-p2-ordner.json')},'install-SHA256SUMS.txt'),['01_ADMIN','02_IMPORT','03_DATA','04_RELEASE','05_UPDATE','06_ARCHIV','07_BACKUP','08_DOKUMENTATION']),name);
+   process.exit(0);
+ }
+diff --git a/application-core/src/ka/admin.ts b/application-core/src/ka/admin.ts
+index a79fd69..78b2d36 100644
+--- a/application-core/src/ka/admin.ts
++++ b/application-core/src/ka/admin.ts
+@@ -12,7 +12,7 @@ import './help';
+ import { classifyErrors, errorCatalog, errorCatalogVersion } from './error-catalog';
+ import './metric-fit';
+ import { deliveryText } from './delivery-view';
+-import { strategyLabels } from '../export-contract';
++import { identifyExport, lwStagingCatalog, strategyLabels } from '../export-contract';
+ import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
+ import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
+ import { archiveIntake, archiveTarget } from './intake-archive';
+@@ -257,7 +257,7 @@ function render() {
+ }
+ 
+ type EventLog = Omit<Log, 'id' | 'time'>;
+-const lockedActions = new Set(['lw-preview-run','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
++const lockedActions = new Set(['psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
+ const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
+ 
+@@ -457,7 +457,7 @@ async function connect(folder: FileWriter) {
+   const lastBatch = recent[0] && await measurements.open(recent[0]);
+   ledger = next;
+   privateFolder = folder;
+-  renderLwPreview([]);input('lw-preview-files').value='';input('lw-stage-confirm').checked=false;byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';await renderLwStage(folder);
++  renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();displayIntake([]);await renderLwStage(folder);
+   await connectRef(folder);
+   batchJournal = measurements;
+   batchList = recent;
+@@ -1348,7 +1348,7 @@ function displayWeek() {
+   table(byId('week-phases'), ['Phase', 'Dauer in Sekunden', 'Partitionen gelesen', 'Partitionen geschrieben'],
+     (result?.steps ?? []).map(step => [step.phase, number(step.ms / 1000), bytes(step.read), bytes(step.written)]),
+     'Noch keine Messungen.');
+-  if(result?.records&&!weekAbort)displayIntake(result.records.map(record=>({file:{name:record.path,size:record.size},persisted:record})));
++  if(result?.records&&!weekAbort&&!intakeLive)displayIntake(result.records.map(record=>({file:{name:record.path,size:record.size},persisted:record})));
+ }
+ action('week-save-policy', 'Lieferregel speichern', async () => {
+   await requireImport().assertUnchanged();
+@@ -1385,7 +1385,7 @@ async function weekFiles(directory: Directory, signal?: AbortSignal) {
+   return files;
+ }
+ button('week-cancel').addEventListener('click', () => {
+-  weekAbort?.abort();
++  weekAbort?.abort();cancel?.();
+   button('week-cancel').disabled = true;
+   byId('week-progress-label').textContent = 'Abbruch angefordert. Laufende Schreibprüfung wird beendet.';
+ });
+@@ -1427,10 +1427,39 @@ async function launchWeek() {
+       const target = archiveHandle && archiveTarget(archiveHandle);
+       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
+       const incoming = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
+-      weeklyRun=undefined;intakeStatus.clear();
++      intakeStatus.clear();intakeLive=true;
+       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
+       displayIntake(incoming);
+-      weeklyRun = await runWeek({ correction: chosenCorrection, rollbackResolution: input('rollback-resolved').checked ? input('rollback-resolution').value.trim() : undefined, ledger: store, workspace, results, policy: configuration.policy, files: incoming,
++      // One explicitly started folder run. Only KA enters the existing publication/archiving path.
++      // A targeted KA correction or synthetic legacy exception cannot stage LW incidentally.
++      const normal=!exception&&!chosenCorrection;
++      const lw=normal?incoming.filter(x=>isLwName(x.file.name)):[];
++      const refs=!exception?incoming.filter(x=>isReferenceName(x.file.name)):[];
++      for(const source of refs)intakeStatus.set(source.file,'Referenz · unter Prozessstatus pflegen');
++      let lwSummary='';let lwIssues=false;
++      if(normal){
++        renderLwPreview([]);byId('lw-preview-progress-label').textContent='Keine LW-Dateien in diesem Lauf.';
++        if(lw.length){
++          await store.assertUnchanged();await checkScope(workspace,pilotScope);
++          trace.phase('LW-Dateien prüfen und privat bereitstellen');
++          const result=await processLwInbox(lw,workspace,signal,bar);
++          lwSummary=result.message;lwIssues=result.issues;
++          displayIntake(incoming);signal.throwIfAborted();
++        }
++      }
++      const kaIncoming=!exception?incoming.filter(x=>!isLwName(x.file.name)&&!isReferenceName(x.file.name)):incoming;
++      const hasKa=kaIncoming.some(x=>Boolean(identity(x.file.name)));
++      const hasCsv=incoming.some(x=>/\.csv$/i.test(x.file.name));
++      const referenceNote=refs.length?' REF_001 unter Prozessstatus pflegen; nicht automatisch aktiviert.':'';
++      // An entirely empty inbox retains the established explicit KA recalculation.
++      // LW/REF-only or unrecognized CSVs never initiate a KA release.
++      if(normal&&!hasKa&&hasCsv){
++        traceStatus=lwIssues||refs.length||kaIncoming.some(x=>/\.csv$/i.test(x.file.name))?'WARN':'PASS';
++        traceNote=(lwSummary||'Keine verarbeitbare KA- oder LW-Lieferung.')+' Keine KA-Freigabe ausgelöst.'+referenceNote;
++        bar.max=1;bar.value=1;byId('week-progress-label').textContent=traceNote;return traceNote;
++      }
++      weeklyRun=undefined;
++      weeklyRun = await runWeek({ correction: chosenCorrection, rollbackResolution: input('rollback-resolved').checked ? input('rollback-resolution').value.trim() : undefined, ledger: store, workspace, results, policy: configuration.policy, files: kaIncoming,
+         scope: pilotScope, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
+         archive: target ? (source, entry) => archiveIntake(source, entry, workspace, target, signal, exclusive) : undefined,
+         progress(phase, step, done, total) {
+@@ -1438,7 +1467,7 @@ async function launchWeek() {
+           byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
+         },
+         verifyPartition:async(store,entry)=>{await worker({verifyPart:{entry,text:await store.readEncoded(entry)}},()=>{});},
+-        fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(s=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(s)).length;},
++        fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(isSettledIntake).length;},
+         async assertConfiguration() {
+           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
+           if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names, (await savedFrozen(workspace)).names]) !== matching) {
+@@ -1459,11 +1488,13 @@ async function launchWeek() {
+       });
+       trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releases(results);
+       if (weeklyRun.batch) { previousBatch = weeklyRun.batch; activeBatch = weeklyRun.batch; measured = []; batchList = await batchJournal!.list(); refreshHistory(weeklyRun.batch.info.id); }
+-      displayWeek();displayIntake(intakeFiles);
+-      traceStatus=signal.aborted?'Abgebrochen':weeklyRun.status;traceNote=weeklyRun.notes.join(' · ')||weeklyRun.phase;
+-      if (weeklyRun.status === 'BLOCK') return fail(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.');
+-      return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
++      displayWeek();const records=new Map((weeklyRun.records??[]).map(record=>[record.path,record]));
++      displayIntake(incoming.map(source=>({...source,persisted:records.get(source.relativePath??source.file.name)})));
++      traceStatus=signal.aborted?'Abgebrochen':weeklyRun.status==='PASS'&&lwIssues?'WARN':weeklyRun.status;traceNote=[lwSummary,weeklyRun.notes.join(' · ')||weeklyRun.phase,referenceNote].filter(Boolean).join(' ');
++      if (weeklyRun.status === 'BLOCK') return fail([lwSummary,'KA: '+(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.'),referenceNote].filter(Boolean).join(' '));
++      const kaSummary=weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
+         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
++      const summary=[lwSummary,kaSummary,referenceNote].filter(Boolean).join(' ');byId('week-progress-label').textContent=summary;return summary;
+     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
+     } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);await persistMetric(workspace,trace.end(traceStatus,traceNote),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
+   };
+@@ -1471,20 +1502,27 @@ async function launchWeek() {
+   return navigator.locks.request(writerLock(), { ifAvailable: true },
+     lock => lock ? execution() : fail('Ein anderes Fenster bearbeitet diesen Arbeitsstand. Versuchen Sie es nach Abschluss erneut.'));
+ }
+-action('week-run', 'KA-Import', launchWeek, 'click', false);
++action('week-run', 'Gemeinsamer Import', launchWeek, 'click', false);
+ action('week-preview', 'Posteingang prüfen', async () => {
+   if (!sourceHandle) return fail('Verbinden Sie zuerst den Dashboard-Stammordner.');
+-  displayIntake(await weekFiles(sourceHandle));
++  intakeLive=true;intakeStatus.clear();displayIntake(await weekFiles(sourceHandle));
+   return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
+ }, 'click', false);
++const isLwName=(name:string)=>/^LW_/i.test(name)&&/\.csv$/i.test(name);
++const isSettledIntake=(state:string)=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(state)||/^(LW privat bereitgestellt|LW bereits vorhanden|LW zurückgestellt|LW nicht geprüft|Referenz ·)/.test(state);
++const isReferenceName=(name:string)=>/^REF_001(?:_.*)?(?: ?\(\d+\))?\.csv$/i.test(name);
++let intakeLive=false;
+ let intakeFiles: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]=[];const intakeStatus=new Map<File,string>();let intakeTimer:ReturnType<typeof setTimeout>|undefined;function scheduleIntake(){if(!intakeTimer)intakeTimer=setTimeout(()=>{intakeTimer=undefined;displayIntake(intakeFiles);},200);}
+ function displayIntake(files: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]) {
+  intakeFiles=files;const search=input('intake-search').value.toLocaleLowerCase('de');byId('intake-count').textContent=number(files.filter(s=>/\.csv$/i.test(s.file.name)).length)+' CSV-Dateien · '+number(files.filter(s=>s.persisted||intakeStatus.has(s.file as File)).length)+' mit Verarbeitungsstatus';
+   table(byId('week-intake'), ['Datei', 'Exporttyp', 'Fachlicher Quell-/BASE-Stichtag', 'ISO-Woche', 'Dateigröße', 'Prüfstatus', 'Lieferrolle und Strategie', 'Schlüssel','Archiv','Veröffentlichung'],
+     files.filter(({ file }) => /\.csv$/i.test(file.name)&&file.name.toLocaleLowerCase('de').includes(search)).map(({ file,persisted }) => {
+-      const match = identity(persisted?.name??file.name);
++      const name=persisted?.name??file.name.split('/').at(-1)??file.name;
++      const lw=identifyExport(name,lwStagingCatalog),match=identity(name),state=intakeStatus.get(file as File);
++      if(lw)return [file.name,lw.id,date(lw.asOf),isoWeek(lw.asOf),bytes(file.size),state??(file.size>lw.contract.maxBytes?'Größenlimit: '+number(lw.contract.maxBytes/1048576)+' MiB':file.size===0?'Datei leer':'Bereit zur Prüfung'),(lw.filenameRole==='BASE'?'BASE · ':'Laufend · ')+(lw.contract.mode==='SNAPSHOT'?'Bestandsstand':'Periodenlieferung'),lw.contract.keyColumns.join(', '),'Original bleibt erhalten','Privat · keine Freigabe'];
++      if(isReferenceName(name))return [file.name,'REF_001','—','—',bytes(file.size),state??'Unter Prozessstatus pflegen','Referenz · keine automatische Aktivierung','—','Original bleibt erhalten','Keine Freigabe'];
+       return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
+-        bytes(file.size), persisted?.state ?? intakeStatus.get(file as File) ?? (match ? 'In der Warteschlange' : 'Nicht unterstützt'), match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
++        bytes(file.size), persisted?.state ?? state ?? (match ? 'In der Warteschlange' : isLwName(name)?'LW-Dateiname prüfen':'Nicht unterstützt'), match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
+     }), 'Keine CSV-Dateien im Eingang.');
+ }
+ action('week-report', 'Importlauf-Protokoll bereitstellen', () => {
+@@ -1560,62 +1598,50 @@ action('psref-save','Prozessstatus speichern',()=>activateRef(privateFolder));
+ action('psref-load','Version anzeigen',historicRef);
+ 
+ 
+-// Alpha.1: optional private staging only. The existing KA weekly run remains unchanged.
+-let lwPreviewCancelled=false;
+-let lwStageAbort:AbortController|undefined;
+-input('lw-preview-files').addEventListener('change',()=>{renderLwPreview([]);byId<HTMLProgressElement>('lw-preview-progress').value=0;byId('lw-preview-progress-label').textContent='Bereit';});
+-button('lw-preview-cancel').addEventListener('click',()=>{
+- lwPreviewCancelled=true;button('lw-preview-cancel').disabled=true;cancel?.();lwStageAbort?.abort();
+- byId('lw-preview-progress-label').textContent='Abbruch angefordert.';
+-});
+-action('lw-preview-run','LW-Strukturprüfung',async()=>{
+- renderLwPreview([]);
+- const selected=Array.from(input('lw-preview-files').files??[]);
+- if(!selected.length)return 'Bitte LW-Dateien auswählen.';
+- if(selected.length>2000)return fail('Höchstens 2.000 Dateien je Prüfung.');
+- if(!privateFolder)return fail('Zuerst den geschützten Datenordner verbinden (oder ausschließlich synthetische Tests im Fenster).');
+- const persist=input('lw-stage-confirm').checked;
+- if(persist&&(!privateHandle||memory))return fail('Private Bereitstellung benötigt einen verbundenen geschützten Datenordner.');
+- const workspace=privateFolder;
+- lwStageAbort=new AbortController();
+- lwPreviewCancelled=false;button('lw-preview-cancel').disabled=false;
+- const items:LwPreviewItem[]=[];
+- const bar=byId<HTMLProgressElement>('lw-preview-progress');bar.max=1;bar.value=0;
+- try{
+-  const version=(await referenceVersions(privateFolder))[0];
+-  const reference:LwReference|undefined=version?{version,rows:(await readRef(privateFolder,version)).rows}:undefined;
+-  for(let i=0;i<selected.length&&!lwPreviewCancelled;i++){
+-   const file=selected[i];bar.max=1;bar.value=0;
+-   byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name;
+-   try{
+-    const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>{
+-     bar.max=phase.total||1;bar.value=phase.done;
+-     byId('lw-preview-progress-label').textContent=number(i+1)+' / '+number(selected.length)+' Dateien · '+file.name+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total);
+-    },true);
+-    if(lwPreviewCancelled)break;
+-    items.push({name:file.name,result});
+-   }catch(error){
+-    if(lwPreviewCancelled)break;
+-    items.push({name:file.name,error:userError(error)});
+-   }
+-   renderLwPreview(items);
+-  }
+-  const passed=items.filter(i=>i.result).length;
+-  let staged=0,duplicates=0,blocked=0;
+-  if(persist&&!lwPreviewCancelled){
+-   const conflicts=new Set(previewDeliveryGroups(items.flatMap(item=>item.result?[item.result]:[])).filter(g=>g.state==='Konflikt').map(g=>g.source+'/'+g.asOf));
+-   for(let i=0;i<items.length&&!lwPreviewCancelled;i++){
+-    const item=items[i],r=item.result;if(!r)continue;
+-    if(conflicts.has(r.source+'/'+r.asOf)){item.stage='Zurückgestellt: mehrere Originalhashes für denselben Quelltag in dieser Auswahl.';blocked++;continue;}
+-    try{const result=await stageLw(workspace,selected[i],r,lwStageAbort.signal,(phase,done,total)=>{bar.max=total||1;bar.value=done;byId('lw-preview-progress-label').textContent=selected[i].name+' · '+phase;});
+-     if(result.state==='duplicate'){duplicates++;item.stage='Identisch bereits privat bereitgestellt.';}else{staged++;item.stage='Originalbytes und Abschlussbeleg privat bestätigt.';}
+-    }catch(error){blocked++;item.stage='Nicht bestätigt: '+userError(error);}
+-    renderLwPreview(items);
+-   }
+-   renderLwPreview(items);await renderLwStage(workspace);
+-  }
+-  const message=(lwPreviewCancelled?'LW-Prüfung abgebrochen. ':'LW-Prüfung beendet. ')+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+(persist?number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. ':'')+'Keine fachliche Freigabe.';
+-  byId('lw-preview-progress-label').textContent=message;
+-  return message;
+- }finally{button('lw-preview-cancel').disabled=true;input('lw-preview-files').value='';input('lw-stage-confirm').checked=false;lwStageAbort=undefined;}
+-},'click',false);
++// Alpha.1: same folder scan, writer lock, cancellation and progress as KA.
++// This helper stages verified original bytes only; runWeek remains the sole KA write/release path.
++async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:AbortSignal,bar:HTMLProgressElement){
++ const items:LwPreviewItem[]=[];let staged=0,duplicates=0,blocked=0;
++ if(!privateHandle||memory)fail('Private LW-Bereitstellung benötigt einen verbundenen geschützten Datenordner.');
++ if(selected.length>2000)fail('Höchstens 2.000 LW-Dateien je Lauf.');
++ const version=(await referenceVersions(workspace))[0];
++ const reference:LwReference|undefined=version?{version,rows:(await readRef(workspace,version)).rows}:undefined;
++ const progress=(label:string,done:number,total:number)=>{bar.max=total||1;bar.value=done;byId('week-progress-label').textContent=label;byId('lw-preview-progress-label').textContent=label;if(activeTrace)activeTrace.lastProgress=performance.now();};
++ const mark=(file:File,state:string)=>{intakeStatus.set(file,state);if(activeTrace){activeTrace.value.currentFile=file.name;activeTrace.value.processed=[...intakeStatus.values()].filter(isSettledIntake).length;activeTrace.lastProgress=performance.now();}scheduleIntake();};
++ for(let i=0;i<selected.length;i++){
++  signal.throwIfAborted();const file=selected[i].file;
++  const prefix=number(i+1)+' / '+number(selected.length)+' LW-Dateien · '+file.name;
++  progress(prefix,0,file.size);mark(file,'LW wird geprüft');
++  const abort=()=>cancel?.();signal.addEventListener('abort',abort,{once:true});
++  try{
++   const id=identifyExport(file.name,lwStagingCatalog);
++   if(!id)throw new Error('LW-Dateiname nicht erkannt. Registrierten Langnamen und gültigen ISO-Quelltag verwenden.');
++   if(file.size===0)throw new Error('LW-Datei ist leer.');
++   if(file.size>id.contract.maxBytes)throw new Error('LW-Datei überschreitet die Profilgrenze von '+number(id.contract.maxBytes/1048576)+' MiB.'+(id.id==='LW_003'?' Vollständiger LW_003-Jahres-BASE folgt in Alpha.3.':''));
++   const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>progress(prefix+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total),phase.done,phase.total),true);
++   signal.throwIfAborted();items.push({name:file.name,result});mark(file,'LW-Struktur geprüft');
++  }catch(error){signal.throwIfAborted();items.push({name:file.name,error:userError(error)});mark(file,'LW nicht geprüft: '+userError(error));}
++  finally{signal.removeEventListener('abort',abort);}
++  renderLwPreview(items);scheduleIntake();
++ }
++ const passed=items.filter(i=>i.result).length;
++ const conflicts=new Set(previewDeliveryGroups(items.flatMap(item=>item.result?[item.result]:[])).filter(g=>g.state==='Konflikt').map(g=>g.source+'/'+g.asOf));
++ // A failed sibling on the same registered source/day cannot silently select a winner.
++ for(let i=0;i<items.length;i++)if(items[i].error){const id=identifyExport(selected[i].file.name,lwStagingCatalog);if(id)conflicts.add(id.id+'/'+id.asOf);}
++ for(let i=0;i<items.length;i++){
++  signal.throwIfAborted();const item=items[i],r=item.result,source=selected[i];if(!r)continue;
++  if(conflicts.has(r.source+'/'+r.asOf)){item.stage='Zurückgestellt: widersprüchliche oder nicht prüfbare Lieferung desselben Quelltags.';blocked++;mark(source.file,'LW zurückgestellt');continue;}
++  try{
++   const again=await source.reread();signal.throwIfAborted();
++   if(again.name!==source.file.name||again.size!==source.file.size||again.lastModified!==source.file.lastModified)fail('Die Eingangsdatei wurde während des Imports geändert. Erneut prüfen.');
++   const result=await stageLw(workspace,again,r,signal,(phase,done,total)=>progress(source.file.name+' · '+phase,done,total));
++   if(result.state==='duplicate'){duplicates++;item.stage='Identisch bereits privat bereitgestellt.';mark(source.file,'LW bereits vorhanden');}
++   else{staged++;item.stage='Originalbytes und Abschlussbeleg privat bestätigt.';mark(source.file,'LW privat bereitgestellt');}
++  }catch(error){signal.throwIfAborted();blocked++;item.stage='Nicht bestätigt: '+userError(error);mark(source.file,'LW zurückgestellt: '+userError(error));}
++  renderLwPreview(items);scheduleIntake();
++ }
++ renderLwPreview(items);await renderLwStage(workspace);
++ const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Keine fachliche LW-Freigabe.';
++ byId('lw-preview-progress-label').textContent=message;
++ return {message,issues:blocked>0||passed<selected.length};
++}
+diff --git a/application-core/templates/ka/Admin.html b/application-core/templates/ka/Admin.html
+index 10792be..664220a 100644
+--- a/application-core/templates/ka/Admin.html
++++ b/application-core/templates/ka/Admin.html
+@@ -2,7 +2,7 @@
+ <html lang="de">
+ <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+-<title>EWD Dashboard · KA-Administration</title><!-- STYLE --></head>
++<title>EWD Dashboard · Administration</title><!-- STYLE --></head>
+ <body class="admin-app">
+ <a class="skip" href="#content">Zum Inhalt</a>
+ <div class="shell">
+@@ -18,42 +18,40 @@
+ <div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
+ </nav>
+ <div class="main-frame">
+-<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><a href="../04_RELEASE/Dashboard.html#ka" target="_blank" rel="noopener">Anwenderdashboard öffnen</a><span class="version-label">{{VERSION}}</span></div></header>
++<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><a href="../04_RELEASE/Dashboard.html#ka" target="_blank" rel="noopener">Anwenderdashboard öffnen</a><span class="version-label">{{VERSION}} · Korrektur 1</span></div></header>
+ <div id="global-import" role="status" class="global-import">Kein Import aktiv</div><main id="content" tabindex="-1">
+ <p id="status" class="status" role="status">Bereit. Wählen Sie den Dashboard-Stammordner.</p>
+ <section id="cockpit" data-panel>
+-<div class="hero"><div><p class="eyebrow">Kundenabrechnung · <span id="profile-label"></span></p><h1>Ihr Arbeitsstand</h1><p>Importieren, prüfen und freigeben. Alle Arbeitsdaten bleiben in Ihren ausgewählten Ordnern.</p><a class="button-link" href="#import">Zum Import Center <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></div>
++<div class="hero"><div><p class="eyebrow">Administration · <span id="profile-label"></span></p><h1>Ihr Arbeitsstand</h1><p>Importieren, prüfen und freigeben. Alle Arbeitsdaten bleiben in Ihren ausgewählten Ordnern.</p><a class="button-link" href="#import">Zum Import Center <span aria-hidden="true">→</span></a></div><div class="hero-art" aria-hidden="true"></div></div>
+ <div id="overview" class="metrics-strip" aria-label="Übersicht"></div>
+ <div class="grid columns-12 cockpit-grid"><div class="card span-7"><h2>Ordner einrichten</h2><p>Wählen Sie den entpackten Hauptordner. Die Anwendung prüft seine Betriebsordner.</p>
+ <div class="filters"><label>Betriebsprofil <select id="profile-mode"><option value="synthetic">Synthetischer Test</option><option value="pilot">Lokaler Echtdatenpilot</option></select></label></div>
+ <p class="small" id="profile-hint"></p><div class="actions"><button id="dashboard-root" class="primary">Dashboard-Stammordner auswählen</button><button id="week-reconnect">Stammordner wieder verbinden</button></div><p id="root-status"></p>
+ <details><summary>Ausnahmeweg mit getrennten Ordnern</summary><div class="actions"><button id="data-folder">Datenordner auswählen</button><button id="release-folder">Ergebnisordner auswählen</button><button id="memory" class="quiet">Ohne Datenordner testen</button><button id="week-source">Eingangsordner auswählen</button></div></details><p id="folders" class="small"></p></div>
+-<div class="card span-5"><h2>Vom Import zur Freigabe</h2><p>Starten Sie nach der Ordnerwahl den Ordnerimport. Archivierung und Freigabe erscheinen getrennt im Laufbericht.</p>
++<div class="card span-5"><h2>Vom Import zur Freigabe</h2><p>Starten Sie nach der Ordnerwahl den gemeinsamen Import. KA-Freigabe und private LW-Bereitstellung erscheinen getrennt im Import Center.</p>
+ <details><summary>Ordnerzugriffe im Browser merken</summary>
+ <label class="inline"><input id="remember-consent" type="checkbox"> Das Unternehmen erlaubt gespeicherte Ordnerzugriffe.</label>
+ <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
+ </section>
+ <section id="wochenlauf" data-panel hidden><div id="import-warning" role="alert" hidden></div>
+-<div class="page-head"><div><p class="eyebrow">Kundenabrechnung</p><h1>Import Center</h1><p class="lead">Ein Start prüft alle CSV-Dateien im Eingang. Gültige Änderungen werden im verbundenen Ergebnisordner veröffentlicht.</p></div></div>
++<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Import für alle registrierten Fachquellen im Eingang 02_IMPORT. Die Anwendung erkennt die Quelle automatisch: KA wird nach den bestehenden Regeln geprüft und veröffentlicht, LW wird privat geprüft und bereitgestellt. Referenzen werden unter Prozessstammdaten gepflegt.</p></div></div>
+ <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
+ <label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
+-<p class="small">Ohne diese Bestätigung bleibt die verifizierte Archivkopie zusätzlich zum Eingang erhalten.</p>
+-<div class="actions"><button id="week-run" class="primary">Import starten – prüfen und veröffentlichen</button>
++<p class="small">Die Bestätigung betrifft nur die vorhandene KA-Archivierung. LW-Originale bleiben im Eingang erhalten.</p>
++<div class="actions"><button id="week-run" class="primary">Import starten</button>
+ <button id="week-cancel" disabled>Import abbrechen</button></div>
+ <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Ordnerimports"></progress>
+-<details><summary>Posteingang ansehen</summary><button id="week-preview">Liste aktualisieren</button><label>Dateisuche <input id="intake-search" type="search"></label><p id="intake-count"></p><div class="table-scroll intake-scroll" id="week-intake"></div></details>
+-<details><summary>Lieferhinweise und fachliche Prüfregeln</summary>
++<details open><summary>Posteingang ansehen</summary><button id="week-preview">Liste aktualisieren</button><label>Dateisuche <input id="intake-search" type="search"></label><p id="intake-count"></p><div class="table-scroll intake-scroll" id="week-intake"></div></details>
++<details><summary>KA-Lieferhinweise und fachliche Prüfregeln</summary>
+ <p>Der Lieferturnus dient der Anzeige. Die Zeilengrenzen werden je Datei geprüft.</p>
+ <div class="table-scroll"><table><thead><tr><th>Typ</th><th>Tagesabweichung</th><th>Lieferturnus</th><th>Mindestens Zeilen (optional)</th><th>Höchstens Zeilen (optional)</th></tr></thead><tbody><tr><th scope="row">KA_001</th><td><input aria-label="KA_001 Abweichung in Tagen" id="week-offset-KA_001" type="number" step="1" min="-6" max="6" value="0"></td><td><select id="week-frequency-KA_001" aria-label="KA_001 Lieferturnus"><option value="weekly">Wöchentlich erwartet</option><option value="carry">Letzten Stand fortführen</option></select></td><td><input aria-label="KA_001 Mindestzeilen" id="week-min-KA_001" type="number" min="0" max="1000000"></td><td><input aria-label="KA_001 Höchstzeilen" id="week-max-KA_001" type="number" min="0" max="1000000"></td></tr><tr><th scope="row">KA_003</th><td><input aria-label="KA_003 Abweichung in Tagen" id="week-offset-KA_003" type="number" step="1" min="-6" max="6" value="0"></td><td><select id="week-frequency-KA_003" aria-label="KA_003 Lieferturnus"><option value="weekly">Wöchentlich erwartet</option><option value="carry">Letzten Stand fortführen</option></select></td><td><input aria-label="KA_003 Mindestzeilen" id="week-min-KA_003" type="number" min="0" max="1000000"></td><td><input aria-label="KA_003 Höchstzeilen" id="week-max-KA_003" type="number" min="0" max="1000000"></td></tr><tr><th scope="row">KA_005</th><td><input aria-label="KA_005 Abweichung in Tagen" id="week-offset-KA_005" type="number" step="1" min="-6" max="6" value="0"></td><td><select id="week-frequency-KA_005" aria-label="KA_005 Lieferturnus"><option value="weekly">Wöchentlich erwartet</option><option value="carry">Letzten Stand fortführen</option></select></td><td><input aria-label="KA_005 Mindestzeilen" id="week-min-KA_005" type="number" min="0" max="1000000"></td><td><input aria-label="KA_005 Höchstzeilen" id="week-max-KA_005" type="number" min="0" max="1000000"></td></tr><tr><th scope="row">KA_006</th><td><input aria-label="KA_006 Abweichung in Tagen" id="week-offset-KA_006" type="number" step="1" min="-6" max="6" value="0"></td><td><select id="week-frequency-KA_006" aria-label="KA_006 Lieferturnus"><option value="weekly">Wöchentlich erwartet</option><option value="carry">Letzten Stand fortführen</option></select></td><td><input aria-label="KA_006 Mindestzeilen" id="week-min-KA_006" type="number" min="0" max="1000000"></td><td><input aria-label="KA_006 Höchstzeilen" id="week-max-KA_006" type="number" min="0" max="1000000"></td></tr></tbody></table></div>
+ <label>KA_001 Exporttyp <select id="week-invoice-mode"><option value="base-or-delta">BASE oder DELTA</option><option value="delta">DELTA erwartet</option><option value="documented-legacy">Bestätigter Alt-Exporttyp zulässig</option></select></label>
+ <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
+ <button id="week-save-policy">Lieferregel speichern</button>
+ </details></div>
+-<div class="card" id="lw-preview-card"><h2>Lieferantenwechsel · BASE und laufende Lieferungen</h2><p>Alpha.1: Prüft LW_002, LW_003, LW_005, LW_006 und LW_007 lokal im vorhandenen Verarbeitungsdienst. Optional werden die geprüften Originale im geschützten Admin-Datenordner bereitgestellt. Keine fachliche Aktivierung, keine Archivlöschung, keine Änderung an KA oder einer Freigabe.</p>
+-<p class="small">Nur genehmigte Daten im geschützten lokalen Adminbereich; für Entwickler ausschließlich synthetische Daten. Verwenden Sie die registrierten Langnamen mit BASE_YYYY-MM-DD oder YYYY-MM-DD. Datumslose BASE-Dateien sind nicht zulässig. Die Prüfung umfasst keine geografische Verortung.</p>
+-<div class="actions"><label>LW-CSV-Dateien <input id="lw-preview-files" type="file" accept=".csv,text/csv" multiple></label><label class="inline"><input id="lw-stage-confirm" type="checkbox"> Nach der Prüfung Originale privat bereitstellen (keine Veröffentlichung)</label><button id="lw-preview-run">LW-Dateien prüfen</button><button id="lw-preview-cancel" disabled>LW-Prüfung abbrechen</button></div>
+-<p id="lw-preview-progress-label" role="status">Bereit</p><progress id="lw-preview-progress" max="1" value="0" aria-label="Fortschritt der LW-Strukturprüfung"></progress><div id="lw-preview-results"></div><h3>Private Bereitstellungen</h3><div id="lw-stage-history"></div></div>
+-<div class="card"><h2>Letzter Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
++<div class="card" id="lw-preview-card"><h2>LW-Prüfergebnisse und private Bereitstellungen</h2><p>Ergebnisse aus dem gemeinsamen Importlauf. Kein separater Start erforderlich. LW_003: 64 MiB je Datei; vollständiger Jahres-BASE in Alpha.3. LW_005/007: 96 MiB, LW_002/006: 64 MiB. Keine LW-Veröffentlichung oder Archivlöschung.</p>
++<p id="lw-preview-progress-label" role="status">Noch keine LW-Dateien in diesem Lauf geprüft.</p><div id="lw-preview-results"></div><h3>Private Bereitstellungen</h3><div id="lw-stage-history"></div></div>
++<div class="card"><h2>Letzter KA-Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
+ <div class="table-scroll" id="week-sources"></div>
+ <details><summary>Dateiprüfung, Archiv und Laufzeit</summary><div class="table-scroll" id="week-archive"></div><div class="table-scroll" id="week-files"></div><div class="table-scroll" id="week-phases"></div><button id="week-report">Importprotokoll speichern</button></details>
+ <details id="correction-area"><summary>Konflikt gezielt prüfen und korrigieren</summary><p>Nur die ausdrücklich ausgewählte Datei wird korrigiert. Alle anderen gültigen Quellen durchlaufen dieselben Prüfungen. Frühere Stände bleiben erhalten.</p><button id="week-conflicts">Konfliktdateien erneut prüfen</button><label>Geprüfte Konfliktdatei <select id="week-correction"></select></label><p id="week-correction-proof"></p><label class="inline"><input id="week-correction-confirm" type="checkbox"> Quelle, Stichtag, Originalhash, Vorgänger und Vorschau geprüft; diesen Stand ausdrücklich korrigieren.</label><button id="week-correction-run">Gewählte Korrektur prüfen und veröffentlichen</button></details></div>
+diff --git a/application-core/templates/ka/START_HIER.html b/application-core/templates/ka/START_HIER.html
+index b3c91bc..0713437 100644
+--- a/application-core/templates/ka/START_HIER.html
++++ b/application-core/templates/ka/START_HIER.html
+@@ -4,8 +4,8 @@
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+ <title>EWD Dashboard · Start hier · {{VERSION}}</title><!-- STYLE --></head>
+ <body><header class="viewer-header"><div class="brand"><span class="brand-mark" aria-hidden="true">ewd.</span>
+-<div><strong>EWD Dashboard</strong><small>Import Center und Kundenabrechnung · {{VERSION}}</small></div></div></header>
+-<main><section class="card"><h2>Version {{VERSION}} · Lieferantenwechsel – Importprüfung</h2><p><strong>Prüfbuild für die lokale Abnahme, keine Produktivfreigabe.</strong> Fünf LW-Importprofile, gemeinsame Strukturprüfung und private Bereitstellung. Das LW-Fachboard und seine Kennzahlen werden noch nicht veröffentlicht.</p><p><a href="08_DOKUMENTATION/UPDATE.html">Update, Testablauf und Rückfall auf 0.4.12</a></p></section><div class="hero"><div><p class="eyebrow">Offline · Kundenabrechnung und LW-Import</p><h1>Hier beginnen</h1>
++<div><strong>EWD Dashboard</strong><small>Gemeinsames Import Center · {{VERSION}} · Korrektur 1</small></div></div></header>
++<main><section class="card"><h2>Version {{VERSION}} · Korrektur 1 – Gemeinsamer Import</h2><p><strong>Prüfbuild für die lokale Abnahme, keine Produktivfreigabe.</strong> Fünf LW-Importprofile, gemeinsame Strukturprüfung und private Bereitstellung. Das LW-Fachboard und seine Kennzahlen werden noch nicht veröffentlicht.</p><p><a href="08_DOKUMENTATION/UPDATE.html">Update, Testablauf und Rückfall auf 0.4.12</a></p></section><div class="hero"><div><p class="eyebrow">Offline · Administration und Fachboards</p><h1>Hier beginnen</h1>
+ <p>Entpacken Sie das ZIP vollständig. Öffnen Sie diese Datei in Microsoft Edge oder Google Chrome.</p>
+ <div class="actions"><a class="button-link" href="01_ADMIN/Admin.html" target="_blank" rel="noopener">Administration öffnen</a>
+ <a class="button-link" href="04_RELEASE/Dashboard.html" target="_blank" rel="noopener">Anwenderbereich öffnen</a></div></div><div class="hero-art" aria-hidden="true"></div></div>
+diff --git a/application-core/templates/ka/UPDATE.html b/application-core/templates/ka/UPDATE.html
+index 400d9dd..d75ce33 100644
+--- a/application-core/templates/ka/UPDATE.html
++++ b/application-core/templates/ka/UPDATE.html
+@@ -1 +1 @@
+-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>EWD Dashboard · {{VERSION}}</title><!-- STYLE --></head><body><header><div><strong>EWD Dashboard</strong><p>Prüfbuild {{VERSION}} · Alpha.1</p></div></header><main><h1>Lokale Abnahme: 0.4.12 → {{VERSION}}</h1><section class="card"><h2>1. Sicherung und getrennte Testkopie</h2><ol><li>Alle offenen Admin-/Viewer-Fenster schließen. 0.4.12 und den vollständigen zusammengehörigen privaten Daten-, Ergebnis- und Archivstand geschützt sichern. Original unverändert lassen.</li><li>Gesicherte Kopie des Dashboard-Stammordners in einem getrennten, zugriffsgeschützten Testordner erstellen. Update-ZIP dort separat entpacken; SHA-256 und SHA256SUMS.txt prüfen. Nur die mitgelieferten Programm- und Dokumentationsdateien in die Testkopie übernehmen, keine ganzen Daten- oder Ergebnisordner ersetzen.</li><li>START_HIER.html öffnen, Version {{VERSION}} kontrollieren und den Test-Stammordner verbinden. Vorhandene KA-Freigabe öffnen: Quellstände, Kennzahlen und Layout müssen dem gesicherten Stand entsprechen.</li></ol></section><section class="card"><h2>2. LW-BASE-Dateien prüfen</h2><ol><li>Im Admin unter Prozessstammdaten → Prozessstatus vorhandene REF_001-Version prüfen; falls nötig REF_001.csv über die bestehende Vorschau übernehmen.</li><li>Import Center → Lieferantenwechsel · BASE und laufende Lieferungen öffnen. Zunächst LW_002, LW_005, LW_006, LW_007 wählen. LW_003 optional. Datierten Originalnamen gemäß Exportvertrag verwenden: EXPORTNAME_BASE_YYYY-MM-DD.csv oder EXPORTNAME_YYYY-MM-DD.csv. Datumslose BASE nicht still umbenennen; Quellstichtag fachlich klären. Keine weiteren SQL-Änderungen.</li><li>Häkchen für private Bereitstellung zunächst leer lassen. LW-Dateien prüfen. Erwartet: korrekte Quelle, Revision, Zeilenzahl, eindeutige Haupt-IDs, Hash, Statusabdeckung und Hinweise. Mehrfachzeilen LW_006/007 sind keine zusätzlichen Geschäftsvorfälle. Die Karte erzeugt keine Freigabe.</li><li>Dieselben Dateien erneut wählen, Häkchen „Nach der Prüfung Originale privat bereitstellen“ setzen und prüfen. Erwartet: bestätigte Originalbyte-Speicherung, ein Beleg je Quelle/Quelltag. Originale bleiben erhalten. Bei Widersprüchen wird der betreffende Quelltag zurückgestellt.</li><li>Dieselben Dateien erneut bereitstellen: Erwartet „bereits vorhanden“, keine doppelten Belege. Anwendung schließen, Test-Stammordner wieder verbinden: private Bereitstellungen müssen angezeigt werden. Eine beschädigte Datei oder eine konkurrierende Lieferung darf keine bestehende Bereitstellung oder KA-Freigabe ersetzen.</li><li>Vollständige Sicherung der Testkopie in einen getrennten Ordner durchführen und Wiederherstellung in leeren Testordner prüfen. Unbestätigte Teilobjekte zählen nicht als Bereitstellung; Originale nicht löschen.</li></ol><p>Keine produktiven CSVs, IDs, Geschäftszahlen oder Protokolle an GitHub/Cloud senden. Nur lokale genehmigte Echtdatenprüfung.</p></section><section class="card"><h2>3. Erwartetes Ergebnis und Grenze</h2><p>Alpha.1 stellt fünf Importprofile, Vorschau und geprüfte private Originalbereitstellung bereit. Noch keine LW-Kennzahlen, fachliche Normalpartitionen, rollierende Registerintegration, GEO-Karte oder produktive LW-Veröffentlichung. LW-Korrekturen am selben Quelltag bleiben zurückgestellt. Vollständiger Jahres-BASE, Firmen-SMB/ACL und zehn Leser werden separat geprüft. P6 entfällt; Alpha.2 ist gesperrt.</p></section><section class="card"><h2>4. Rückfall</h2><p>Bei einem Fehler keine Dateien löschen und keine Freigabe erzwingen. Anwendung schließen. Auf die vollständige vorherige 0.4.12-Programm-, Daten-, Ergebnis- und Archivkopie zurückgehen. Alpha.1-Bereitstellungen separat erhalten; nicht mit 0.4.12-Datenständen vermischen. Fehler und angezeigten Status ohne vertrauliche Daten melden.</p></section></main></body></html>
+\ No newline at end of file
++<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>EWD Dashboard · {{VERSION}}</title><!-- STYLE --></head><body><header><div><strong>EWD Dashboard</strong><p>Prüfbuild {{VERSION}} · Korrektur 1</p></div></header><main><h1>Lokale Abnahme: {{VERSION}} · Korrektur 1</h1><section class="card"><h2>1. Sicherung und getrennte Testkopie</h2><ol><li>Alle offenen Admin-/Viewer-Fenster schließen. Den aktuell getesteten Alpha.1-Programmstand und den vollständigen zusammengehörigen privaten Daten-, Ergebnis- und Archivstand geschützt sichern. 0.4.12 als Rückfallbasis erhalten. Original unverändert lassen.</li><li>Gesicherte Kopie des Dashboard-Stammordners in einem getrennten, zugriffsgeschützten Testordner erstellen. Update-ZIP dort separat entpacken; SHA-256 und SHA256SUMS.txt prüfen. Nur die mitgelieferten Programm- und Dokumentationsdateien in die Testkopie übernehmen, keine ganzen Daten- oder Ergebnisordner ersetzen.</li><li>START_HIER.html öffnen, Version {{VERSION}} · Korrektur 1 kontrollieren und den Test-Stammordner verbinden. Falls eine KA-Freigabe vorhanden ist, diese öffnen: Quellstände, Kennzahlen und Layout müssen dem gesicherten Stand entsprechen.</li></ol></section><section class="card"><h2>2. Gemeinsamen Import testen</h2><ol><li>Unter Prozessstammdaten → Prozessstatus vorhandene REF_001-Version prüfen; Referenzen werden nicht automatisch durch den Fachdateiimport aktiviert.</li><li>Die vier datierten BASE-Dateien LW_002, LW_005, LW_006 und LW_007 unter 02_IMPORT im geschützten Teststammordner belassen oder dort ablegen. LW_003-Jahresdatei überschreitet das Profil-Limit von 64 MiB: Sie bleibt erhalten und wird mit verständlichem Hinweis nicht übernommen. Keine manuelle Teilung. Registrierte Originalnamen mit BASE_YYYY-MM-DD oder YYYY-MM-DD verwenden.</li><li>Im Import Center „Liste aktualisieren“ wählen. Quellen, Stichtag, BASE-Rolle, Größen und Schlüssel müssen erkannt sein. REF_001 wird als Referenz angezeigt, nicht als LW-Fehler.</li><li>Einmal „Import starten“ klicken. Kein zweiter LW-Import, keine separate Dateiauswahl. Erwartet: LW-Strukturprüfung und private Bereitstellung. Bei bereits bestätigten Dateien „bereits vorhanden“; die vier vorhandenen Belege und Originale bleiben unverändert. Ein reiner LW-Lauf löst keine KA-Freigabe aus. Sind KA-Dateien vorhanden, werden sie nach dem unveränderten KA-Verfahren verarbeitet und bei gültigem Ergebnis veröffentlicht.</li><li>Admin schließen, Test-Stammordner wieder verbinden: private Bereitstellungen und frühere KA-Freigabe müssen erhalten sein. Prüfen Sie die Freigabe auf einer Testkopie, nicht am produktiven Bestand. Bei Konflikten bleibt der betreffende Stand zurückgestellt.</li></ol><p>Keine produktiven CSVs, IDs, Geschäftszahlen oder Protokolle an GitHub/Cloud senden. Nur lokale genehmigte Echtdatenprüfung.</p></section><section class="card"><h2>3. Erwartetes Ergebnis und Grenze</h2><p>Alpha.1 stellt fünf Importprofile, Vorschau und geprüfte private Originalbereitstellung bereit. Noch keine LW-Kennzahlen, fachliche Normalpartitionen, rollierende Registerintegration, GEO-Karte oder produktive LW-Veröffentlichung. LW-Korrekturen am selben Quelltag bleiben zurückgestellt. Vollständiger Jahres-BASE, Firmen-SMB/ACL und zehn Leser werden separat geprüft. P6 entfällt; Alpha.2 ist gesperrt.</p></section><section class="card"><h2>4. Rückfall</h2><p>Bei einem Fehler keine Dateien löschen und keine Freigabe erzwingen. Anwendung schließen. Auf die vor Korrektur 1 gesicherte vollständige Alpha.1-Kopie zurückgehen. Bei einem Rückfall auf 0.4.12 die Alpha.1-Bereitstellungen separat erhalten; nicht mit 0.4.12-Datenständen vermischen. Fehler und angezeigten Status ohne vertrauliche Daten melden.</p></section></main></body></html>
+\ No newline at end of file
+diff --git a/application-core/test/lw-alpha1-browser.test.cjs b/application-core/test/lw-alpha1-browser.test.cjs
+index a2fcd36..2b5462a 100644
+--- a/application-core/test/lw-alpha1-browser.test.cjs
++++ b/application-core/test/lw-alpha1-browser.test.cjs
+@@ -179,23 +179,55 @@ function lwFixture(p,id='01',day='2026-12-01'){
+  const row=cols.map(c=>c===p.key?id:c===p.creationField?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 10:00:00'):c==='SPARTE'?'Strom':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':'');
+  return {name:p.exportName+'_BASE_'+day+'.csv',mimeType:'text/csv',buffer:Buffer.from(cols.join(';')+'\r\n'+row.join(';')+'\r\n')};
+ }
+-test('alpha.1 native Admin LW preview, private staging, duplicate, conflict and reopen; KA release remains identical',async()=>{
++// Replace the old separate LW file-picker test with the actual shared inbox path.
++const inbox=async(page,root,files)=>page.evaluate(async({root,files})=>{
++ const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');
++ const names=[];for await(const[name,entry]of dir.entries())names.push([name,entry.kind]);for(const[name,kind]of names)await dir.removeEntry(name,{recursive:kind==='directory'});
++ for(const[name,text]of files){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(text);await w.close();}
++},{root,files});
++const entries=files=>files.map(f=>[f.name,f.buffer.toString('utf8')]);
++const intake=async(page,root)=>page.evaluate(async root=>{const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push(name);return out.sort();},root);
++const receipts=s=>s.data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-'));
++test('alpha.1 correction: one inbox, LW-only, duplicate, conflict, reopen; KA release remains identical',async()=>{
+  const env=await environment();try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha1';page.setDefaultTimeout(15000);
+  await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,profileFiles);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
++ assert.equal(await page.locator('#week-run').count(),1);assert.equal(await page.locator('#lw-preview-run,#lw-preview-files,#lw-stage-confirm').count(),0);
++ assert.equal(await page.locator('#wochenlauf h1').textContent(),'Import Center');assert.equal(await page.locator('#wochenlauf .page-head .eyebrow').count(),0);
+  await click(page,'week-run','Version 1 automatisch veröffentlicht');
+  const before=await saved(page,root);
+  const files=lwProfiles.map(p=>lwFixture(p));
+- async function run(fs,persist,message){await page.locator('#lw-preview-files').setInputFiles(fs);await page.locator('#lw-stage-confirm').setChecked(persist);await click(page,'lw-preview-run',message);}
+- await run(files,false,'5 / 5 Dateien strukturell geprüft');assert.equal((await saved(page,root)).data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-')).length,0);
+- await run(files,true,'5 privat bereitgestellt');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
+- const after=await saved(page,root);assert.deepEqual(after.results,before.results);assert.equal(after.data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-')).length,5);
+- await run(files,true,'5 bereits vorhanden');
+- await run([lwFixture(lwProfiles[0],'02')],true,'1 zurückgestellt');
+- await run([lwFixture(lwProfiles[0],'03','2026-12-02'),lwFixture(lwProfiles[0],'04','2026-12-02')],true,'2 zurückgestellt');
++ async function run(fs,message){await inbox(page,root,entries(fs));await click(page,'week-run',message);}
++ await inbox(page,root,entries(files));await click(page,'week-preview','Posteingang geprüft');
++ for(const p of lwProfiles)assert.match(await page.locator('#week-intake').textContent(),new RegExp(p.id));
++ await click(page,'week-run','5 privat bereitgestellt');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
++ const after=await saved(page,root);assert.deepEqual(after.results,before.results);assert.equal(receipts(after).length,5);
++ assert.deepEqual(await intake(page,root),files.map(f=>f.name).sort());
++ await run(files,'5 bereits vorhanden');assert.equal(receipts(await saved(page,root)).length,5);
++ await run([lwFixture(lwProfiles[0],'02')],'1 zurückgestellt');
++ const f=lwFixture(lwProfiles[0],'03','2026-12-02'),g=lwFixture(lwProfiles[0],'04','2026-12-02');g.name=g.name.replace('.csv',' (1).csv');
++ await run([f,g],'2 zurückgestellt');assert.equal(receipts(await saved(page,root)).length,5);
+  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
+  const reopened=await saved(page,root);assert.deepEqual(reopened.results,before.results);assert.deepEqual(reopened.data.filter(([n])=>n.startsWith('ka-index-')),before.data.filter(([n])=>n.startsWith('ka-index-')));
+- await image(page,'alpha1-staging');assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
++ await image(page,'alpha1-unified');assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
++ }finally{await env.close()}
++});
++test('alpha.1 correction: fresh LW-only/REF/invalid/oversize input never publishes KA; mixed run routes both',async()=>{
++ const env=await environment();try{
++ const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwMixed';page.setDefaultTimeout(20000);
++ const f=lwFixture(lwProfiles[0]);
++ await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[...entries([f]),['REF_001.csv','synthetisch'],['LW_UNKNOWN.csv','a;b']]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
++ const before=await saved(page,root);await click(page,'week-run','1 privat bereitgestellt');await status(page,'Keine KA-Freigabe ausgelöst');
++ const first=await saved(page,root);assert.deepEqual(first.results,before.results);assert.equal(receipts(first).length,1);assert.match(await page.locator('#week-intake').textContent(),/REF_001.*Prozessstatus/);assert.match(await page.locator('#week-intake').textContent(),/LW_UNKNOWN.csv.*LW nicht geprüft/);
++ // Sparse file: check size before any read or stage, not a 691 MB fixture.
++ const big=lwFixture(lwProfiles[1]).name;
++ await page.evaluate(async({root,big})=>{const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');const w=await(await dir.getFileHandle(big,{create:true})).createWritable();await w.truncate(64*1024*1024+1);await w.close();},{root,big});
++ await click(page,'week-preview','Posteingang geprüft');assert.match(await page.locator('#week-intake').textContent(),/Größenlimit: 64 MiB/);
++ await click(page,'week-run','Keine KA-Freigabe ausgelöst');assert.match(await page.locator('#lw-preview-results').textContent(),/Profilgrenze von 64 MiB/);assert.equal(receipts(await saved(page,root)).length,1);
++ const next=lwFixture(lwProfiles[2]);await inbox(page,root,[...profileFiles,...entries([f,next]),['REF_001.csv','synthetisch']]);
++ await page.locator('#archive-exclusive').check();await click(page,'week-run','Version 1 automatisch veröffentlicht');await status(page,'1 privat bereitgestellt');await status(page,'1 bereits vorhanden');
++ const mixed=await saved(page,root);assert.equal(receipts(mixed).length,2);assert.notDeepEqual(mixed.results,before.results);assert.ok((await intake(page,root)).includes(f.name));assert.ok((await intake(page,root)).includes(next.name));assert.ok((await intake(page,root)).includes('REF_001.csv'));
++ assert.match(await page.locator('#week-intake').textContent(),/LW privat bereitgestellt/);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha1-mixed');
+  }finally{await env.close()}
+ });
+ 
+diff --git a/docs/P5A_ALPHA1_KORREKTUR1.md b/docs/P5A_ALPHA1_KORREKTUR1.md
+new file mode 100644
+index 0000000..f3d770a
+--- /dev/null
++++ b/docs/P5A_ALPHA1_KORREKTUR1.md
+@@ -0,0 +1,15 @@
++# P5A 0.6.0-alpha.1 – Korrektur 1: ein Import Center
++
++Anwenderbefund A01/A02/A03, Issue #43: Strukturprüfung und private Bereitstellung der vier vorgesehenen LW-BASE-Dateien wurden lokal bestätigt. Die separate LW-Dateiauswahl führte zu Verwechslung mit dem KA-Ordnerlauf. Keine Geschäftsdaten oder Betriebszahlen werden in GitHub gespeichert.
++
++## Änderungen
++
++- K1-01 `src/ka/admin.ts`: Der normale Ordnerlauf scannt 02_IMPORT einmal unter demselben Schreiblock und Abbruchsignal. Zentrale Erkennung; LW verarbeitet der vorhandene Worker und stageLw, KA ausschließlich runWeek. LW/REF-only löst keine KA-Freigabe aus. Leerer Eingang behält die bisherige ausdrückliche KA-Neuberechnung. Gezielt bestätigte KA-Korrekturen und der synthetische Ausnahmeweg bleiben gesonderte Fachoperationen, keine zusätzlichen normalen Importwege. LW-Dateien werden nicht gelöscht; eine Quelle mit widersprüchlichem oder nicht prüfbarem Geschwister desselben Quelltags wird zurückgestellt. Referenzen bleiben im bestehenden versionierten Prozessstatus-Verfahren, nicht automatisch aktiviert. Gemeinsame Fortschrittsanzeige und Abbruch, lesbare Prüf-/Archiv-/Publikationszustände im Posteingang.
++- K1-02 `templates/ka/Admin.html`: Neutrale Administration, ein Importknopf, offener Posteingang, LW-Ergebnis-/Bereitstellungsbereich ohne eigene Importaktion, klare KA-Freigabe- und REF-Hinweise. Keine Änderung der KA-Fachboards.
++- K1-03 `test/lw-alpha1-browser.test.cjs`: Synthetischer Browsernachweis für reinen LW-Lauf, bestehende KA-Freigabe, Duplikate, Konflikte, Originalerhalt, Wiederöffnung, frische LW-only-Umgebung, REF/ungültige Namen/Größenlimit und gemischten Lauf. Offline-Start unverändert geprüft.
++- K1-04 `templates/ka/START_HIER.html`, `templates/ka/UPDATE.html`, `scripts/package-ka.mjs`: Prüfbuild sichtbar Korrektur 1, eigene ZIP-Namen, Test- und Rückfallanleitung, keine Änderung der Daten-/Releaseschemata oder Programmversionsnummer 0.6.0-alpha.1.
++- K1-05 `docs/PROJECT_STATUS.md` und dieses Dokument: Status und Entscheidungen.
++
++## Grenzen und Abnahme
++
++Alpha.1 bleibt die einzige freigegebene Entwicklungsstufe. Vor Auslieferung native Typprüfung, Build, 91 bestehende Kern-/Fachtests, bisherige LW-Komponenten- und neue Browser-Tests sowie synthetischer Lasttest, ZIP- und Inhaltsprüfung im CI-Zweig. Der tatsächliche Lauf ist maßgeblich; keine vorweggenommenen PASS-Angaben. Firmen-SMB/ACL, Wiederholungsimport und Wiederöffnung mit Echtdaten bleiben Anwenderabnahme. REF_001 muss im vorhandenen Prozessstatus-Verfahren gepflegt sein. LW_003 vollständiger Jahres-BASE bleibt Alpha.3. Keine LW-Aktivierung, Archivlöschung oder Freigabe; keine neue Phase, kein Merge.
+diff --git a/docs/PROJECT_STATUS.md b/docs/PROJECT_STATUS.md
+index 882f53c..357de78 100644
+--- a/docs/PROJECT_STATUS.md
++++ b/docs/PROJECT_STATUS.md
+@@ -129,3 +129,8 @@ Gemeinsame technische Lieferung aller sechs KA-Ansichten: dauerhaftes Performanc
+ [Anforderungsmatrix](P410_ANFORDERUNGSMATRIX.md), [Prüfbericht](P410_PRUEFBERICHT.md), [Entwicklungsentscheidungen](P410_ENTWICKLUNG.md), [Diagnoseanleitung](P410_PERFORMANCE_DIAGNOSE.html) und [Wiederanlauf](P410_WIEDERANLAUF.html) trennen Entwicklernachweise von externen Gates. Voll-/Updatepaket 0.4.10, Prüfsummen, Quellcode, versionierte Kataloge/Definitionen und echte synthetische Bildschirmaufnahmen zur geschützten lokalen Echtdatenabnahme.
+ 
+ **Offene externe Gates:** RC3.6.2-Regelartefakt nicht im verfügbaren Bestand; keine vollständige historische Fehlerwiederherstellung oder Echtdatenabdeckung behauptet. Lokaler Referenzabgleich über neue Abdeckungsprüfung. Windows file://, native Dialog-/Zoom-/Richtlinienprüfung, SMB/ACL/mehrere Leser und kontrollierte fachliche Echtdatenprüfung bleiben vor Ort nachzuweisen. Synthetische Verzögerungen sind kein SMB-Nachweis. Neue Turnusklassifikation, integrierte Ersetzungsregel, neues Mehrmonatsmodell und Designer #28 zurückgestellt. Keine weiteren Fachboards. Nach Lieferung STOP zur gemeinsamen lokalen Abnahme, keine Produktivfreigabe. P4 bleibt bis Fach-/Betriebsabnahme offen, P5 ausdrücklich gesperrt.
++
++
++## P5A Alpha.1 – Korrektur 1
++
++Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der vier BASE-Dateien lokal bestätigt; Wiederholungs-/Wiederöffnungsnachweis offen. Siehe [Korrektur 1](P5A_ALPHA1_KORREKTUR1.md). Keine fachliche Endabnahme und keine Freigabe Alpha.2.

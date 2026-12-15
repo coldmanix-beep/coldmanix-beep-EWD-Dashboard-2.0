@@ -18,7 +18,7 @@
 <div class="side-footer"><a href="../START_HIER.html" aria-label="Anleitung"><span class="nav-icon" aria-hidden="true">?</span><span class="nav-text">Anleitung</span></a><a href="P2-Admin.html" aria-label="P2-Arbeitsbereich"><span class="nav-icon" aria-hidden="true">→</span><span class="nav-text">P2-Arbeitsbereich</span></a></div>
 </nav>
 <div class="main-frame">
-<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><a href="../04_RELEASE/Dashboard.html#ka" target="_blank" rel="noopener">Anwenderdashboard öffnen</a><span class="version-label">{{VERSION}} · Korrektur 1</span></div></header>
+<header class="workspace-header"><div class="workspace-route"><button type="button" class="icon-button" id="nav-toggle" aria-controls="admin-nav" aria-expanded="true" aria-label="Navigation einklappen">☰</button><span>Administration</span><span aria-hidden="true">/</span><strong id="breadcrumb">Ihr Arbeitsstand</strong></div><div class="header-meta"><span id="workspace-badge" class="pill neutral">Datenordner fehlt</span><a href="../04_RELEASE/Dashboard.html#ka" target="_blank" rel="noopener">Anwenderdashboard öffnen</a><span class="version-label">{{VERSION}}</span></div></header>
 <div id="global-import" role="status" class="global-import">Kein Import aktiv</div><main id="content" tabindex="-1">
 <p id="status" class="status" role="status">Bereit. Wählen Sie den Dashboard-Stammordner.</p>
 <section id="cockpit" data-panel>
@@ -34,10 +34,10 @@
 <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
 </section>
 <section id="wochenlauf" data-panel hidden><div id="import-warning" role="alert" hidden></div>
-<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Import für alle registrierten Fachquellen im Eingang 02_IMPORT. Die Anwendung erkennt die Quelle automatisch: KA wird nach den bestehenden Regeln geprüft und veröffentlicht, LW wird privat geprüft und bereitgestellt. Referenzen werden unter Prozessstammdaten gepflegt.</p></div></div>
+<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Import für alle registrierten Fachquellen im Eingang 02_IMPORT. Die Anwendung erkennt die Quelle automatisch: KA wird nach den bestehenden Regeln geprüft und veröffentlicht, LW wird privat geprüft und als BASE übernommen. Referenzen werden unter Prozessstammdaten gepflegt.</p></div></div>
 <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
 <label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
-<p class="small">Die Bestätigung betrifft nur die vorhandene KA-Archivierung. LW-Originale bleiben im Eingang erhalten.</p>
+<p class="small">Ohne bestätigte Exklusivität bleiben die Eingangsdateien erhalten. LW-Originale werden erst nach verifizierter BASE-Datenübernahme und bestätigter Archivkopie entfernt.</p>
 <div class="actions"><button id="week-run" class="primary">Import starten</button>
 <button id="week-cancel" disabled>Import abbrechen</button></div>
 <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Ordnerimports"></progress>
@@ -49,7 +49,7 @@
 <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
 <button id="week-save-policy">Lieferregel speichern</button>
 </details></div>
-<div class="card" id="lw-preview-card"><h2>LW-Prüfergebnisse und private Bereitstellungen</h2><p>Ergebnisse aus dem gemeinsamen Importlauf. Kein separater Start erforderlich. LW_003: 64 MiB je Datei; vollständiger Jahres-BASE in Alpha.3. LW_005/007: 96 MiB, LW_002/006: 64 MiB. Keine LW-Veröffentlichung oder Archivlöschung.</p>
+<div class="card" id="lw-preview-card"><h2>LW-Prüfergebnisse und private Bereitstellungen</h2><p>Ergebnisse aus dem gemeinsamen Importlauf. Kein separater Start erforderlich. LW_003: 64 MiB je Datei; vollständiger Jahres-BASE in Alpha.3. LW_005/007: 96 MiB, LW_002/006: 64 MiB. BASE-Übernahme und Archivprüfung für LW_002/005/006/007; laufende Lieferungen und LW_003 bleiben privat bis Alpha.3. Keine LW-Anwenderfreigabe.</p>
 <p id="lw-preview-progress-label" role="status">Noch keine LW-Dateien in diesem Lauf geprüft.</p><div id="lw-preview-results"></div><h3>Private Bereitstellungen</h3><div id="lw-stage-history"></div></div>
 <div class="card"><h2>Letzter KA-Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
 <div class="table-scroll" id="week-sources"></div>
@@ -73,7 +73,7 @@
 <div class="actions pager"><button type="button" id="file-prev" disabled>Zurück</button><span id="file-page" class="small"></span><button type="button" id="file-next" disabled>Weiter</button></div></div>
 </section>
 <section id="data" data-panel hidden><details class="card"><summary>DELTA-/BASE-Lieferbewegungen · private Qualitätssicherung</summary><p>Erstmals gelieferte, geänderte und erneut beobachtete Rechnungen. Fehlende DELTA-IDs sind keine Abgänge. Nach einer bewussten Analyse verfügbar.</p><a href="#analysis">Historie unter KA-Validierung berechnen und anschließend hier ansehen</a><div id="private-delivery-changes" class="table-scroll"></div></details>
-<h1>Data Manager</h1><div class="card"><h2>Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
+<h1>Data Manager</h1><div class="card"><h2>Lieferantenwechsel – Datenbestand</h2><div class="table-scroll" id="lw-base-inventory"></div></div><div class="card"><h2>KA-Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
 <div class="card"><h2>Importverlauf</h2><p>Bei einer Korrektur bleibt der frühere Stand erhalten. Die Zeitangabe in der Datei gilt als Ausführungsdatum und dient bei Snapshots als Beobachtungsstichtag.</p>
 <div class="table-scroll" id="history"></div><div class="filters"><label>Stand für Vergleich <select id="entry"></select></label><button id="compare">Mit vorherigem Stand vergleichen</button></div><p id="comparison"></p></div>
 <div class="grid"><div class="card"><h2>Sicherung und Wiederherstellung</h2><p id="backup-freshness"></p><p>Die Sicherung enthält private Importdaten. Öffnen Sie zur Wiederherstellung einen getrennten, leeren Datenordner. Legen Sie die Sicherung geschützt unter 07_BACKUP ab.</p>

@@ -134,3 +134,7 @@ Gemeinsame technische Lieferung aller sechs KA-Ansichten: dauerhaftes Performanc
 ## P5A Alpha.1 – Korrektur 1
 
 Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der vier BASE-Dateien lokal bestätigt; Wiederholungs-/Wiederöffnungsnachweis offen. Siehe [Korrektur 1](P5A_ALPHA1_KORREKTUR1.md). Keine fachliche Endabnahme und keine Freigabe Alpha.2.
+
+## P5A Alpha.2 – Entwicklungsfreigabe / lokaler Kandidat
+
+15.12.2026: Matthias hat Alpha.1 Korrektur 1 abgenommen und Alpha.2 gemaess #45 ausdruecklich freigegeben. Basis `70417db6b64912fa8ce8e7af1bb4af97dd6c7c58`, lokaler Tree `cc14e59cf47a45e75ef96a6661fe03d1e7dc363f`. Gemeinsamer KA/LW-Echtdatenimport, KA-Darstellung und LW-Wiederöffnung vom Anwender bestaetigt. Lokaler Alpha.2-Kandidat siehe [Entwicklungs- und Pruefstand](P5A_ALPHA2.md). Native CI/Build/Paketpruefung noch offen; kein testbereites Update. Keine Remote-Aenderung wegen Schnittstellen-Timeouts. Alpha.3+ und P5B gesperrt; P6 verworfen; kein Merge.

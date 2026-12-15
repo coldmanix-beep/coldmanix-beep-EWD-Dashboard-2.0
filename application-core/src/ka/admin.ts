@@ -2,6 +2,8 @@ import { readRef, versions as referenceVersions } from './ref001';
 import type { LwPreview, LwReference } from './lw-preview';
 import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
 import {stageLw} from './lw-stage';
+import {activateLwBase,isLwBaseEligible,lwBaseRegistry} from './lw-base';
+import {archiveLwBase} from './lw-archive';
 import {previewDeliveryGroups} from './lw-preview';
 import {connectRef,previewRef,activateRef,historicRef} from './ref-ui';
 import { errorCoverageSession } from './error-coverage';
@@ -15,7 +17,7 @@ import { deliveryText } from './delivery-view';
 import { identifyExport, lwStagingCatalog, strategyLabels } from '../export-contract';
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
-import { archiveIntake, archiveTarget } from './intake-archive';
+import { archiveIntake, archiveTarget, type Destination } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
 import { kpis, pointsFor } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
@@ -457,7 +459,7 @@ async function connect(folder: FileWriter) {
   const lastBatch = recent[0] && await measurements.open(recent[0]);
   ledger = next;
   privateFolder = folder;
-  renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();displayIntake([]);await renderLwStage(folder);
+  renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();lwArchiveStatus.clear();displayIntake([]);await renderLwStage(folder);
   await connectRef(folder);
   batchJournal = measurements;
   batchList = recent;
@@ -1427,7 +1429,7 @@ async function launchWeek() {
       const target = archiveHandle && archiveTarget(archiveHandle);
       const exclusive = Boolean(navigator.locks) && input('archive-exclusive').checked;
       const incoming: SourceFile[] = exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
-      intakeStatus.clear();intakeLive=true;
+      intakeStatus.clear();lwArchiveStatus.clear();intakeLive=true;
       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
       displayIntake(incoming);
       // One explicitly started folder run. Only KA enters the existing publication/archiving path.
@@ -1436,13 +1438,15 @@ async function launchWeek() {
       const lw=normal?incoming.filter(x=>isLwName(x.file.name)):[];
       const refs=!exception?incoming.filter(x=>isReferenceName(x.file.name)):[];
       for(const source of refs)intakeStatus.set(source.file,'Referenz · unter Prozessstatus pflegen');
-      let lwSummary='';let lwIssues=false;
+      let lwSummary='';let lwIssues=false;let lwWork=false;
       if(normal){
         renderLwPreview([]);byId('lw-preview-progress-label').textContent='Keine LW-Dateien in diesem Lauf.';
-        if(lw.length){
-          await store.assertUnchanged();await checkScope(workspace,pilotScope);
+        const pendingLw=await lwBaseRegistry(workspace);
+        const existing=new Set(pendingLw.entries.map(e=>e.receipt.id));
+        if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))){
+          lwWork=true;await store.assertUnchanged();await checkScope(workspace,pilotScope);
           trace.phase('LW-Dateien prüfen und privat bereitstellen');
-          const result=await processLwInbox(lw,workspace,signal,bar);
+          const result=await processLwInbox(lw,workspace,signal,bar,target,exclusive);
           lwSummary=result.message;lwIssues=result.issues;
           displayIntake(incoming);signal.throwIfAborted();
         }
@@ -1453,7 +1457,7 @@ async function launchWeek() {
       const referenceNote=refs.length?' REF_001 unter Prozessstatus pflegen; nicht automatisch aktiviert.':'';
       // An entirely empty inbox retains the established explicit KA recalculation.
       // LW/REF-only or unrecognized CSVs never initiate a KA release.
-      if(normal&&!hasKa&&hasCsv){
+      if(normal&&!hasKa&&(hasCsv||lwWork)){
         traceStatus=lwIssues||refs.length||kaIncoming.some(x=>/\.csv$/i.test(x.file.name))?'WARN':'PASS';
         traceNote=(lwSummary||'Keine verarbeitbare KA- oder LW-Lieferung.')+' Keine KA-Freigabe ausgelöst.'+referenceNote;
         bar.max=1;bar.value=1;byId('week-progress-label').textContent=traceNote;return traceNote;
@@ -1492,8 +1496,8 @@ async function launchWeek() {
       displayIntake(incoming.map(source=>({...source,persisted:records.get(source.relativePath??source.file.name)})));
       traceStatus=signal.aborted?'Abgebrochen':weeklyRun.status==='PASS'&&lwIssues?'WARN':weeklyRun.status;traceNote=[lwSummary,weeklyRun.notes.join(' · ')||weeklyRun.phase,referenceNote].filter(Boolean).join(' ');
       if (weeklyRun.status === 'BLOCK') return fail([lwSummary,'KA: '+(weeklyRun.notes.at(-1) ?? 'Der Importlauf wurde angehalten.'),referenceNote].filter(Boolean).join(' '));
-      const kaSummary=weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
-        'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
+      const kaSummary=weeklyRun.released === weeklyRun.previous ? 'Die aktuelle KA-Freigabe ist bereits vorhanden.' :
+        'KA-Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
       const summary=[lwSummary,kaSummary,referenceNote].filter(Boolean).join(' ');byId('week-progress-label').textContent=summary;return summary;
     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
     } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);await persistMetric(workspace,trace.end(traceStatus,traceNote),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
@@ -1505,11 +1509,12 @@ async function launchWeek() {
 action('week-run', 'Gemeinsamer Import', launchWeek, 'click', false);
 action('week-preview', 'Posteingang prüfen', async () => {
   if (!sourceHandle) return fail('Verbinden Sie zuerst den Dashboard-Stammordner.');
-  intakeLive=true;intakeStatus.clear();displayIntake(await weekFiles(sourceHandle));
+  intakeLive=true;intakeStatus.clear();lwArchiveStatus.clear();displayIntake(await weekFiles(sourceHandle));
   return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
 }, 'click', false);
 const isLwName=(name:string)=>/^LW_/i.test(name)&&/\.csv$/i.test(name);
-const isSettledIntake=(state:string)=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(state)||/^(LW privat bereitgestellt|LW bereits vorhanden|LW zurückgestellt|LW nicht geprüft|Referenz ·)/.test(state);
+const lwArchiveStatus=new Map<File,string>();
+const isSettledIntake=(state:string)=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(state)||/^(LW privat bereitgestellt|LW bereits vorhanden|LW fachlich übernommen|LW aktiv vorhanden|LW zurückgestellt|LW nicht geprüft|Referenz ·)/.test(state);
 const isReferenceName=(name:string)=>/^REF_001(?:_.*)?(?: ?\(\d+\))?\.csv$/i.test(name);
 let intakeLive=false;
 let intakeFiles: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]=[];const intakeStatus=new Map<File,string>();let intakeTimer:ReturnType<typeof setTimeout>|undefined;function scheduleIntake(){if(!intakeTimer)intakeTimer=setTimeout(()=>{intakeTimer=undefined;displayIntake(intakeFiles);},200);}
@@ -1519,7 +1524,7 @@ function displayIntake(files: {file:Pick<File,'name'|'size'>;persisted?:IntakeRe
     files.filter(({ file }) => /\.csv$/i.test(file.name)&&file.name.toLocaleLowerCase('de').includes(search)).map(({ file,persisted }) => {
       const name=persisted?.name??file.name.split('/').at(-1)??file.name;
       const lw=identifyExport(name,lwStagingCatalog),match=identity(name),state=intakeStatus.get(file as File);
-      if(lw)return [file.name,lw.id,date(lw.asOf),isoWeek(lw.asOf),bytes(file.size),state??(file.size>lw.contract.maxBytes?'Größenlimit: '+number(lw.contract.maxBytes/1048576)+' MiB':file.size===0?'Datei leer':'Bereit zur Prüfung'),(lw.filenameRole==='BASE'?'BASE · ':'Laufend · ')+(lw.contract.mode==='SNAPSHOT'?'Bestandsstand':'Periodenlieferung'),lw.contract.keyColumns.join(', '),'Original bleibt erhalten','Privat · keine Freigabe'];
+      if(lw)return [file.name,lw.id,date(lw.asOf),isoWeek(lw.asOf),bytes(file.size),state??(file.size>lw.contract.maxBytes?'Größenlimit: '+number(lw.contract.maxBytes/1048576)+' MiB':file.size===0?'Datei leer':'Bereit zur Prüfung'),(lw.filenameRole==='BASE'?'BASE · ':'Laufend · ')+(lw.contract.mode==='SNAPSHOT'?'Bestandsstand':'Periodenlieferung'),lw.contract.keyColumns.join(', '),lwArchiveStatus.get(file as File)??'Noch nicht bestätigt','Privat · keine Freigabe'];
       if(isReferenceName(name))return [file.name,'REF_001','—','—',bytes(file.size),state??'Unter Prozessstatus pflegen','Referenz · keine automatische Aktivierung','—','Original bleibt erhalten','Keine Freigabe'];
       return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
         bytes(file.size), persisted?.state ?? state ?? (match ? 'In der Warteschlange' : isLwName(name)?'LW-Dateiname prüfen':'Nicht unterstützt'), match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
@@ -1599,12 +1604,13 @@ action('psref-load','Version anzeigen',historicRef);
 
 
 // Alpha.1: same folder scan, writer lock, cancellation and progress as KA.
-// This helper stages verified original bytes only; runWeek remains the sole KA write/release path.
-async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:AbortSignal,bar:HTMLProgressElement){
- const items:LwPreviewItem[]=[];let staged=0,duplicates=0,blocked=0;
+// Alpha.2 reuses existing staging and normalizes private BASEs; runWeek remains the sole KA write/release path.
+async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:AbortSignal,bar:HTMLProgressElement,target:((segments:string[])=>Promise<Destination>)|undefined,exclusive:boolean){
+ const items:LwPreviewItem[]=[];let staged=0,duplicates=0,blocked=0,activated=0,alreadyActive=0,activationIssues=0,archived=0,copyOnly=0,archiveOpen=0;
+ const fromInbox=new Map<string,{source:SourceFile;item:LwPreviewItem}[]>();
  if(!privateHandle||memory)fail('Private LW-Bereitstellung benötigt einen verbundenen geschützten Datenordner.');
  if(selected.length>2000)fail('Höchstens 2.000 LW-Dateien je Lauf.');
- const version=(await referenceVersions(workspace))[0];
+ const version=selected.length?(await referenceVersions(workspace))[0]:undefined;
  const reference:LwReference|undefined=version?{version,rows:(await readRef(workspace,version)).rows}:undefined;
  const progress=(label:string,done:number,total:number)=>{bar.max=total||1;bar.value=done;byId('week-progress-label').textContent=label;byId('lw-preview-progress-label').textContent=label;if(activeTrace)activeTrace.lastProgress=performance.now();};
  const mark=(file:File,state:string)=>{intakeStatus.set(file,state);if(activeTrace){activeTrace.value.currentFile=file.name;activeTrace.value.processed=[...intakeStatus.values()].filter(isSettledIntake).length;activeTrace.lastProgress=performance.now();}scheduleIntake();};
@@ -1637,11 +1643,35 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
    const result=await stageLw(workspace,again,r,signal,(phase,done,total)=>progress(source.file.name+' · '+phase,done,total));
    if(result.state==='duplicate'){duplicates++;item.stage='Identisch bereits privat bereitgestellt.';mark(source.file,'LW bereits vorhanden');}
    else{staged++;item.stage='Originalbytes und Abschlussbeleg privat bestätigt.';mark(source.file,'LW privat bereitgestellt');}
-  }catch(error){signal.throwIfAborted();blocked++;item.stage='Nicht bestätigt: '+userError(error);mark(source.file,'LW zurückgestellt: '+userError(error));}
+   const group=fromInbox.get(result.receipt.id)??[];group.push({source,item});fromInbox.set(result.receipt.id,group);
+  }catch(error){signal.throwIfAborted();conflicts.add(r.source+'/'+r.asOf);blocked++;item.stage='Nicht bestätigt: '+userError(error);mark(source.file,'LW zurückgestellt: '+userError(error));}
+  renderLwPreview(items);scheduleIntake();
+ }
+ // Upgrade Alpha.1 receipts even if the original is no longer in the inbox.
+ // Block ambiguous source/date groups; retain all history and regular deliveries.
+ const registry=await lwBaseRegistry(workspace),known=new Set(registry.entries.map(e=>e.receipt.id));
+ const candidates=registry.staged.receipts.filter(r=>isLwBaseEligible(r)&&(!known.has(r.id)||fromInbox.has(r.id))&&!conflicts.has(r.preview.source+'/'+r.preview.asOf)).sort((a,b)=>a.preview.asOf.localeCompare(b.preview.asOf));
+ const extraNotes:string[]=[];
+ for(const receipt of candidates){
+  signal.throwIfAborted();const group=fromInbox.get(receipt.id)??[];
+  try{
+   const result=await activateLwBase(workspace,receipt,signal,(phase,done,total)=>progress(receipt.originalName+' · '+phase,done,total));
+   if(result.state==='activated')activated++;else alreadyActive++;
+   if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+' aus privater Bereitstellung übernommen; keine Eingangsdatei zur Archivprüfung.');
+   for(const {source,item} of group){
+    const stageText=result.state==='activated'?'LW-BASE fachlich übernommen.':'LW-BASE bereits aktiv übernommen.';
+    item.stage=(item.stage??'')+' '+stageText;mark(source.file,result.state==='activated'?'LW fachlich übernommen':'LW aktiv vorhanden');
+    if(target){progress(source.file.name+' · Verifizierte Archivierung',0,source.file.size);
+     const archive=await archiveLwBase(source,receipt,result.manifest,workspace,target,signal,exclusive);
+     if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
+     lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();
+    }else{archiveOpen++;lwArchiveStatus.set(source.file,'Kein Archivordner verbunden. Original bleibt erhalten.');}
+   }
+  }catch(error){signal.throwIfAborted();activationIssues++;const reason=userError(error);if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+': '+reason);for(const {source,item}of group){item.stage=(item.stage??'')+' LW-Datenübernahme zurückgestellt: '+reason;mark(source.file,'LW zurückgestellt: '+reason);}}
   renderLwPreview(items);scheduleIntake();
  }
  renderLwPreview(items);await renderLwStage(workspace);
- const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Keine fachliche LW-Freigabe.';
+ const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. BASE: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
  byId('lw-preview-progress-label').textContent=message;
- return {message,issues:blocked>0||passed<selected.length};
+ return {message,issues:blocked>0||passed<selected.length||activationIssues>0||archiveOpen>0};
 }

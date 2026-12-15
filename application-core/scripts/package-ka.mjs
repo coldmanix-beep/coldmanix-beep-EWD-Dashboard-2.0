@@ -50,7 +50,7 @@ async function checksum(path, name) {
   await writeFile(path + '.sha256', hash(await readFile(path)) + '  ' + name + '\n');
 }
 
-if (version === '0.6.0-alpha.1') {
+if (version === '0.6.0-alpha.2') {
   const docs = {
     'UPDATE.html': updateDoc,
     '08_DOKUMENTATION/UPDATE.html': updateDoc,
@@ -58,12 +58,13 @@ if (version === '0.6.0-alpha.1') {
     '08_DOKUMENTATION/EXPORTVERTRAG.md': join(root,'../docs/EXPORTVERTRAG.md'),
     '08_DOKUMENTATION/ALPHA1_PRUEFSTAND.md': join(root,'../docs/P5A_ALPHA1_ARBEITSSTAND04.md'),
     '08_DOKUMENTATION/ALPHA1_KORREKTUR1.md': join(root,'../docs/P5A_ALPHA1_KORREKTUR1.md'),
+    '08_DOKUMENTATION/ALPHA2_PRUEFSTAND.md': join(root,'../docs/P5A_ALPHA2.md'),
   };
   for(const [component,file] of [['echarts','LICENSE'],['echarts','NOTICE'],['zrender','LICENSE'],['tslib','LICENSE.txt']]) docs['08_DOKUMENTATION/LIZENZEN/'+component+'-'+file+'.txt']=join(root,'node_modules',component,file);
   const members={...programInputs,...docs};
-  const updateName='EWD-Dashboard-'+version+'-Korrektur1-Update.zip';
+  const updateName='EWD-Dashboard-'+version+'-Update.zip';
   await checksum(archive(updateName,await withChecksums(members,'update-SHA256SUMS.txt'),[]),updateName);
-  const name='EWD-Dashboard-'+version+'-Korrektur1.zip';
+  const name='EWD-Dashboard-'+version+'.zip';
   await checksum(archive(name,await withChecksums({...members,'03_DATA/ewd-p2-ordner.json':join(dist,'03_DATA/ewd-p2-ordner.json'),'04_RELEASE/ewd-p2-ordner.json':join(dist,'04_RELEASE/ewd-p2-ordner.json')},'install-SHA256SUMS.txt'),['01_ADMIN','02_IMPORT','03_DATA','04_RELEASE','05_UPDATE','06_ARCHIV','07_BACKUP','08_DOKUMENTATION']),name);
   process.exit(0);
 }

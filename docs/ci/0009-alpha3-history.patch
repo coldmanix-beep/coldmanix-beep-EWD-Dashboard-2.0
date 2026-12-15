@@ -1,0 +1,1380 @@
+diff --git a/application-core/package-lock.json b/application-core/package-lock.json
+index ac42612..cec3ca2 100644
+--- a/application-core/package-lock.json
++++ b/application-core/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "ewd-application-core",
+-  "version": "0.6.0-alpha.2",
++  "version": "0.6.0-alpha.3",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "ewd-application-core",
+-      "version": "0.6.0-alpha.2",
++      "version": "0.6.0-alpha.3",
+       "dependencies": {
+         "echarts": "6.1.0"
+       },
+diff --git a/application-core/package.json b/application-core/package.json
+index f0b68b9..faa342f 100644
+--- a/application-core/package.json
++++ b/application-core/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "ewd-application-core",
+-  "version": "0.6.0-alpha.2",
++  "version": "0.6.0-alpha.3",
+   "private": true,
+   "scripts": {
+     "test:ref412": "node --test test/ref412-core.test.cjs",
+@@ -37,7 +37,10 @@
+     "benchmark:lw-alpha1": "node scripts/benchmark-lw-alpha1.cjs",
+     "test:lw-alpha2": "node --test test/lw-alpha2-base.test.cjs",
+     "test:lw-alpha2:browser": "node --test test/lw-alpha2-browser.test.cjs",
+-    "benchmark:lw-alpha2": "node scripts/benchmark-lw-alpha2.cjs"
++    "benchmark:lw-alpha2": "node scripts/benchmark-lw-alpha2.cjs",
++    "test:lw-alpha3": "node --test test/lw-alpha3-history.test.cjs",
++    "test:lw-alpha3:browser": "node --test test/lw-alpha2-browser.test.cjs",
++    "benchmark:lw-alpha3": "node scripts/benchmark-lw-alpha3.cjs"
+   },
+   "devDependencies": {
+     "esbuild": "0.27.3",
+diff --git a/application-core/scripts/benchmark-lw-alpha2.cjs b/application-core/scripts/benchmark-lw-alpha2.cjs
+index 08e0766..94f7f15 100644
+--- a/application-core/scripts/benchmark-lw-alpha2.cjs
++++ b/application-core/scripts/benchmark-lw-alpha2.cjs
+@@ -6,6 +6,7 @@ const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
+ const {lwProfiles,nativeLwContract}=require('../dist/ka/test/export-contract.cjs');
+ const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
+ const {activateLwBase,lwBaseRegistry,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
++const {refreshLwHistory}=require('../dist/ka/test/lw-history.cjs');
+ const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
+ const {Readable}=require('node:stream'),{pipeline}=require('node:stream/promises');
+ const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
+@@ -13,7 +14,7 @@ const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
+ const mib=1048576,targets=[['LW_002',13],['LW_005',80],['LW_006',34],['LW_007',67]];
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'lw-preview-synthetic-'));let peak=process.memoryUsage().rss;
+ const work=path.join(root,'private');fs.mkdirSync(work);
+-const writer={async names(){return fs.promises.readdir(work)},async read(n){return fs.promises.readFile(path.join(work,n),'utf8')},async create(n,v){await fs.promises.writeFile(path.join(work,n),v,{flag:'wx'})}};
++const writerFor=dir=>({async names(){return fs.promises.readdir(dir)},async read(n){return fs.promises.readFile(path.join(dir,n),'utf8')},async create(n,v){await fs.promises.writeFile(path.join(dir,n),v,{flag:'wx'})},async withScratch(run){const temp=await fs.promises.mkdtemp(path.join(root,'scratch-'));try{return await run(writerFor(temp));}finally{await fs.promises.rm(temp,{recursive:true,force:true});}}});const writer=writerFor(work);
+ const sample=()=>peak=Math.max(peak,process.memoryUsage().rss);
+ const reference={version:'synthetic-ref',rows:[{id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]}]};
+ function generate(p,target,file){
+@@ -36,6 +37,7 @@ const target=async seg=>{const dir=path.join(diskArchive,...seg);await fs.promis
+   assert.ok(result.status.every(s=>s.matched===generated.n));assert.ok(result.relations.every(r=>r.links===generated.n));
+   t=performance.now();const {receipt}=await stageLw(writer,blob,result,undefined,()=>sample());const stageMs=Math.round(performance.now()-t);
+   t=performance.now();const {manifest}=await activateLwBase(writer,receipt,undefined,()=>sample());const activateMs=Math.round(performance.now()-t);assert.equal(manifest.rows,generated.n);assert.equal(manifest.parents,generated.n);
++  await refreshLwHistory(writer,undefined,()=>sample());
+   t=performance.now();let removed=false;const archived=await archiveLwBase({file:blob,relativePath:name,reread:()=>open(file,name),async remove(){await fs.promises.unlink(file);removed=true;}},receipt,manifest,writer,target,new AbortController().signal,true);const archiveMs=Math.round(performance.now()-t);assert.equal(archived.state,'archived',archived.detail);assert.ok(removed);
+   const paths=await fs.promises.readdir(path.join(diskArchive,'2026','KW_49'));const archiveName=paths.find(n=>n===name);assert.ok(archiveName);const h=createHash('sha256');for await(const chunk of fs.createReadStream(path.join(diskArchive,'2026','KW_49',archiveName)))h.update(chunk);assert.equal(h.digest('hex'),expectedSha256);
+   t=performance.now();const reg=await lwBaseRegistry(writer);assert.equal(reg.active.get(id).stageId,receipt.id);await verifyLwBase(writer,receipt,manifest);assert.equal((await lwArchiveStates(writer,reg.entries)).get(receipt.id),'archived');const reopenMs=Math.round(performance.now()-t);sample();
+diff --git a/application-core/scripts/benchmark-lw-alpha3.cjs b/application-core/scripts/benchmark-lw-alpha3.cjs
+new file mode 100644
+index 0000000..168b83b
+--- /dev/null
++++ b/application-core/scripts/benchmark-lw-alpha3.cjs
+@@ -0,0 +1,49 @@
++'use strict';
++// Synthetic developer fixtures only, no source CSVs or real IDs.
++const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
++const assert=require('node:assert/strict'),{createHash}=require('node:crypto'),{performance}=require('node:perf_hooks');
++const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
++const {lwProfiles,nativeLwContract}=require('../dist/ka/test/export-contract.cjs');
++const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
++const {activateLwBase,lwBaseRegistry,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
++const {refreshLwHistory,readLwHistory}=require('../dist/ka/test/lw-history.cjs');
++const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
++const {Readable}=require('node:stream'),{pipeline}=require('node:stream/promises');
++const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
++
++const mib=1048576,rows=Number(process.env.EWD_LW3_SMOKE_ROWS||2200000),smoke=process.env.EWD_LW3_SMOKE_ROWS!==undefined;
++assert.ok(Number.isSafeInteger(rows)&&rows>0&&rows<=3500000);if(!smoke)assert.ok(rows>=2200000);
++const root=fs.mkdtempSync(path.join(os.tmpdir(),'lw003-synthetic-'));let peak=process.memoryUsage().rss;
++const work=path.join(root,'private');fs.mkdirSync(work);
++const writerFor=dir=>({async names(){return fs.promises.readdir(dir)},async read(n){return fs.promises.readFile(path.join(dir,n),'utf8')},async create(n,v){await fs.promises.writeFile(path.join(dir,n),v,{flag:'wx'})},async withScratch(run){const temp=await fs.promises.mkdtemp(path.join(root,'scratch-'));try{return await run(writerFor(temp));}finally{await fs.promises.rm(temp,{recursive:true,force:true});}}});const writer=writerFor(work);
++const sample=()=>peak=Math.max(peak,process.memoryUsage().rss);
++const refs=['101','102'].map(id=>({id,name:'Test '+id,short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]}));
++const p=lwProfiles.find(p=>p.id==='LW_003'),cols=p.revisions[0].columns;
++const dayFor=id=>'2026-'+String(1+id%12).padStart(2,'0')+'-'+String(1+id%28).padStart(2,'0');
++// Every 22nd record repeats its preceding key and identical head fields.
++function row(id,status=id%2?'101':'102'){
++ const values=cols.map(c=>c===p.key?String(id).padStart(12,'0'):c===p.creationField?dayFor(id):c==='FXPROZESSSTATUSID'?status:c==='FXPROZESSID'?'11':c==='FXPROZESSGRUPPENID'?'10':c==='SPARTE'?'Strom':c==='KURZBEZEICHNUNG'?'"Töst;\r\nText '+('X'.repeat(320))+'"':'TEST-WERT-000000');
++ return values.join(';')+'\r\n';
++}
++function generate(file,n){const fd=fs.openSync(file,'wx');let bytes=0,parents=0,batch=[];const hash=createHash('sha256');const write=s=>{const b=Buffer.from(s,'latin1');fs.writeFileSync(fd,b);hash.update(b);bytes+=b.length;};try{write(cols.join(';')+'\r\n');for(let i=1;i<=n;i++){if(i%22!==0)parents++;batch.push(row(parents));if(batch.length===512){write(batch.join(''));batch=[];sample();}}if(batch.length)write(batch.join(''));}finally{fs.closeSync(fd);}return {bytes,rows:n,parents,hash:hash.digest('hex')};}
++const diskArchive=path.join(root,'archive');fs.mkdirSync(diskArchive);
++const open=async (file,name)=>{const stat=await fs.promises.stat(file),b=await fs.openAsBlob(file);Object.defineProperty(b,'name',{value:name});Object.defineProperty(b,'lastModified',{value:stat.mtimeMs});return b;};
++const target=async seg=>{const dir=path.join(diskArchive,...seg);await fs.promises.mkdir(dir,{recursive:true});return{async inspect(n){try{return await open(path.join(dir,n),n)}catch(e){if(e.code==='ENOENT')return null;throw e;}},async write(n,f){await pipeline(Readable.fromWeb(f.stream()),fs.createWriteStream(path.join(dir,n),{flags:'wx'}));}};};
++async function readHash(file){const hash=createHash('sha256');for await(const chunk of fs.createReadStream(file))hash.update(chunk);return hash.digest('hex');}
++(async()=>{let interval;try{
++ interval=setInterval(sample,1000);interval.unref();await saveRef(writer,refs,'');const reference={version:(await versions(writer))[0],rows:refs};
++ const name=p.exportName+'_BASE_2026-12-31.csv',file=path.join(root,name),generated=generate(file,rows);if(!smoke)assert.ok(generated.bytes>=1024*mib,'Full fixture must be at least one GiB');assert.ok(generated.bytes<=p.maxBytes);assert.equal(generated.parents,rows-Math.floor(rows/22));
++ console.log(JSON.stringify({phase:'generated',smoke,...generated,hash:undefined}));
++ const blob=await open(file,name);let t=performance.now(),progress=()=>sample();
++ const result=await writer.withScratch(scratch=>previewLw(blob,reference,progress,{expectedSha256:generated.hash,scratch}));const previewMs=Math.round(performance.now()-t);
++ assert.equal(result.bytes,generated.bytes);assert.equal(result.sha256,generated.hash);assert.equal(result.readRows,rows);assert.equal(result.distinctParents,generated.parents);assert.ok(result.status.every(s=>s.matched===rows));console.log(JSON.stringify({phase:'preview',previewMs}));
++ t=performance.now();const {receipt}=await stageLw(writer,blob,result,undefined,progress);const stageMs=Math.round(performance.now()-t);console.log(JSON.stringify({phase:'stage',stageMs}));
++ t=performance.now();const {manifest}=await activateLwBase(writer,receipt,undefined,progress);const activateMs=Math.round(performance.now()-t);assert.equal(manifest.rows,rows);assert.equal(manifest.parents,generated.parents);console.log(JSON.stringify({phase:'activate',activateMs,parts:manifest.parts.length}));
++ t=performance.now();let h=(await refreshLwHistory(writer,undefined,progress)).summaries.get(p.id);const historyMs=Math.round(performance.now()-t);assert.equal(h.currentParents,generated.parents);assert.equal(h.parentObservations,generated.parents);assert.equal(h.parentStatusChanges,0);assert.equal(h.coverage,'NOT_PROVEN');console.log(JSON.stringify({phase:'history',historyMs}));
++ t=performance.now();let removed=false;const archived=await archiveLwBase({file:blob,relativePath:name,reread:()=>open(file,name),async remove(){await fs.promises.unlink(file);removed=true;}},receipt,manifest,writer,target,new AbortController().signal,true,progress);const archiveMs=Math.round(performance.now()-t);assert.equal(archived.state,'archived',archived.detail);assert.ok(removed);
++ const archiveFile=path.join(diskArchive,'2026','KW_53',name);assert.equal(await readHash(archiveFile),generated.hash);console.log(JSON.stringify({phase:'archive',archiveMs}));
++ t=performance.now();const reg=await lwBaseRegistry(writer);assert.equal(reg.active.get(p.id).stageId,receipt.id);assert.equal(reg.orphanParts,0);assert.equal(reg.staged.orphanParts,0);await verifyLwBase(writer,receipt,manifest,undefined,writer,progress);assert.equal((await lwArchiveStates(writer,reg.entries)).get(receipt.id),'archived');assert.equal((await readLwHistory(writer)).summaries.get(p.id).currentParents,generated.parents);const reopenMs=Math.round(performance.now()-t);console.log(JSON.stringify({phase:'reopen',reopenMs}));
++ // A later regular delivery overlaps an old key and adds one new key.
++ const nextName=p.exportName+'_2027-01-07.csv',next=new File([Buffer.from(cols.join(';')+'\r\n'+row(1,'102')+row(generated.parents+1),'latin1')],nextName);t=performance.now();const nextPreview=await writer.withScratch(scratch=>previewLw(next,reference,progress,{scratch}));const second=await stageLw(writer,next,nextPreview);await activateLwBase(writer,second.receipt,undefined,progress);h=(await refreshLwHistory(writer,undefined,progress)).summaries.get(p.id);const followupMs=Math.round(performance.now()-t);assert.equal(h.currentParents,generated.parents+1);assert.equal(h.parentObservations,generated.parents+2);assert.equal(h.parentStatusChanges,1);assert.equal(h.baseDeliveries,1);assert.equal(h.regularDeliveries,1);assert.equal((await lwBaseRegistry(writer)).base.get(p.id).stageId,receipt.id);
++ const storedBytes=(await Promise.all((await writer.names()).map(async n=>(await fs.promises.stat(path.join(work,n))).size))).reduce((a,b)=>a+b,0);sample();console.log(JSON.stringify({scope:smoke?'SYNTHETIC_SMOKE':'SYNTHETIC_FULL',bytes:generated.bytes,rows,parents:generated.parents,previewMs,stageMs,activateMs,historyMs,archiveMs,reopenMs,followupMs,privateStorageBytes:storedBytes,sampledPeakProcessRssMiB:Math.round(peak/mib),node:process.version,platform:process.platform,archiveVerified:true,overlapVerified:true,realData:false}));
++ }finally{clearInterval(interval);fs.rmSync(root,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});
+diff --git a/application-core/scripts/build-ka.mjs b/application-core/scripts/build-ka.mjs
+index d042461..11501fa 100644
+--- a/application-core/scripts/build-ka.mjs
++++ b/application-core/scripts/build-ka.mjs
+@@ -41,7 +41,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
+ await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
+   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
+ await build({
+-  absWorkingDir: root, entryPoints: Object.fromEntries([...['lw-base','lw-archive','lw-stage','lw-preview','worker','ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
++  absWorkingDir: root, entryPoints: Object.fromEntries([...['lw-key-buckets','lw-history','lw-base','lw-archive','lw-stage','lw-preview','worker','ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
+     .map(file => [file, 'src/ka/' + file + '.ts']), ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts'], ['csv-records','src/csv-records.ts'], ['csv-encoding','src/csv-encoding.ts'], ['csv-sha256','src/csv-sha256.ts'], ['lw-import-profiles','src/lw-import-profiles.ts']]),
+   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
+ });
+diff --git a/application-core/scripts/package-ka.mjs b/application-core/scripts/package-ka.mjs
+index 8670bd2..e690a5c 100644
+--- a/application-core/scripts/package-ka.mjs
++++ b/application-core/scripts/package-ka.mjs
+@@ -50,7 +50,7 @@ async function checksum(path, name) {
+   await writeFile(path + '.sha256', hash(await readFile(path)) + '  ' + name + '\n');
+ }
+ 
+-if (version === '0.6.0-alpha.2') {
++if (version === '0.6.0-alpha.2' || version === '0.6.0-alpha.3') {
+   const docs = {
+     'UPDATE.html': updateDoc,
+     '08_DOKUMENTATION/UPDATE.html': updateDoc,
+@@ -60,6 +60,7 @@ if (version === '0.6.0-alpha.2') {
+     '08_DOKUMENTATION/ALPHA1_KORREKTUR1.md': join(root,'../docs/P5A_ALPHA1_KORREKTUR1.md'),
+     '08_DOKUMENTATION/ALPHA2_PRUEFSTAND.md': join(root,'../docs/P5A_ALPHA2.md'),
+   };
++  if(version==='0.6.0-alpha.3')docs['08_DOKUMENTATION/ALPHA3_PRUEFSTAND.md']=join(root,'../docs/P5A_ALPHA3.md');
+   for(const [component,file] of [['echarts','LICENSE'],['echarts','NOTICE'],['zrender','LICENSE'],['tslib','LICENSE.txt']]) docs['08_DOKUMENTATION/LIZENZEN/'+component+'-'+file+'.txt']=join(root,'node_modules',component,file);
+   const members={...programInputs,...docs};
+   const updateName='EWD-Dashboard-'+version+'-Update.zip';
+diff --git a/application-core/src/ka/admin.ts b/application-core/src/ka/admin.ts
+index 674bc90..76f3d0e 100644
+--- a/application-core/src/ka/admin.ts
++++ b/application-core/src/ka/admin.ts
+@@ -2,6 +2,7 @@ import { readRef, versions as referenceVersions } from './ref001';
+ import type { LwPreview, LwReference } from './lw-preview';
+ import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
+ import {stageLw} from './lw-stage';
++import {readLwHistory,refreshLwHistory} from './lw-history';
+ import {activateLwBase,isLwBaseEligible,lwBaseRegistry} from './lw-base';
+ import {archiveLwBase} from './lw-archive';
+ import {previewDeliveryGroups} from './lw-preview';
+@@ -1443,7 +1444,8 @@ async function launchWeek() {
+         renderLwPreview([]);byId('lw-preview-progress-label').textContent='Keine LW-Dateien in diesem Lauf.';
+         const pendingLw=await lwBaseRegistry(workspace);
+         const existing=new Set(pendingLw.entries.map(e=>e.receipt.id));
+-        if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))){
++        const knownHistory=await readLwHistory(workspace,pendingLw);
++        if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))||knownHistory.summaries.size!==pendingLw.active.size){
+           lwWork=true;await store.assertUnchanged();await checkScope(workspace,pilotScope);
+           trace.phase('LW-Dateien prüfen und privat bereitstellen');
+           const result=await processLwInbox(lw,workspace,signal,bar,target,exclusive);
+@@ -1604,7 +1606,7 @@ action('psref-load','Version anzeigen',historicRef);
+ 
+ 
+ // Alpha.1: same folder scan, writer lock, cancellation and progress as KA.
+-// Alpha.2 reuses existing staging and normalizes private BASEs; runWeek remains the sole KA write/release path.
++// Alpha.3 reuses existing staging and normalizes all registered observations; runWeek remains the sole KA write/release path.
+ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:AbortSignal,bar:HTMLProgressElement,target:((segments:string[])=>Promise<Destination>)|undefined,exclusive:boolean){
+  const items:LwPreviewItem[]=[];let staged=0,duplicates=0,blocked=0,activated=0,alreadyActive=0,activationIssues=0,archived=0,copyOnly=0,archiveOpen=0;
+  const fromInbox=new Map<string,{source:SourceFile;item:LwPreviewItem}[]>();
+@@ -1623,8 +1625,9 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
+    const id=identifyExport(file.name,lwStagingCatalog);
+    if(!id)throw new Error('LW-Dateiname nicht erkannt. Registrierten Langnamen und gültigen ISO-Quelltag verwenden.');
+    if(file.size===0)throw new Error('LW-Datei ist leer.');
+-   if(file.size>id.contract.maxBytes)throw new Error('LW-Datei überschreitet die Profilgrenze von '+number(id.contract.maxBytes/1048576)+' MiB.'+(id.id==='LW_003'?' Vollständiger LW_003-Jahres-BASE folgt in Alpha.3.':''));
+-   const result=await worker<LwPreview>({previewLwFile:file,reference},phase=>progress(prefix+' · '+phase.phase+' · '+bytes(phase.done)+' / '+bytes(phase.total),phase.done,phase.total),true);
++   if(file.size>id.contract.maxBytes)throw new Error('LW-Datei überschreitet die Profilgrenze von '+number(id.contract.maxBytes/1048576)+' MiB.');
++   const inspect=(scratchDirectory?:Directory)=>worker<LwPreview>({previewLwFile:file,reference,scratchDirectory},phase=>progress(prefix+' · '+phase.phase+' · '+number(phase.done)+' / '+number(phase.total),phase.done,phase.total),true);
++   const result=id.id==='LW_003'?await openWriter(privateHandle!,192*1024*1024).withScratch(scratch=>inspect(scratch.directory)):await inspect();
+    signal.throwIfAborted();items.push({name:file.name,result});mark(file,'LW-Struktur geprüft');
+   }catch(error){signal.throwIfAborted();items.push({name:file.name,error:userError(error)});mark(file,'LW nicht geprüft: '+userError(error));}
+   finally{signal.removeEventListener('abort',abort);}
+@@ -1652,6 +1655,7 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
+  const registry=await lwBaseRegistry(workspace),known=new Set(registry.entries.map(e=>e.receipt.id));
+  const candidates=registry.staged.receipts.filter(r=>isLwBaseEligible(r)&&(!known.has(r.id)||fromInbox.has(r.id))&&!conflicts.has(r.preview.source+'/'+r.preview.asOf)).sort((a,b)=>a.preview.asOf.localeCompare(b.preview.asOf));
+  const extraNotes:string[]=[];
++ const confirmed:{receipt:typeof candidates[number];manifest:Awaited<ReturnType<typeof activateLwBase>>['manifest'];group:{source:SourceFile;item:LwPreviewItem}[]}[]=[];
+  for(const receipt of candidates){
+   signal.throwIfAborted();const group=fromInbox.get(receipt.id)??[];
+   try{
+@@ -1659,19 +1663,28 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
+    if(result.state==='activated')activated++;else alreadyActive++;
+    if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+' aus privater Bereitstellung übernommen; keine Eingangsdatei zur Archivprüfung.');
+    for(const {source,item} of group){
+-    const stageText=result.state==='activated'?'LW-BASE fachlich übernommen.':'LW-BASE bereits aktiv übernommen.';
++    const stageText=result.state==='activated'?'LW-Lieferstand fachlich übernommen.':'LW-Lieferstand bereits übernommen.';
+     item.stage=(item.stage??'')+' '+stageText;mark(source.file,result.state==='activated'?'LW fachlich übernommen':'LW aktiv vorhanden');
+-    if(target){progress(source.file.name+' · Verifizierte Archivierung',0,source.file.size);
+-     const archive=await archiveLwBase(source,receipt,result.manifest,workspace,target,signal,exclusive);
+-     if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
+-     lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();
+-    }else{archiveOpen++;lwArchiveStatus.set(source.file,'Kein Archivordner verbunden. Original bleibt erhalten.');}
+    }
++   confirmed.push({receipt,manifest:result.manifest,group});
+   }catch(error){signal.throwIfAborted();activationIssues++;const reason=userError(error);if(!group.length)extraNotes.push(receipt.preview.source+' · '+date(receipt.preview.asOf)+': '+reason);for(const {source,item}of group){item.stage=(item.stage??'')+' LW-Datenübernahme zurückgestellt: '+reason;mark(source.file,'LW zurückgestellt: '+reason);}}
+   renderLwPreview(items);scheduleIntake();
+  }
++ // Only archive after the exact source history for the complete activated manifest set is confirmed.
++ let histories:Awaited<ReturnType<typeof refreshLwHistory>>|undefined;
++ try{histories=await refreshLwHistory(workspace,signal,progress);}
++ catch(error){signal.throwIfAborted();activationIssues++;extraNotes.push('LW-Historienabgleich offen: '+userError(error));}
++ for(const {receipt,manifest,group}of confirmed)for(const {source,item}of group){
++  signal.throwIfAborted();
++  if(!histories?.summaries.has(receipt.preview.source)){archiveOpen++;lwArchiveStatus.set(source.file,'Historienabgleich offen. Original bleibt erhalten.');continue;}
++  if(!target){archiveOpen++;lwArchiveStatus.set(source.file,'Kein Archivordner verbunden. Original bleibt erhalten.');continue;}
++  progress(source.file.name+' · Verifizierte Archivierung',0,source.file.size);
++  const archive=await archiveLwBase(source,receipt,manifest,workspace,target,signal,exclusive,(phase,n,total)=>progress(source.file.name+' · '+phase,n,total));
++  if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
++  lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();renderLwPreview(items);scheduleIntake();
++ }
+  renderLwPreview(items);await renderLwStage(workspace);
+- const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. BASE: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
++ const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Datenstände: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
+  byId('lw-preview-progress-label').textContent=message;
+  return {message,issues:blocked>0||passed<selected.length||activationIssues>0||archiveOpen>0};
+ }
+diff --git a/application-core/src/ka/cube-view.ts b/application-core/src/ka/cube-view.ts
+index c8d40e8..7faaf72 100644
+--- a/application-core/src/ka/cube-view.ts
++++ b/application-core/src/ka/cube-view.ts
+@@ -56,7 +56,7 @@ function valuesTable(title: string, rows: { label: string; values: Values; dims?
+   if (allowExport) { const save = element('button', 'Angezeigte Werte speichern'); save.addEventListener('click', () => {
+     const quote = (v: string) => '"' + (/^[=+@\-\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
+     const data = [['Gruppe', ...fields.map(f => fieldTitles[f] ?? f)], ...rows.map(row => [row.label, ...fields.map(field => format(field, val(row.values, field)))])];
+-    download('EWD-KA-Auswahl-0.6.0-alpha.2.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
++    download('EWD-KA-Auswahl-0.6.0-alpha.3.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+   }); box.append(save); }
+   return box;
+ }
+diff --git a/application-core/src/ka/full-backup.ts b/application-core/src/ka/full-backup.ts
+index b9484fc..481b01c 100644
+--- a/application-core/src/ka/full-backup.ts
++++ b/application-core/src/ka/full-backup.ts
+@@ -4,6 +4,8 @@ import { KaLedger, seal, unseal } from './ledger';
+ import { releases } from './publication';
+ import { verifyLwStage, stagePartPattern, stageReceiptPattern } from './lw-stage';
+ import { lwBaseRegistry, verifyLwBase, lwBaseManifestPattern, lwBasePartPattern } from './lw-base';
++import { readLwHistory, historySummaryPattern } from './lw-history';
++import type { ScratchHost } from './lw-key-buckets';
+ import { lwArchiveStates } from './lw-archive';
+ import { archiveEvidencePattern } from './intake-archive';
+ 
+@@ -16,10 +18,10 @@ const roleFilePatterns: Record<Role, RegExp> = {
+ };
+ const segment = (role: Role, name: string) => role + '--' + name;
+ const memberLimit = 200_000;
+-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name));
++const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name));
+ async function managed(role:Role, folder:FileReader){
+  const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&archiveEvidencePattern.test(name));
+- if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files);}
++ if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
+  return files.sort();
+ }
+ type Progress = (done: number, total: number) => void;
+@@ -42,15 +44,16 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
+   return value as { members: Member[]; version: string };
+ }
+ 
+-async function verifiedHistory(folder: FileWriter) {
++async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folder) {
+   const ledger = await new KaLedger(folder).open();
+   ledger.assertReadableHistory();
+   const lw=await lwBaseRegistry(folder),staged=lw.staged;
+   if (!ledger.entries.length && !staged.receipts.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+   const activeIds=new Set(lw.entries.map(e=>e.receipt.id));
+   for(const receipt of staged.receipts)if(!activeIds.has(receipt.id))await verifyLwStage(folder,receipt);
+-  for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest);
++  for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest,undefined,scratchOwner);
+   await lwArchiveStates(folder,lw.entries);
++  await readLwHistory(folder,lw);
+   const checked = new Set<string>();
+   for (const entry of ledger.entries) {
+     if (!checked.has(entry.payloadHash)) await ledger.load(entry);
+@@ -89,7 +92,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
+     read(name) { return target.read(segment(role, name)); },
+     async create() { fail('Die Sicherung kann hier nur geprüft werden.'); },
+   });
+-  await verifiedHistory(view('workspace'));
++  await verifiedHistory(view('workspace'),workspace);
+   if (results) await verifiedResults(view('results'));
+   for (const { role, folder, files } of members) {
+     if (JSON.stringify(await managed(role,folder)) !== JSON.stringify(files)) {
+diff --git a/application-core/src/ka/intake-archive.ts b/application-core/src/ka/intake-archive.ts
+index d8f12a3..344b2e4 100644
+--- a/application-core/src/ka/intake-archive.ts
++++ b/application-core/src/ka/intake-archive.ts
+@@ -15,7 +15,8 @@ export function archiveSlot(day: string) {
+   return [match[2], 'KW_' + match[1]];
+ }
+ 
+-export type Destination = { inspect(name: string): Promise<File | null>; write(name: string, file: File): Promise<void> };
++type CopyOptions={signal:AbortSignal;progress:(done:number,total:number)=>void};
++export type Destination = { inspect(name: string): Promise<File | null>; write(name: string, file: File, options?:CopyOptions): Promise<void> };
+ export function archiveTarget(root: Directory) {
+   return async (segments: string[]): Promise<Destination> => {
+     const location=root.name+'/'+segments.join('/');let directory = root;
+@@ -28,10 +29,14 @@ export function archiveTarget(root: Directory) {
+           throw error;
+         }
+       },
+-      async write(name, file) {
++      async write(name, file, options) {
+         const handle = await ioMeasure('Archivdatei anlegen',location+'/'+name,()=>directory.getFileHandle(name, { create: true }));
+         const writable = await ioMeasure('Archivstrom öffnen',location+'/'+name,()=>handle.createWritable());
+-        try { await ioMeasure('Archivinhalt schreiben',location+'/'+name,()=>writable.write(file),()=>({written:file.size})); await ioMeasure('Archiv abschließen',location+'/'+name,()=>writable.close()); }
++        try {
++          if(options){for(let offset=0;offset<file.size;offset+=1024*1024){options.signal.throwIfAborted();const chunk=file.slice(offset,offset+1024*1024);await ioMeasure('LW-Archivteil schreiben',location+'/'+name,()=>writable.write(chunk),()=>({written:chunk.size}));options.progress(offset+chunk.size,file.size);}options.signal.throwIfAborted();}
++          else await ioMeasure('Archivinhalt schreiben',location+'/'+name,()=>writable.write(file),()=>({written:file.size}));
++          await ioMeasure('Archiv abschließen',location+'/'+name,()=>writable.close());
++        }
+         catch (error) { await ioMeasure('Archiv-Schreibstrom abbrechen',location+'/'+name,()=>writable.abort()).catch(() => {}); throw error; }
+       },
+     };
+@@ -51,10 +56,10 @@ export async function archiveIntake(source: Intake, entry: Entry, workspace: Fil
+ export type ArchiveProof<K extends string=string>={kind:K;execution:string;bytes:number;hash:string;contract:string;role:string|null;partition:string;entry:string};
+ export type VerifiedArchiveResult<K extends string=string>={kind:K;execution:string;state:'archived'|'copy-only'|'open';detail:string};
+ export const archiveEvidencePattern=/^ka-lw-archive-\d{13}-[a-f0-9]{32}-(prepared|removed)\.json$/;
+-async function verifiedStream(file:File|null,size:number,hash:string,signal:AbortSignal){
++async function verifiedStream(file:File|null,size:number,hash:string,signal:AbortSignal,progress:(done:number,total:number)=>void=()=>{}){
+  if(!file||file.size!==size)return false;
+  const h=new CsvSha256();
+- for(let offset=0;offset<size;offset+=1024*1024){signal.throwIfAborted();const raw=new Uint8Array(await file.slice(offset,offset+1024*1024).arrayBuffer());if(raw.length!==Math.min(1024*1024,size-offset)||file.size!==size)return false;h.update(raw);}
++ for(let offset=0;offset<size;offset+=1024*1024){signal.throwIfAborted();const raw=new Uint8Array(await file.slice(offset,offset+1024*1024).arrayBuffer());if(raw.length!==Math.min(1024*1024,size-offset)||file.size!==size)return false;h.update(raw);progress(offset+raw.length,size);}
+  signal.throwIfAborted();return h.byteLength===size&&h.digestHex()===hash;
+ }
+ /** Same archive slot, collision policy, original recheck and prepared/removed
+@@ -62,10 +67,10 @@ async function verifiedStream(file:File|null,size:number,hash:string,signal:Abor
+  * before copying and before removing and hashes in bounded chunks. */
+ export async function archiveVerified<K extends string>(source:Intake,entry:ArchiveProof<K>,workspace:FileWriter,
+  destination:(segments:string[])=>Promise<Destination>,signal:AbortSignal,removeAllowed:boolean,
+- verifyStorage?:()=>Promise<void>):Promise<VerifiedArchiveResult<K>>{
++ verifyStorage?:()=>Promise<void>,progress:(phase:string,done:number,total:number)=>void=()=>{}):Promise<VerifiedArchiveResult<K>>{
+   const common = { kind: entry.kind, execution: entry.execution };
+   const path = archiveSlot(entry.execution);
+-  const verify=(file:File|null)=>verifyStorage?verifiedStream(file,entry.bytes,entry.hash,signal):verified(file,entry.bytes,entry.hash);
++  const verify=(file:File|null,label='LW-Archivoriginal verifizieren')=>verifyStorage?verifiedStream(file,entry.bytes,entry.hash,signal,(n,total)=>progress(label,n,total)):verified(file,entry.bytes,entry.hash);
+   const started = Date.now(), journalId = newId();
+   try {
+     signal.throwIfAborted();
+@@ -79,18 +84,18 @@ export async function archiveVerified<K extends string>(source:Intake,entry:Arch
+     for (let revision = 0; ; revision++) {
+       if (revision > 100) fail('Zu viele Namenskollisionen im Archiv.');
+       const current = await target.inspect(name);
+-      if (await verify(current)) break;
++      if (await verify(current,'Vorhandene LW-Archivkopie pruefen')) break;
+       if (!current) {
+         signal.throwIfAborted();
+         // A second probe guards a late collision. External archive writers
+         // still require the existing cooperative exclusivity contract.
+         if(verifyStorage&&await target.inspect(name))fail('Archivziel wurde gleichzeitig belegt. Eingang bleibt erhalten.');
+-        await target.write(name, original);
++        await target.write(name, original,verifyStorage?{signal,progress:(n,total)=>progress('LW-Archivkopie schreiben',n,total)}:undefined);
+         break;
+       }
+       name = original.name.replace(/\.csv$/i, '') + '--' + entry.hash.slice(0, 12) + (revision ? '-' + revision : '') + '.csv';
+     }
+-    if (!await verify(await target.inspect(name))) fail('Die Archivkopie konnte nicht bestätigt werden.');
++    if (!await verify(await target.inspect(name),'LW-Archivkopie ruecklesen')) fail('Die Archivkopie konnte nicht bestätigt werden.');
+     const evidence = { version: 2, ...common, hash: entry.hash, bytes: entry.bytes,
+       originalName: original.name, contract: entry.contract, role: entry.role, partition: entry.partition, entry: entry.entry,
+       source: source.relativePath ?? original.name, target: [...path, name], at: new Date().toISOString() };
+@@ -116,7 +121,7 @@ export async function archiveVerified<K extends string>(source:Intake,entry:Arch
+     if (latest.name!==original.name || latest.lastModified !== original.lastModified || !await verify(latest)) {
+       fail('Die Quelle wurde seit der Archivprüfung geändert und bleibt im Eingang.');
+     }
+-    if(verifyStorage&&!await verify(await target.inspect(name)))fail('Archivkopie hat sich geändert. Eingang bleibt erhalten.');
++    if(verifyStorage&&!await verify(await target.inspect(name),'LW-Archivkopie ruecklesen'))fail('Archivkopie hat sich geändert. Eingang bleibt erhalten.');
+     signal.throwIfAborted();
+     await source.remove();
+     try { await record('removed'); }
+diff --git a/application-core/src/ka/lw-archive.ts b/application-core/src/ka/lw-archive.ts
+index 883bd06..2b4dbdf 100644
+--- a/application-core/src/ka/lw-archive.ts
++++ b/application-core/src/ka/lw-archive.ts
+@@ -3,20 +3,23 @@
+ import { digest, fail, isRecord, type FileReader, type FileWriter } from '../contracts';
+ import { unseal } from './ledger';
+ import { lwBaseRegistry, verifyLwBase, type LwBaseManifest } from './lw-base';
++import { readLwHistory } from './lw-history';
+ import { identifyExport, lwStagingCatalog } from '../export-contract';
+ import { archiveSlot, archiveEvidencePattern, archiveVerified, type Destination, type Intake } from './intake-archive';
+ import type { LwStageReceipt } from './lw-stage';
+-export async function archiveLwBase(source:Intake,r:LwStageReceipt,m:LwBaseManifest,workspace:FileWriter,target:(segments:string[])=>Promise<Destination>,signal:AbortSignal,exclusive:boolean){
++import type { Progress } from './schema';
++export async function archiveLwBase(source:Intake,r:LwStageReceipt,m:LwBaseManifest,workspace:FileWriter,target:(segments:string[])=>Promise<Destination>,signal:AbortSignal,exclusive:boolean,progress:Progress=()=>{}){
+  const identity=identifyExport(source.file.name,lwStagingCatalog);
+- if(!identity||identity.id!==m.source||identity.asOf!==m.asOf||identity.filenameRole!=='BASE')return {kind:m.source,execution:m.asOf,state:'open' as const,detail:'Eingangsname stimmt nicht mit aktiviertem LW-BASE überein. Original bleibt erhalten.'};
++ if(!identity||identity.id!==m.source||identity.asOf!==m.asOf||identity.filenameRole!==r.preview.role)return {kind:m.source,execution:m.asOf,state:'open' as const,detail:'Eingangsname stimmt nicht mit aktiviertem LW-BASE überein. Original bleibt erhalten.'};
+  const name='ka-lw-base-'+r.id+'.json';
+  const partition=await digest(await workspace.read(name));
+  const verify=async()=>{
+   const state=await lwBaseRegistry(workspace),entry=state.entries.find(e=>e.manifest.stageId===r.id);
+   if(!entry||JSON.stringify(entry.manifest)!==JSON.stringify(m)||JSON.stringify(entry.receipt)!==JSON.stringify(r)||await digest(await workspace.read(name))!==partition)fail('LW-Datenübernahme nicht bestätigt. Keine Archivierung.');
+-  await verifyLwBase(workspace,r,m,signal);
++  if(!(await readLwHistory(workspace,state)).summaries.has(m.source))fail('LW-Historienabgleich nicht bestätigt. Original bleibt erhalten.');
++  await verifyLwBase(workspace,r,m,signal,workspace,progress);
+  };
+- return archiveVerified(source,{kind:m.source,execution:m.asOf,bytes:r.preview.bytes,hash:m.sourceHash,contract:'ewd-lw-base-1',role:'BASE',partition,entry:r.id},workspace,target,signal,exclusive,verify);
++ return archiveVerified(source,{kind:m.source,execution:m.asOf,bytes:r.preview.bytes,hash:m.sourceHash,contract:'ewd-lw-base-1',role:r.preview.role,partition,entry:r.id},workspace,target,signal,exclusive,verify,progress);
+ }
+ /** Historical evidence, not a live check of the external archive directory. */
+ export async function lwArchiveStates(folder:FileReader,entries:Awaited<ReturnType<typeof lwBaseRegistry>>['entries']){
+@@ -25,9 +28,9 @@ export async function lwArchiveStates(folder:FileReader,entries:Awaited<ReturnTy
+  for(const name of (await folder.names()).filter(n=>archiveEvidencePattern.test(n))){
+   const v=await unseal(await folder.read(name));if(!isRecord(v)||v.contract!=='ewd-lw-base-1')fail('Ungültiger LW-Archivbeleg.');
+   const e=typeof v.entry==='string'?byId.get(v.entry):undefined;
+-  if(!e||v.kind!==e.manifest.source||v.execution!==e.manifest.asOf||v.hash!==e.manifest.sourceHash||v.bytes!==e.receipt.preview.bytes||v.role!=='BASE'||v.partition!==await digest(await folder.read('ka-lw-base-'+e.receipt.id+'.json'))||v.stage!==(name.endsWith('-removed.json')?'removed':'prepared'))fail('LW-Archivbeleg stimmt nicht mit Datenstand überein.');
++  if(!e||v.kind!==e.manifest.source||v.execution!==e.manifest.asOf||v.hash!==e.manifest.sourceHash||v.bytes!==e.receipt.preview.bytes||v.role!==e.receipt.preview.role||v.partition!==await digest(await folder.read('ka-lw-base-'+e.receipt.id+'.json'))||v.stage!==(name.endsWith('-removed.json')?'removed':'prepared'))fail('LW-Archivbeleg stimmt nicht mit Datenstand überein.');
+   const identity=typeof v.originalName==='string'?identifyExport(v.originalName,lwStagingCatalog):null;
+-  if(!identity||identity.id!==e.manifest.source||identity.asOf!==e.manifest.asOf||identity.filenameRole!=='BASE'||typeof v.source!=='string'||!v.source||!Array.isArray(v.target)||v.target.length!==3||JSON.stringify(v.target.slice(0,2))!==JSON.stringify(archiveSlot(e.manifest.asOf))||typeof v.target[2]!=='string'||!v.target[2]||/[\\/]/.test(v.target[2]))fail('LW-Archivbeleg: Original- oder Archividentität ungültig.');
++  if(!identity||identity.id!==e.manifest.source||identity.asOf!==e.manifest.asOf||identity.filenameRole!==e.receipt.preview.role||typeof v.source!=='string'||!v.source||!Array.isArray(v.target)||v.target.length!==3||JSON.stringify(v.target.slice(0,2))!==JSON.stringify(archiveSlot(e.manifest.asOf))||typeof v.target[2]!=='string'||!v.target[2]||/[\\/]/.test(v.target[2]))fail('LW-Archivbeleg: Original- oder Archividentität ungültig.');
+   const key=JSON.stringify([v.entry,v.partition,v.hash,v.bytes,v.originalName,v.source,v.target]);
+   if(v.stage==='removed')removed.push({id:e.receipt.id,key});else{prepared.add(key);states.set(e.receipt.id,'copy-only');}
+  }
+diff --git a/application-core/src/ka/lw-base.ts b/application-core/src/ka/lw-base.ts
+index 4326469..f44fbbb 100644
+--- a/application-core/src/ka/lw-base.ts
++++ b/application-core/src/ka/lw-base.ts
+@@ -10,6 +10,7 @@ import { readLwStageOriginal, lwStageRegistry, verifyLwStage, type LwStageReceip
+ import { localDate, type Progress } from './schema';
+ import { resolveStatus, readRef, type StatusRow } from './ref001';
+ import { seal, unseal } from './ledger';
++import { KeyBuckets, exactParents, inKeyScratch, type ScratchHost } from './lw-key-buckets';
+ import type { CsvEncoding } from '../csv-encoding';
+ 
+ export const lwBaseManifestPattern=/^ka-lw-base-([a-f0-9]{32})\.json$/;
+@@ -18,8 +19,9 @@ const manifestName=(stageId:string)=>'ka-lw-base-'+stageId+'.json';
+ const partName=(attempt:string,i:number)=>'ka-lw-base-part-'+attempt+'-'+String(i).padStart(6,'0')+'.json';
+ const idPattern=/^\d{1,64}$/;
+ const validCount=(x:unknown):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=0;
+-const supportedSources=new Set(['LW_002','LW_005','LW_006','LW_007']);
+-export const isLwBaseEligible=(r:LwStageReceipt)=>supportedSources.has(r.preview.source)&&r.preview.role==='BASE';
++// Schema 1 stays readable: role is already bound to the verified original receipt.
++const supportedSources=new Set(['LW_002','LW_003','LW_005','LW_006','LW_007']);
++export const isLwBaseEligible=(r:LwStageReceipt)=>supportedSources.has(r.preview.source)&&['BASE','REGULAR'].includes(r.preview.role);
+ const responseParent:Record<string,string>={cancellation_response:'KUENDIGUNG_ID',registration_response:'ANMELDUNG_ID'};
+ const rowLimit=512, charLimit=1024*1024; // max ~2 MiB of UTF-16 JSON text per part before sealing; huge single field is guarded below.
+ const largeRowLimit=4*1024*1024;
+@@ -75,9 +77,10 @@ export async function lwBaseRegistry(folder:FileReader){
+   for(let i=0;i<manifest.parts.length;i++){const part=partName(manifest.attempt,i);if(!nameSet.has(part))fail('Bestätigter LW-BASE-Teil fehlt.');files.add(part);}
+   entries.push({manifest,receipt});
+  }
+- const active=new Map<string,LwBaseManifest>();
+- for(const {manifest:m} of entries)if(!active.has(m.source)||active.get(m.source)!.asOf<m.asOf)active.set(m.source,m);
+- return{entries,active,files:[...files].sort(),orphanParts:names.filter(n=>lwBasePartPattern.test(n)&&!files.has(n)).length,staged};
++ // Latest observation is NOT the complete current register of a DELTA source.
++ const active=new Map<string,LwBaseManifest>(),base=new Map<string,LwBaseManifest>();
++ for(const {manifest:m,receipt:r} of entries){if(!active.has(m.source)||active.get(m.source)!.asOf<m.asOf)active.set(m.source,m);if(r.preview.role==='BASE'&&(!base.has(m.source)||base.get(m.source)!.asOf<m.asOf))base.set(m.source,m);}
++ return{entries,active,base,files:[...files].sort(),orphanParts:names.filter(n=>lwBasePartPattern.test(n)&&!files.has(n)).length,staged};
+ }
+ async function readNormalizedPart(folder:FileReader,m:LwBaseManifest,i:number):Promise<LwBaseRow[]>{
+  const d=m.parts[i],text=await folder.read(partName(m.attempt,i));if(await digest(text)!==d.sha256)fail('LW-BASE-Teil wurde verändert.');
+@@ -91,27 +94,32 @@ function profileFor(r:LwStageReceipt){const profile=lwProfiles.find(p=>p.id===r.
+ export async function* lwBaseRows(folder:FileReader,m:LwBaseManifest,signal?:AbortSignal):AsyncGenerator<LwBaseRow>{
+  for(let i=0;i<m.parts.length;i++){signal?.throwIfAborted();for(const row of await readNormalizedPart(folder,m,i)){signal?.throwIfAborted();yield row;}}
+ }
+-async function verifyParts(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal){
++async function verifyParts(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal,scratchOwner:ScratchHost=folder,progress:Progress=()=>{}){
++ const run=async(scratch?:FileWriter)=>{
+  checkManifest(manifestName(r.id),m,r);const {profile,revision}=profileFor(r),ref=r.preview.referenceVersion?await readRef(asWriter(folder),r.preview.referenceVersion):undefined,normalize=normalizer(profile,revision,ref?.index);
+- let count=0;const parents=new Set<string>(),links=Object.fromEntries(Object.keys(profile.relations).map(role=>[role,new Set<string>()]));
++ let count=0;const parents=new Set<string>(),external=m.source==='LW_003'?new KeyBuckets<string>(scratch,signal):undefined,links=Object.fromEntries(Object.keys(profile.relations).map(role=>[role,new Set<string>()]));
+  for await(const row of lwBaseRows(folder,m,signal)){
+   if(!isRecord(row)||!Array.isArray(row.raw)||!same(row,normalize(row.raw,++count)))fail('LW-BASE-Normalisierung oder Reihenfolge stimmt nicht.');
+-  parents.add(row.parent);for(const [role,edge] of Object.entries(row.relations))if(edge.state==='valid')links[role].add(JSON.stringify([row.parent,edge.outgoing,edge.id]));
++  if(external){const pending=external.add(row.parent,'');if(pending)await pending;}else parents.add(row.parent);for(const [role,edge] of Object.entries(row.relations))if(edge.state==='valid')links[role].add(JSON.stringify([row.parent,edge.outgoing,edge.id]));
++  if(count%512===0||count===m.rows)progress('LW-Normalpartitionen ruecklesen und verifizieren',count,m.rows);
+  }
+- if(count!==m.rows||parents.size!==m.parents||!same(Object.fromEntries(Object.entries(links).map(([role,set])=>[role,set.size])),m.relations))fail('LW-BASE-Kontrollmengen stimmen nicht.');
++ const distinct=external?(await exactParents(external,(n,total)=>progress('LW-Schluesselkontrolle der Normalpartitionen',n,total))).count:parents.size;
++ if(count!==m.rows||distinct!==m.parents||!same(Object.fromEntries(Object.entries(links).map(([role,set])=>[role,set.size])),m.relations))fail('LW-BASE-Kontrollmengen stimmen nicht.');
+  signal?.throwIfAborted();
++ };
++ if(m.source==='LW_003')await inKeyScratch(scratchOwner,run,r.preview.bytes>8*1024*1024||m.rows>=50000);else await run();
+ }
+-export async function verifyLwBase(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal){
++export async function verifyLwBase(folder:FileReader,r:LwStageReceipt,m:LwBaseManifest,signal?:AbortSignal,scratchOwner:ScratchHost=folder,progress:Progress=()=>{}){
+  const saved=checkManifest(manifestName(r.id),await unseal(await folder.read(manifestName(r.id))),r);if(!same(saved,m))fail('LW-BASE-Abschlussbeleg wurde geändert.');
+- await verifyLwStage(folder,r,signal);await verifyParts(folder,r,m,signal);
++ await verifyLwStage(folder,r,signal,progress);await verifyParts(folder,r,m,signal,scratchOwner,progress);
+ }
+ export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,signal?:AbortSignal,progress:Progress=()=>{}){
+- if(!isLwBaseEligible(receipt))return fail('Diese LW-Lieferung bleibt bis Alpha.3 privat bereitgestellt (kein BASE der vier freigegebenen Quellen).');
++ if(!isLwBaseEligible(receipt))return fail('Diese LW-Lieferung ist nicht fuer die Historisierung registriert.');
+  signal?.throwIfAborted();
+  const before=await lwBaseRegistry(folder),r=before.staged.receipts.find(r=>r.id===receipt.id);
+  if(!r||!same(r,receipt))return fail('Privater Originalbeleg wurde geändert.');
+  const prior=before.entries.find(e=>e.manifest.stageId===r.id);
+- if(prior){await verifyLwBase(folder,r,prior.manifest,signal);return{state:'duplicate' as const,manifest:prior.manifest};}
++ if(prior){await verifyLwBase(folder,r,prior.manifest,signal,folder,progress);return{state:'duplicate' as const,manifest:prior.manifest};}
+  const p=r.preview;
+  // No arbitrary winner for conflicting parent records or invalid edge keys.
+  if(p.conflictingParents||p.relations.some(x=>x.invalidIdRows||x.missingParentRows))fail('LW-BASE enthält widersprüchliche Kopffelder oder ungültige Beziehungen. Private Bereitstellung bleibt erhalten.');
+@@ -125,7 +133,7 @@ export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,si
+   await folder.create(name,text);const stored=await folder.read(name);if(stored!==text)fail('LW-BASE-Normalpartition konnte nicht bestätigt werden.');
+   m.parts.push({rows:rows.length,first:rows[0].ordinal,sha256:await digest(text)});rows=[];chars=0;progress('LW-BASE-Partitionen schreiben und rücklesen',ordinal,p.readRows);signal?.throwIfAborted();
+  };
+- const audit=await auditLwStream(r.originalName,p.bytes,ref?{version:ref.file,rows:ref.rows}:undefined,async consume=>{
++ const auditRun=(scratch?:FileWriter)=>auditLwStream(r.originalName,p.bytes,ref?{version:ref.file,rows:ref.rows}:undefined,async consume=>{
+   const decoder=new TextDecoder(encoding==='Windows-1252'?'windows-1252':'utf-8',{fatal:true});
+   for await(const bytes of readLwStageOriginal(folder,r,signal)){read+=bytes.length;const text=decoder.decode(bytes,{stream:true});await consume(text);progress('LW-Originalteile normalisieren',read,p.bytes);}
+   await consume(decoder.decode());return {encoding,bytes:read,sha256:p.sha256};
+@@ -134,11 +142,12 @@ export async function activateLwBase(folder:FileWriter,receipt:LwStageReceipt,si
+   const row=normalize(fields,++ordinal),size=JSON.stringify(row).length;
+   if(size>largeRowLimit)fail('LW-BASE: einzelne normalisierte Zeile überschreitet Schutzgrenze.');
+   if(rows.length&&(rows.length>=rowLimit||chars+size>charLimit))await flush();rows.push(row);chars+=size;
+- });
++ },scratch,signal,(done,total)=>progress('LW-Schluesselpartitionen abgleichen',done,total));
++ const audit=p.source==='LW_003'?await inKeyScratch(folder,auditRun,p.bytes>8*1024*1024||p.readRows>=50000):await auditRun();
+  await flush();
+  // Reuse the exact audit from Alpha.1; all structural and status/geo totals must match.
+  if(!same(audit,p))fail('LW-BASE: Kontrollwerte stimmen nicht mit der verifizierten Originalprüfung überein.');
+- await verifyParts(folder,r,m,signal);
++ await verifyParts(folder,r,m,signal,folder,progress);
+  const after=await lwBaseRegistry(folder);
+  if(!same(before.entries,after.entries)||!same(before.staged.receipts,after.staged.receipts))fail('LW-Datenstand während Aktivierung geändert. Erneut prüfen.');
+  signal?.throwIfAborted();const name=manifestName(r.id),sealed=await seal(m);await folder.create(name,sealed);
+diff --git a/application-core/src/ka/lw-history.ts b/application-core/src/ka/lw-history.ts
+new file mode 100644
+index 0000000..b33af04
+--- /dev/null
++++ b/application-core/src/ka/lw-history.ts
+@@ -0,0 +1,103 @@
++/** Alpha.3: source-scoped observation register; no deletion inferred from an absent key.
++ * Original normalized manifests remain authoritative. Derived summaries are immutable
++ * and bound to the exact ordered manifest set. No history leaves private storage. */
++import { digest, fail, isRecord, type FileReader, type FileWriter } from '../contracts';
++import { calendarDate, lwProfiles } from '../export-contract';
++import { lwBaseRegistry, lwBaseRows, type LwBaseRow } from './lw-base';
++import { inKeyScratch, KeyBuckets } from './lw-key-buckets';
++import { seal, unseal } from './ledger';
++import type { Progress } from './schema';
++export const historySummaryPattern=/^ka-lw-history-(LW_00[23567])-([a-f0-9]{64})\.json$/;
++type Entry=Awaited<ReturnType<typeof lwBaseRegistry>>['entries'][number];
++type SourceEntries={source:string;entries:Entry[];fingerprint:string;name:string};
++export type LwHistorySummary={schema:'ewd-lw-history-1';source:string;fingerprint:string;strategy:'SNAPSHOT'|'DELTA_UPSERT';coverage:'NOT_PROVEN';firstObservation:string;lastObservation:string;deliveries:number;baseDeliveries:number;regularDeliveries:number;parentObservations:number;historicalParents:number;currentParents:number;currentRelations:Record<string,number>;relationObservations:Record<string,number>;parentStatusChanges:number;parentStatusUnchanged:number;parentStatusNotComparable:number;creationConflicts:number;createdMonths:Record<string,number>};
++const headStatus:Record<string,string>={LW_002:'FXPROZESSSTATUSID',LW_003:'FXPROZESSSTATUSID',LW_005:'CRM_STATUS_ID',LW_006:'CRM_STATUSID',LW_007:'EINGANG_PROZESSSTATUSID'};
++function parentStatus(row:LwBaseRow,source:string){return row.statuses[headStatus[source]]?.id??null;}
++const edgeKey=(row:LwBaseRow,role:string)=>{const e=row.relations[role];return JSON.stringify([role,row.parent,e.outgoing,e.id]);};
++const sorted=(entries:Entry[])=>[...entries].sort((a,b)=>a.manifest.asOf.localeCompare(b.manifest.asOf)||a.receipt.id.localeCompare(b.receipt.id));
++async function groups(reg:Awaited<ReturnType<typeof lwBaseRegistry>>):Promise<SourceEntries[]>{
++ const out:SourceEntries[]=[];
++ for(const p of lwProfiles){const entries=sorted(reg.entries.filter(e=>e.manifest.source===p.id));if(!entries.length)continue;
++ const fingerprint=await digest(JSON.stringify(entries.map(e=>[e.receipt.preview.role,e.manifest])));out.push({source:p.id,entries,fingerprint,name:'ka-lw-history-'+p.id+'-'+fingerprint+'.json'});}
++ return out;
++}
++const count=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
++function expected(g:SourceEntries){const p=lwProfiles.find(p=>p.id===g.source)!;const relationObservations=Object.fromEntries(Object.keys(p.relations).map(role=>[role,g.entries.reduce((n,e)=>n+(e.manifest.relations[role]??0),0)]));return{p,relationObservations,parentObservations:g.entries.reduce((n,e)=>n+e.manifest.parents,0),baseDeliveries:g.entries.filter(e=>e.receipt.preview.role==='BASE').length,firstObservation:g.entries[0].manifest.asOf,lastObservation:g.entries.at(-1)!.manifest.asOf};}
++function checked(g:SourceEntries,v:unknown):LwHistorySummary{
++ const e=expected(g);if(!isRecord(v)||v.schema!=='ewd-lw-history-1'||v.source!==g.source||v.fingerprint!==g.fingerprint||v.strategy!==e.p.mode||v.coverage!=='NOT_PROVEN'||v.firstObservation!==e.firstObservation||v.lastObservation!==e.lastObservation||v.deliveries!==g.entries.length||v.baseDeliveries!==e.baseDeliveries||v.regularDeliveries!==g.entries.length-e.baseDeliveries||v.parentObservations!==e.parentObservations||!isRecord(v.currentRelations)||!isRecord(v.relationObservations)||JSON.stringify(v.relationObservations)!==JSON.stringify(e.relationObservations)||!isRecord(v.createdMonths))return fail('LW-Historienbeleg stimmt nicht mit Lieferstaenden ueberein.');
++ const s=v as unknown as LwHistorySummary;
++ if(![s.historicalParents,s.currentParents,s.parentStatusChanges,s.parentStatusUnchanged,s.parentStatusNotComparable,s.creationConflicts].every(count)||s.historicalParents>s.parentObservations||s.currentParents>s.historicalParents||s.creationConflicts>s.historicalParents||s.parentStatusChanges+s.parentStatusUnchanged+s.parentStatusNotComparable!==s.parentObservations-s.historicalParents||Object.keys(s.currentRelations).length!==Object.keys(e.relationObservations).length||Object.entries(e.relationObservations).some(([k,n])=>!count(s.currentRelations[k])||s.currentRelations[k]>n)||Object.entries(s.createdMonths).some(([k,n])=>k!=='unknown'&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(k)||!count(n))||Object.values(s.createdMonths).reduce((a,b)=>a+b,0)!==s.currentParents)return fail('LW-Historienkontrollmengen sind ungueltig.');
++ if(s.strategy==='SNAPSHOT'&&s.currentParents!==g.entries.at(-1)!.manifest.parents||s.strategy==='DELTA_UPSERT'&&s.currentParents!==s.historicalParents)return fail('LW-Historie: aktuelle Sicht ungueltig.');
++ return s;
++}
++export async function readLwHistory(folder:FileReader,reg?:Awaited<ReturnType<typeof lwBaseRegistry>>){
++ const state=reg??await lwBaseRegistry(folder),names=new Set(await folder.names()),summaries=new Map<string,LwHistorySummary>(),files:string[]=[];
++ for(const g of await groups(state))if(names.has(g.name)){summaries.set(g.source,checked(g,await unseal(await folder.read(g.name))));files.push(g.name);}
++ return{summaries,files};
++}
++type Observation={kind:'parent';day:string;status:string|null;created:string|null}|{kind:'edge';day:string;role:string};
++type ParentState={kind:'parent';last:string;observations:number;status:string|null;created:string|null;firstCreated:string|null;conflict:boolean;changed:number;unchanged:number;notComparable:number};
++type EdgeState={kind:'edge';last:string;observations:number;role:string};
++type State=ParentState|EdgeState;
++function merge(old:State|undefined,v:Observation):State{
++ if(!old)return v.kind==='edge'?{kind:'edge',last:v.day,observations:1,role:v.role}:{kind:'parent',last:v.day,observations:1,status:v.status,created:v.created,firstCreated:v.created,conflict:false,changed:0,unchanged:0,notComparable:0};
++ if(old.kind!==v.kind||v.day<old.last)return fail('LW-Historienreihenfolge ungueltig.');
++ if(old.kind==='edge'&&v.kind==='edge'){if(old.role!==v.role)fail('LW-Historienrolle ungueltig.');if(old.last!==v.day){old.observations++;old.last=v.day;}return old;}
++ if(old.kind!=='parent'||v.kind!=='parent')return fail('LW-Historienidentitaet ungueltig.');
++ if(v.day===old.last){if(v.status!==old.status||v.created!==old.created)fail('LW-Historie: widerspruechlicher Kopf innerhalb einer Lieferung.');return old;}
++ if(!old.status||!v.status)old.notComparable++;else if(old.status===v.status)old.unchanged++;else old.changed++;
++ if(old.firstCreated&&v.created&&old.firstCreated!==v.created)old.conflict=true;if(!old.firstCreated&&v.created)old.firstCreated=v.created;
++ old.observations++;old.last=v.day;old.status=v.status;old.created=v.created;return old;
++}
++async function build(folder:FileWriter,g:SourceEntries,signal?:AbortSignal,progress:Progress=()=>{}){
++ const e=expected(g);const run=async(scratch?:FileWriter)=>{
++ const keys=new KeyBuckets<Observation>(scratch,signal);let done=0;const total=g.entries.reduce((n,x)=>n+x.manifest.rows,0);
++ for(const {manifest:m} of g.entries)for await(const row of lwBaseRows(folder,m,signal)){
++  const created=row.dates.created?.state==='valid'?row.dates.created.value:null;
++  const p=keys.add('P:'+row.parent,{kind:'parent',day:m.asOf,status:parentStatus(row,m.source),created});if(p)await p;
++  for(const [role,edge]of Object.entries(row.relations))if(edge.state==='valid'){const p=keys.add('R:'+edgeKey(row,role),{kind:'edge',role,day:m.asOf});if(p)await p;}
++  if(++done%512===0)progress('LW-Historie nach Schluessel und Anlagezeitraum lesen',done,total);
++ }
++ const s:LwHistorySummary={schema:'ewd-lw-history-1',source:g.source,fingerprint:g.fingerprint,strategy:e.p.mode,coverage:'NOT_PROVEN',firstObservation:e.firstObservation,lastObservation:e.lastObservation,deliveries:g.entries.length,baseDeliveries:e.baseDeliveries,regularDeliveries:g.entries.length-e.baseDeliveries,parentObservations:0,historicalParents:0,currentParents:0,currentRelations:Object.fromEntries(Object.keys(e.relationObservations).map(k=>[k,0])),relationObservations:Object.fromEntries(Object.keys(e.relationObservations).map(k=>[k,0])),parentStatusChanges:0,parentStatusUnchanged:0,parentStatusNotComparable:0,creationConflicts:0,createdMonths:{}};
++ await keys.reduce<State>(merge,(_,v)=>{const current=e.p.mode==='DELTA_UPSERT'||v.last===e.lastObservation;
++  if(v.kind==='edge'){s.relationObservations[v.role]+=v.observations;if(current)s.currentRelations[v.role]++;return;}
++  s.historicalParents++;s.parentObservations+=v.observations;s.parentStatusChanges+=v.changed;s.parentStatusUnchanged+=v.unchanged;s.parentStatusNotComparable+=v.notComparable;if(v.conflict)s.creationConflicts++;
++  if(current){s.currentParents++;const month=v.conflict||!v.created?'unknown':v.created.slice(0,7);s.createdMonths[month]=(s.createdMonths[month]??0)+1;}
++ },(n,total)=>progress('LW-Historie: ueberlappende Schluessel zusammenfuehren',n,total));
++ s.createdMonths=Object.fromEntries(Object.entries(s.createdMonths).sort(([a],[b])=>a.localeCompare(b)));return checked(g,s);
++ };
++ return inKeyScratch(folder,run,g.entries.reduce((n,x)=>n+x.manifest.rows,0)>=10000);
++}
++/** Compute once per immutable manifest set. Earlier derived summaries remain private,
++ * are not used by current views, and need not be backed up. */
++export async function refreshLwHistory(folder:FileWriter,signal?:AbortSignal,progress:Progress=()=>{},sources?:ReadonlySet<string>){
++ const reg=await lwBaseRegistry(folder),before=await readLwHistory(folder,reg),all=await groups(reg);
++ for(const g of all){if(sources&&!sources.has(g.source)||before.summaries.has(g.source))continue;signal?.throwIfAborted();
++  const s=await build(folder,g,signal,progress);const next=(await groups(await lwBaseRegistry(folder))).find(x=>x.source===g.source);if(next?.fingerprint!==g.fingerprint)fail('LW-Historie waehrend Berechnung geaendert.');
++  signal?.throwIfAborted();const text=await seal(s);await folder.create(g.name,text);if(await folder.read(g.name)!==text)fail('LW-Historienbeleg nicht bestaetigt.');
++ }
++ return readLwHistory(folder);
++}
++/** Private streaming observations for later consumers. No first-row selection,
++ * no cross-source identity joins, no synthetic event dates. */
++export type LwParentObservation={source:string;asOf:string;role:'BASE'|'REGULAR';referenceVersion:string|null;stageId:string;row:LwBaseRow};
++export async function* lwParentHistory(folder:FileReader,source:string,parent:string,asOf?:string,signal?:AbortSignal):AsyncGenerator<LwParentObservation,void,unknown>{
++ if(!lwProfiles.some(p=>p.id===source)||!/^\d{1,64}$/.test(parent)||asOf!==undefined&&!calendarDate(asOf))fail('LW-Historienabfrage ungueltig.');
++ const reg=await lwBaseRegistry(folder);for(const {manifest:m,receipt:r}of sorted(reg.entries.filter(e=>e.manifest.source===source&&(!asOf||e.manifest.asOf<=asOf))))for await(const row of lwBaseRows(folder,m,signal))if(row.parent===parent)yield{source,asOf:m.asOf,role:r.preview.role,referenceVersion:m.referenceVersion,stageId:r.id,row};
++}
++/** Latest known parent observation and separate latest observations of each valid
++ * edge. Snapshot absence is only absence in latest snapshot, never completion.
++ * The result is deliberately bounded for an individual parent. */
++export async function lwCurrentParent(folder:FileReader,source:string,parent:string,asOf?:string,signal?:AbortSignal){
++ const reg=await lwBaseRegistry(folder),p=lwProfiles.find(p=>p.id===source);if(!p)fail('LW-Quelle ungueltig.');
++ type ObservationRow=LwParentObservation;
++ const latest=sorted(reg.entries.filter(e=>e.manifest.source===source&&(!asOf||e.manifest.asOf<=asOf))).at(-1)?.manifest.asOf;
++ let day:string|null=null,head:ObservationRow[]=[];const edges=new Map<string,ObservationRow[]>();let chars=0;
++ for await(const o of lwParentHistory(folder,source,parent,asOf,signal)){
++  if(p.mode==='SNAPSHOT'&&o.asOf!==latest)continue;
++  if(day!==o.asOf){day=o.asOf;head=[];}head.push(o);chars+=JSON.stringify(o).length;
++  for(const [role,edge]of Object.entries(o.row.relations))if(edge.state==='valid'){const k=edgeKey(o.row,role);let rows=edges.get(k);if(!rows||rows[0].asOf!==o.asOf){rows=[];edges.set(k,rows);}rows.push(o);}
++  if(chars>16*1024*1024||edges.size>100000)fail('LW-Einzelfall ueberschreitet Abfragegrenze; Beobachtungsstream verwenden.');
++ }
++ return{source,parent,asOf:day,head,edges:[...edges.values()]};
++}
+diff --git a/application-core/src/ka/lw-key-buckets.ts b/application-core/src/ka/lw-key-buckets.ts
+new file mode 100644
+index 0000000..3c5187a
+--- /dev/null
++++ b/application-core/src/ka/lw-key-buckets.ts
+@@ -0,0 +1,64 @@
++/** Alpha.3: exact, bounded private key reductions. No browser cache or public data.
++ * Buckets use a hash only for routing, never as an identity. Full text keys are
++ * compared. Scratch is disposable; a missing/changed part blocks completion. */
++import { digest, fail, type FileReader, type FileWriter } from '../contracts';
++
++export type ScratchHost = FileReader & {withScratch?<T>(run:(scratch:FileWriter)=>Promise<T>):Promise<T>};
++export const hasScratch=(host:ScratchHost|undefined)=>typeof host?.withScratch==='function';
++export async function inKeyScratch<T>(host:ScratchHost|undefined,run:(scratch?:FileWriter)=>Promise<T>,required=false):Promise<T>{
++ if(host?.withScratch)return host.withScratch(run);
++ if(required)return fail('Geschuetzter LW-Schluesselarbeitsordner fehlt. Keine Uebernahme grosser Datei.');
++ return run();
++}
++const defaultBuckets=128, defaultBatch=12*1024*1024, defaultRetained=32*1024*1024;
++export type KeyLimits={buckets?:number;batchChars?:number;retainedChars?:number;maxKeys?:number};
++export function keyBucket(key:string,buckets=defaultBuckets){let h=2166136261;for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);return (h>>>0)%buckets;}
++type Part={name:string;hash:string;rows:number};
++/** Scratch-capable reduction, with a deliberately small in-memory fallback for tests and small callers. */
++export class KeyBuckets<V> {
++ private readonly buckets:number;private readonly batchChars:number;private readonly retainedChars:number;private readonly maxKeys:number;
++ private readonly pending:string[][];private readonly parts:Part[][];private chars=0;private records=0;private finished=false;
++ constructor(private readonly scratch?:FileWriter,private readonly signal?:AbortSignal,limits:KeyLimits={}){
++  this.buckets=limits.buckets??defaultBuckets;this.batchChars=limits.batchChars??defaultBatch;this.retainedChars=limits.retainedChars??defaultRetained;this.maxKeys=limits.maxKeys??120000;
++  if(![this.buckets,this.batchChars,this.retainedChars,this.maxKeys].every(n=>Number.isSafeInteger(n)&&n>0)||this.buckets>1024)fail('Ungueltige LW-Schluesselgrenze.');
++  this.pending=Array.from({length:this.buckets},()=>[]);this.parts=Array.from({length:this.buckets},()=>[]);
++ }
++ add(key:string,value:V):void|Promise<void>{
++  this.signal?.throwIfAborted();if(this.finished||typeof key!=='string'||!key)fail('LW-Schluesselarbeitsfolge ungueltig.');
++  const encoded=JSON.stringify([key,value]);if(encoded.length>this.batchChars)fail('LW-Schluesseldatensatz zu gross.');
++  this.pending[keyBucket(key,this.buckets)].push(encoded);this.chars+=encoded.length+1;this.records++;
++  if(this.chars>=this.batchChars||this.records>=120000){if(!this.scratch)fail('LW-Schluesselarbeitsordner fuer diese Datenmenge erforderlich.');return this.flush();}
++ }
++ private async flush(){
++  if(!this.scratch)return;
++  for(let b=0;b<this.buckets;b++){
++   this.signal?.throwIfAborted();const rows=this.pending[b];if(!rows.length)continue;
++   const name='keys-'+String(b).padStart(4,'0')+'-'+String(this.parts[b].length).padStart(7,'0')+'.json',text='['+rows.join(',')+']';
++   const hash=await digest(text);await this.scratch.create(name,text);this.parts[b].push({name,hash,rows:rows.length});this.pending[b]=[];
++  }
++  this.chars=0;this.records=0;
++ }
++ async reduce<R>(merge:(old:R|undefined,value:V,key:string)=>R,emit:(key:string,value:R)=>void,progress?:(done:number,total:number)=>void){
++  if(this.finished)fail('LW-Schluesselarbeitsfolge bereits abgeschlossen.');this.finished=true;await this.flush();
++  for(let b=0;b<this.buckets;b++){
++   this.signal?.throwIfAborted();const values=new Map<string,{value:R;cost:number}>();let retained=0;
++   const add=(record:unknown)=>{
++    if(!Array.isArray(record)||record.length!==2||typeof record[0]!=='string'||!record[0]||keyBucket(record[0],this.buckets)!==b)fail('LW-Schluesselteilstruktur ungueltig.');
++    const [key,v]=record;const old=values.get(key),value=merge(old?.value,v as V,key),cost=key.length+JSON.stringify(value).length+64;
++    retained+=cost-(old?.cost??0);if(retained>this.retainedChars||(!old&&values.size>=this.maxKeys))fail('LW-Schluesselpartition ueberschreitet Schutzgrenze; keine verkuerzte Uebernahme.');
++    values.set(key,{value,cost});
++   };
++   for(const p of this.parts[b]){
++    this.signal?.throwIfAborted();const text=await this.scratch!.read(p.name);if(await digest(text)!==p.hash)fail('LW-Schluesselteil wurde veraendert.');const rows:unknown=JSON.parse(text);if(!Array.isArray(rows)||rows.length!==p.rows)fail('LW-Schluesselteil unvollstaendig.');for(const row of rows)add(row);
++   }
++   for(const row of this.pending[b])add(JSON.parse(row));this.pending[b]=[];
++   for(const [key,item] of values)emit(key,item.value);
++   progress?.(b+1,this.buckets);
++  }
++ }
++}
++export async function exactParents(keys:KeyBuckets<string>,progress?:(done:number,total:number)=>void){
++ let count=0,conflicts=0;
++ await keys.reduce((old:{signature:string;conflict:boolean}|undefined,signature)=>{if(typeof signature!=='string')return fail('LW-Schluesselsignatur ungueltig.');return old?{signature:old.signature,conflict:old.conflict||old.signature!==signature}:{signature,conflict:false};},(_,value)=>{count++;if(value.conflict)conflicts++;},progress);
++ return{count,conflicts};
++}
+diff --git a/application-core/src/ka/lw-preview-ui.ts b/application-core/src/ka/lw-preview-ui.ts
+index 66b3877..8eb975a 100644
+--- a/application-core/src/ka/lw-preview-ui.ts
++++ b/application-core/src/ka/lw-preview-ui.ts
+@@ -2,6 +2,7 @@
+ import { byId, element, table } from '../ui';
+ import { bytes, date, number } from '../locale';
+ import { previewDeliveryGroups, type LwPreview } from './lw-preview';
++import {readLwHistory} from './lw-history';
+ import {lwBaseRegistry} from './lw-base';
+ import {lwArchiveStates} from './lw-archive';
+ import {lwProfiles} from '../export-contract';
+@@ -9,24 +10,29 @@ import type {FileReader} from '../contracts';
+ import {userError} from '../ui';
+ export type LwPreviewItem={name:string; result?:LwPreview; error?:string; stage?:string};
+ export async function renderLwStage(folder?:FileReader){
+- const host=byId('lw-stage-history'),inventory=byId('lw-base-inventory');host.replaceChildren();inventory.replaceChildren();
+- if(!folder){for(const node of [host,inventory])node.append(element('p','Kein privater Datenordner verbunden.'));return;}
++ const host=byId('lw-stage-history'),inventory=byId('lw-base-inventory'),history=byId('lw-history-inventory');for(const node of [host,inventory,history])node.replaceChildren();
++ if(!folder){for(const node of [host,inventory,history])node.append(element('p','Kein privater Datenordner verbunden.'));return;}
+  try{const r=await lwBaseRegistry(folder),archive=await lwArchiveStates(folder,r.entries),byStage=new Map(r.entries.map(e=>[e.receipt.id,e.manifest]));
+-  const state=(id:string)=>{const m=byStage.get(id);return !m?'Privat bereitgestellt':r.active.get(m.source)?.stageId===id?'Aktiver BASE-Stand':'Früherer BASE-Stand';};
++  const state=(id:string)=>{const m=byStage.get(id);return !m?'Privat bereitgestellt':r.active.get(m.source)?.stageId===id?'Neueste Beobachtung':r.base.get(m.source)?.stageId===id?'Letzter BASE-Stand':'Früherer Lieferstand';};
+   const arch=(id:string)=>archive.get(id)==='archived'?'Entfernung belegt':archive.get(id)==='copy-only'?'Archivkopie belegt':'Noch nicht belegt';
+   const deliveries=[...r.staged.receipts].sort((a,b)=>a.preview.source.localeCompare(b.preview.source)||b.preview.asOf.localeCompare(a.preview.asOf));
+-  host.append(element('p',number(r.staged.receipts.length)+' gespeicherte Bereitstellungen; '+number(r.entries.length)+' normalisierte BASE-Stände; '+number(r.staged.orphanParts+r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Anwenderfreigabe.'));
++  host.append(element('p',number(r.staged.receipts.length)+' gespeicherte Bereitstellungen; '+number(r.entries.length)+' normalisierte Lieferstände; '+number(r.staged.orphanParts+r.orphanParts)+' unbestätigte Teilobjekte. Keine LW-Anwenderfreigabe.'));
+   const stageTable=element('div','','table-scroll');host.append(stageTable);
+   table(stageTable,['Quelle','Quelltag','Lieferrolle','Zeilen','Haupt-IDs','Dateigröße','Datenstatus','Archivbeleg'],deliveries.map(x=>[x.preview.source,date(x.preview.asOf),x.preview.role,number(x.preview.readRows),number(x.preview.distinctParents),bytes(x.preview.bytes),state(x.id),arch(x.id)]),'Noch keine LW-Bereitstellungen.');
+-  inventory.append(element('p','LW-Datenhaltung · '+number(r.active.size)+' Quellen mit aktivem BASE. Umfang bezieht sich auf den jeweiligen Quellstand; Vollständigkeit des Lieferzeitraums nicht belegt. Archivbelege sind historische Nachweise, keine aktuelle Prüfung des Archivordners.'));
++  inventory.append(element('p','LW-Datenhaltung · '+number(r.active.size)+' Quellen mit bestätigter Übernahme. Umfang bezieht sich auf den jeweiligen Quellstand; Vollständigkeit des Lieferzeitraums nicht belegt. Archivbelege sind historische Nachweise, keine aktuelle Prüfung des Archivordners.'));
+   const inventoryRows=lwProfiles.flatMap(profile=>{
+    const records=deliveries.filter(x=>x.preview.source===profile.id);
+-   if(!records.length)return [[profile.id,'—',profile.id==='LW_003'?'Jahresbestand in Alpha.3':'Keine Bereitstellung','—','—','—','—','—','—','—']];
+-   return records.map(x=>{const p=x.preview,d=p.dateRoles.created;return[p.source+' / '+p.revision,date(p.asOf),state(x.id),date(d?.first)+' – '+date(d?.last),number(p.readRows),number(p.distinctParents),number(p.relations.reduce((n,k)=>n+k.links,0)),p.referenceVersion?number(p.status.reduce((n,k)=>n+k.unknown+k.conflict+k.noReference,0))+' nicht zugeordnet':'Keine REF-Version',p.geo.collected?number(p.geo.conflicting)+' Konflikte / '+number(p.geo.withoutValidPair)+' ohne Paar':'Nicht erhoben',arch(x.id)];});
++   if(!records.length)return [[profile.id,'—','—','Keine Bereitstellung','—','—','—','—','—','—','—']];
++   return records.map(x=>{const p=x.preview,d=p.dateRoles.created;return[p.source+' / '+p.revision,date(p.asOf),p.role==='BASE'?'BASE':'Laufend',state(x.id),date(d?.first)+' – '+date(d?.last),number(p.readRows),number(p.distinctParents),number(p.relations.reduce((n,k)=>n+k.links,0)),p.referenceVersion?number(p.status.reduce((n,k)=>n+k.unknown+k.conflict+k.noReference,0))+' nicht zugeordnet':'Keine REF-Version',p.geo.collected?number(p.geo.conflicting)+' Konflikte / '+number(p.geo.withoutValidPair)+' ohne Paar':'Nicht erhoben',arch(x.id)];});
+   });
+   const baseTable=element('div','','table-scroll');inventory.append(baseTable);
+-  table(baseTable,['Quelle / Revision','Quelltag','Datenstatus','Anlagezeitraum','Zeilen','Haupt-IDs','Beziehungen (je Rolle summiert)','REF-Hinweise','GEO-Hinweise','Archivbeleg'],inventoryRows,'Noch keine LW-Datenbestände.');
+- }catch(e){for(const node of [host,inventory])node.append(element('p','LW-Register nicht lesbar: '+userError(e)));}
++  table(baseTable,['Quelle / Revision','Quelltag','Lieferrolle','Datenstatus','Anlagezeitraum','Zeilen','Haupt-IDs','Beziehungen (je Rolle summiert)','REF-Hinweise','GEO-Hinweise','Archivbeleg'],inventoryRows,'Noch keine LW-Datenbestände.');
++  const h=await readLwHistory(folder,r);history.append(element('p','Aktuelle Sicht: LW_002 = letzte Beobachtung des Bestands; andere Quellen = deduplizierte bekannte Vorgänge und Beziehungen aller bestätigten Lieferungen. Eine fehlende ID ist kein Erledigungsbeweis. Unterschiedliche Kopfstatus-IDs zwischen Beobachtungen belegen keinen tatsächlichen Ereigniszeitpunkt.'));
++  const hTable=element('div','','table-scroll');history.append(hTable);
++  table(hTable,['Quelle','Strategie','Beobachtung von – bis','BASE / laufend','Aktuell bekannte Haupt-IDs','Historisch beobachtete Haupt-IDs','Haupt-ID-Beobachtungen','Beziehungen aktuell','Kopfstatus-ID geändert / gleich / nicht vergleichbar','Anlagezeitkonflikte'],lwProfiles.map(p=>{const s=h.summaries.get(p.id);return s?[p.id,p.mode==='SNAPSHOT'?'Letzter Bestand':'Register ohne Löschung',date(s.firstObservation)+' – '+date(s.lastObservation),number(s.baseDeliveries)+' / '+number(s.regularDeliveries),number(s.currentParents),number(s.historicalParents),number(s.parentObservations),number(Object.values(s.currentRelations).reduce((a,b)=>a+b,0)),number(s.parentStatusChanges)+' / '+number(s.parentStatusUnchanged)+' / '+number(s.parentStatusNotComparable),number(s.creationConflicts)]:[p.id,r.active.has(p.id)?'Historienabgleich offen':'Keine Übernahme','—','—','—','—','—','—','—','—'];}),'Keine bestätigte Historie.');
++  for(const s of h.summaries.values()){const box=element('details');box.append(element('summary',s.source+' · Anlagezeitraum der aktuellen Sicht'));const t=element('div','','table-scroll');box.append(t);table(t,['Anlagemonat','Eindeutige Haupt-IDs'],Object.entries(s.createdMonths).map(([m,n])=>[m==='unknown'?'Ungeklärt':m.slice(5)+'.'+m.slice(0,4),number(n)]),'Keine Vorgänge.');history.append(box);}
++
++ }catch(e){for(const node of [host,inventory,history])node.append(element('p','LW-Register nicht lesbar: '+userError(e)));}
+ }
+ export function renderLwPreview(items:LwPreviewItem[]){
+  const host=byId('lw-preview-results');host.replaceChildren();
+diff --git a/application-core/src/ka/lw-preview.ts b/application-core/src/ka/lw-preview.ts
+index 8fa876d..9cd1b20 100644
+--- a/application-core/src/ka/lw-preview.ts
++++ b/application-core/src/ka/lw-preview.ts
+@@ -4,6 +4,8 @@ import { CsvRecordScanner, type CsvRecord } from '../csv-records';
+ import { readVerifiedCsv, type CsvReadOptions, type VerifiedCsvRead } from '../csv-encoding';
+ import { localDate, type Progress } from './schema';
+ import { resolveStatus, type StatusRow } from './ref001';
++import { KeyBuckets, exactParents } from './lw-key-buckets';
++import type { FileWriter } from '../contracts';
+ import type { LwProfile, LwRevision } from '../lw-import-profiles';
+ 
+ export type LwReference = { version: string; rows: StatusRow[] };
+@@ -39,9 +41,10 @@ const additionalParentFields = ['SPARTE','KATEGORIE_CODE','CRM_KATEGORIE','NAKAT
+ 
+ /** The active KA catalog stays unchanged. LW uses the same filename contract,
+  * shared scanner and existing worker; only a verified aggregate is returned.
+- * Parent and relation keys exist only in the worker's temporary memory. */
+-export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>={}): Promise<LwPreview> {
+-  return auditLwStream(file.name,file.size,reference,consume=>readVerifiedCsv(file,consume,{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)}));
++ * LW003 parent keys are reduced in bounded private scratch partitions; other
++ * per-file audit sets retain their original profile limits. */
++export async function previewLw(file: File, reference?: LwReference, progress: Progress=()=>{}, options: Pick<CsvReadOptions,'chunkBytes'|'signal'|'expectedSha256'>&{scratch?:FileWriter}={}): Promise<LwPreview> {
++  return auditLwStream(file.name,file.size,reference,consume=>readVerifiedCsv(file,consume,{...options,progress:(phase,n,total)=>progress(phase==='inspect'?'Original und Zeichensatz prüfen':'CSV-Struktur und Originalhash prüfen',n,total)}),undefined,options.scratch,options.signal,(done,total)=>progress('LW-Schluesselpartitionen abgleichen',done,total));
+ }
+ 
+ /** Shared schema/audit path for the original file and verified Alpha.1 parts.
+@@ -49,7 +52,7 @@ export async function previewLw(file: File, reference?: LwReference, progress: P
+  * final scanner completion must both succeed before any activation. */
+ export async function auditLwStream(name:string,size:number,reference:LwReference|undefined,
+   read:(consume:(chunk:string)=>Promise<void>)=>Promise<VerifiedCsvRead>,
+-  accept?:(profile:LwProfile,revision:LwRevision,fields:string[],line:number)=>void|Promise<void>):Promise<LwPreview>{
++  accept?:(profile:LwProfile,revision:LwRevision,fields:string[],line:number)=>void|Promise<void>,scratch?:FileWriter,signal?:AbortSignal,keyProgress?:(done:number,total:number)=>void):Promise<LwPreview>{
+   const identity=identifyExport(name,lwStagingCatalog);
+   const profile=identity && lwProfiles.find(p=>p.id===identity.id);
+   if(!identity || !profile) throw new Error('LW-Dateiname nicht erkannt. Verwenden Sie den registrierten Langnamen mit gültigem ISO-Quellstichtag.');
+@@ -61,6 +64,9 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
+   let dates:Record<string,DateAudit>={},dateFields:Record<string,string>={};
+   let status:StatusAudit[]=[],relationStates:{audit:RelationAudit;keys:Set<string>;parentColumn:string|null}[]=[];
+   let geoCollected=false;
++  // LW003 uses the exact external reduction even for unsorted and repeated IDs.
++  const external=profile.id==='LW_003'?new KeyBuckets<string>(scratch,signal):undefined;
++  if(external&&!scratch&&size>8*1024*1024)throw new Error('LW_003 benoetigt den geschuetzten Schluesselarbeitsordner.');
+   const parentSignatures=new Map<string,string>(),conflicts=new Set<string>();
+   const geo=new Map<string,string>(),geoConflict=new Set<string>();
+   let parentColumns:string[]=[];
+@@ -91,7 +97,8 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
+       scopeStates.set(key,(scopeStates.get(key)??0)|state);
+     }
+     const signature=JSON.stringify(parentColumns.map(at));
+-    if(!parentSignatures.has(key))parentSignatures.set(key,signature);
++    if(external){const pending=external.add(key,signature);if(pending)await pending;}
++    else if(!parentSignatures.has(key))parentSignatures.set(key,signature);
+     else if(parentSignatures.get(key)!==signature)conflicts.add(key);
+     for(const [role,field] of Object.entries(dateFields))addDate(dates[role],at(field),identity.asOf);
+     for(const item of status){
+@@ -137,11 +144,12 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
+     else if(state===1)scope.eligible++;
+     else scope.other++;
+   }
++  const totals=external?await exactParents(external,keyProgress):{count:parentSignatures.size,conflicts:conflicts.size};
+   const warnings:string[]=[];
+   if(scope&&(scope.unknown||scope.conflicting))warnings.push('Fachlicher Geltungsbereich nicht für alle Haupt-IDs eindeutig belegt.');
+   if(!readRows)warnings.push('Nur Kopfzeile: keine Geschäftsdatensätze; keine Aussage über Bestand oder Vollständigkeit.');
+-  if(conflicts.size)warnings.push('Widersprüchliche Kopffelder innerhalb gleicher Haupt-ID: vor späterer Übernahme fachlich prüfen.');
+-  if((profile.id==='LW_002'||profile.id==='LW_003')&&parentSignatures.size!==readRows)warnings.push('Mehrfachzeilen bei erwarteten Einzelvorgängen: keine automatische Bereinigung.');
++  if(totals.conflicts)warnings.push('Widersprüchliche Kopffelder innerhalb gleicher Haupt-ID: vor späterer Übernahme fachlich prüfen.');
++  if((profile.id==='LW_002'||profile.id==='LW_003')&&totals.count!==readRows)warnings.push('Mehrfachzeilen bei erwarteten Einzelvorgängen: keine automatische Bereinigung.');
+   if(dates.created.missing||dates.created.invalid||dates.created.future)warnings.push('Fehlende, ungültige oder nach Quellstichtag angelegte Vorgänge: Zeitbezug prüfen.');
+   if(Object.values(dates).some(a=>a.invalid))warnings.push('Mindestens ein geprüftes Zeitfeld enthält ungültige Datumsangaben.');
+   if(!reference)warnings.push('Keine aktive REF_001-Version: Statuszuordnung nicht prüfbar.');
+@@ -149,19 +157,19 @@ export async function auditLwStream(name:string,size:number,reference:LwReferenc
+   if(status.some(s=>s.notCollected))warnings.push('Registrierte Altrevision: mindestens ein Statusfeld wurde noch nicht geliefert.');
+   if(geoConflict.size||invalidPairRows)warnings.push('Geografische Zuordnungskandidaten unvollständig oder widersprüchlich; keine automatische Ortswahl.');
+   if(relationStates.some(x=>x.audit.missingParentRows||x.audit.invalidIdRows))warnings.push('Antwortbeziehungen ohne gültigen Ausgang oder ungültige Beziehungs-ID: fachlich prüfen.');
+-  return {source:profile.id,revision:finalRevision.revision,columns:finalRevision.columns.length,role:identity.filenameRole,asOf:identity.asOf,strategy:profile.mode,completeness:'NOT_PROVEN',...verified,readRows,distinctParents:parentSignatures.size,repeatedParentRows:readRows-parentSignatures.size,conflictingParents:conflicts.size,dateRoles:dates,status,referenceVersion:reference?.version??null,relations:relationStates.map(s=>({...s.audit,links:s.keys.size})),geo:{collected:geoCollected,unique:geoCollected?geo.size-geoConflict.size:null,conflicting:geoCollected?geoConflict.size:null,withoutValidPair:geoCollected?parentSignatures.size-geo.size:null,invalidPairRows:geoCollected?invalidPairRows:null},scope,warnings};
++  return {source:profile.id,revision:finalRevision.revision,columns:finalRevision.columns.length,role:identity.filenameRole,asOf:identity.asOf,strategy:profile.mode,completeness:'NOT_PROVEN',...verified,readRows,distinctParents:totals.count,repeatedParentRows:readRows-totals.count,conflictingParents:totals.conflicts,dateRoles:dates,status,referenceVersion:reference?.version??null,relations:relationStates.map(s=>({...s.audit,links:s.keys.size})),geo:{collected:geoCollected,unique:geoCollected?geo.size-geoConflict.size:null,conflicting:geoCollected?geoConflict.size:null,withoutValidPair:geoCollected?totals.count-geo.size:null,invalidPairRows:geoCollected?invalidPairRows:null},scope,warnings};
+ }
+ 
+ 
+ /** Comparison of successful previews in this selection only, not ledger history.
+  * Identical original bytes on different source dates are different observations. */
+ export function previewDeliveryGroups(results:readonly LwPreview[]) {
+-  const groups=new Map<string,{source:string;asOf:string;count:number;hashes:Set<string>}>();
++  const groups=new Map<string,{source:string;asOf:string;count:number;hashes:Set<string>;roles:Set<string>}>();
+   for(const r of results){
+     const key=JSON.stringify([r.source,r.asOf]);
+     let g=groups.get(key);
+-    if(!g){g={source:r.source,asOf:r.asOf,count:0,hashes:new Set()};groups.set(key,g);}
+-    g.count++;g.hashes.add(r.sha256);
++    if(!g){g={source:r.source,asOf:r.asOf,count:0,hashes:new Set(),roles:new Set()};groups.set(key,g);}
++    g.count++;g.hashes.add(r.sha256);g.roles.add(r.role);
+   }
+-  return [...groups.values()].filter(g=>g.count>1).map(g=>({source:g.source,asOf:g.asOf,count:g.count,distinctHashes:g.hashes.size,state:g.hashes.size===1?'identisch':'Konflikt'}));
++  return [...groups.values()].filter(g=>g.count>1).map(g=>({source:g.source,asOf:g.asOf,count:g.count,distinctHashes:g.hashes.size,state:g.hashes.size===1&&g.roles.size===1?'identisch':'Konflikt'}));
+ }
+diff --git a/application-core/src/ka/lw-stage.ts b/application-core/src/ka/lw-stage.ts
+index fd0088b..6a16faa 100644
+--- a/application-core/src/ka/lw-stage.ts
++++ b/application-core/src/ka/lw-stage.ts
+@@ -39,12 +39,12 @@ async function readPart(folder:FileReader,receipt:LwStageReceipt,index:number):P
+ }
+ /** Validate all active receipts; orphaned part files are not successful staging. */
+ export async function lwStageRegistry(folder:FileReader) {
+- const names=(await folder.names()).sort(), receipts:LwStageReceipt[]=[], identities=new Set<string>(), referenced=new Set<string>();
++ const names=(await folder.names()).sort(),nameSet=new Set(names), receipts:LwStageReceipt[]=[], identities=new Set<string>(), referenced=new Set<string>();
+  for(const name of names.filter(n=>stageReceiptPattern.test(n))){
+   const r=checkedReceipt(name,await unseal(await folder.read(name)));
+   if(identities.has(key(r.preview)))fail('Widersprüchliche LW-Bereitstellungsbelege desselben Quelltags. Keine weitere Übernahme.');
+   identities.add(key(r.preview));receipts.push(r);referenced.add(name);
+-  for(let i=0;i<r.parts.length;i++){const part=partName(r.id,i);if(!names.includes(part))fail('Ein bestätigter LW-Teil fehlt. Keine weitere Übernahme.');referenced.add(part);}
++  for(let i=0;i<r.parts.length;i++){const part=partName(r.id,i);if(!nameSet.has(part))fail('Ein bestätigter LW-Teil fehlt. Keine weitere Übernahme.');referenced.add(part);}
+  }
+  return {receipts,files:[...referenced].sort(),orphanParts:names.filter(n=>stagePartPattern.test(n)&&!referenced.has(n)).length};
+ }
+@@ -60,15 +60,15 @@ export async function* readLwStageOriginal(folder:FileReader,r:LwStageReceipt,si
+  if(r.preview.referenceVersion){const ref={names:()=>folder.names(),read:(n:string)=>folder.read(n),async create(){return fail('Nur Lesezugriff.');}};await readRef(ref,r.preview.referenceVersion);}
+  signal?.throwIfAborted();
+ }
+-export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal){
+- for await(const _ of readLwStageOriginal(folder,r,signal)){ /* Verify all bytes, bounded memory. */ }
++export async function verifyLwStage(folder:FileReader,r:LwStageReceipt,signal?:AbortSignal,progress:Progress=()=>{}){
++ let done=0;for await(const part of readLwStageOriginal(folder,r,signal)){done+=part.length;progress('LW-Originalteile ruecklesen und verifizieren',done,r.preview.bytes);}
+ }
+ export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,signal?:AbortSignal,progress:Progress=()=>{}) {
+  signal?.throwIfAborted();const p=checkedPreview(file.name,preview);
+  if(file.size!==p.bytes)fail('LW-Datei seit Prüfung geändert.');
+  const before=await lwStageRegistry(folder), prior=before.receipts.find(r=>key(r.preview)===key(p));
+  // The selected original must be verified even for an idempotent retry.
+- if(prior&&prior.preview.sha256!==p.sha256)fail('LW-Konflikt: anderer Originalhash am selben Quelltag. Bisherige Bereitstellung bleibt erhalten.');
++ if(prior&&(prior.preview.sha256!==p.sha256||prior.preview.role!==p.role))fail('LW-Konflikt: abweichender Originalhash oder Lieferrolle am selben Quelltag. Bisherige Bereitstellung bleibt erhalten.');
+  const r:LwStageReceipt={schema:'ewd-lw-stage-1',id:newId(),originalName:file.name,importedAt:new Date().toISOString(),parts:[],preview:p};
+  const hash=new CsvSha256();
+  for(let offset=0,index=0;offset<p.bytes;offset+=partSize,index++){
+@@ -84,8 +84,8 @@ export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,sign
+  }
+  if(hash.digestHex()!==p.sha256||file.size!==p.bytes)fail('LW-Datei seit Strukturprüfung inhaltlich geändert. Keine Bereitstellung bestätigt.');
+  signal?.throwIfAborted();
+- if(prior){await verifyLwStage(folder,prior,signal);return {state:'duplicate' as const,receipt:prior};}
+- await verifyLwStage(folder,r,signal);
++ if(prior){await verifyLwStage(folder,prior,signal,progress);return {state:'duplicate' as const,receipt:prior};}
++ await verifyLwStage(folder,r,signal,progress);
+  const after=await lwStageRegistry(folder);
+  if(JSON.stringify(before.receipts)!==JSON.stringify(after.receipts))fail('LW-Bereitstellungsstand wurde während des Schreibens geändert. Erneut prüfen.');
+  signal?.throwIfAborted();const name=receiptName(r.id),text=await seal(r);await folder.create(name,text);
+diff --git a/application-core/src/ka/worker.ts b/application-core/src/ka/worker.ts
+index 6cfe556..1144000 100644
+--- a/application-core/src/ka/worker.ts
++++ b/application-core/src/ka/worker.ts
+@@ -1,4 +1,6 @@
+ import { previewLw, type LwReference } from './lw-preview';
++import { openWriter } from '../write-files';
++import type { Directory } from '../files';
+ import { kpiSession } from './kpi';
+ import type { Filter } from './snapshots';
+ import type { ModelOptions } from './business';
+@@ -7,7 +9,7 @@ import type { Fristart } from './forecast';
+ import { csvLimit, identity, parseCSV, type Partition } from './schema';
+ import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
+ 
+-type Task = { previewLwFile: File; reference?: LwReference } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
++type Task = { previewLwFile: File; reference?: LwReference; scratchDirectory?:Directory } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
+ let kpis: ReturnType<typeof kpiSession> | undefined;
+ let analysis: ReturnType<typeof analysisSession> | undefined;let taskMeasuredMs=0;
+ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
+@@ -15,7 +17,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
+   const respond=(result:unknown)=>self.postMessage({result,workerMs:Math.max(0,performance.now()-started-ioMs-taskMeasuredMs)});
+   try {
+     if ('previewLwFile' in data) {
+-      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}));
++      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}),{scratch:data.scratchDirectory?openWriter(data.scratchDirectory,48*1024*1024):undefined});
+       respond(result);
+     } else if ('file' in data) {
+       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
+diff --git a/application-core/src/lw-import-profiles.ts b/application-core/src/lw-import-profiles.ts
+index a9b2636..5454024 100644
+--- a/application-core/src/lw-import-profiles.ts
++++ b/application-core/src/lw-import-profiles.ts
+@@ -9,7 +9,7 @@ export type LwProfile = {
+   id: string; exportName: string; mode: 'SNAPSHOT' | 'DELTA_UPSERT';
+   key: string; creationField: string; statusFields: readonly string[];
+   relations: Readonly<Record<string, string>>; revisions: readonly LwRevision[];
+-  maxBytes: number; maxRows: number; phase: 'STAGING_ONLY'; dateFormat: 'ISO' | 'DE';
++  maxBytes: number; maxRows: number; phase: 'PRIVATE_HISTORY'; dateFormat: 'ISO' | 'DE';
+ };
+ export const lwProfiles: readonly LwProfile[] = [
+   {
+@@ -51,7 +51,7 @@ export const lwProfiles: readonly LwProfile[] = [
+     ],
+     "maxBytes": 67108864,
+     "maxRows": 1000000,
+-    "phase": "STAGING_ONLY",
++    "phase": "PRIVATE_HISTORY",
+     "dateFormat": "ISO"
+   },
+   {
+@@ -91,9 +91,9 @@ export const lwProfiles: readonly LwProfile[] = [
+         ]
+       }
+     ],
+-    "maxBytes": 67108864,
+-    "maxRows": 1000000,
+-    "phase": "STAGING_ONLY",
++    "maxBytes": 1342177280,
++    "maxRows": 3500000,
++    "phase": "PRIVATE_HISTORY",
+     "dateFormat": "ISO"
+   },
+   {
+@@ -299,7 +299,7 @@ export const lwProfiles: readonly LwProfile[] = [
+     ],
+     "maxBytes": 100663296,
+     "maxRows": 1000000,
+-    "phase": "STAGING_ONLY",
++    "phase": "PRIVATE_HISTORY",
+     "dateFormat": "DE"
+   },
+   {
+@@ -459,7 +459,7 @@ export const lwProfiles: readonly LwProfile[] = [
+     ],
+     "maxBytes": 67108864,
+     "maxRows": 1000000,
+-    "phase": "STAGING_ONLY",
++    "phase": "PRIVATE_HISTORY",
+     "dateFormat": "DE"
+   },
+   {
+@@ -770,7 +770,7 @@ export const lwProfiles: readonly LwProfile[] = [
+     ],
+     "maxBytes": 100663296,
+     "maxRows": 1000000,
+-    "phase": "STAGING_ONLY",
++    "phase": "PRIVATE_HISTORY",
+     "dateFormat": "DE"
+   }
+ ];
+diff --git a/application-core/src/write-files.ts b/application-core/src/write-files.ts
+index 0bb6813..013e0d1 100644
+--- a/application-core/src/write-files.ts
++++ b/application-core/src/write-files.ts
+@@ -1,8 +1,8 @@
+ import { ioMeasure } from './io-metrics';
+-import { fail, type FileWriter } from './contracts';
++import { fail, newId, type FileWriter } from './contracts';
+ import { asReader, directoryPicker, roleText, roleFile, type Directory } from './files';
+ 
+-export type FolderWriter = FileWriter & { directory: Directory; fileBytes(name: string): Promise<number> };
++export type FolderWriter = FileWriter & { directory: Directory; fileBytes(name: string): Promise<number>; withScratch<T>(run:(scratch:FolderWriter)=>Promise<T>):Promise<T> };
+ 
+ export async function chooseWritable(role: 'workspace' | 'results', other?: Directory | Directory[], allowPilot = false): Promise<FolderWriter> {
+   const directory = await directoryPicker('readwrite');
+@@ -27,6 +27,14 @@ export function openWriter(directory: Directory, maxBytes: number): FolderWriter
+   return {
+     ...reader,
+     directory,
++    // Only a newly generated, private scratch directory can be removed.
++    async withScratch<T>(run:(scratch:FolderWriter)=>Promise<T>){
++      const name='lw-scratch-'+newId();
++      try{await directory.getDirectoryHandle(name);fail('LW-Arbeitsordner bereits vorhanden.');}catch(e){if(!(e instanceof DOMException)||e.name!=='NotFoundError')throw e;}
++      const scratch=await directory.getDirectoryHandle(name,{create:true}) as Directory;
++      try{return await run(openWriter(scratch,48*1024*1024));}
++      finally{try{const current=await directory.getDirectoryHandle(name);if(await current.isSameEntry(scratch))await directory.removeEntry(name,{recursive:true});}catch{/* Unvollstaendige Arbeitsordner bleiben privat und werden nicht als Datenbestand gewertet. */}}
++    },
+     async fileBytes(name) { return (await (await directory.getFileHandle(name)).getFile()).size; },
+     async create(name, text) {
+       try {
+diff --git a/application-core/templates/ka/Admin.html b/application-core/templates/ka/Admin.html
+index 39969c5..bca79f5 100644
+--- a/application-core/templates/ka/Admin.html
++++ b/application-core/templates/ka/Admin.html
+@@ -34,10 +34,10 @@
+ <div class="actions"><button id="week-remember">Ordnerzugriffe merken</button><button id="week-forget">Hinterlegte Zugriffe entfernen</button></div></details></div></div>
+ </section>
+ <section id="wochenlauf" data-panel hidden><div id="import-warning" role="alert" hidden></div>
+-<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Import für alle registrierten Fachquellen im Eingang 02_IMPORT. Die Anwendung erkennt die Quelle automatisch: KA wird nach den bestehenden Regeln geprüft und veröffentlicht, LW wird privat geprüft und als BASE übernommen. Referenzen werden unter Prozessstammdaten gepflegt.</p></div></div>
++<div class="page-head"><div><h1>Import Center</h1><p class="lead">Ein Import für alle registrierten Fachquellen im Eingang 02_IMPORT. Die Anwendung erkennt die Quelle automatisch: KA wird nach den bestehenden Regeln geprüft und veröffentlicht, LW wird privat geprüft, übernommen und historisiert. Referenzen werden unter Prozessstammdaten gepflegt.</p></div></div>
+ <div class="card"><h2>Aktuelle Lieferung</h2><p id="week-folders"></p><p><a href="#cockpit">Ordner einrichten</a></p>
+ <label class="inline"><input id="archive-exclusive" type="checkbox"> Anlieferung und Archiv sind abgeschlossen und exklusiv. Während des Laufs schreibt dort niemand sonst.</label>
+-<p class="small">Ohne bestätigte Exklusivität bleiben die Eingangsdateien erhalten. LW-Originale werden erst nach verifizierter BASE-Datenübernahme und bestätigter Archivkopie entfernt.</p>
++<p class="small">Ohne bestätigte Exklusivität bleiben die Eingangsdateien erhalten. LW-Originale werden erst nach verifizierter LW-Datenübernahme und Historienabgleich und bestätigter Archivkopie entfernt.</p>
+ <div class="actions"><button id="week-run" class="primary">Import starten</button>
+ <button id="week-cancel" disabled>Import abbrechen</button></div>
+ <p id="week-progress-label" role="status">Bereit</p><progress id="week-progress" max="6" value="0" aria-label="Fortschritt des Ordnerimports"></progress>
+@@ -49,7 +49,7 @@
+ <label class="inline"><input id="week-open-end" type="checkbox" checked disabled> Bestätigte Regel: 31.12.4999 ist offen / aktiv, nie Schlussrechnungspotenzial</label>
+ <button id="week-save-policy">Lieferregel speichern</button>
+ </details></div>
+-<div class="card" id="lw-preview-card"><h2>LW-Prüfergebnisse und private Bereitstellungen</h2><p>Ergebnisse aus dem gemeinsamen Importlauf. Kein separater Start erforderlich. LW_003: 64 MiB je Datei; vollständiger Jahres-BASE in Alpha.3. LW_005/007: 96 MiB, LW_002/006: 64 MiB. BASE-Übernahme und Archivprüfung für LW_002/005/006/007; laufende Lieferungen und LW_003 bleiben privat bis Alpha.3. Keine LW-Anwenderfreigabe.</p>
++<div class="card" id="lw-preview-card"><h2>LW-Prüfergebnisse und private Bereitstellungen</h2><p>Ergebnisse aus dem gemeinsamen Importlauf. Kein separater Start erforderlich. LW_003: bis 1.280 MiB und 3.500.000 logische Datensätze je Datei; übrige Profilgrenzen unverändert. BASE und laufende Lieferungen aller fünf LW-Quellen werden privat historisiert und erst nach vollständiger Prüfung archiviert. Keine LW-Anwenderfreigabe.</p>
+ <p id="lw-preview-progress-label" role="status">Noch keine LW-Dateien in diesem Lauf geprüft.</p><div id="lw-preview-results"></div><h3>Private Bereitstellungen</h3><div id="lw-stage-history"></div></div>
+ <div class="card"><h2>Letzter KA-Laufbericht</h2><p id="week-outcome"></p><p id="week-detail"></p><p id="archive-counts"></p><ul id="week-notes"></ul>
+ <div class="table-scroll" id="week-sources"></div>
+@@ -73,7 +73,7 @@
+ <div class="actions pager"><button type="button" id="file-prev" disabled>Zurück</button><span id="file-page" class="small"></span><button type="button" id="file-next" disabled>Weiter</button></div></div>
+ </section>
+ <section id="data" data-panel hidden><details class="card"><summary>DELTA-/BASE-Lieferbewegungen · private Qualitätssicherung</summary><p>Erstmals gelieferte, geänderte und erneut beobachtete Rechnungen. Fehlende DELTA-IDs sind keine Abgänge. Nach einer bewussten Analyse verfügbar.</p><a href="#analysis">Historie unter KA-Validierung berechnen und anschließend hier ansehen</a><div id="private-delivery-changes" class="table-scroll"></div></details>
+-<h1>Data Manager</h1><div class="card"><h2>Lieferantenwechsel – Datenbestand</h2><div class="table-scroll" id="lw-base-inventory"></div></div><div class="card"><h2>KA-Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
++<h1>Data Manager</h1><div class="card"><h2>Lieferantenwechsel – Datenbestand</h2><div id="lw-base-inventory"></div></div><div class="card"><h2>Lieferantenwechsel – Historie und aktuelle Sicht</h2><div id="lw-history-inventory"></div></div><div class="card"><h2>KA-Bestand nach Exporttyp</h2><div class="table-scroll" id="inventory"></div></div>
+ <div class="card"><h2>Importverlauf</h2><p>Bei einer Korrektur bleibt der frühere Stand erhalten. Die Zeitangabe in der Datei gilt als Ausführungsdatum und dient bei Snapshots als Beobachtungsstichtag.</p>
+ <div class="table-scroll" id="history"></div><div class="filters"><label>Stand für Vergleich <select id="entry"></select></label><button id="compare">Mit vorherigem Stand vergleichen</button></div><p id="comparison"></p></div>
+ <div class="grid"><div class="card"><h2>Sicherung und Wiederherstellung</h2><p id="backup-freshness"></p><p>Die Sicherung enthält private Importdaten. Öffnen Sie zur Wiederherstellung einen getrennten, leeren Datenordner. Legen Sie die Sicherung geschützt unter 07_BACKUP ab.</p>
+diff --git a/application-core/templates/ka/START_HIER.html b/application-core/templates/ka/START_HIER.html
+index b892cf8..7d1cf95 100644
+--- a/application-core/templates/ka/START_HIER.html
++++ b/application-core/templates/ka/START_HIER.html
+@@ -5,7 +5,7 @@
+ <title>EWD Dashboard · Start hier · {{VERSION}}</title><!-- STYLE --></head>
+ <body><header class="viewer-header"><div class="brand"><span class="brand-mark" aria-hidden="true">ewd.</span>
+ <div><strong>EWD Dashboard</strong><small>Gemeinsames Import Center · {{VERSION}}</small></div></div></header>
+-<main><section class="card"><h2>Version {{VERSION}} – LW-BASE-Datenintegration</h2><p><strong>Prüfbuild für die lokale Abnahme, keine Produktivfreigabe.</strong> Gemeinsame Import Engine, normalisierte private BASE-Bestände und verifizierte Archivierung für LW_002/005/006/007. Das LW-Fachboard und seine Kennzahlen werden noch nicht veröffentlicht.</p><p><a href="08_DOKUMENTATION/UPDATE.html">Update, Testablauf und Rückfall auf Alpha.1 Korrektur 1</a></p></section><div class="hero"><div><p class="eyebrow">Offline · Administration und Fachboards</p><h1>Hier beginnen</h1>
++<main><section class="card"><h2>Version {{VERSION}} – LW-Historisierung</h2><p><strong>Prüfbuild für die lokale Abnahme, keine Produktivfreigabe.</strong> Gemeinsame Import Engine, normalisierte private BASE- und laufende Lieferstände aller fünf LW-Quellen einschließlich LW_003, deduplizierte Historie und verifizierte Archivierung. Das LW-Fachboard und seine Kennzahlen werden noch nicht veröffentlicht.</p><p><a href="08_DOKUMENTATION/UPDATE.html">Update, Testablauf und Rückfall auf Alpha.2</a></p></section><div class="hero"><div><p class="eyebrow">Offline · Administration und Fachboards</p><h1>Hier beginnen</h1>
+ <p>Entpacken Sie das ZIP vollständig. Öffnen Sie diese Datei in Microsoft Edge oder Google Chrome.</p>
+ <div class="actions"><a class="button-link" href="01_ADMIN/Admin.html" target="_blank" rel="noopener">Administration öffnen</a>
+ <a class="button-link" href="04_RELEASE/Dashboard.html" target="_blank" rel="noopener">Anwenderbereich öffnen</a></div></div><div class="hero-art" aria-hidden="true"></div></div>
+@@ -14,7 +14,7 @@
+ <div class="card"><h2>Ordner einrichten und importieren</h2><ol class="next-steps">
+ <li><strong>Stammordner verbinden.</strong> Öffnen Sie die Administration. Für die lokal genehmigte Echtdatenprüfung wählen Sie „Lokaler Echtdatenpilot“. Synthetische Beispiele werden ausschließlich in der technischen Prüfung verwendet. Klicken Sie „Dashboard-Stammordner auswählen“ und wählen Sie den entpackten Hauptordner im passenden Bereich.</li>
+ <li><strong>CSV-Dateien bereitstellen.</strong> Legen Sie die gelieferten Exportdateien in <strong>02_IMPORT</strong>. Eine einzige gültige Datei genügt. Die Dateien können von verschiedenen Tagen stammen. Bereits privat bereitgestellte BASE-Dateien können ohne erneute Anlieferung übernommen werden. Lassen Sie Namen und Inhalt unverändert.</li>
+-<li><strong>Import und Freigabe prüfen.</strong> Öffnen Sie „Import Center“ und klicken Sie „Import starten“. Wenn während des gesamten Laufs ausschließlich Sie Zugriff zum Schreiben in Eingang und Archiv haben, bestätigen Sie dies mit dem Häkchen. Der Bericht zeigt je Datei die Übernahme, Kodierung und den Archivstatus. Kopien ohne bestätigte Exklusivität bleiben zusätzlich im Eingang. Die gemeinsame Engine übernimmt die vier LW-BASE-Quellen privat und archiviert sie nach erfolgreicher Prüfung. Laufende LW-Lieferungen und der LW_003-Jahres-BASE folgen in Alpha.3.</li>
++<li><strong>Import und Freigabe prüfen.</strong> Öffnen Sie „Import Center“ und klicken Sie „Import starten“. Wenn während des gesamten Laufs ausschließlich Sie Zugriff zum Schreiben in Eingang und Archiv haben, bestätigen Sie dies mit dem Häkchen. Der Bericht zeigt je Datei die Übernahme, Kodierung und den Archivstatus. Kopien ohne bestätigte Exklusivität bleiben zusätzlich im Eingang. Die gemeinsame Engine übernimmt und historisiert BASE und laufende LW-Lieferungen aller fünf Quellen privat. Erst nach bestätigter Datenübernahme und Historienabgleich erfolgt die Archivprüfung.</li>
+ <li><strong>Passendes Fachboard öffnen.</strong> Wählen Sie im Anwenderbereich den Ordner <strong>04_RELEASE</strong>. Öffnen Sie „Kundenabrechnung“ und das zum Export passende Board. Oben sehen Sie den tatsächlichen Quellstichtag. Öffnen Sie in einer laufenden Ansicht „Versionen und Paketdatei“, um bewusst zur neuen Freigabe zu wechseln.</li>
+ </ol></div>
+ <div class="card"><h2>Wenn Dateien offen bleiben</h2><p>Fehlerhafte Dateien und ungeklärte Korrekturen bleiben im Eingang. Der Laufbericht enthält den Grund und zeigt, ob andere Dateien zu einer Freigabe geführt haben. Benutzen Sie bei einer beabsichtigten Korrektur das Import Center. Nach einem Speicher- oder Integritätsfehler prüfen Sie den geschützten Arbeitsordner und die letzte Freigabe.</p>
+diff --git a/application-core/templates/ka/UPDATE.html b/application-core/templates/ka/UPDATE.html
+index 0fe14cc..8da2539 100644
+--- a/application-core/templates/ka/UPDATE.html
++++ b/application-core/templates/ka/UPDATE.html
+@@ -1,5 +1,5 @@
+-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>EWD Dashboard · {{VERSION}}</title><!-- STYLE --></head><body><header><div><strong>EWD Dashboard</strong><p>Prüfbuild {{VERSION}} · BASE-Datenintegration</p></div></header><main><h1>Lokale Abnahme: {{VERSION}}</h1>
+-<section class="card"><h2>1. Sicherung und Testkopie</h2><ol><li>Alle Admin- und Viewer-Fenster schließen. Die vollständig zusammengehörige, abgenommene Alpha.1-Korrektur-1-Umgebung einschließlich 02_IMPORT, 03_DATA, 04_RELEASE, 06_ARCHIV und 07_BACKUP geschützt sichern. Original nicht verändern.</li><li>Das verifizierte Update separat entpacken; nur Programm- und Dokumentationsdateien in eine getrennte geschützte Testkopie übernehmen. Keine Daten- oder Archivordner ersetzen. SHA-256 und SHA256SUMS.txt prüfen.</li><li>START_HIER.html öffnen, Version {{VERSION}} kontrollieren. Stammordner der Testkopie verbinden. Bestehende KA-Freigabe öffnen und prüfen.</li></ol></section>
+-<section class="card"><h2>2. Vier vorhandene LW-BASE-Stände übernehmen</h2><ol><li>Unter Prozessstammdaten → Prozessstatus vorhandene REF_001-Version prüfen; keine Referenz automatisch wechseln.</li><li>Im Import Center „Liste aktualisieren“ wählen. Vorhandene datierte LW_002/005/006/007-BASE-Originale dürfen im 02_IMPORT bleiben. Bereits bereitgestellte BASEs können auch ohne Eingangsdatei aktiviert werden; in diesem Fall erfolgt keine Archivprüfung des fehlenden Originals.</li><li>Zunächst Häkchen „Anlieferung und Archiv sind abgeschlossen und exklusiv“ nicht setzen. Einmal „Import starten“ klicken. Erwartet: vorhandene private Belege, vier neu normalisierte BASE-Stände, verifizierte Archivkopien bei vorhandenen Eingangsdateien; Originale bleiben im Eingang. LW_003 und laufende LW-Lieferungen bleiben bis Alpha.3 privat bzw. bei Größenüberschreitung zurückgestellt.</li><li>Unter Data Manager → Lieferantenwechsel – Datenbestand die Quellen, Quelltage, Zeilen/Haupt-IDs, REF-/GEO-Hinweise und BASE-Status kontrollieren. Keine LW-Anwenderfreigabe. Ein gemischter Lauf meldet KA-Versionen ausdrücklich getrennt.</li><li>Admin schließen, wieder öffnen und denselben Teststammordner verbinden. Prüfen, ob die vier aktiven BASEs und die KA-Freigabe unverändert vorhanden sind.</li><li>Nur in einer ausdrücklich geschützten, separaten Testkopie und bei bestätigter tatsächlicher Exklusivität das Häkchen setzen. Import erneut starten. Erwartet: keine neue BASE-Aktivierung, identische Archivkopien werden geprüft und die bestätigten Originale aus 02_IMPORT entfernt. Bei Fehler, Konflikt oder ungeklärter Exklusivität keine Löschung erzwingen.</li></ol></section>
+-<section class="card"><h2>3. Sicherung und Grenzen</h2><p>Die vollständige Datensicherung enthält verifizierte LW-Originalteile, Normalpartitionen, Abschlussbelege und Archivnachweise. Das Roharchiv 06_ARCHIV separat mitsichern. Die Anzeige eines Archivbelegs ist kein aktueller Hashcheck des externen Archivordners. Noch kein LW-Fachboard, keine laufende Registerhistorisierung, kein vollständiger LW_003-Jahres-BASE, keine produktive LW-Veröffentlichung. Firmennetzwerk, Windows und ACL bleiben separat zu prüfen.</p></section>
+-<section class="card"><h2>4. Rückfall</h2><p>Bei Fehlern nicht weiter importieren, keine Belege oder Teilobjekte manuell löschen. Alle Fenster schließen, die vor Alpha.2 gesicherte vollständige Alpha.1-Korrektur-1-Kopie einschließlich ihrer Eingänge, Daten, Ergebnisse und Archive verwenden. Alte Programmdateien nicht auf einen weiterentwickelten privaten Datenordner kopieren. Vertrauliche Geschäftsdaten, IDs, Hashes und Rohprotokolle nicht in GitHub/Cloud übertragen.</p></section></main></body></html>
+\ No newline at end of file
++<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>EWD Dashboard · {{VERSION}}</title><!-- STYLE --></head><body><header><div><strong>EWD Dashboard</strong><p>Prüfbuild {{VERSION}} · Historisierung</p></div></header><main><h1>Lokale Abnahme: {{VERSION}}</h1>
++<section class="card"><h2>1. Sicherung und Testkopie</h2><ol><li>Alle Fenster schließen. Den vollständigen abgenommenen Alpha.2-Stammordner einschließlich Eingang, Daten, Ergebnisse, Archiv und Sicherungen geschützt kopieren. Ausreichend freien Speicher für Originalteile, Normalpartitionen, Schlüsselarbeitsordner und Archivkopien vorsehen. Keine Originaldateien oder Belege manuell löschen.</li><li>Nur das geprüfte Update separat entpacken und die Programm- und Dokumentationsdateien in eine getrennte geschützte Testkopie übernehmen. Keine Daten- oder Archivordner ersetzen. Externe Prüfsumme und SHA256SUMS.txt kontrollieren.</li><li>START_HIER.html öffnen, Version {{VERSION}} kontrollieren und den Teststammordner verbinden. KA-Board und REF_001-Version unverändert prüfen.</li></ol></section>
++<section class="card"><h2>2. LW_003 und Historie</h2><ol><li>Vorhandenen datierten LW_003-Jahres-BASE ungeteilt in 02_IMPORT belassen. Im gemeinsamen Import Center die Liste aktualisieren, zunächst ohne Exklusivität importieren. LW_003: 1.280 MiB und 3.500.000 logische Datensätze als Schutzgrenzen. Kein Teilimport bei Fehlern. Fortschritt und Laufprotokoll beachten.</li><li>Erwartet: die vier vorhandenen normalisierten BASE-Stände bleiben erhalten; LW_003 wird vollständig übernommen. Unter Data Manager → Lieferantenwechsel – Historie und aktuelle Sicht fünf Quellen prüfen. Je Quelle Quelltag, Zeilen/Haupt-IDs, Anlagezeitraum und Kontrollmengen lokal abgleichen. Reine LW-Verarbeitung veröffentlicht keine KA-Version.</li><li>Verifizierte Archivkopie in 06_ARCHIV prüfen. Ohne Exklusivität bleibt der Eingang erhalten. Erst bei tatsächlichem exklusivem Schreibzugriff den Eingang durch einen erneuten Import bereinigen; kein doppelter Datenstand. Bei Fehler keine Löschung erzwingen.</li><li>Datierte laufende Lieferungen und Überlappungen: je Quelle gleiche Haupt-ID an unterschiedlichen Quelltagen als eigene Beobachtung, identische Lieferung am selben Tag nur einmal. Die aktuelle LW_002-Sicht ist der letzte Snapshot, andere Quellen bilden ein Register ohne implizite Löschung. Status-ID-Unterschiede sind beobachtet, kein tatsächlicher Änderungszeitpunkt. Vollständigkeit des Zeitraums ist nicht automatisch belegt.</li><li>Admin schließen, gleichen Teststammordner erneut öffnen. Fünf Quellen, aktive/historische Mengen und KA-Freigabe prüfen. Bei Konflikten bleibt der vorherige Datenstand erhalten.</li></ol></section>
++<section class="card"><h2>3. Sicherung und Grenzen</h2><p>Vollsicherung enthält bestätigte Originalteile, Normalpartitionen, aktuelle Historienbelege und Archivnachweise. Das Roharchiv separat sichern. Wiederherstellung nur in getrennte leere Testordner. Die Archivbelege sind historische Nachweise, keine aktuelle Prüfung des externen Archivordners. Keine neuen Kennzahlen, kein LW-Fachboard oder GEO-Designer, keine LW-Anwenderfreigabe. Linux-CI ist kein Windows-/SMB-/ACL-Performance-Nachweis.</p></section>
++<section class="card"><h2>4. Rückfall</h2><p>Bei Fehlern nicht weiter importieren. Alle Fenster schließen, die vollständige vor Alpha.3 gesicherte Alpha.2-Kopie verwenden. Alte Programmdateien nicht auf den weiterentwickelten Datenordner kopieren. Keine Rohdaten, IDs, Originalhashes oder privaten Logs in GitHub/Cloud übertragen.</p></section></main></body></html>
+\ No newline at end of file
+diff --git a/application-core/test/lw-alpha1-components.test.cjs b/application-core/test/lw-alpha1-components.test.cjs
+index f5946e8..caa70c7 100644
+--- a/application-core/test/lw-alpha1-components.test.cjs
++++ b/application-core/test/lw-alpha1-components.test.cjs
+@@ -47,7 +47,7 @@ test('04 all five exact profiles and known 89/93/94 LW007 revisions',()=>{
+  assert.deepEqual(lwProfiles.map(p=>[p.id,p.revisions[0].columns.length]),[['LW_002',20],['LW_003',20],['LW_005',175],['LW_006',133],['LW_007',94]]);
+  assert.deepEqual(lwProfiles[0].revisions[0].columns,lwProfiles[1].revisions[0].columns);assert.notEqual(lwProfiles[0].mode,lwProfiles[1].mode);
+  assert.equal(lwProfiles.reduce((n,p)=>n+p.statusFields.length,0),12);
+- for(const p of lwProfiles){assert.equal(p.phase,'STAGING_ONLY');for(const r of p.revisions){assert.equal(new Set(r.columns).size,r.columns.length);assert.equal(matchLwHeader(p,r.columns),r);assert.equal(matchLwHeader(p,[...r.columns].reverse()),null);assert.equal(matchLwHeader(p,r.columns.slice(1)),null);assert.equal(matchLwHeader(p,[...r.columns,'UNKNOWN']),null);assert.ok(r.columns.includes(p.key));assert.ok(r.columns.includes(p.creationField));}}
++ for(const p of lwProfiles){assert.equal(p.phase,'PRIVATE_HISTORY');for(const r of p.revisions){assert.equal(new Set(r.columns).size,r.columns.length);assert.equal(matchLwHeader(p,r.columns),r);assert.equal(matchLwHeader(p,[...r.columns].reverse()),null);assert.equal(matchLwHeader(p,r.columns.slice(1)),null);assert.equal(matchLwHeader(p,[...r.columns,'UNKNOWN']),null);assert.ok(r.columns.includes(p.key));assert.ok(r.columns.includes(p.creationField));}}
+  assert.deepEqual(lwProfiles[4].revisions.map(r=>r.columns.length),[94,93,89]);assert.ok(!lwProfiles[4].revisions[1].columns.includes('EINGANG_PROZESSSTATUSID'));
+ });
+ test('05 synthetic wide CSV headers and preserve blank, zero, text ID, PLZ, umlauts',()=>{
+diff --git a/application-core/test/lw-alpha2-base.test.cjs b/application-core/test/lw-alpha2-base.test.cjs
+index cbcd0bb..348b51c 100644
+--- a/application-core/test/lw-alpha2-base.test.cjs
++++ b/application-core/test/lw-alpha2-base.test.cjs
+@@ -4,6 +4,7 @@ const {lwProfiles}=require('../dist/ka/test/export-contract.cjs');
+ const {previewLw}=require('../dist/ka/test/lw-preview.cjs');
+ const {stageLw,lwStageRegistry,verifyLwStage}=require('../dist/ka/test/lw-stage.cjs');
+ const {activateLwBase,lwBaseRegistry,lwBaseRows,verifyLwBase,lwBasePartPattern,lwBaseManifestPattern}=require('../dist/ka/test/lw-base.cjs');
++const {refreshLwHistory}=require('../dist/ka/test/lw-history.cjs');
+ const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
+ const {fullBackup,fullRestore}=require('../dist/ka/test/full-backup.cjs');
+ const {saveRef,versions,readRef}=require('../dist/ka/test/ref001.cjs');
+@@ -21,7 +22,7 @@ const refRows=[{id:'101',name:'Test',short:'Test',key:'A',processId:'11',process
+ async function putRef(s){await saveRef(s,refRows,'');const version=(await versions(s))[0];return{version,rows:refRows};}
+ async function staged(s,f,reference){return (await stageLw(s,f,await previewLw(f,reference))).receipt;}
+ async function rows(s,m){const out=[];for await(const r of lwBaseRows(s,m))out.push(r);return out;}
+-async function base(s,f,ref){const r=await staged(s,f,ref);return{r,m:(await activateLwBase(s,r)).manifest};}
++async function base(s,f,ref){const r=await staged(s,f,ref),m=(await activateLwBase(s,r)).manifest;await refreshLwHistory(s);return{r,m};}
+ function archiveSim(f){let input=f,removed=0,writes=0;const archive=new Map(),controller=new AbortController();return {archive,controller,get removed(){return removed;},get writes(){return writes;},change(v){input=v;},source:{file:f,relativePath:f.name,async reread(){if(!input)throw Error('missing original');return input;},async remove(){if(!input)throw Error('missing original');removed++;input=null;}},target:async segments=>({async inspect(n){return archive.get(segments.join('/')+'/'+n)??null;},async write(n,file){const path=segments.join('/')+'/'+n;if(archive.has(path))throw Error('overwrite');writes++;archive.set(path,new File([file],n,{lastModified:file.lastModified}));}})};}
+ const a=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,sim.controller.signal,exclusive);
+ 
+@@ -50,9 +51,9 @@ test('42 same receipt idempotent and older BASE retained, no automatic deletion'
+  const a2=await base(s,make('LW_002',[{GPKUWECHSELID:'999'}],{day:'2026-12-02'}));const r=await lwBaseRegistry(s);assert.equal(r.entries.length,2);assert.equal(r.active.get('LW_002').stageId,a2.r.id);assert.equal((await rows(s,a1.m))[0].parent,'0001');
+  const old=await base(s,make('LW_002',[{GPKUWECHSELID:'777'}],{day:'2026-11-01'}));assert.equal((await lwBaseRegistry(s)).active.get('LW_002').stageId,a2.r.id);await verifyLwBase(s,old.r,old.m);
+ });
+-test('43 incompatible regular and LW003 never activate; legacy LW007 distinguishes uncollected status',async()=>{
+- const s=store();for(const f of [make('LW_003'),make('LW_002',[{}],{base:false})]){const r=await staged(s,f);await assert.rejects(activateLwBase(s,r),/Alpha.3/);}
+- const {m}=await base(s,make('LW_007',[{ANTWORT_ID:'001'}],{revision:1}));const [r]=await rows(s,m);assert.equal(r.statuses.EINGANG_PROZESSSTATUSID.state,'nicht-erhoben');assert.equal(r.statuses.ANTWORT_PROZESSSTATUSID.state,'fehlt');assert.equal((await lwBaseRegistry(s)).entries.length,1);
++test('43 regular and LW003 now activate; legacy LW007 distinguishes uncollected status',async()=>{
++ const s=store();for(const f of [make('LW_003'),make('LW_002',[{}],{base:false})]){const r=await staged(s,f);assert.equal((await activateLwBase(s,r)).state,'activated');}
++ const {m}=await base(s,make('LW_007',[{ANTWORT_ID:'001'}],{revision:1}));const [r]=await rows(s,m);assert.equal(r.statuses.EINGANG_PROZESSSTATUSID.state,'nicht-erhoben');assert.equal(r.statuses.ANTWORT_PROZESSSTATUSID.state,'fehlt');assert.equal((await lwBaseRegistry(s)).entries.length,3);
+ });
+ test('44 conflict on same source day and invalid edges preserve prior confirmed data',async()=>{
+  const s=store(),first=await base(s,make('LW_005'));
+diff --git a/application-core/test/lw-alpha2-browser.test.cjs b/application-core/test/lw-alpha2-browser.test.cjs
+index 4fbd6f8..ba6103b 100644
+--- a/application-core/test/lw-alpha2-browser.test.cjs
++++ b/application-core/test/lw-alpha2-browser.test.cjs
+@@ -214,24 +214,24 @@ test('alpha.2: activate existing Alpha.1 receipts without inbox files, reopen an
+  assert.ok(beforeArchives.length>0,'KA fixture must contain existing archive files');
+  await inbox(page,root,[]);await seedOldReceipts(page,root,four());
+  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+- assert.equal(await page.locator('#lw-stage-history tbody tr').count(),4);assert.match(await page.locator('#lw-stage-history').textContent(),/4 gespeicherte Bereitstellungen/);await click(page,'week-run','BASE: 4 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');
++ assert.equal(await page.locator('#lw-stage-history tbody tr').count(),4);assert.match(await page.locator('#lw-stage-history').textContent(),/4 gespeicherte Bereitstellungen/);await click(page,'week-run','Datenstände: 4 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');
+  const after=await saved(page,root);assert.equal(receipts(after).length,4);assert.equal(normalized(after).length,4);assert.deepEqual(after.results,before.results);assert.deepEqual(await archiveNames(page,root),beforeArchives);
+- await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.match(await page.locator('#lw-base-inventory').textContent(),/4 Quellen mit aktivem BASE/);assert.equal(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'Aktiver BASE-Stand'}).count(),4);assert.match(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'LW_003'}).textContent(),/Jahresbestand in Alpha\.3/);
++ await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.match(await page.locator('#lw-base-inventory').textContent(),/4 Quellen mit bestätigter Übernahme/);assert.equal(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'Neueste Beobachtung'}).count(),4);assert.match(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'LW_003'}).textContent(),/Keine Bereitstellung/);
+  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.deepEqual((await saved(page,root)).results,before.results);
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha2-migration');
+  }finally{await env.close()}
+ });
+-test('alpha.2: shared inbox, copy-only then exclusive archive, duplicate activation, LW003 remains private',async()=>{
++test('alpha.2: shared inbox, copy-only then exclusive archive, duplicate activation, LW003 included',async()=>{
+  const env=await environment();try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha2Archive';page.setDefaultTimeout(20000);
+  const files=four(),year=lwFixture(lwProfiles.find(p=>p.id==='LW_003'));
+  await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[...entries(files),...entries([year]),['REF_001.csv','synthetisch']]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+  assert.equal(await page.locator('#week-run').count(),1);assert.equal(await page.locator('#lw-preview-run,#lw-preview-files').count(),0);
+- const before=await saved(page,root);await click(page,'week-run','BASE: 4 neu übernommen');await status(page,'4 nur Kopie');await status(page,'Keine KA-Freigabe ausgelöst');
+- const first=await saved(page,root);assert.equal(receipts(first).length,5);assert.equal(normalized(first).length,4);assert.equal((await archiveNames(page,root)).length,4);assert.equal((await intake(page,root)).length,6);assert.deepEqual(first.results,before.results);
+- await page.locator('#archive-exclusive').check();await click(page,'week-run','BASE: 0 neu übernommen, 4 bereits übernommen');await status(page,'4 entfernt nach Prüfung');
+- const second=await saved(page,root);assert.deepEqual(normalized(second),normalized(first));assert.deepEqual(await intake(page,root),[year.name,'REF_001.csv'].sort());assert.equal((await archiveNames(page,root)).length,4);assert.deepEqual(second.results,before.results);
+- await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.match(await page.locator('#lw-base-inventory').textContent(),/Entfernung belegt/);
++ const before=await saved(page,root);await click(page,'week-run','Datenstände: 5 neu übernommen');await status(page,'5 nur Kopie');await status(page,'Keine KA-Freigabe ausgelöst');
++ const first=await saved(page,root);assert.equal(receipts(first).length,5);assert.equal(normalized(first).length,5);assert.equal((await archiveNames(page,root)).length,5);assert.equal((await intake(page,root)).length,6);assert.deepEqual(first.results,before.results);
++ await page.locator('#archive-exclusive').check();await click(page,'week-run','Datenstände: 0 neu übernommen, 5 bereits übernommen');await status(page,'5 entfernt nach Prüfung');
++ const second=await saved(page,root);assert.deepEqual(normalized(second),normalized(first));assert.deepEqual(await intake(page,root),['REF_001.csv']);assert.equal((await archiveNames(page,root)).length,5);assert.deepEqual(second.results,before.results);
++ await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.match(await page.locator('#lw-base-inventory').textContent(),/Entfernung belegt/);assert.match(await page.locator('#lw-history-inventory').textContent(),/Register ohne Löschung/);
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha2-archive');
+  }finally{await env.close()}
+ });
+@@ -239,10 +239,28 @@ test('alpha.2: mixed KA and LW run, conflict retains original and previous activ
+  const env=await environment();try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha2Mixed';page.setDefaultTimeout(20000);
+  const f=lwFixture(lwProfiles[0]);await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[...profileFiles,...entries([f])]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');await page.locator('#archive-exclusive').check();
+- await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');await status(page,'BASE: 1 neu übernommen');const first=await saved(page,root);assert.equal(normalized(first).length,1);assert.ok(first.results.some(([n])=>n.startsWith('ka-view-')));assert.ok(!(await intake(page,root)).includes(f.name));
++ await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');await status(page,'Datenstände: 1 neu übernommen');const first=await saved(page,root);assert.equal(normalized(first).length,1);assert.ok(first.results.some(([n])=>n.startsWith('ka-view-')));assert.ok(!(await intake(page,root)).includes(f.name));
+  const conflict=lwFixture(lwProfiles[0],'999');await inbox(page,root,entries([conflict]));await click(page,'week-run','1 zurückgestellt');await status(page,'Keine KA-Freigabe ausgelöst');const after=await saved(page,root);assert.deepEqual(normalized(after),normalized(first));assert.deepEqual(after.results,first.results);assert.ok((await intake(page,root)).includes(conflict.name));assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+  }finally{await env.close()}
+ });
+ test('alpha.2 offline file startup without external requests',async()=>{
+- const env=await environment();try{const ctx=await env.launch('de-DE'),page=ctx.pages()[0];await ctx.setOffline(true);await page.goto(pathToFileURL(join(dist,'START_HIER.html')).href);assert.ok((await page.title()).includes('0.6.0-alpha.2'));await page.goto(pathToFileURL(join(dist,'01_ADMIN/Admin.html')).href);await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-preview-card').count(),1);await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory').count(),1);await page.goto(pathToFileURL(join(dist,'04_RELEASE/Dashboard.html')).href);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);}finally{await env.close()}
++ const env=await environment();try{const ctx=await env.launch('de-DE'),page=ctx.pages()[0];await ctx.setOffline(true);await page.goto(pathToFileURL(join(dist,'START_HIER.html')).href);assert.ok((await page.title()).includes('0.6.0-alpha.3'));await page.goto(pathToFileURL(join(dist,'01_ADMIN/Admin.html')).href);await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-preview-card').count(),1);await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory').count(),1);await page.goto(pathToFileURL(join(dist,'04_RELEASE/Dashboard.html')).href);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);}finally{await env.close()}
++});
++
++test('alpha.3: migrate normalized Alpha.2 delivery; yearly and overlapping regular observations through the worker',async()=>{
++ const env=await environment();try{
++ const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha3History';page.setDefaultTimeout(20000);
++ const p=lwProfiles.find(p=>p.id==='LW_003'),{activateLwBase}=require('../dist/ka/test/lw-base.cjs');
++ const prior=lwFixture(lwProfiles.find(p=>p.id==='LW_002'),'001'),data=new Map(),writer={async names(){return [...data.keys()]},async read(n){if(!data.has(n))throw Error('missing');return data.get(n)},async create(n,v){if(data.has(n))throw Error('exists');data.set(n,v)}};
++ const oldFile=new File([prior.buffer],prior.name),oldReceipt=(await stageLw(writer,oldFile,await previewLw(oldFile))).receipt;await activateLwBase(writer,oldReceipt);
++ await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[]);
++ await page.evaluate(async({root,values})=>{const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('03_DATA');for(const[n,v]of values){const w=await(await dir.getFileHandle(n,{create:true})).createWritable();await w.write(v);await w.close();}},{root,values:[...data]});
++ await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');const initial=await saved(page,root);await panel(page,'wochenlauf');await click(page,'week-run','Datenstände: 0 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');const migrated=await saved(page,root);assert.deepEqual(normalized(migrated),normalized(initial));assert.deepEqual(migrated.results,initial.results);assert.equal(migrated.data.filter(([n])=>n.startsWith('ka-lw-history-LW_002-')).length,1);
++ function obs(ids,day,base){const cols=p.revisions[0].columns,lines=ids.map(([id,status])=>cols.map(c=>c===p.key?id:c===p.creationField?'2026-01-01':c==='FXPROZESSSTATUSID'?status:c==='SPARTE'?'Strom':'').join(';'));return [p.exportName+(base?'_BASE_':'_')+day+'.csv',cols.join(';')+'\r\n'+lines.join('\r\n')+'\r\n'];}
++ await inbox(page,root,[obs([['001','101'],['002','101']],'2026-12-01',true)]);await click(page,'week-run','Datenstände: 1 neu übernommen');await status(page,'1 nur Kopie');
++ await inbox(page,root,[obs([['001','102'],['003','101']],'2026-12-08',false)]);await page.locator('#archive-exclusive').check();await click(page,'week-run','Datenstände: 1 neu übernommen');await status(page,'1 entfernt nach Prüfung');
++ await panel(page,'data');const hrow=page.locator('#lw-history-inventory tbody tr').filter({hasText:'LW_003'});assert.deepEqual((await hrow.locator('td').allTextContents()).slice(3,9),['1 / 1','3','3','4','0','1 / 0 / 0']);await image(page,'alpha3-history');const after=await saved(page,root);assert.equal(normalized(after).length,3);assert.deepEqual(after.results,initial.results);assert.deepEqual(await intake(page,root),[]);
++ await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.deepEqual((await page.locator('#lw-history-inventory tbody tr').filter({hasText:'LW_003'}).locator('td').allTextContents()).slice(3,9),['1 / 1','3','3','4','0','1 / 0 / 0']);
++ const scratch=await page.evaluate(async root=>{const d=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('03_DATA');const result=[];for await(const[n,e]of d.entries())if(e.kind==='directory'&&n.startsWith('lw-scratch-'))result.push(n);return result;},root);assert.deepEqual(scratch,[]);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
++ }finally{await env.close()}
+ });
+diff --git a/application-core/test/lw-alpha3-history.test.cjs b/application-core/test/lw-alpha3-history.test.cjs
+new file mode 100644
+index 0000000..98d1a95
+--- /dev/null
++++ b/application-core/test/lw-alpha3-history.test.cjs
+@@ -0,0 +1,84 @@
++'use strict';
++const {test}=require('node:test'),assert=require('node:assert/strict');
++const {lwProfiles}=require('../dist/ka/test/export-contract.cjs');
++const {KeyBuckets,exactParents,keyBucket}=require('../dist/ka/test/lw-key-buckets.cjs');
++const {previewLw,previewDeliveryGroups}=require('../dist/ka/test/lw-preview.cjs');
++const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
++const {activateLwBase,lwBaseRegistry,lwBaseRows,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
++const {refreshLwHistory,readLwHistory,lwParentHistory,lwCurrentParent,historySummaryPattern}=require('../dist/ka/test/lw-history.cjs');
++const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
++const {fullBackup,fullRestore}=require('../dist/ka/test/full-backup.cjs');
++const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
++const {seal}=require('../dist/ka/test/ledger.cjs');
++const profile=id=>lwProfiles.find(p=>p.id===id);
++function store(){const files=new Map();let scratchCalls=0;return{files,get scratchCalls(){return scratchCalls},async names(){return [...files.keys()]},async read(n){if(!files.has(n))throw Error('missing');return files.get(n)},async create(n,v){if(files.has(n))throw Error('exists');files.set(n,v)},async withScratch(run){scratchCalls++;return run(store());}};}
++const quote=s=>/[;"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
++function make(id,overrides=[{}],{day='2026-12-01',base=true,revision,cp1252=false}={}){
++ const p=profile(id),rev=revision?p.revisions.find(r=>r.revision===revision):p.revisions[0];
++ const rows=overrides.map((o,i)=>rev.columns.map(c=>quote(String(Object.hasOwn(o,c)?o[c]:c===p.key?'000'+(i+1):c===p.creationField?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:34:56'):c==='SPARTE'?'Strom':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':''))).join(';'));
++ const text=rev.columns.join(';')+'\r\n'+rows.join('\r\n')+'\r\n';return new File([cp1252?Buffer.from(text,'latin1'):text],p.exportName+(base?'_BASE_':'_')+day+'.csv',{lastModified:100});
++}
++async function ingest(s,f,ref){const preview=await s.withScratch(scratch=>previewLw(f,ref,()=>{},{scratch}));const {receipt}=await stageLw(s,f,preview);const out=await activateLwBase(s,receipt);return{r:receipt,m:out.manifest,state:out.state,p:preview};}
++const rows=async(gen)=>{const a=[];for await(const r of gen)a.push(r);return a;};
++function archiveSim(f){let removed=false;const archive=new Map();return{get removed(){return removed},archive,source:{file:f,reread:async()=>f,async remove(){if(removed)throw Error('missing');removed=true;}},target:async path=>({async inspect(n){return archive.get(path.join('/')+'/'+n)??null},async write(n,file){const k=path.join('/')+'/'+n;if(archive.has(k))throw Error('overwrite');archive.set(k,new File([file],n,{lastModified:file.lastModified}));}})};}
++const archive=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,new AbortController().signal,exclusive);
++
++test('alpha3 exact bucket grouping across flushes, unsorted keys, leading zeros and hash collisions',async()=>{
++ const s=store(),k=new KeyBuckets(s,undefined,{buckets:2,batchChars:70,maxKeys:100,retainedChars:50000});
++ for(const [id,sig] of [['1','A'],['001','A'],['8','C'],['1','A'],['8','D'],['001','A'],['2','Z']])await k.add(id,sig);
++ assert.deepEqual(await exactParents(k),{count:4,conflicts:1});assert.ok(s.files.size>=2);assert.equal(keyBucket('1',2),keyBucket('001',2));
++});
++test('alpha3 scratch write/read error, capacity and abort fail closed',async()=>{
++ const s=store(),k=new KeyBuckets(s,undefined,{buckets:1,batchChars:40,maxKeys:2,retainedChars:1000});for(const id of ['1','2','3'])await k.add(id,'abc');await assert.rejects(exactParents(k),/Schutzgrenze/);
++ const t=store(),broken=new KeyBuckets(t,undefined,{buckets:1,batchChars:30});await broken.add('1','123456789');await broken.add('2','123456789');const n=[...t.files.keys()][0];assert.ok(n);t.files.set(n,'[]');await assert.rejects(exactParents(broken),/veraendert/);
++ const c=new AbortController(),a=new KeyBuckets(store(),c.signal);a.add('1','A');c.abort();await assert.rejects(exactParents(a),/abort/i);
++ const bad=new KeyBuckets({...store(),async create(){throw Error('disk full');}},undefined,{batchChars:30});await bad.add('1','123456789');await assert.rejects(Promise.resolve().then(()=>bad.add('2','123456789')),/disk full/);
++});
++test('alpha3 only LW003 receives larger file and row limits',()=>{
++ assert.equal(profile('LW_003').maxBytes,1280*1048576);assert.equal(profile('LW_003').maxRows,3500000);assert.deepEqual(['LW_002','LW_005','LW_006','LW_007'].map(id=>[profile(id).maxBytes/1048576,profile(id).maxRows]),[[64,1000000],[96,1000000],[64,1000000],[96,1000000]]);
++});
++test('alpha3 LW003 external audit equals original small audit with duplicate/contradictory parent and CP1252',async()=>{
++ const f=make('LW_003',[{GPKUWECHSELID:'002',FXPROZESSSTATUSID:'101',KURZBEZEICHNUNG:'Töst;\r\nText'},{GPKUWECHSELID:'1',FXPROZESSSTATUSID:'101'},{GPKUWECHSELID:'002',FXPROZESSSTATUSID:'101'},{GPKUWECHSELID:'1',FXPROZESSSTATUSID:'102'}],{cp1252:true});
++ const direct=await previewLw(f),external=await previewLw(f,undefined,()=>{},{scratch:store(),chunkBytes:11});assert.deepEqual(external,direct);assert.equal(external.encoding,'Windows-1252');assert.equal(external.distinctParents,2);assert.equal(external.repeatedParentRows,2);assert.equal(external.conflictingParents,1);
++ const s=store(),r=(await stageLw(s,f,external)).receipt;await assert.rejects(activateLwBase(s,r),/widersprüchliche/);assert.equal((await lwBaseRegistry(s)).entries.length,0);
++});
++test('alpha3 register overlap, late arrivals, same bytes on new date, exact observed status transitions',async()=>{
++ const s=store();const a=make('LW_003',[{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'101'},{GPKUWECHSELID:'002',FXPROZESSSTATUSID:'101'}]);const b=make('LW_003',[{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'102'},{GPKUWECHSELID:'003',FXPROZESSSTATUSID:'101'}],{day:'2026-12-08',base:false});
++ const first=await ingest(s,a),later=await ingest(s,b);assert.equal((await ingest(s,b)).state,'duplicate');
++ const same=new File([b],b.name.replace('12-08','12-15'),{lastModified:100});await ingest(s,same);await ingest(s,make('LW_003',[{GPKUWECHSELID:'004',FXPROZESSSTATUSID:'101'},{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'100'}],{day:'2026-11-25',base:false}));
++ const h=(await refreshLwHistory(s)).summaries.get('LW_003');assert.equal(h.deliveries,4);assert.equal(h.baseDeliveries,1);assert.equal(h.regularDeliveries,3);assert.equal(h.currentParents,4);assert.equal(h.historicalParents,4);assert.equal(h.parentObservations,8);assert.equal(h.parentStatusChanges,2);assert.equal(h.parentStatusUnchanged,2);assert.equal(h.parentStatusNotComparable,0);assert.deepEqual(h.createdMonths,{'2026-01':4});
++ const history=await rows(lwParentHistory(s,'LW_003','001'));assert.deepEqual(history.map(x=>x.asOf),['2026-11-25','2026-12-01','2026-12-08','2026-12-15']);assert.equal(history[0].row.statuses.FXPROZESSSTATUSID.id,'100');
++ const current=await lwCurrentParent(s,'LW_003','002');assert.equal(current.asOf,'2026-12-01');assert.equal(current.head.length,1);const prior=await lwCurrentParent(s,'LW_003','001','2026-12-01');assert.equal(prior.head[0].row.statuses.FXPROZESSSTATUSID.id,'101');
++ const reg=await lwBaseRegistry(s);assert.equal(reg.base.get('LW_003').stageId,first.r.id);assert.equal(reg.active.get('LW_003').asOf,'2026-12-15');await verifyLwBase(s,later.r,later.m);
++ const files=await s.names();assert.deepEqual(await refreshLwHistory(s),await readLwHistory(s));assert.deepEqual(await s.names(),files);
++});
++test('alpha3 LW002 snapshots: absence not completion, latest snapshot and source namespace distinct',async()=>{
++ const s=store();await ingest(s,make('LW_002',[{GPKUWECHSELID:'001'},{GPKUWECHSELID:'002'}]));await ingest(s,make('LW_002',[{GPKUWECHSELID:'002'},{GPKUWECHSELID:'003'}],{day:'2026-12-08',base:false}));await ingest(s,make('LW_003',[{GPKUWECHSELID:'001'}]));
++ const h=(await refreshLwHistory(s)).summaries;assert.equal(h.get('LW_002').currentParents,2);assert.equal(h.get('LW_002').historicalParents,3);assert.equal(h.get('LW_002').parentObservations,4);assert.equal(h.get('LW_002').parentStatusNotComparable,1);assert.equal(h.get('LW_003').currentParents,1);
++ assert.equal((await lwCurrentParent(s,'LW_002','001')).asOf,null);assert.equal((await lwCurrentParent(s,'LW_002','001','2026-12-01')).asOf,'2026-12-01');assert.equal((await rows(lwParentHistory(s,'LW_002','001'))).length,1);
++});
++test('alpha3 LW005/006/007 preserve earlier edges absent from later overlapping delivery',async()=>{
++ const s=store();for(const id of ['LW_005','LW_006','LW_007']){
++  const p=profile(id),edge=Object.entries(p.relations).at(-1);const parent=p.key;
++  const first={[parent]:'001',KUENDIGUNG_ID:'100',ANMELDUNG_ID:'300',...{[edge[1]]:'201'}};const second={...first,[edge[1]]:'202'};
++  await ingest(s,make(id,[first,first,second]));await ingest(s,make(id,[second],{day:'2026-12-08',base:false}));
++ }
++ const h=(await refreshLwHistory(s)).summaries;for(const id of ['LW_005','LW_006','LW_007']){const p=profile(id),role=Object.keys(p.relations).at(-1);assert.equal(h.get(id).currentParents,1);assert.equal(h.get(id).currentRelations[role],2);assert.equal(h.get(id).relationObservations[role],3);const current=await lwCurrentParent(s,id,'001');assert.equal(current.head.length,1);const relevant=current.edges.filter(x=>x[0].row.relations[role]?.id&&x.some(o=>o.row.relations[role]?.state==='valid'));assert.ok(relevant.some(group=>group[0].asOf==='2026-12-01'&&group[0].row.relations[role].id==='201'));}
++});
++test('alpha3 same source/day different hash or role is a conflict, earlier data unchanged',async()=>{
++ const s=store(),f=make('LW_003'),a=await ingest(s,f);await refreshLwHistory(s);const before=await s.names();await assert.rejects(ingest(s,make('LW_003',[{GPKUWECHSELID:'999'}])),/Konflikt/);
++ const regular=new File([f],f.name.replace('_BASE_','_'),{lastModified:100});const rp=await previewLw(regular);assert.equal(previewDeliveryGroups([a.p,rp])[0].state,'Konflikt');await assert.rejects(ingest(s,regular),/Konflikt/);assert.deepEqual(await s.names(),before);
++});
++test('alpha3 REF version and raw observed status retained, no inferred actual event time',async()=>{
++ const s=store(),ref1={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};await saveRef(s,[ref1],'');const v1=(await versions(s))[0];const a=await ingest(s,make('LW_003',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}]),{version:v1,rows:[ref1]});const ref2={...ref1,name:'Neue Bezeichnung'};await saveRef(s,[ref2],v1);const v2=(await versions(s))[0];await ingest(s,make('LW_003',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}],{day:'2026-12-08',base:false}),{version:v2,rows:[ref2]});const h=(await refreshLwHistory(s)).summaries.get('LW_003');assert.equal(h.parentStatusChanges,0);assert.equal(h.parentStatusUnchanged,1);assert.deepEqual((await rows(lwParentHistory(s,'LW_003','0001'))).map(x=>x.referenceVersion),[v1,v2]);await verifyLwBase(s,a.r,a.m);
++});
++test('alpha3 changed creation date in later observation remains explicitly unresolved',async()=>{
++ const s=store();await ingest(s,make('LW_003',[{TAG:'2026-01-01'}]));await ingest(s,make('LW_003',[{TAG:'2026-02-01'}],{day:'2026-12-08',base:false}));const h=(await refreshLwHistory(s)).summaries.get('LW_003');assert.equal(h.creationConflicts,1);assert.deepEqual(h.createdMonths,{unknown:1});
++});
++test('alpha3 archive waits for complete history, then regular copy-only/exclusive and restore',async()=>{
++ const s=store(),f=make('LW_003',[{}],{base:false}),{r,m}=await ingest(s,f),sim=archiveSim(f);assert.equal((await archive(s,r,m,sim,true)).state,'open');assert.equal(sim.removed,false);await refreshLwHistory(s);assert.equal((await archive(s,r,m,sim,false)).state,'copy-only');assert.equal(sim.removed,false);assert.equal((await archive(s,r,m,sim,true)).state,'archived');assert.equal(sim.removed,true);
++ const b=store(),out=store();await fullBackup(s,undefined,b,'0.6.0-alpha.3');await fullRestore(b,out);assert.deepEqual((await readLwHistory(out)).summaries,(await readLwHistory(s)).summaries);const reg=await lwBaseRegistry(out);assert.equal(reg.entries[0].receipt.preview.role,'REGULAR');assert.equal((await lwArchiveStates(out,reg.entries)).get(r.id),'archived');await verifyLwBase(out,r,m);
++});
++test('alpha3 damaged history or failed scratch blocks archive without affecting confirmed normalized manifests',async()=>{
++ const s=store(),f=make('LW_003'),{r,m}=await ingest(s,f),sim=archiveSim(f);await assert.rejects(refreshLwHistory({...s,async withScratch(){throw Error('disk full');}}),/disk full/);assert.equal((await lwBaseRegistry(s)).entries.length,1);assert.equal((await archive(s,r,m,sim,true)).state,'open');assert.equal(sim.removed,false);await refreshLwHistory(s);const n=[...s.files.keys()].find(n=>historySummaryPattern.test(n));s.files.set(n,await seal({schema:'ewd-lw-history-1'}));await assert.rejects(readLwHistory(s),/stimmt nicht/);assert.equal((await archive(s,r,m,sim,true)).state,'open');assert.equal(sim.removed,false);
++});
+diff --git a/docs/EXPORTVERTRAG.md b/docs/EXPORTVERTRAG.md
+index 075c49e..6969ad9 100644
+--- a/docs/EXPORTVERTRAG.md
++++ b/docs/EXPORTVERTRAG.md
+@@ -117,3 +117,6 @@ Issue #43 / Basis 0.4.12. Die LW-Staging-Profile erweitern die deklarativen Meta
+ ## Alpha.2 – privater BASE-Datenbestand (Kandidat)
+ 
+ Die registrierten LW-Header und Dateinamenskonventionen bleiben unveraendert. Die bestaetigten privaten Alpha.1-Belege bleiben lesbar. BASE LW002/005/006/007 wird auf derselben verifizierten Originalquelle normalisiert, in private Partitionen geschrieben und nach Ruecklesen mit Manifest aktiviert. Aeltere Staende bleiben erhalten, aktive Quelle = juengster deklarierter BASE-Quelltag. Keine Vollstaendigkeitsbehauptung aus Datum/Zeilenzahl. Identische Lieferungen idempotent; anderer Hash am selben Quelltag bleibt Konflikt. LW003 und laufende Lieferungen noch nicht aktivieren. Vor Originalentfernung verifizierte Archivkopie und bestaetigte Exklusivitaet erforderlich. LW-Anwenderfreigabe weiterhin gesperrt. Siehe P5A_ALPHA2.md.
++
++## P5A · Alpha.3 · LW-Historisierung (#47)
++Alle fünf registrierten LW-Quellen unterstützen private BASE- und laufende Lieferbeobachtungen. Nur LW_003: 1.280 MiB und 3.500.000 logische Zeilen als profilgebundene Schutzgrenzen; kein Nachweis der Vollständigkeit aus Datum oder Dateiname. Exakte externe Schlüsselprüfung mit bounded Partitionen; Schutzgrenzen sperren statt abzuschneiden. Quelltag, Anlagezeit und tatsächlicher Importzeitpunkt bleiben getrennt. LW_002 aktuelle Sicht = letzte Bestandsbeobachtung; andere LW-Quellen = deduplizierte bekannte Vorgänge und unabhängige Beziehungen über alle bestätigten Beobachtungen. Fehlender Schlüssel bedeutet weder Erledigung noch Löschung. Gleicher Tag/Rolle/Hash idempotent, abweichender Hash oder Rolle zurückgestellt. Original- und normalisierte Schema-1-Belege bleiben lesbar. Historienzusammenfassung privat und an Manifest-Satz gebunden; beobachtete Kopfstatus-ID-Unterschiede sind keine tatsächlichen Ereigniszeitpunkte. Keine LW-Anwenderfreigabe, unveränderte KA-Grenzen und geprüfter Archivvertrag; Details P5A_ALPHA3.md.
+diff --git a/docs/P5A_ALPHA3.md b/docs/P5A_ALPHA3.md
+new file mode 100644
+index 0000000..e920cb0
+--- /dev/null
++++ b/docs/P5A_ALPHA3.md
+@@ -0,0 +1,27 @@
++# P5A · 0.6.0-alpha.3 · Historisierung und LW_003
++
++Freigabe: Issue #47, 15.12.2026. Abgenommene Basis: 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Kein Beta-GO, kein Merge und keine Produktivfreigabe.
++
++## Umsetzung und Entscheidungen
++
++- Alle fünf LW-Quellen nehmen BASE und laufende Lieferungen im bestehenden Import Center entgegen. Nur LW_003 erhält die gezielte Profilgrenze 1.280 MiB / 3,5 Mio. logische Zeilen. Die übrigen Profile und KA-Grenzen bleiben unverändert. Kein einfaches Anheben ohne exakte Mengenprüfung.
++- LW_003-Schlüssel werden über 128 hashgeroutete temporäre Partitionen im geschützten 03_DATA reduziert. Vollständige Textschlüssel bleiben maßgeblich; Hashkollisionen verschmelzen keine IDs. Puffer 12 MiB Zeichen / 120.000 Datensätze, Reduktionspartition max. 32 MiB Zeichen / 120.000 Schlüssel. Geschützte Grenzen sperren die Übernahme statt zu kürzen. Temporäre Teile werden nur im eindeutig eigenen Arbeitsverzeichnis entfernt. Bei Unterbrechung kann ein neuer Versuch entstehen; keine fortgesetzte Teilaktivierung und keine Löschung fremder Arbeitsverzeichnisse.
++- Originalbelege und normalisierte Schema-1-Liefermanifeste bleiben lesbar und unverändert. Alte Alpha.2-Bestände erhalten beim nächsten ausdrücklich gestarteten Import einen Historienabgleich auch ohne neue Eingangsdaten. BASE und laufende Lieferungen sind unveränderliche Beobachtungen; gleicher Quelltag, gleiche Rolle und Hash sind idempotent. Abweichender Hash oder andere Rolle am gleichen Quelltag wird zurückgestellt. Keine automatische Korrekturentscheidung.
++- LW_002: letzte bestätigte Bestandsbeobachtung; andere LW-Quellen: dedupliziertes Register aller bestätigten Beobachtungen mit unabhängig erhaltenen Eltern-/Kindbeziehungen. Fehlende Vorgänge oder Beziehungen sind kein Erledigungsbeweis. Historische und aktuelle Sicht getrennt. RAW-Status und zugehörige REF-Version bleiben erhalten; gezählt werden beobachtete Unterschiede der Kopfstatus-IDs, nicht tatsächliche Ereignisse oder Zeitpunkte. Anlagezeitkonflikte werden als ungeklärt ausgewiesen. Abdeckung bleibt NOT_PROVEN.
++- Private Historienzusammenfassung an den exakt verifizierten Manifest-Satz gebunden. Anlage-Monatsmengen der aktuellen Sicht werden berechnet; physische Verarbeitung erfolgt in bounded Schlüsselpartitionen, nicht in einem vollständigen persistenten Monat/KW-Index. Einzelfallabfragen lesen den normalisierten Beobachtungsstream, kein zufälliger Direktzugriff auf ein persistentes ID-Verzeichnis. Das ist eine bewusste Grenze dieses Arbeitsstands; Last- und Folgeimportmessung prüfen den Aufwand der vollständigen Neuberechnung. Keine erfundene Vollständigkeit, keine endgültige fachliche Kennzahl oder LW-Anwenderfreigabe.
++- Archivierung verlangt bestätigten Historienabgleich, geprüfte normalisierte und originale Daten, Kopie, Beleg, aktuelle Eingangsdatei sowie bestätigte tatsächliche Exklusivität. Ohne diese bleibt das Original erhalten. Abgebrochene/abweichende Kopie wird nicht ungeprüft überschrieben. Backup/Restore berücksichtigt bestätigte Historie; der Roharchivordner bleibt separat zu sichern. Alte abgeleitete Zusammenfassungen bleiben privat, werden nicht als aktuelle Sicht verwendet.
++
++## Technischer Nachweis vor CI
++
++Lokaler Komponententest mit alternativer TypeScript-Transpilation: 151/151 (91 bestehende Kern-/Fachtests, 31 vorhandene Alpha.1-Tests, 17 Alpha.2-Tests, 12 neue Historientests). Acht weitere Alpha.1-Stage-Tests fehlen in der lokal rekonstruierten Testkopie und müssen nativ im vollständigen GitHub-Baum geprüft werden. Keine native Browser-/Paketprüfung lokal; TypeScript meldet fehlende lokale ECharts-Deklarationen. Der native CI-Lauf ist verbindlich.
++
++Synthetischer LW003-Smoke-Test (24.000 Zeilen, 22.910 eindeutige Schlüssel, 14.328.264 Byte): Struktur, private Speicherung, Normalisierung, Historie, Archivkopie/Entfernung ausschließlich synthetischer Originale, Wiederöffnung, überlappende laufende Lieferung bestanden. Phasensummen in ms: 1.586 / 4.020 / 3.113 / 446 / 6.053 / 2.134 / 499. Stichproben-Spitzen-RSS 199 MiB; private Speicherung 43.411.902 Byte. Linux-Dateisystem, alternative Test-Transpilation, kein Firmennetz-/Browser-Lastnachweis. Der synthetische Volltest von mindestens 1 GiB und 2,2 Mio. Datensätzen ist separat in CI erforderlich. Keine Freigabe auf Grundlage des Smoke-Tests.
++
++## Anwenderabnahme (erst nach grünem CI und geprüftem Update)
++
++1. Vollständige Alpha.2-Testkopie einschließlich Archiv separat sichern. Nur Programmdateien aus dem Update übernehmen; UPDATE.html lesen, bestehende Ordner nicht ersetzen. START_HIER.html öffnen, Version prüfen.
++2. Dieselbe geschützte Testumgebung verbinden. Vier vorhandene LW-BASE-Stände und KA-Board prüfen. Jahresdatei LW_003 ungeteilt im 02_IMPORT lassen. Freien Speicher am Daten- und Archivlaufwerk prüfen (Originalteile, normalisierte Zeilen, temporäre Schlüsseldateien und Archiv benötigen zusätzlichen Platz). Keine produktiven Daten in GitHub/Cloud.
++3. Gemeinsamen Import starten; zunächst keine Exklusivität bestätigen. Laufzeiten und Fortschrittsphasen beobachten. Data Manager: fünf bestätigte Quellen, LW003 Zeilen und eindeutige Schlüssel, BASE/Laufend und historische/aktuelle Sicht, REF-Qualität und Anlagezeitraum gegen lokale Kontrollauswertung prüfen. Archivkopie verifiziert, Eingang bleibt erhalten. Keine KA-Freigabe durch reinen LW-Lauf, keine LW-Freigabe.
++4. Erst bei tatsächlich exklusivem Zugriff erneut importieren. Identische Lieferung erzeugt keinen weiteren Datenstand. Nur verifiziert archiviertes Original wird entfernt. Bei Fehler/Abbruch stehen lassen, Fehlerstatus melden, nicht manuell löschen.
++5. Eine genehmigte laufende LW003-Lieferung mit Überlappung und späterer Beobachtung importieren; weitere laufende Quellen nach Verfügbarkeit prüfen. Aktuelle eindeutige Schlüssel und Beobachtungszahlen getrennt prüfen; keine Summierung überlappender Vorgänge, keine Löschung bei Abwesenheit. Abweichende Datei desselben Tages zurückgestellt. Keine Umbenennung zur künstlichen Konfliktumgehung.
++6. Neustart, Data Manager, KA-Board und Backup/Restore nur auf getrennter Testkopie. Rückmeldung mit redigierten Screenshots und Kontrollzahlen, ohne Rohdaten oder IDs. Keine Produktivfreigabe. Beta.1 nur nach ausdrücklicher Abnahme und separatem GO.
+diff --git a/docs/PROJECT_STATUS.md b/docs/PROJECT_STATUS.md
+index 24caec2..8c357ad 100644
+--- a/docs/PROJECT_STATUS.md
++++ b/docs/PROJECT_STATUS.md
+@@ -138,3 +138,6 @@ Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der
+ ## P5A Alpha.2 – Entwicklungsfreigabe / lokaler Kandidat
+ 
+ 15.12.2026: Matthias hat Alpha.1 Korrektur 1 abgenommen und Alpha.2 gemaess #45 ausdruecklich freigegeben. Basis `70417db6b64912fa8ce8e7af1bb4af97dd6c7c58`, lokaler Tree `cc14e59cf47a45e75ef96a6661fe03d1e7dc363f`. Gemeinsamer KA/LW-Echtdatenimport, KA-Darstellung und LW-Wiederöffnung vom Anwender bestaetigt. Lokaler Alpha.2-Kandidat siehe [Entwicklungs- und Pruefstand](P5A_ALPHA2.md). Native CI/Build/Paketpruefung noch offen; kein testbereites Update. Keine Remote-Aenderung wegen Schnittstellen-Timeouts. Alpha.3+ und P5B gesperrt; P6 verworfen; kein Merge.
++
++## P5A · Alpha.3 · GO 15.12.2026
++Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Issue #47: LW003-Jahresdatei, bounded Schlüsselprüfung, historische Lieferbeobachtungen aller fünf Quellen, sichere Archivierung und Wiederöffnung. Arbeitsstand und Grenzen siehe P5A_ALPHA3.md. Native Vollprüfung und Paketierung erforderlich; erst danach Anwenderabnahme. Beta.1+ und P5B bleiben gesperrt.

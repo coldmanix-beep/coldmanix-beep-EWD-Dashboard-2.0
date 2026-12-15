@@ -52,11 +52,15 @@ jobs:
           echo '532e8cc1ba8fa5fd81fb860a15d0bae2e30ba96e3086f7451e65b59d0047b3df  docs/ci/0007-alpha2-base-integration.patch' | sha256sum -c
           git apply --check docs/ci/0007-alpha2-base-integration.patch
           git apply docs/ci/0007-alpha2-base-integration.patch
+          echo '06bda9de278f2331dfb05392e1713d900b9fb629302cd6eed31e02e4d4631f10  docs/ci/0008-alpha2-browser-archive-baseline.patch' | sha256sum -c
+          git apply --check docs/ci/0008-alpha2-browser-archive-baseline.patch
+          git apply docs/ci/0008-alpha2-browser-archive-baseline.patch
           export GIT_INDEX_FILE=$(mktemp)
           rm "$GIT_INDEX_FILE"
           git read-tree 70417db6b64912fa8ce8e7af1bb4af97dd6c7c58
           git apply --cached docs/ci/0007-alpha2-base-integration.patch
-          test "$(git write-tree)" = 81e2446e29d59bc914e6d82aa3fdb466dca231da
+          git apply --cached docs/ci/0008-alpha2-browser-archive-baseline.patch
+          test "$(git write-tree)" = f14a633f0a0c5d748a2efd58cb73603a5c423624
           rm "$GIT_INDEX_FILE"
       - run: npm ci
       - run: npm run typecheck

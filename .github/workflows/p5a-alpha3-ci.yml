@@ -56,12 +56,20 @@ jobs:
           test "$(git rev-parse a633cd77cfb3982f1f00cd1ee5157b350087f554^{tree})" = 56f7cb4f2fab9ab4e70a18dab6aef12c9b9901c0
           git apply --check docs/ci/0009-alpha3-history.patch
           git apply docs/ci/0009-alpha3-history.patch
+          git rev-parse --verify 32c30f021ab2cdde0d7f79f9374244ed51ebe650^{commit}
+          test "$(git rev-parse 32c30f021ab2cdde0d7f79f9374244ed51ebe650^)" = a633cd77cfb3982f1f00cd1ee5157b350087f554
+          test "$(git rev-parse 32c30f021ab2cdde0d7f79f9374244ed51ebe650^{tree})" = 957659343514c572d9af5253a9c1f12e0dc10cbb
+          fix_patch=$(mktemp)
+          git diff --binary a633cd77cfb3982f1f00cd1ee5157b350087f554 32c30f021ab2cdde0d7f79f9374244ed51ebe650 > "$fix_patch"
+          git apply --check "$fix_patch"
+          git apply "$fix_patch"
           export GIT_INDEX_FILE=$(mktemp)
           rm "$GIT_INDEX_FILE"
           git read-tree 4380a09ac153e03a4838741cbcb047cfd8b0ba1d
           git apply --cached docs/ci/0009-alpha3-history.patch
-          test "$(git write-tree)" = 56f7cb4f2fab9ab4e70a18dab6aef12c9b9901c0
-          rm "$GIT_INDEX_FILE"
+          git apply --cached "$fix_patch"
+          test "$(git write-tree)" = 957659343514c572d9af5253a9c1f12e0dc10cbb
+          rm "$GIT_INDEX_FILE" "$fix_patch"
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:ka

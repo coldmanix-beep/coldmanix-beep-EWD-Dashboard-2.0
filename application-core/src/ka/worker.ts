@@ -1,3 +1,4 @@
+import { previewLw, type LwReference } from './lw-preview';
 import { kpiSession } from './kpi';
 import type { Filter } from './snapshots';
 import type { ModelOptions } from './business';
@@ -6,14 +7,17 @@ import type { Fristart } from './forecast';
 import { csvLimit, identity, parseCSV, type Partition } from './schema';
 import { decodePartition, type Entry, PartitionCapacityError, encodePartition } from './ledger';
 
-type Task = { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
+type Task = { previewLwFile: File; reference?: LwReference } | { file: File } | { month: string; filter: Fristart | ''; referenceFilter?: Filter; model?: ModelOptions } | { partitions: Partition[]; originalPlans?: Partition[] } | { encodedParts: { entry: Entry; text: string; original?: boolean }[] } | { verifyPart: { entry: Entry; text: string } } | { finish: true };
 let kpis: ReturnType<typeof kpiSession> | undefined;
 let analysis: ReturnType<typeof analysisSession> | undefined;let taskMeasuredMs=0;
 self.addEventListener('message', async ({ data }: MessageEvent<Task>) => {
   let system = false;taskMeasuredMs=0;const started=performance.now();let ioMs=0;
   const respond=(result:unknown)=>self.postMessage({result,workerMs:Math.max(0,performance.now()-started-ioMs-taskMeasuredMs)});
   try {
-    if ('file' in data) {
+    if ('previewLwFile' in data) {
+      const result=await previewLw(data.previewLwFile,data.reference,(phase,done,total)=>self.postMessage({progress:{phase,done,total}}));
+      respond(result);
+    } else if ('file' in data) {
       const limit = csvLimit(identity(data.file.name)?.kind ?? null);
       if (data.file.size > limit) throw new Error('Die Datei ist größer als ' + limit / (1024 * 1024) + ' MiB.');
       self.postMessage({ progress: { phase: 'Datei lesen', done: 0, total: data.file.size } });

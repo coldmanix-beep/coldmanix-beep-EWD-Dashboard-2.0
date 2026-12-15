@@ -2,6 +2,7 @@ import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWrit
 import { roleFile, roleText } from '../files';
 import { KaLedger, seal, unseal } from './ledger';
 import { releases } from './publication';
+import { lwStageRegistry, verifyLwStage, stagePartPattern, stageReceiptPattern } from './lw-stage';
 
 type Role = 'workspace' | 'results';
 type Member = { role: Role; file: string; sha256: string };
@@ -12,7 +13,12 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const managed = (role: Role, files: string[]) => files.filter(name => roleFilePatterns[role].test(name)).sort();
+const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name));
+async function managed(role:Role, folder:FileReader){
+ const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name));
+ if(role==='workspace')files.push(...(await lwStageRegistry(folder)).files);
+ return files.sort();
+}
 type Progress = (done: number, total: number) => void;
 
 function verifyMembers(value: unknown): { members: Member[]; version: string } {
@@ -25,7 +31,7 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
   for (const member of value.members) {
     if (!isRecord(member) || !hasKeys(member, ['role', 'file', 'sha256']) ||
         (member.role !== 'workspace' && member.role !== 'results') || typeof member.file !== 'string' ||
-        !roleFilePatterns[member.role].test(member.file) || !isHash(member.sha256) || seen.has(segment(member.role, member.file))) {
+        !allowed(member.role,member.file) || !isHash(member.sha256) || seen.has(segment(member.role, member.file))) {
       fail('Das Inhaltsverzeichnis enthält eine ungültige oder doppelte Datei.');
     }
     seen.add(segment(member.role, member.file));
@@ -36,7 +42,9 @@ function verifyMembers(value: unknown): { members: Member[]; version: string } {
 async function verifiedHistory(folder: FileWriter) {
   const ledger = await new KaLedger(folder).open();
   ledger.assertReadableHistory();
-  if (!ledger.entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+  const staged=await lwStageRegistry(folder);
+  if (!ledger.entries.length && !staged.receipts.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+  for(const receipt of staged.receipts)await verifyLwStage(folder,receipt);
   const checked = new Set<string>();
   for (const entry of ledger.entries) {
     if (!checked.has(entry.payloadHash)) await ledger.load(entry);
@@ -54,7 +62,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
   if ((await target.names()).length) fail('Wählen Sie für die vollständige Sicherung einen neuen leeren Ordner.');
   const sources = [{ role: 'workspace' as const, folder: workspace }, ...(results ? [{ role: 'results' as const, folder: results }] : [])];
   const manifest: Member[] = [];
-  const members = await Promise.all(sources.map(async ({ role, folder }) => ({ role, folder, files: managed(role, await folder.names()) })));
+  const members = await Promise.all(sources.map(async ({ role, folder }) => ({ role, folder, files: await managed(role,folder) })));
   const total = members.reduce((count, item) => count + item.files.length, 0);
   if (total > memberLimit) fail('Der Sicherungsordner würde zu viele Dateien enthalten.');
   let count = 0;
@@ -78,7 +86,7 @@ export async function fullBackup(workspace: FileWriter, results: FileReader | un
   await verifiedHistory(view('workspace'));
   if (results) await verifiedResults(view('results'));
   for (const { role, folder, files } of members) {
-    if (JSON.stringify(managed(role, await folder.names())) !== JSON.stringify(files)) {
+    if (JSON.stringify(await managed(role,folder)) !== JSON.stringify(files)) {
       fail('Der Arbeitsstand hat sich während der Sicherung geändert. Wiederholen Sie die Sicherung in einem neuen Ordner.');
     }
   }

@@ -1,3 +1,7 @@
+## 0.6.0-alpha.1 · P5A Neustart, lokaler Integrationskandidat (15.12.2026)
+
+Issue #43: GO nur Alpha.1. Exakter 0.4.12-Quellbaum aus PR #42 geprueft; Arbeitsstaende 01/02 lokal integriert, private LW-Strukturpruefung im gemeinsamen Worker/Import Center vorbereitet. 91 unveraenderte Core-/Fachtests plus 31 Alpha.1-Tests mit alternativer TS-Toolchain bestanden. Native npm-Toolchain und Browserpruefung blockiert. **Keine Versionslieferung, kein Remote-Commit, keine Produktivfreigabe.** P6/#31 verworfen; weitere Stufen und P5B gesperrt. [Arbeitsstand 03](P5A_ALPHA1_ARBEITSSTAND03.md).
+
 ## 0.4.12 · Prozessstammdaten
 
 Fortschreibung der fachlich freigegebenen 0.4.11 im KA-Zweig. Der Import REF_001 ist im Admin Center verfügbar. Unter Prozessstammdaten → Prozessstatus die Datei wählen, Vorschau prüfen und Referenz übernehmen. Status und Kennzeichen werden lokal versioniert. Die Referenz bleibt privat. [Exportvertrag](EXPORTVERTRAG.md) und [Übergabe](P412.md). Das separate LW-Board im Zweig p5a/lieferantenwechsel-053 bleibt unverändert. Kein Merge oder Produktivfreigabe.
@@ -125,3 +129,8 @@ Gemeinsame technische Lieferung aller sechs KA-Ansichten: dauerhaftes Performanc
 [Anforderungsmatrix](P410_ANFORDERUNGSMATRIX.md), [Prüfbericht](P410_PRUEFBERICHT.md), [Entwicklungsentscheidungen](P410_ENTWICKLUNG.md), [Diagnoseanleitung](P410_PERFORMANCE_DIAGNOSE.html) und [Wiederanlauf](P410_WIEDERANLAUF.html) trennen Entwicklernachweise von externen Gates. Voll-/Updatepaket 0.4.10, Prüfsummen, Quellcode, versionierte Kataloge/Definitionen und echte synthetische Bildschirmaufnahmen zur geschützten lokalen Echtdatenabnahme.
 
 **Offene externe Gates:** RC3.6.2-Regelartefakt nicht im verfügbaren Bestand; keine vollständige historische Fehlerwiederherstellung oder Echtdatenabdeckung behauptet. Lokaler Referenzabgleich über neue Abdeckungsprüfung. Windows file://, native Dialog-/Zoom-/Richtlinienprüfung, SMB/ACL/mehrere Leser und kontrollierte fachliche Echtdatenprüfung bleiben vor Ort nachzuweisen. Synthetische Verzögerungen sind kein SMB-Nachweis. Neue Turnusklassifikation, integrierte Ersetzungsregel, neues Mehrmonatsmodell und Designer #28 zurückgestellt. Keine weiteren Fachboards. Nach Lieferung STOP zur gemeinsamen lokalen Abnahme, keine Produktivfreigabe. P4 bleibt bis Fach-/Betriebsabnahme offen, P5 ausdrücklich gesperrt.
+
+
+## P5A Alpha.1 – Korrektur 1
+
+Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der vier BASE-Dateien lokal bestätigt; Wiederholungs-/Wiederöffnungsnachweis offen. Siehe [Korrektur 1](P5A_ALPHA1_KORREKTUR1.md). Keine fachliche Endabnahme und keine Freigabe Alpha.2.

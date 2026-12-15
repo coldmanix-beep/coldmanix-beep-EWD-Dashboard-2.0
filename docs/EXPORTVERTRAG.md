@@ -108,3 +108,8 @@ Je Vorgang und Richtung die zugehörige Status-ID über resolveStatus nachschlag
 - LW_006 verwendet STATUSID_AUSGEHEND und STATUSID_EINGEHEND getrennt.
 - LW_007 führt ANTWORT_PROZESSSTATUSID für die Antwort. Andere Richtungen nur über bestätigte Schlüssel.
 - LW_005 benötigt bestätigte IDs je Teilprozess. Bei reinen Statusbezeichnungen keine automatische Verknüpfung.
+
+
+## P5A-Neustart · Alpha.1-Kandidat (noch keine produktive LW-Uebernahme)
+
+Issue #43 / Basis 0.4.12. Die LW-Staging-Profile erweitern die deklarativen Metadaten des zentralen Vertrags: LW002/003 20, LW005 175, LW006 133, LW007 94 Spalten; LW007-Altversionen 89/93 explizit registriert. Keine Aenderung des aktiven KA-Katalogs oder seiner Schutzgrenzen. Nur private Vorschau im vorhandenen Worker und Import Center, kein zweiter Schreibpfad. LW002 Snapshot, LW003/005/006/007 Register ohne Loeschung als spaetere Fachstrategie; keine Persistenz aktiviert. Kandidatenlimits 64/96 MiB und 1 Mio. Zeilen je Profil, kein grosser Jahres-BASE-Nachweis. Pflicht-Haupt-ID numerischer Text, 1-64 Stellen, getrimmt, fuehrende Nullen erhalten. Exakter Header, zweiphasige Originalhash-Pruefung, logische CSV-Datensaetze, REF_001-Referenzversion, Mengen-/Zeiten-/Beziehungs-/Scope-/Geo-Qualitaet. Auswahlintern gleicher Quelltag + unterschiedlicher Hash als Konflikt, noch keine Ledger-Historie oder Korrekturentscheidung. Vollstaendigkeit NOT_PROVEN; technischer Ausfuehrungszeitpunkt nicht erfunden. Keine EBD-Auswertung, keine LW-Partition/Archivierung/Freigabe. [Arbeitsstand 03 und Abnahmegrenzen](P5A_ALPHA1_ARBEITSSTAND03.md).

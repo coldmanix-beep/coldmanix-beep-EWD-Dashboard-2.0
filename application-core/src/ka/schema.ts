@@ -1,5 +1,7 @@
 import { ka003Optional, exportContracts, identifyExport, calendarDate, describeDelivery, type Delivery } from '../export-contract';
 import { fail, digest } from '../contracts';
+import { records } from '../csv-records';
+export { records };
 
 export const types = ['KA_001', 'KA_003', 'KA_005', 'KA_006'] as const;
 export type Kind = typeof types[number];
@@ -55,43 +57,6 @@ export function addAmounts(values: Cell[]): string | null {
   if (!scale) return String(sum);
   const number = (sum < 0n ? -sum : sum).toString().padStart(scale + 1, '0');
   return (sum < 0n ? '-' : '') + number.slice(0, -scale) + ',' + number.slice(-scale);
-}
-
-export function* records(text: string,maxSeparators=30) {
-  // Slice whole spans instead of retaining a chain of character concatenations
-  // for every CSV field. Quoted escapes add only actual string segments.
-  let fields: string[] = [], parts: string[] = [], segment = 0, length = 0;
-  let mode: 'plain' | 'quoted' | 'closed' = 'plain';
-  let physicalLine = 1, rowLine = 1;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (mode === 'quoted') {
-      if (char === '"' && text[i + 1] === '"') {
-        parts.push(text.slice(segment, i), '"'); segment = i + 2; i++; length++;
-      } else if (char === '"') {
-        parts.push(text.slice(segment, i)); segment = i + 1; mode = 'closed';
-      } else {
-        length++;
-        if (char === '\n' || char === '\r' && text[i + 1] !== '\n') physicalLine++;
-      }
-    } else if (char === ';' || char === '\r' || char === '\n') {
-      fields.push(mode === 'closed' ? parts.join('') : text.slice(segment, i));
-      parts = []; length = 0; mode = 'plain';
-      if (char !== ';') {
-        if (char === '\r' && text[i + 1] === '\n') i++;
-        yield { fields, line: rowLine, offset: i + 1 };
-        fields = []; rowLine = ++physicalLine;
-      }
-      segment = i + 1;
-    } else if (char === '"' && length === 0 && mode === 'plain') {
-      mode = 'quoted'; segment = i + 1;
-    } else if (char === '"' || mode === 'closed') {
-      fail('Zeile ' + rowLine + ': Prüfen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
-    } else length++;
-    if (length > 65536 || fields.length > maxSeparators) fail('Zeile ' + rowLine + ': Ein Feld ist zu lang oder die Spaltenanzahl stimmt nicht.');
-  }
-  if (mode === 'quoted') fail('Zeile ' + rowLine + ': Schließen Sie die Anführungszeichen in Spalte ' + (fields.length + 1) + '.');
-  if (fields.length || length || mode === 'closed') yield { fields: [...fields, mode === 'closed' ? parts.join('') : text.slice(segment)], line: rowLine, offset: text.length };
 }
 
 function normalize(name: string, text: string, line: number): Cell {

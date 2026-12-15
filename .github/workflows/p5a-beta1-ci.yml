@@ -1,0 +1,79 @@
+# Isolated approved Alpha.3 CI branch; no production data or merge.
+name: P5A Beta.1 internal foundation verification
+on:
+  push:
+    branches: [ci/p5a-beta1]
+    paths:
+      - '.github/workflows/p5a-beta1-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p5a-beta1
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm accepted basis
+        working-directory: .
+        run: |
+          git rev-parse --verify 32c30f021ab2cdde0d7f79f9374244ed51ebe650^{commit}
+          test "$(git rev-parse 32c30f021ab2cdde0d7f79f9374244ed51ebe650^{tree})" = 957659343514c572d9af5253a9c1f12e0dc10cbb
+          git diff --exit-code 32c30f021ab2cdde0d7f79f9374244ed51ebe650 HEAD -- application-core docs ':!docs/ci'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Baseline core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs test/lw-alpha2-base.test.cjs test/lw-alpha3-history.test.cjs
+      - name: Install locked Playwright Chromium with sandbox enabled
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Baseline browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha3:browser
+      - name: Apply exact Beta.1 foundation candidate
+        working-directory: .
+        run: |
+          echo 'c2bf032a1a9e7797bfe585c30df2b1f0fb968fab5255cd4703da0fb5b56ee1c0  docs/ci/0010-beta1-foundation.patch' | sha256sum -c
+          git rev-parse --verify fd3257fd37f5c809f941ad1812096d37502d4649^{commit}
+          test "$(git rev-parse fd3257fd37f5c809f941ad1812096d37502d4649^)" = 32c30f021ab2cdde0d7f79f9374244ed51ebe650
+          test "$(git rev-parse fd3257fd37f5c809f941ad1812096d37502d4649^{tree})" = 04d4c81dba13838955e15c39a2ecd66b109d3ea2
+          git apply --check docs/ci/0010-beta1-foundation.patch
+          git apply docs/ci/0010-beta1-foundation.patch
+          export GIT_INDEX_FILE=$(mktemp)
+          rm "$GIT_INDEX_FILE"
+          git read-tree 32c30f021ab2cdde0d7f79f9374244ed51ebe650
+          git apply --cached docs/ci/0010-beta1-foundation.patch
+          test "$(git write-tree)" = 04d4c81dba13838955e15c39a2ecd66b109d3ea2
+          rm "$GIT_INDEX_FILE"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Candidate core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs test/lw-alpha2-base.test.cjs test/lw-alpha3-history.test.cjs test/lw-beta1-foundation.test.cjs
+      - name: Candidate browser regression
+        env:
+          EWD_P31_MODE: loopback
+          EWD_P31_SCREENSHOTS: ${{ runner.temp }}/beta1-foundation-browser
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha3:browser
+      - name: Internal foundation only
+        run: |
+          echo 'No interim user package. Full Beta.1 gate still open; Beta.2 and Beta.3 follow after verified completion.'

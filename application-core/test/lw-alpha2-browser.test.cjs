@@ -274,6 +274,10 @@ test('beta.1: private graphical mapping and widget instance draft, collision and
  await page.locator('#lw-editor-alias-source').selectOption('LW_005');await page.locator('#lw-editor-alias-dimension').selectOption('product');await page.locator('#lw-editor-alias-field').selectOption('TARIF');
  await page.locator('#lw-editor-alias-raw').fill('Testtarif');await page.locator('#lw-editor-alias-code').fill('T1');await page.locator('#lw-editor-alias-label').fill('Testprodukt');await click(page,'lw-editor-alias-set');
  assert.match(await page.locator('#lw-editor-alias-count').textContent(),/1 Regeln/);
+ await page.locator('#lw-editor-alias-existing').selectOption('0');await page.locator('#lw-editor-alias-search').fill('KeinTreffer');
+ assert.equal(await page.locator('#lw-editor-alias-existing').inputValue(),'0');assert.match(await page.locator('#lw-editor-alias-count').textContent(),/außerhalb der Suche/);
+ await page.locator('#lw-editor-alias-code').fill('T2');await click(page,'lw-editor-alias-set');await page.locator('#lw-editor-alias-search').fill('');
+ assert.match(await page.locator('#lw-editor-alias-count').textContent(),/1 Regeln/);
  await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);
  await page.locator('#lw-editor-board').selectOption('clarification');await page.locator('#lw-editor-widget').selectOption('LW-W001');await click(page,'lw-editor-add');await click(page,'lw-editor-duplicate');
  assert.equal(await page.locator('#lw-editor-grid [data-instance]').count(),2);assert.equal(await page.locator('#lw-editor-widget option[value="LW-W031"]').count(),0);

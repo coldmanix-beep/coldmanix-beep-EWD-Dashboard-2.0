@@ -33,11 +33,11 @@ export function lwSettingsEditor(){
  function listRules(kind:'status'|'alias'){
   const list=kind==='status'?current.status:current.aliases,filter=input('lw-editor-'+kind+'-search').value.toLocaleLowerCase('de-DE'),s=select('lw-editor-'+kind+'-existing');
   const matched=list.map((r,i)=>({r,i})).filter(({r})=>JSON.stringify(r).toLocaleLowerCase('de-DE').includes(filter));
-  const index=kind==='status'?statusIndex:aliasIndex,chosen=matched.find(x=>x.i===index);
-  const visible=matched.slice(0,200);if(chosen&&!visible.includes(chosen))visible.push(chosen);
+  const index=kind==='status'?statusIndex:aliasIndex,chosen=index>=0&&list[index]?{r:list[index],i:index}:undefined;
+  const visible=matched.slice(0,200);if(chosen&&!visible.some(x=>x.i===chosen.i))visible.push(chosen);
   const choices:[string,string][]=[['-1','Neue Regel']];
   for(const {r,i} of visible)choices.push([String(i),kind==='status'?[r.source,r.field,(r as LwStatusRule).id,(r as LwStatusRule).class].join(' · '):[r.source,r.field,(r as LwAliasRule).raw,(r as LwAliasRule).label].join(' · ')]);
-  options(s,choices,String(index));byId('lw-editor-'+kind+'-count').textContent=number(matched.length)+' Treffer / '+number(list.length)+' Regeln'+(matched.length>200?' · erste 200 angezeigt, Suche eingrenzen':'');
+  options(s,choices,String(index));byId('lw-editor-'+kind+'-count').textContent=number(matched.length)+' Treffer / '+number(list.length)+' Regeln'+(matched.length>200?' · erste 200 angezeigt, Suche eingrenzen':'')+(chosen&&!matched.some(x=>x.i===chosen.i)?' · ausgewählte Regel außerhalb der Suche bleibt zur Bearbeitung sichtbar':'');
  }
  function showStatus(i=-1){
   statusIndex=i;const r=current.status[i];

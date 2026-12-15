@@ -141,3 +141,6 @@ Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der
 
 ## P5A · Alpha.3 · GO 15.12.2026
 Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Issue #47: LW003-Jahresdatei, bounded Schlüsselprüfung, historische Lieferbeobachtungen aller fünf Quellen, sichere Archivierung und Wiederöffnung. Arbeitsstand und Grenzen siehe P5A_ALPHA3.md. Native Vollprüfung und Paketierung erforderlich; erst danach Anwenderabnahme. Beta.1+ und P5B bleiben gesperrt.
+
+### P5A: zusammenhängender Entwicklungsauftrag bis 0.6.0-beta.3 (15.12.2026)
+Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synthetischer LW003-Zeilen. Technischer Zwischenstand, keine Anwenderabnahme. Matthias autorisiert Beta.1 bis Beta.3 sequenziell nach technischen Gates; keine Zwischenlieferungen an ihn, kein Merge, RC.1 / finale Version / P5B gesperrt. Beta.1-Arbeitsstand 01 siehe P5A_BETA1.md: Katalog, beobachtete erste Kennzahlen, Regelversionierung und Layoutgrundlage implementiert; noch kein vollständiges Beta.1-Gate.

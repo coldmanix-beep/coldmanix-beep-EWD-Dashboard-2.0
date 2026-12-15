@@ -1,0 +1,65 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {lwProfiles}=require('../dist/ka/test/export-contract.cjs');
+const {KeyBuckets,exactParents,keyBucket}=require('../dist/ka/test/lw-key-buckets.cjs');
+const {previewLw,previewDeliveryGroups}=require('../dist/ka/test/lw-preview.cjs');
+const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
+const {activateLwBase,lwBaseRegistry,lwBaseRows,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
+const {refreshLwHistory,readLwHistory,lwParentHistory,lwCurrentParent,historySummaryPattern}=require('../dist/ka/test/lw-history.cjs');
+const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
+const {fullBackup,fullRestore}=require('../dist/ka/test/full-backup.cjs');
+const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
+const {seal}=require('../dist/ka/test/ledger.cjs');
+const profile=id=>lwProfiles.find(p=>p.id===id);
+function store(){const files=new Map();let scratchCalls=0;return{files,get scratchCalls(){return scratchCalls},async names(){return [...files.keys()]},async read(n){if(!files.has(n))throw Error('missing');return files.get(n)},async create(n,v){if(files.has(n))throw Error('exists');files.set(n,v)},async withScratch(run){scratchCalls++;return run(store());}};}
+const quote=s=>/[;"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
+function make(id,overrides=[{}],{day='2026-12-01',base=true,revision,cp1252=false}={}){
+ const p=profile(id),rev=revision?p.revisions.find(r=>r.revision===revision):p.revisions[0];
+ const rows=overrides.map((o,i)=>rev.columns.map(c=>quote(String(Object.hasOwn(o,c)?o[c]:c===p.key?'000'+(i+1):c===p.creationField?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:34:56'):c==='SPARTE'?'Strom':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':''))).join(';'));
+ const text=rev.columns.join(';')+'\r\n'+rows.join('\r\n')+'\r\n';return new File([cp1252?Buffer.from(text,'latin1'):text],p.exportName+(base?'_BASE_':'_')+day+'.csv',{lastModified:100});
+}
+async function ingest(s,f,ref){const preview=await s.withScratch(scratch=>previewLw(f,ref,()=>{},{scratch}));const {receipt}=await stageLw(s,f,preview);const out=await activateLwBase(s,receipt);return{r:receipt,m:out.manifest,state:out.state,p:preview};}
+const rows=async(gen)=>{const a=[];for await(const r of gen)a.push(r);return a;};
+function archiveSim(f){let removed=false;const archive=new Map();return{get removed(){return removed},archive,source:{file:f,reread:async()=>f,async remove(){if(removed)throw Error('missing');removed=true;}},target:async path=>({async inspect(n){return archive.get(path.join('/')+'/'+n)??null},async write(n,file){const k=path.join('/')+'/'+n;if(archive.has(k))throw Error('overwrite');archive.set(k,new File([file],n,{lastModified:file.lastModified}));}})};}
+const archive=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,new AbortController().signal,exclusive);
+
+
+const {checkLwCatalog,lwMetricDefinitions,lwWidgetReservations}=require('../dist/ka/test/lw-kpi-catalog.cjs');
+const {observedLwMetrics,ageGroup,classifyLwStatus,lwScenario}=require('../dist/ka/test/lw-kpis.cjs');
+test('beta1 preserves 47 metrics, 49 widget reservations, no reused IDs or enabled EBD',()=>{
+ assert.deepEqual(checkLwCatalog(['KA-W001','KA-Q-JOIN']),{metrics:47,widgets:49});assert.throws(()=>checkLwCatalog(['LW-M001']),/Doppelte/);
+ assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M046').implementation,'disabled');assert.equal(lwWidgetReservations.find(w=>w.id==='LW-W031').disabled,true);
+ assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M007').implementation,'unavailable');
+});
+test('beta1 exact age boundaries, technical status and no inferred operative class',()=>{
+ assert.deepEqual(['2026-12-01','2026-11-24','2026-11-23','2026-11-01','2026-10-31','2026-09-02','2026-09-01','2025-12-01','2025-11-30','2026-12-02',null].map(d=>ageGroup(d,'2026-12-01')),['0–7','0–7','8–30','8–30','31–90','31–90','91–365','91–365','>365','Nach Quelltag','Unbekannt']);
+ assert.equal(classifyLwStatus('11002361',new Map([['11002361','operative']])),'technical');assert.equal(classifyLwStatus('101'),'unclassified');assert.equal(classifyLwStatus('101',new Map([['101','operative']])),'operative');
+});
+test('beta1 missing sources stay missing; a known zero is not a missing value',async()=>{
+ const s=store();const missing=await observedLwMetrics(s);assert.equal(missing.length,10);assert.ok(missing.every(x=>x.value===null));
+ await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101'}]));await refreshLwHistory(s);const v=Object.fromEntries((await observedLwMetrics(s)).map(x=>[x.id,x]));assert.equal(v['LW-M001'].value,1);assert.equal(v['LW-M002'].value,0);assert.equal(v['LW-M003'].value,1);assert.equal(v['LW-M011'].value,null);assert.equal(v['LW-M040'].groups.LW_002,1);assert.equal(v['LW-M040'].groups.LW_003,0);
+});
+test('beta1 snapshot vs accumulated register, dedupe, scope and no cross-source addition',async()=>{
+ const s=store();await ingest(s,make('LW_002',[{GPKUWECHSELID:'old'.replace('old','99')}]));await ingest(s,make('LW_002',[{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'11002361'},{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'11002361'},{GPKUWECHSELID:'002',FXPROZESSSTATUSID:'101'}],{day:'2026-12-08',base:false}));
+ await ingest(s,make('LW_003',[{GPKUWECHSELID:'001'},{GPKUWECHSELID:'002'}]));await ingest(s,make('LW_003',[{GPKUWECHSELID:'001'},{GPKUWECHSELID:'003'}],{day:'2026-12-08',base:false}));
+ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'100'},{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'101'}]));await ingest(s,make('LW_006',[{CRMAUFTRAGSID:'001',CRM_KATEGORIE:'E02'}]));await ingest(s,make('LW_007',[{GPKUWECHSELID:'001',IST_KUENDIGUNG:'1',ANTWORT_ID:'201'},{GPKUWECHSELID:'001',IST_KUENDIGUNG:'1',ANTWORT_ID:'202'},{GPKUWECHSELID:'002',IST_KUENDIGUNG:'0'}]));
+ await refreshLwHistory(s);const v=Object.fromEntries((await observedLwMetrics(s)).map(x=>[x.id,x]));for(const [id,n] of Object.entries({'LW-M001':2,'LW-M002':1,'LW-M003':1,'LW-M006':2,'LW-M011':3,'LW-M015':1,'LW-M022':1,'LW-M024':2}))assert.equal(v[id].value,n,id);
+ assert.equal(v['LW-M024'].groups['Kündigung'],1);assert.equal(v['LW-M024'].groups.Sonstige,1);assert.ok(Object.values(v).every(x=>x.coverage==='NOT_PROVEN'));assert.equal(v['LW-M001'].asOf,'2026-12-08');
+});
+test('beta1 scenario preserves zero capacity, productiveness, available work and null denominator',()=>{
+ const p={fte:2,days:20,productiveShare:.5,hoursPerDay:8,casesPerProductiveDay:10,minutesPerCase:30,stock:100,inflow:50,months:3};const x=lwScenario(p);assert.equal(x.capacity,200);assert.equal(x.productiveHours,160);assert.deepEqual(x.periods.map(p=>p.stock),[0,0,0]);assert.equal(x.periods[0].completed,150);assert.equal(x.periods[0].requiredHours,75);assert.equal(lwScenario({...p,productiveShare:0}).periods[0].requiredFte,null);assert.throws(()=>lwScenario({...p,productiveShare:1.1}));assert.throws(()=>lwScenario({...p,stock:-1}));
+});
+const {checkedLwSettings,checkedLwLayout,emptyLwSettings,readLwSettings,writeLwSettings,resolveLwClass,resolveLwAlias}=require('../dist/ka/test/lw-settings.cjs');
+const placement={instanceId:'w1',widgetId:'LW-W001',x:0,y:0,w:4,h:2,renderer:'number'};
+test('beta1 registry layout rejects disabled/foreign widgets, duplicate instances, overlaps and arbitrary fields',()=>{
+ assert.equal(checkedLwLayout([placement,{...placement,instanceId:'w2',x:4}]).length,2);
+ for(const a of [[{...placement,widgetId:'LW-W031'}],[{...placement,widgetId:'KA-W001'}],[placement,{...placement,instanceId:'w2',x:3}],[placement,{...placement,x:4}],[{...placement,renderer:'html'}],[{...placement,script:'x'}],[{...placement,w:13}]])assert.throws(()=>checkedLwLayout(a));
+});
+test('beta1 sealed exact reference and alias rules, draft/approve/rollback and stale-writer rejection',async()=>{
+ const s=store();const ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};await saveRef(s,[ref],'');const rv=(await versions(s))[0];const r={source:'LW_002',field:'FXPROZESSSTATUSID',id:'101',reference:rv,class:'operative',priority:'A',queue:'Test',errorClass:''};const alias={source:'LW_005',field:'TARIF',raw:'Test-Tarif',dimension:'product',code:'test',label:'Test'};const cfg={status:[r],aliases:[alias],boards:{clarification:[placement]}};
+ const d=await writeLwSettings(s,'','draft','',cfg);assert.equal(d.active,'');assert.equal(resolveLwClass(d.settings,'LW_002',r.field,'101',rv,'zugeordnet'),'unclassified');await assert.rejects(writeLwSettings(s,'','draft','',cfg),/geändert/);const a=await writeLwSettings(s,d.latest,'approve',d.draft);assert.equal(resolveLwClass(a.settings,'LW_002',r.field,'101',rv,'zugeordnet'),'operative');assert.equal(resolveLwClass(a.settings,'LW_003',r.field,'101',rv,'zugeordnet'),'unclassified');assert.equal(resolveLwClass(a.settings,'LW_002',r.field,'101',rv,'Konflikt'),'unclassified');assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF','product','Test-Tarif').code,'test');assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF_LT_AUFTRAG','product','Test-Tarif'),null);assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF','product','test-tarif'),null);
+ await assert.rejects(writeLwSettings(s,a.latest,'draft','',{...cfg,status:[{...r,id:'999'}]}),/fehlt/);assert.throws(()=>checkedLwSettings({...cfg,status:[r,r]}));assert.throws(()=>checkedLwSettings({...cfg,status:[{...r,id:'11002361'}]}));
+ const d2=await writeLwSettings(s,a.latest,'draft','',emptyLwSettings());const a2=await writeLwSettings(s,d2.latest,'approve',d2.draft);assert.deepEqual(a2.settings,emptyLwSettings());const r2=await writeLwSettings(s,a2.latest,'rollback',a.active);assert.deepEqual(r2.settings,cfg);
+ await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}]),{version:rv,rows:[ref]});await refreshLwHistory(s);const k=(await observedLwMetrics(s)).find(x=>x.id==='LW-M004');assert.equal(k.value,1);assert.equal(k.ruleVersion,r2.active);
+ const b=store(),out=store();await fullBackup(s,undefined,b,'0.6.0-alpha.3');await fullRestore(b,out);assert.deepEqual((await readLwSettings(out)).settings,cfg);assert.deepEqual(await observedLwMetrics(out),await observedLwMetrics(s));
+});

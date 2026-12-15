@@ -1,3 +1,6 @@
+import {checkedLwSettings,emptyLwSettings,readLwSettings,writeLwSettings} from './lw-settings';
+import { checkLwCatalog, lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
+import { observedLwMetrics } from './lw-kpis';
 import { readRef, versions as referenceVersions } from './ref001';
 import type { LwPreview, LwReference } from './lw-preview';
 import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
@@ -30,7 +33,7 @@ import { layoutDesigner } from './layout-designer';
 import { checkedStaff, type PlanChoice, type StaffPlan } from './planning';
 import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
 import { renderCatalog, renderGrid } from './kpi-view';
-import { alphaOverview, title } from './widget-config';
+import { alphaOverview, title, registry } from './widget-config';
 import type { Calculation } from './kpi';
 import type { Filter } from './snapshots';
 import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
@@ -125,6 +128,25 @@ releaseExceptions.append(releasePanel); byId('data').append(releaseExceptions);
 for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLButtonElement>(id).disabled = true; }
 initShell();
 renderCatalog(byId('kpi-catalog'));
+checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)=>all.indexOf(id)===i));
+table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
+table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
+action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');const host=byId('lw-kpi-result');host.replaceChildren(element('p','Berechnung läuft.'));try{const r=await observedLwMetrics(privateFolder);table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung'],r.map(v=>[v.id,v.source,date(v.asOf),number(v.value),v.detail,v.ruleVersion??'—',Object.entries(v.groups??{}).map(([k,n])=>k+': '+number(n)).join(' · ')]),'Keine Ergebnisse.');return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';}catch(e){host.replaceChildren(element('p',userError(e)));throw e;}},'click',false);
+
+let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
+async function showLwSettings(){
+ const host=byId('lw-settings-state');lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
+ if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
+ try{const state=await readLwSettings(privateFolder);lwSettingsView=state;host.append(element('p','Aktive Regelversion: '+(state.active||'keine')+' · Entwurf: '+(state.draft||'keiner')));
+ const t=element('div','','table-scroll');host.append(t);table(t,['Version','Art','Statusregeln','Zuordnungen','Layouts'],[...state.events].reverse().map(([n,e])=>[n,e.kind,number(e.settings.status.length),number(e.settings.aliases.length),number(Object.keys(e.settings.boards).length)]),'Noch keine Versionen.');
+ options(select('lw-settings-rollback-target'),[...state.events].reverse().filter(([n,e])=>e.kind!=='draft'&&n!==state.active).map(([n,e])=>[n,n+' · '+e.kind]));
+ }catch(e){host.textContent=userError(e);}
+}
+action('lw-settings-load','LW-Regelstand lesen',async()=>{await showLwSettings();return 'Regelstand gelesen.';},'click',false);
+byId('lw-settings-template').addEventListener('click',()=>download('LW-Regelentwurf.json',JSON.stringify(lwSettingsView?.settings??emptyLwSettings(),null,2)));
+action('lw-settings-draft','LW-Regelentwurf speichern',async()=>{if(!privateFolder||!lwSettingsView)return fail('Zuerst Regelstand lesen.');const file=input('lw-settings-file').files?.[0];if(!file||file.size>32*1024*1024)return fail('JSON-Regelentwurf bis 32 MiB auswählen.');const value=checkedLwSettings(JSON.parse(await file.text()));await writeLwSettings(privateFolder,lwSettingsView.latest,'draft','',value);input('lw-settings-file').value='';input('lw-settings-confirm').checked=false;await showLwSettings();return 'LW-Regelentwurf gespeichert, noch nicht aktiv.';},'click',false);
+action('lw-settings-approve','LW-Regelentwurf freigeben',async()=>{if(!privateFolder||!lwSettingsView?.draft||!input('lw-settings-confirm').checked)return fail('Gespeicherten Entwurf fachlich prüfen und bestätigen.');await writeLwSettings(privateFolder,lwSettingsView.latest,'approve',lwSettingsView.draft);input('lw-settings-confirm').checked=false;await showLwSettings();byId('lw-kpi-result').replaceChildren();return 'Geprüfter privater LW-Regelstand aktiv. Keine Anwenderfreigabe.';},'click',false);
+action('lw-settings-rollback','LW-Regelstand zurückholen',async()=>{if(!privateFolder||!lwSettingsView||!input('lw-settings-confirm').checked)return fail('Rückfall bestätigen.');await writeLwSettings(privateFolder,lwSettingsView.latest,'rollback',select('lw-settings-rollback-target').value);input('lw-settings-confirm').checked=false;await showLwSettings();byId('lw-kpi-result').replaceChildren();return 'Frühere private LW-Regelversion als neuer Stand aktiviert.';},'click',false);
 
 function navigate() {
   const requested = location.hash === '#import' ? '#wochenlauf' : location.hash === '#release' ? '#data' : location.hash;
@@ -260,7 +282,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
@@ -462,6 +484,7 @@ async function connect(folder: FileWriter) {
   privateFolder = folder;
   renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();lwArchiveStatus.clear();displayIntake([]);await renderLwStage(folder);
   await connectRef(folder);
+  await showLwSettings();byId('lw-kpi-result').replaceChildren();
   batchJournal = measurements;
   batchList = recent;
   stopped = false;
@@ -1683,7 +1706,7 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
   if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
   lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();renderLwPreview(items);scheduleIntake();
  }
- renderLwPreview(items);await renderLwStage(workspace);
+ renderLwPreview(items);await renderLwStage(workspace);byId('lw-kpi-result').replaceChildren();
  const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Datenstände: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
  byId('lw-preview-progress-label').textContent=message;
  return {message,issues:blocked>0||passed<selected.length||activationIssues>0||archiveOpen>0};

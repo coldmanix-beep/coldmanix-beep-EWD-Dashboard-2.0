@@ -53,6 +53,9 @@ jobs:
           echo '6c0f2d642f7c6be9826ed6c44176409385dac276b1e942cbda47dfb582ae7154  docs/ci/0005-alpha1-korrektur1-importcenter.patch' | sha256sum -c
           git apply --check docs/ci/0005-alpha1-korrektur1-importcenter.patch
           git apply docs/ci/0005-alpha1-korrektur1-importcenter.patch
+          echo 'bd5cf8e7f1c66dc86269847bf67caf8980435c89af7b12a5be180c866141c396  docs/ci/0006-alpha1-intake-types.patch' | sha256sum -c
+          git apply --check docs/ci/0006-alpha1-intake-types.patch
+          git apply docs/ci/0006-alpha1-intake-types.patch
           git diff --stat
       - name: Candidate typecheck and native build
         run: |

@@ -179,23 +179,55 @@ function lwFixture(p,id='01',day='2026-12-01'){
  const row=cols.map(c=>c===p.key?id:c===p.creationField?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 10:00:00'):c==='SPARTE'?'Strom':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':'');
  return {name:p.exportName+'_BASE_'+day+'.csv',mimeType:'text/csv',buffer:Buffer.from(cols.join(';')+'\r\n'+row.join(';')+'\r\n')};
 }
-test('alpha.1 native Admin LW preview, private staging, duplicate, conflict and reopen; KA release remains identical',async()=>{
+// Replace the old separate LW file-picker test with the actual shared inbox path.
+const inbox=async(page,root,files)=>page.evaluate(async({root,files})=>{
+ const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');
+ const names=[];for await(const[name,entry]of dir.entries())names.push([name,entry.kind]);for(const[name,kind]of names)await dir.removeEntry(name,{recursive:kind==='directory'});
+ for(const[name,text]of files){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(text);await w.close();}
+},{root,files});
+const entries=files=>files.map(f=>[f.name,f.buffer.toString('utf8')]);
+const intake=async(page,root)=>page.evaluate(async root=>{const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');const out=[];for await(const[name,entry]of dir.entries())if(entry.kind==='file')out.push(name);return out.sort();},root);
+const receipts=s=>s.data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-'));
+test('alpha.1 correction: one inbox, LW-only, duplicate, conflict, reopen; KA release remains identical',async()=>{
  const env=await environment();try{
  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwAlpha1';page.setDefaultTimeout(15000);
  await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,profileFiles);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+ assert.equal(await page.locator('#week-run').count(),1);assert.equal(await page.locator('#lw-preview-run,#lw-preview-files,#lw-stage-confirm').count(),0);
+ assert.equal(await page.locator('#wochenlauf h1').textContent(),'Import Center');assert.equal(await page.locator('#wochenlauf .page-head .eyebrow').count(),0);
  await click(page,'week-run','Version 1 automatisch veröffentlicht');
  const before=await saved(page,root);
  const files=lwProfiles.map(p=>lwFixture(p));
- async function run(fs,persist,message){await page.locator('#lw-preview-files').setInputFiles(fs);await page.locator('#lw-stage-confirm').setChecked(persist);await click(page,'lw-preview-run',message);}
- await run(files,false,'5 / 5 Dateien strukturell geprüft');assert.equal((await saved(page,root)).data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-')).length,0);
- await run(files,true,'5 privat bereitgestellt');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
- const after=await saved(page,root);assert.deepEqual(after.results,before.results);assert.equal(after.data.filter(([n])=>n.startsWith('ka-lw-stage-receipt-')).length,5);
- await run(files,true,'5 bereits vorhanden');
- await run([lwFixture(lwProfiles[0],'02')],true,'1 zurückgestellt');
- await run([lwFixture(lwProfiles[0],'03','2026-12-02'),lwFixture(lwProfiles[0],'04','2026-12-02')],true,'2 zurückgestellt');
+ async function run(fs,message){await inbox(page,root,entries(fs));await click(page,'week-run',message);}
+ await inbox(page,root,entries(files));await click(page,'week-preview','Posteingang geprüft');
+ for(const p of lwProfiles)assert.match(await page.locator('#week-intake').textContent(),new RegExp(p.id));
+ await click(page,'week-run','5 privat bereitgestellt');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
+ const after=await saved(page,root);assert.deepEqual(after.results,before.results);assert.equal(receipts(after).length,5);
+ assert.deepEqual(await intake(page,root),files.map(f=>f.name).sort());
+ await run(files,'5 bereits vorhanden');assert.equal(receipts(await saved(page,root)).length,5);
+ await run([lwFixture(lwProfiles[0],'02')],'1 zurückgestellt');
+ const f=lwFixture(lwProfiles[0],'03','2026-12-02'),g=lwFixture(lwProfiles[0],'04','2026-12-02');g.name=g.name.replace('.csv',' (1).csv');
+ await run([f,g],'2 zurückgestellt');assert.equal(receipts(await saved(page,root)).length,5);
  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-stage-history tbody tr').count(),5);
  const reopened=await saved(page,root);assert.deepEqual(reopened.results,before.results);assert.deepEqual(reopened.data.filter(([n])=>n.startsWith('ka-index-')),before.data.filter(([n])=>n.startsWith('ka-index-')));
- await image(page,'alpha1-staging');assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ await image(page,'alpha1-unified');assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close()}
+});
+test('alpha.1 correction: fresh LW-only/REF/invalid/oversize input never publishes KA; mixed run routes both',async()=>{
+ const env=await environment();try{
+ const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwMixed';page.setDefaultTimeout(20000);
+ const f=lwFixture(lwProfiles[0]);
+ await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[...entries([f]),['REF_001.csv','synthetisch'],['LW_UNKNOWN.csv','a;b']]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
+ const before=await saved(page,root);await click(page,'week-run','1 privat bereitgestellt');await status(page,'Keine KA-Freigabe ausgelöst');
+ const first=await saved(page,root);assert.deepEqual(first.results,before.results);assert.equal(receipts(first).length,1);assert.match(await page.locator('#week-intake').textContent(),/REF_001.*Prozessstatus/);assert.match(await page.locator('#week-intake').textContent(),/LW_UNKNOWN.csv.*LW nicht geprüft/);
+ // Sparse file: check size before any read or stage, not a 691 MB fixture.
+ const big=lwFixture(lwProfiles[1]).name;
+ await page.evaluate(async({root,big})=>{const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');const w=await(await dir.getFileHandle(big,{create:true})).createWritable();await w.truncate(64*1024*1024+1);await w.close();},{root,big});
+ await click(page,'week-preview','Posteingang geprüft');assert.match(await page.locator('#week-intake').textContent(),/Größenlimit: 64 MiB/);
+ await click(page,'week-run','Keine KA-Freigabe ausgelöst');assert.match(await page.locator('#lw-preview-results').textContent(),/Profilgrenze von 64 MiB/);assert.equal(receipts(await saved(page,root)).length,1);
+ const next=lwFixture(lwProfiles[2]);await inbox(page,root,[...profileFiles,...entries([f,next]),['REF_001.csv','synthetisch']]);
+ await page.locator('#archive-exclusive').check();await click(page,'week-run','Version 1 automatisch veröffentlicht');await status(page,'1 privat bereitgestellt');await status(page,'1 bereits vorhanden');
+ const mixed=await saved(page,root);assert.equal(receipts(mixed).length,2);assert.notDeepEqual(mixed.results,before.results);assert.ok((await intake(page,root)).includes(f.name));assert.ok((await intake(page,root)).includes(next.name));assert.ok((await intake(page,root)).includes('REF_001.csv'));
+ assert.match(await page.locator('#week-intake').textContent(),/LW privat bereitgestellt/);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha1-mixed');
  }finally{await env.close()}
 });
 

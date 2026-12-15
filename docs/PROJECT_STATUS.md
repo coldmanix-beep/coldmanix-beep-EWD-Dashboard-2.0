@@ -129,3 +129,8 @@ Gemeinsame technische Lieferung aller sechs KA-Ansichten: dauerhaftes Performanc
 [Anforderungsmatrix](P410_ANFORDERUNGSMATRIX.md), [Prüfbericht](P410_PRUEFBERICHT.md), [Entwicklungsentscheidungen](P410_ENTWICKLUNG.md), [Diagnoseanleitung](P410_PERFORMANCE_DIAGNOSE.html) und [Wiederanlauf](P410_WIEDERANLAUF.html) trennen Entwicklernachweise von externen Gates. Voll-/Updatepaket 0.4.10, Prüfsummen, Quellcode, versionierte Kataloge/Definitionen und echte synthetische Bildschirmaufnahmen zur geschützten lokalen Echtdatenabnahme.
 
 **Offene externe Gates:** RC3.6.2-Regelartefakt nicht im verfügbaren Bestand; keine vollständige historische Fehlerwiederherstellung oder Echtdatenabdeckung behauptet. Lokaler Referenzabgleich über neue Abdeckungsprüfung. Windows file://, native Dialog-/Zoom-/Richtlinienprüfung, SMB/ACL/mehrere Leser und kontrollierte fachliche Echtdatenprüfung bleiben vor Ort nachzuweisen. Synthetische Verzögerungen sind kein SMB-Nachweis. Neue Turnusklassifikation, integrierte Ersetzungsregel, neues Mehrmonatsmodell und Designer #28 zurückgestellt. Keine weiteren Fachboards. Nach Lieferung STOP zur gemeinsamen lokalen Abnahme, keine Produktivfreigabe. P4 bleibt bis Fach-/Betriebsabnahme offen, P5 ausdrücklich gesperrt.
+
+
+## P5A Alpha.1 – Korrektur 1
+
+Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der vier BASE-Dateien lokal bestätigt; Wiederholungs-/Wiederöffnungsnachweis offen. Siehe [Korrektur 1](P5A_ALPHA1_KORREKTUR1.md). Keine fachliche Endabnahme und keine Freigabe Alpha.2.

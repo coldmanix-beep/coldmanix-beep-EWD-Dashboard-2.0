@@ -203,4 +203,20 @@ const saved=async(page,root)=>page.evaluate(async root=>{
 const {files:profileFiles}=require('../scripts/fixtures-profile.cjs');
 const orderFiles=profileFiles.map(([n,s])=>[n,s]);
 
-module.exports={environment,prepare,choose,click,status,panel,seed,saved,details,seedFromFiles};
+async function rejectCubeHydration(context) {
+  await context.addInitScript(()=>{
+    window.__cubeHydrations=0;
+    const mark=performance.mark.bind(performance);
+    performance.mark=(name,...args)=>{
+      if(name==='ka-cube-hydration'){
+        window.__cubeHydrations++;
+        throw new Error('Vollständige Cube-Hydrierung im Blocktest ist verboten.');
+      }
+      return mark(name,...args);
+    };
+  });
+}
+async function assertNoCubeHydration(context) {
+  for(const page of context.pages())assert.equal(await page.evaluate(()=>window.__cubeHydrations),0);
+}
+module.exports={environment,prepare,choose,click,status,panel,seed,saved,details,seedFromFiles,rejectCubeHydration,assertNoCubeHydration};

@@ -1,3 +1,15 @@
+import { queryCubeBlockHistogram, readPeriodGroups, snapshotBalances, stagePeriodGroups, verifyCubeBlocks, type CubeSourceIndex } from './cube-blocks';
+import { stageInvoiceCube } from './ka001-cube-stream';
+import { stageSnapshotCube } from './ka-snapshot-cube-stream';
+import { snapshotTransitions } from './snapshot-transitions';
+import { riskOutlook } from './risk-outlook';
+import { stagePlanCube } from './ka005-cube-stream';
+import { orderRelations } from './order-relations-stream';
+import { bookingRelations } from './booking-relations-stream';
+import { orderBookingEvidence } from './order-booking-evidence-stream';
+import { outputDateAccumulator, invoiceRegister, reduceOutputPeriodGroups } from './output';
+import { invoiceVersions } from './invoice-history-spill';
+import { historyLeafBytes } from '../csv-spill';
 import { saveAssignments,type BaseAssignment } from './base-assignment';
 import { localDate } from './schema';
 import { activeReference } from '../lw/status-library';
@@ -10,18 +22,18 @@ import { mountPlatform } from '../lw/admin';
 import { readSettings as readPlatform } from '../lw/settings';
 import { errorCoverageSession } from './error-coverage';
 import { queryCube } from './cube';
-import { activeTrace, RunTrace, ioMeasure, tagFile } from '../io-metrics';
-import { persistMetric, readMetrics, renderMetrics } from './performance-view';
+import { activeTrace, RunTrace, ioMeasure, tagFile, type ProgressUnit } from '../io-metrics';
+import { persistCheckpoint, persistMetric, readMetrics, renderMetrics } from './performance-view';
 import './help';
 import { classifyErrors, errorCatalog, errorCatalogVersion } from './error-catalog';
 import './metric-fit';
 import { deliveryText } from './delivery-view';
-import { strategyLabels } from '../export-contract';
+import { sourceRole, sourceStrategy, headerRevisionNumber, headerRevisions, filenameDiagnostic, filenamePatterns, exportContracts, contactAssignmentContract, type ActiveSource } from '../export-contract';
 import { freezeProjection, savedFrozen, saveFrozen } from './freeze';
 import { ensureKaProfile, kaFinanceV2, financeSettings, minorUnits, saveFinance, type Finance } from './finance';
 import { archiveIntake, archiveTarget } from './intake-archive';
 import { dimensionLabels, mappingColumns, readMappings, saveMapping, targets, type Dimension, type Mappable, type Mapping } from './mappings';
-import { kpis, pointsFor, checkedReport } from './kpi';
+import { kpis, pointsFor, checkedReport, publicSeries } from './kpi';
 import { checkScope, initPilot, profileLabel, readScope, type Profile, type Scope } from './profiles';
 import { rememberFolders, permittedFolders } from './handle-store';
 import { checkedPolicy, interruptedWeek, latestRun, runWeek, savedPolicy, saveWeeklyValue, defaultWeekPolicy,
@@ -33,13 +45,15 @@ import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
 import { renderCatalog, renderGrid } from './kpi-view';
 import { alphaOverview, title } from './widget-config';
 import type { Calculation } from './kpi';
-import type { Filter } from './snapshots';
+import type { Filter, SnapshotPoint } from './snapshots';
 import { digest, fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
 import { chooseWritable, openWriter, type FolderWriter } from '../write-files';
-import { byId, download, element, options, status, table, smartTable, userError } from '../ui';
+import { byId, download, element, options, status, userError } from '../ui';
+import { adminTable as table, type AdminCell } from './admin-table';
+import { importTemplate } from './import-template';
 import { boards, widgets } from './boards';
-import { KaLedger, seal, unseal, type Log, type Policy } from './ledger';
+import { KaLedger, seal, unseal, type Entry, type Log, type Policy } from './ledger';
 import { checkedDraft, makeDraft, prepare, publish, quarantineRelease, releaseIndex, type Draft } from './publication';
 import { adapters, addAmounts, cell, identity, planMonth, rowKey, types, sourceTypes, kaTypes, type Kind, type Parsed, type Partition } from './schema';
 import { week, weekGaps, analysisSession, type Audit } from './analysis';
@@ -48,12 +62,13 @@ import type { Fristart } from './forecast';
 import { bytes, date, exactCount, isoWeek, message as localeMessage, money, number, time } from '../locale';
 import { BatchJournal, ImportSystemError, copyInfo, execute, pending, queue, states, totals, type BatchInfo, type BatchSnapshot, type Item } from './batch';
 import { batchChoices, displayRows, fileTable, importSummary } from './import-view';
-import { pickPlan, plusDays, schedule, shiftMonth } from './planning';
+import { distributionFromCounts, expectedOutput, pickPlan, planActual, plusDays, schedule, shiftMonth, simulateWeek, staff, type Term } from './planning';
 import { dateField } from './date-field';
 import { initShell } from './shell';
 
 declare const __KA_WORKER__: string;
 declare const __KA_VERSION__: string;
+declare const __KA_BUILD__: string;
 const select = (id: string) => byId<HTMLSelectElement>(id);
 const input = (id: string) => byId<HTMLInputElement>(id);
 const button = (id: string) => byId<HTMLButtonElement>(id);
@@ -126,7 +141,7 @@ const releasePanel = byId('release'); releasePanel.removeAttribute('data-panel')
 releaseExceptions.append(releasePanel); byId('data').append(releaseExceptions);
 for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLButtonElement>(id).disabled = true; }
 initShell();
-renderCatalog(byId('kpi-catalog'));
+renderCatalog(byId('kpi-catalog'),table);
 
 function navigate() {
   const route = location.hash;
@@ -875,6 +890,21 @@ function viewAudit(current: Audit) {
     }), 'Noch kein Forecast-Export vorhanden.');
 }
 let kaAggregateCache:{key:string;audit:Audit;kpi:Calculation}|undefined;
+type InvoiceSourceAnalysis={audit:Audit;kpi:Calculation;rows:number;cohort:Map<string,number>};
+let invoiceSourceCache:{folder:FileWriter;key:string;value:InvoiceSourceAnalysis}|undefined;
+type SnapshotKind='KA_003'|'KA_006';
+type SnapshotResult={index:CubeSourceIndex;daily:SnapshotPoint[];weekly:SnapshotPoint[]};
+const snapshotSourceCache=new Map<SnapshotKind,{folder:FileWriter;key:string;value:SnapshotResult}>();
+let planBlockCache:{folder:FileWriter;key:string;index:CubeSourceIndex}|undefined;
+type RelationResults = {
+  orders: Awaited<ReturnType<typeof orderRelations>>;
+  bookings: Awaited<ReturnType<typeof bookingRelations>>;
+  orderEvidence: Awaited<ReturnType<typeof orderBookingEvidence>>;
+};
+type RelationCache<T> = {entry?:{folder:FileWriter;key:string;value:T}};
+const orderRelationCache:RelationCache<RelationResults['orders']> = {};
+const bookingRelationCache:RelationCache<RelationResults['bookings']> = {};
+const orderEvidenceCache:RelationCache<RelationResults['orderEvidence']> = {};
 const lwAggregateCache=new Map<string,{key:string;source:import('../lw/model').Source}>();
 let pairAggregateCache:{key:string;overlap:import('../lw/model').LwCube['overlap']}|undefined;
 const verifiedPieces=new Set<string>();
@@ -884,7 +914,7 @@ async function verifyEncodedPiece(entry:import('./ledger').Entry,text:string){
  await worker({verifyPart:{entry,text}},()=>{});if(verifiedPieces.size>=10000)verifiedPieces.clear();verifiedPieces.add(key);
 }
 async function computeAnalysis(store: KaLedger, period: string, filter: Fristart | '',
-    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number) => void, publishSlices = false) {
+    model: ModelOptions, referenceFilter?: Filter, signal?: AbortSignal, progress?: (done: number, total: number, label?: string, unit?: ProgressUnit) => void, publishSlices = false) {
   const started = performance.now(), read = store.io.read;
   await store.assertUnchanged();
   const platform=await readPlatform(privateFolder!);model={...model,lwOrdered:true,lwObservations:platform.value.observations,lwMappings:platform.value.mappings,lwMappingRevision:platform.value.mappingRevision??(platform.value.mappings.length?platform.value.revision:0)};
@@ -895,13 +925,123 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   if (reference) active.push(reference);
   active.sort((a,b)=>{const category=(e:typeof a)=>e.kind==='REF_001'?0:e.kind.startsWith('KA_')?1:2;return category(a)-category(b)||(a.kind.startsWith('LW_')?(a.source?.structure||a.knowledgePolicy||(a.kind==='LW_002'&&(a.source?.dates.caseCreated?.future??0)>0)?a.importedAt:a.execution).localeCompare(b.source?.structure||b.knowledgePolicy||(b.kind==='LW_002'&&(b.source?.dates.caseCreated?.future??0)>0)?b.importedAt:b.execution):a.execution.localeCompare(b.execution));});
   if (!active.length) return fail('Übernehmen Sie zuerst gültige Exportdateien.');
+  const experimental = publishSlices && Boolean(privateHandle) && !pilotScope;
+  const invoiceInputs=active.filter(entry=>entry.kind==='KA_001');
+  let streamedKa:InvoiceSourceAnalysis|undefined;
+  let streamedKaFailure:string|undefined;
+  async function verifyReusedInputs(kind:string,entries:Entry[]){
+    let checked=0;
+    for(const input of entries)for await(const {entry,text} of store.encodedParts(input)){
+      signal?.throwIfAborted();
+      if(new TextEncoder().encode(text).length!==entry.storedBytes||await digest(text)!==entry.payloadHash)
+        fail('Ein vorhandener Quellabschnitt ist verändert oder unvollständig.');
+      progress?.(++checked,0,kind+' · '+(kind==='KA_001'?'Vorhandene Rechnungsabschnitte prüfen':'Vorhandene Bestandsabschnitte prüfen'),'Partitionen');
+    }
+  }
+  async function calculateInvoiceSource(dataFolder: NonNullable<typeof privateHandle>) {
+    if(invoiceInputs.some(entry=>!['BASE','DELTA'].includes(entry.source?.content ?? '')))fail('Für KA_001 fehlt eine unterstützte BASE-/DELTA-Lieferrolle.');
+    const entry=invoiceInputs.at(-1)!, newByOrdinal=new Map<number,number>();
+    let rows=0,maxKeys=0,leaves=0;
+    const daily=outputDateAccumulator(entry.execution);
+    async function* latestInvoices(){
+      for await(const {current} of invoiceVersions(invoiceInputs,store,dataFolder,signal,undefined,event=>{
+        maxKeys=Math.max(maxKeys,event.keys);
+        leaves=Math.max(leaves,event.leaf);
+        progress?.(event.rows,0,'KA_001 · '+event.phase+' · Datensätze','Datensätze');
+      },true,undefined,({current,previous})=>{
+        if(!previous){
+          rows++;
+          newByOrdinal.set(current.ordinal,(newByOrdinal.get(current.ordinal)??0)+1);
+        }
+      })){
+        const register=invoiceRegister(model.mappings,model.finance);
+        register.add({kind:'KA_001',execution:invoiceInputs[current.ordinal].execution,rows:[current.row]});
+        for(const invoice of register.rows()){
+          daily.add(invoice);
+          yield invoice;
+        }
+      }
+    }
+    const periodBlocks=await stagePeriodGroups(reduceOutputPeriodGroups(latestInvoices(),entry.execution,dataFolder,model.finance?.status==='approved',signal),privateFolder!);
+    if(activeTrace){
+      activeTrace.value.note='KA_001 Rechnungsindex · maximal '+maxKeys+' Schlüssel pro Blatt · '+leaves+' Blätter.';
+      activeTrace.value.invoiceWindow={configuredLeafBytes:historyLeafBytes,observedMaxKeys:maxKeys,observedLeaves:leaves};
+    }
+    const empty=analysisSession(period,filter,model.openEnd);
+    for(const input of invoiceInputs)empty.add([{kind:'LW_003',execution:input.execution,rows:[]}]);
+    const audit=empty.finish();
+    let stock=0;
+    for(const [ordinal,row] of audit.series.entries()){
+      stock+=newByOrdinal.get(ordinal)??0;
+      row.totals.KA_001=invoiceInputs[ordinal].rows;
+      row.deltaStock=stock;
+    }
+    const testBlockSize = new URLSearchParams(location.search).get('synthetic-cube-block-bytes');
+    const invoiceCube = await stageInvoiceCube(invoiceInputs,store,dataFolder,privateFolder!,model.mappings ?? [],signal,
+      testBlockSize ? Number(testBlockSize) : undefined,(phase,done)=>progress?.(done,0,'KA_001 · '+phase,phase.includes('Mustervergleich')?'Muster':phase.includes('Vertragszuordnungen')?'Zuordnungen':
+        phase==='Ergebnisblöcke'?'Ergebnisblöcke':'Datensätze'));
+    const invoice=daily.finish();
+    if(invoice.stock!==rows)fail('Rechnungsbestand und privater Versionsindex widersprechen sich.');
+    const confirmedOutput=[...invoice.dates.values()].reduce((sum,point)=>sum+point.issued,0);
+    const kpi: Calculation = {
+      report: checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},cubeBlocks:{KA_001:invoiceCube},periodBlocks,series:{
+        invoiceStats:[{date:entry.execution,values:{
+          invoiceStock:rows,confirmedOutput,baseFiles:invoiceInputs.filter(e=>e.source?.content==='BASE').length,
+          deltaFiles:invoiceInputs.filter(e=>e.source?.content==='DELTA').length,unknownDelivery:0,
+          financeRevision:model.finance?.version===2?2:model.financeRevision??null,
+          backtests:0,mae:null,
+          future:invoice.future,missingDate:invoice.missingDate,missingBis:invoice.missingBis,
+          negativeLag:invoice.negativeLag,lagMismatch:invoice.lagMismatch,
+          p50:invoice.latency.p50,p75:invoice.latency.p75,p90:invoice.latency.p90,mean:invoice.latency.mean,samples:invoice.latency.count,
+          ...Object.fromEntries(invoice.lagBins.map((count,i)=>['lag'+i,count])),
+          ...Object.fromEntries(invoice.groupLatency),
+        }}],
+        created:[...invoice.created].sort(([a],[b])=>a.localeCompare(b)).map(([date,created])=>({date,values:{created}})),
+        output:invoice.dates.size?[...invoice.dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values:{type0:0,type1:0,type2:0,type3:0,type4:0,...values}})):
+          [{date:entry.execution,values:{issued:0,type0:0,type1:0,type2:0,type3:0,type4:0}}],
+      }}), training:invoice.latency, groups:[], dimensions:{},
+    };
+    await store.assertUnchanged();
+    return {audit,kpi,rows,cohort:invoice.cohort};
+  }
+  if (experimental && invoiceInputs.length && privateHandle) {
+    try {
+      const key=await digest(json([__KA_VERSION__,invoiceInputs,period,filter,model.openEnd,model.mappings,model.finance,
+        model.financeRevision,new URLSearchParams(location.search).get('synthetic-cube-block-bytes')]));
+      let invoice:InvoiceSourceAnalysis|undefined;
+      const cached=invoiceSourceCache;
+      if(cached && cached.folder===privateFolder && cached.key===key){
+        try {
+          await verifyReusedInputs('KA_001',invoiceInputs);
+          const report=cached.value.kpi.report;
+          if(!report.cubeBlocks?.KA_001||!report.periodBlocks)fail('Der geprüfte Rechnungsindex ist unvollständig.');
+          await verifyCubeBlocks(privateFolder!,report.cubeBlocks.KA_001,signal);
+          for await(const _group of readPeriodGroups(privateFolder!,report.periodBlocks))signal?.throwIfAborted();
+          invoice=structuredClone(cached.value);
+          if(activeTrace)activeTrace.value.note='KA_001 · Geprüfte unveränderte Rechnungsergebnisse wiederverwendet.';
+        } catch(error) {
+          signal?.throwIfAborted();
+          invoiceSourceCache=undefined;
+        }
+      }
+      if(!invoice){
+        invoice=await calculateInvoiceSource(privateHandle);
+        invoiceSourceCache={folder:privateFolder!,key,value:structuredClone(invoice)};
+      }
+      if(active.every(entry=>entry.kind==='KA_001'))return {audit:invoice.audit,kpi:invoice.kpi,rows:invoice.rows,slicedLw:[],failedLw:[],invoiceStream:true,readMs:0,bytes:store.io.read-read,computeMs:performance.now()-started};
+      streamedKa=invoice;
+    } catch(error) {
+      signal?.throwIfAborted();
+      streamedKaFailure=userError(error);
+    }
+  }
   const slicedLw: SlicedSource[] = [];
   const failedLw: import('../lw/headers').LwKind[] = [];
   const slicedKinds = new Set<string>();
   if (publishSlices && privateHandle && signal) {
     for (const kind of lwTypes) {
       const deliveries = active.filter(entry => entry.kind === kind);
-      if (!deliveries.every(entry => entry.source?.structure) || deliveries.reduce((sum, entry) => sum + entry.rows, 0) <= 65_536) continue;
+      if (!deliveries.length || !deliveries.every(entry => entry.source?.structure)) continue;
       slicedKinds.add(kind);
       try {
         activeTrace?.phase(kind + ' · Historie und Ergebnisse abschnittsweise berechnen');
@@ -910,7 +1050,7 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
             mappings: platform.value.mappings,
             mappingRevision: model.lwMappingRevision ?? 0,
             observations: platform.value.observations,
-          }, signal, progress);
+          }, signal, (done,total) => progress?.(done,total,kind+' · Datensätze in den Berechnungsschritten','Datensätze'));
         slicedLw.push(index);
       } catch {
         signal.throwIfAborted();
@@ -919,8 +1059,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
   const kaEntries=active.filter(e=>e.kind.startsWith('KA_')),{lwMappings,lwMappingRevision,lwObservations,lwOrdered,asOf,...kaModel}=model;
+  const segmentedSnapshots = experimental && kaEntries.some(entry => entry.kind !== 'KA_001');
   const kaKey=await digest(json([__KA_VERSION__,kaEntries.map(e=>[e.id,e.payloadHash,e.importedAt]),store.entries.filter(e=>e.kind==='KA_005'&&e.previous===null).map(e=>[e.id,e.payloadHash]),period,filter,referenceFilter,kaModel]));
-  const cachedKa=kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
+  const cachedKa=!segmentedSnapshots&&!streamedKaFailure&&streamedKa?{key:kaKey,...streamedKa}:!segmentedSnapshots&&!streamedKaFailure&&kaAggregateCache?.key===kaKey?kaAggregateCache:undefined,sourceKeys=new Map<string,string>(),sourceHits=new Map<string,import('../lw/model').Source>();
   const referenceKey=active.filter(e=>e.kind==='REF_001').map(e=>[e.payloadHash,e.importedAt]);
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){if(slicedKinds.has(kind))continue;const entries=active.filter(e=>e.kind===kind);const key=await digest(json([__KA_VERSION__,entries.map(e=>[e.id,e.payloadHash,e.importedAt]),referenceKey,model.lwMappings?.filter(m=>m.source===kind),kind==='LW_002'?model.lwObservations:[]]));sourceKeys.set(kind,key);const old=lwAggregateCache.get(kind);if(old?.key===key)sourceHits.set(kind,{...old.source,mappingRevision:model.lwMappingRevision??0});}
   const pairKey=sourceKeys.get('LW_002')+':'+sourceKeys.get('LW_003');if(pairAggregateCache?.key!==pairKey){sourceHits.delete('LW_002');sourceHits.delete('LW_003');}
@@ -928,6 +1069,11 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   let readMs = 0;
   type Computed = { audit: Audit; kpi: Calculation };
   async function runWorker(entries: typeof active) {
+    if(!entries.length)return {
+      audit:analysisSession(period,filter,model.openEnd).finish(),
+      kpi:{report:checkedReport(model.finance&&(model.finance.version===1||model.finance.status!=='approved')?
+        {version:1,series:{}}:{version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},series:{}}),training:null,groups:[],dimensions:{}},
+    };
     let index = 0;
     const url = URL.createObjectURL(new Blob([__KA_WORKER__], { type: 'text/javascript' }));
     let instance: Worker | undefined;
@@ -951,9 +1097,9 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
         const encodedParts: {entry: import('./ledger').Entry;text:string;original?:boolean}[]=[];
         const readStarted = performance.now();let workerWait=0;
         while (entries[index]?.execution === execution) {
-          progress?.(index + 1, entries.length);
           const entry = entries[index++];
-          if(entry.kind.startsWith('KA_')&&entry.segmentCount){let pieceIndex=0;for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();await send({kaChunk:{root:entry,entry:piece.entry,text:piece.text,last:++pieceIndex===entry.segmentCount}});}}else if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
+          progress?.(index - 1, entries.length, entry.kind + ' · Lieferungen zur Analyse einlesen','Lieferungen');
+          if(entry.kind.startsWith('KA_')&&entry.segmentCount){let pieceIndex=0;for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();await send({kaChunk:{root:entry,entry:piece.entry,text:piece.text,last:++pieceIndex===entry.segmentCount}});progress?.(pieceIndex,entry.segmentCount,entry.kind+' · Abschnitte im Hintergrund eingelesen','Partitionen');}}else if(entry.kind.startsWith('LW_')||entry.kind==='REF_001'){for await(const piece of store.encodedParts(entry)){signal?.throwIfAborted();const wait=performance.now();await send({encodedParts:[{entry:piece.entry,text:piece.text}]});workerWait+=performance.now()-wait;}}else encodedParts.push({entry,text:await store.readEncoded(entry)});
           signal?.throwIfAborted();
           const first = firstPlan.get(execution);
           if (model.planChoice === 'first' && entry.kind === 'KA_005' && first && first.id !== entry.id){if(first.segmentCount){let i=0;for await(const piece of store.encodedParts(first))await send({kaChunk:{root:first,entry:piece.entry,text:piece.text,last:++i===first.segmentCount,original:true}});}else encodedParts.push({entry:first,text:await store.readEncoded(first),original:true});}
@@ -968,15 +1114,28 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
     }
   }
 
-  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && cachedKa) &&
+  const work = active.filter(entry => !(entry.kind.startsWith('KA_') && (cachedKa || segmentedSnapshots || streamedKaFailure && entry.kind==='KA_001')) &&
     !sourceHits.has(entry.kind) && !slicedKinds.has(entry.kind));
+  const kaWork = work.filter(entry => entry.kind.startsWith('KA_'));
+  const hasInlineLw = work.some(entry => entry.kind.startsWith('LW_'));
   let result: Computed;
+  let kaFailure: string | undefined;
+  let failedKa: Partial<Record<import('./schema').KaKind,string>> | undefined = streamedKaFailure ? {KA_001:streamedKaFailure} : undefined;
+  const dependencyWarnings:string[]=[];
+  let historicalBacktest:{count:number;mae:number|null}|undefined;
   try {
-    result = await runWorker(work);
+    result = await runWorker(publishSlices && !hasInlineLw ? kaWork : work);
   } catch (error) {
     signal?.throwIfAborted();
     if (!publishSlices) throw error;
-    result = await runWorker(work.filter(entry => entry.kind.startsWith('KA_')));
+    try {
+      if (!hasInlineLw) throw error;
+      result = await runWorker(kaWork);
+    } catch (kaError) {
+      signal?.throwIfAborted();
+      kaFailure = userError(kaError);
+      result = await runWorker([]);
+    }
     const sources: import('../lw/model').LwCube['sources'] = {};
     for (const kind of lwTypes) {
       const deliveries = work.filter(entry => entry.kind === kind);
@@ -996,14 +1155,358 @@ async function computeAnalysis(store: KaLedger, period: string, filter: Fristart
   const fresh=result.kpi.report.lw,allSources={...Object.fromEntries(sourceHits),...fresh?.sources},sources=Object.fromEntries(sourceTypes.filter(k=>k.startsWith('LW_')&&allSources[k as import('../lw/headers').LwKind]).map(k=>[k,allSources[k as import('../lw/headers').LwKind]])),overlap=sourceHits.has('LW_002')?pairAggregateCache?.overlap??[]:fresh?.overlap??[];
   for(const kind of sourceTypes.filter(k=>k.startsWith('LW_'))){const source=sources[kind as import('../lw/headers').LwKind];if(source)lwAggregateCache.set(kind,{key:sourceKeys.get(kind)!,source});else lwAggregateCache.delete(kind);}
   pairAggregateCache={key:pairKey,overlap};
+  if(segmentedSnapshots){
+    // Build each source from its ledger partitions. Until the historical
+    // relationships and full series are integrated, they remain unavailable.
+    const sourceFailure=kaFailure ?? 'Segmentierte Quellberechnung noch nicht bestätigt.';
+    failedKa={...Object.fromEntries([...new Set(kaEntries.filter(entry=>entry.kind!=='KA_001').map(entry=>entry.kind))]
+      .map(kind=>[kind,sourceFailure])),...failedKa};
+    const lw=result.kpi.report.lw;
+    const base=streamedKa ?? await runWorker([]);
+    const audit={...base.audit,series:base.audit.series.map(row=>({...row,totals:{...row.totals}}))};
+    const auditByDay=new Map(audit.series.map(row=>[row.execution,row]));
+    const blocks={...base.kpi.report.cubeBlocks};
+    let planSeries: Pick<Calculation['report']['series'],'terms'|'forecastStats'|'forecast'> = {};
+    const snapshotSeries: Pick<Calculation['report']['series'],'backlog'|'booking'|'backlogWeekly'|'bookingWeekly'> = {};
+    let backlogForRisk:SnapshotPoint[]=[];
+    async function calculateSnapshot(kind:SnapshotKind,entries:Entry[],scratch:NonNullable<typeof privateHandle>):Promise<SnapshotResult>{
+      const latest=entries.at(-1)!.execution,values:Record<string,number|null>={stock:0,missingContract:0,error0after:0,error1after:0};
+      const transitions=snapshotTransitions(kind,entries.map(entry=>entry.execution));
+      const initialize=(prefix:string,count:number)=>{for(let i=0;i<count;i++)values[prefix+i]=0;};
+      if(kind==='KA_003'){
+        for(const [prefix,count] of [['age',6],['overdue',6],['lock',3],['ageError',12],['riskNow',36],['sector',3],['rawType',5]] as const)initialize(prefix,count);
+        Object.assign(values,{planUnknown:0,planMissing:0,planInvalid:0,ageQuality:0,overdueCases:0,overdueDays:0});
+      }else{
+        initialize('status',9);initialize('bookingAge',6);
+        for(let i=0;i<9;i++)values['statusGroup'+i+'after']=0;
+        Object.assign(values,{statusError:0,missingOrder:0});
+      }
+      const index=await stageSnapshotCube(kind,entries,store,scratch,privateFolder!,model.mappings??[],signal,undefined,
+        (phase,done)=>progress?.(done,0,kind+' · '+phase,phase.endsWith('Mustervergleich')?'Muster':phase.endsWith('Zuordnungen')?'Zuordnungen':
+          phase.endsWith('Ergebnisblöcke')?'Ergebnisblöcke':/Entitaetsmuster/.test(phase)?'Muster':/Sortierläufe/.test(phase)?'Sortierläufe':/Gleichheitsklassen|Entitätszuordnungen/.test(phase)?'Zuordnungen':'Datensätze'),(day,measures)=>{
+          if(day!==latest)return;
+          for(const [field,amount] of Object.entries(measures)){
+            const next=(values[field]??0)+amount;if(!Number.isSafeInteger(next))fail('Der Snapshotwert überschreitet die sichere Zahlengröße.');
+            values[field]=next;
+          }
+        },transitions.add);
+      if(values.stock!==entries.at(-1)!.rows)fail('Snapshotbestand und Lieferbeleg widersprechen sich.');
+      if(kind==='KA_003')values.overdueMean=values.overdueCases ? values.overdueDays! / values.overdueCases : null;
+      const balances=await snapshotBalances(privateFolder!,index,signal);
+      const groups=transitions.finish();
+      const combined=(group:SnapshotPoint[],points:typeof balances.daily)=>group.map((point,i)=>{
+        if(point.date!==points[i]?.date)fail('Bestands- und Bewegungsstichtage widersprechen sich.');
+        return {...point,values:{...(point.date===latest?values:{}),...point.values,...points[i].values}};
+      });
+      return {index,daily:combined(groups.daily,balances.daily),weekly:combined(groups.weekly,balances.weekly)};
+    }
+    for(const kind of ['KA_003','KA_006'] as const){
+      const entries=kaEntries.filter(entry=>entry.kind===kind);
+      if(!entries.length || !privateHandle)continue;
+      try {
+        const key=await digest(json([__KA_BUILD__,entries,model.mappings,reference?.payloadHash]));
+        let snapshot:SnapshotResult|undefined;
+        const cached=snapshotSourceCache.get(kind);
+        if(cached && cached.folder===privateFolder && cached.key===key){
+          try {
+            await verifyReusedInputs(kind,entries);
+            await verifyCubeBlocks(privateFolder!,cached.value.index,signal);
+            snapshot=cached.value;
+          } catch(error) {
+            signal?.throwIfAborted();
+            snapshotSourceCache.delete(kind);
+          }
+        }
+        if(!snapshot){
+          snapshot=await calculateSnapshot(kind,entries,privateHandle);
+          snapshotSourceCache.set(kind,{folder:privateFolder!,key,value:snapshot});
+        }
+        blocks[kind]=snapshot.index;
+        const dataset=kind==='KA_003'?'backlog':'booking';
+        const weeklyDataset=kind==='KA_003'?'backlogWeekly':'bookingWeekly';
+        snapshotSeries[dataset]=publicSeries(dataset,snapshot.daily);
+        snapshotSeries[weeklyDataset]=publicSeries(weeklyDataset,snapshot.weekly);
+        if(kind==='KA_003')backlogForRisk=snapshot.weekly;
+        for(const entry of entries){
+          let row=auditByDay.get(entry.execution);
+          if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+            row=empty.finish().series[0];audit.series.push(row);auditByDay.set(entry.execution,row);}
+          row.totals[kind]=entry.rows;
+        }
+        delete failedKa[kind];
+      }catch(error){signal?.throwIfAborted();delete blocks[kind];delete snapshotSeries[kind==='KA_003'?'backlog':'booking'];delete snapshotSeries[kind==='KA_003'?'backlogWeekly':'bookingWeekly'];if(kind==='KA_003')backlogForRisk=[];failedKa[kind]=userError(error);}
+    }
+    async function cachedRelation<T>(cache:RelationCache<T>,kinds:readonly Kind[],
+      label:string,calculate:()=>Promise<T>):Promise<T> {
+    const folder=privateFolder!;
+    // The corresponding source blocks were built from verified partitions or reverified above.
+    // These series only depend on this source pair and this calculation revision.
+    const inputs=kaEntries.filter(entry=>kinds.includes(entry.kind));
+    const key=await digest(json([__KA_BUILD__,inputs,model.mappings,reference?.payloadHash]));
+    const hit=cache.entry;
+    const value=hit?.folder===folder&&hit.key===key ? hit.value : await calculate();
+    activeTrace?.phase(label+(hit?.folder===folder&&hit.key===key?' · Geprüfte Ergebnisse wiederverwenden':' · Bestätigt'));
+    cache.entry={folder,key,value};
+    return value;
+  }
+  let relationSeries: Pick<Calculation['report']['series'],'joins'|'orderLinks'|'bookingLinks'|'bookingLinksWeekly'> = {};
+    if(blocks.KA_003 && blocks.KA_006 && privateHandle){
+      try {
+        const scratch=privateHandle;
+        activeTrace?.phase('KA_003 und KA_006 · Auftragsbeziehungen');
+        const points=await cachedRelation(orderRelationCache,['KA_003','KA_006'],'Auftragsbeziehungen',
+          ()=>orderRelations(kaEntries,store,scratch,signal));
+        if(points.length) relationSeries={
+          joins:publicSeries('joins',points.map(({date,joins})=>({date,values:joins}))),
+          orderLinks:publicSeries('orderLinks',points.map(({date,links})=>({date,values:links}))),
+        };
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Auftragsbeziehungen zwischen KA_003 und KA_006 nicht verfügbar: '+userError(error));
+      }
+    }
+    if(blocks.KA_001 && blocks.KA_006 && privateHandle){
+      try {
+        const scratch=privateHandle;
+        activeTrace?.phase('KA_001 und KA_006 · Buchungsnachweise');
+        const points=await cachedRelation(bookingRelationCache,['KA_001','KA_006'],'Buchungsnachweise',
+          ()=>bookingRelations(kaEntries,store,scratch,signal));
+        if(points.daily.length) relationSeries.bookingLinks=publicSeries('bookingLinks',points.daily);
+        if(points.weekly.length) relationSeries.bookingLinksWeekly=publicSeries('bookingLinksWeekly',points.weekly);
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Buchungsnachweise zwischen KA_001 und KA_006 nicht verfügbar: '+userError(error));
+      }
+    }
+    if(blocks.KA_001 && blocks.KA_003 && privateHandle){
+      try {
+        const scratch=privateHandle;
+        activeTrace?.phase('KA_001 und KA_003 · Buchungsnachweise');
+        const points=await cachedRelation(orderEvidenceCache,['KA_001','KA_003'],'Auftragsbuchungsnachweise',
+          ()=>orderBookingEvidence(kaEntries,store,scratch,signal));
+        for(const [key,evidence] of [['backlog',points.daily],['backlogWeekly',points.weekly]] as const){
+          const byDay=new Map(evidence.map(point=>[point.date,point.values]));
+          snapshotSeries[key]=publicSeries(key,snapshotSeries[key]!.map(point=>({
+            ...point,values:{...point.values,...byDay.get(point.date)},
+          })));
+        }
+      } catch(error) {
+        signal?.throwIfAborted();
+        dependencyWarnings.push('Buchungsnachweise zwischen KA_001 und KA_003 nicht verfügbar: '+userError(error));
+      }
+    }
+    const plans=kaEntries.filter(entry=>entry.kind==='KA_005');
+    if(plans.length && privateHandle){
+      try {
+        const folder=privateFolder!;
+        const planKey=await digest(json([__KA_BUILD__,plans,model.mappings,reference?.payloadHash]));
+        let index:CubeSourceIndex|undefined;
+        if(planBlockCache?.folder===folder && planBlockCache.key===planKey){
+          try{
+            await verifyReusedInputs('KA_005',plans);
+            await verifyCubeBlocks(folder,planBlockCache.index,signal);
+            index=planBlockCache.index;
+          }catch(error){signal?.throwIfAborted();planBlockCache=undefined;}
+        }
+        if(!index){
+          index=await stagePlanCube(plans,store,privateHandle,folder,model.mappings??[],signal,undefined,
+            (phase,done)=>progress?.(done,0,'KA_005 · '+phase,phase.endsWith('Ergebnisblöcke')?'Ergebnisblöcke':'Datensätze'));
+          planBlockCache={folder,key:planKey,index};
+        }
+        const latest=plans.at(-1)!, month=latest.execution.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
+        const byDay=new Map<string,Record<string,number>>(), termGroups=new Map<string,Term>(),terminations=new Map<string,number>();
+        let contractWeight=0,openWeight=0,infiniteWeight=0;
+        for await(const {partition} of store.parts(latest)){
+          signal?.throwIfAborted();
+          if(partition.kind!=='KA_005'||partition.execution!==latest.execution)fail('Planabschnitt widerspricht dem Lieferbeleg.');
+          const part=schedule(partition.rows,from,to,{mappings:model.mappings,openEnd:model.openEnd??true});
+          contractWeight+=part.contractWeight;if(!Number.isSafeInteger(contractWeight))fail('Das Plangewicht überschreitet die sichere Zahlengröße.');
+          openWeight+=part.open;infiniteWeight+=part.infinite;
+          if(!Number.isSafeInteger(openWeight)||!Number.isSafeInteger(infiniteWeight))fail('Das Fristgewicht überschreitet die sichere Zahlengröße.');
+          for(const [key,value] of part.terminations){const sum=(terminations.get(key)??0)+value;
+            if(!Number.isSafeInteger(sum))fail('Das Endgewicht überschreitet die sichere Zahlengröße.');terminations.set(key,sum);}
+          for(const [day,values] of part.byDay){
+            const merged=byDay.get(day)??{};
+            for(const [field,value] of Object.entries(values)){
+              const next=(merged[field]??0)+value;if(!Number.isSafeInteger(next))fail('Die Terminmenge überschreitet die sichere Zahlengröße.');
+              merged[field]=next;
+            }
+            byDay.set(day,merged);
+          }
+          for(const term of part.terms){
+            const key=JSON.stringify([term.date,term.flavor,term.monthly]),old=termGroups.get(key);
+            const weight=(old?.weight??0)+term.weight;if(!Number.isSafeInteger(weight))fail('Das Prognosegewicht überschreitet die sichere Zahlengröße.');
+            termGroups.set(key,{...term,weight});
+          }
+        }
+        const terms=[...byDay].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
+        const weeks=new Map<string,number>(),months=new Map<string,number>();let appointments=0;
+        for(const {date,values} of terms){const count=values.scheduled??0;appointments+=count;
+          const w=week(date),m=date.slice(0,7);weeks.set(w,(weeks.get(w)??0)+count);months.set(m,(months.get(m)??0)+count);}
+        if(!Number.isSafeInteger(appointments)||[...weeks.values(),...months.values()].some(value=>!Number.isSafeInteger(value)))
+          fail('Die Terminmenge überschreitet die sichere Zahlengröße.');
+        const peak=(groups:Map<string,number>)=>[...groups].sort(([a,x],[b,y])=>y-x||a.localeCompare(b))[0];
+        const topWeek=peak(weeks),topMonth=peak(months);
+        planSeries={terms,forecastStats:[{date:latest.execution,values:{appointmentWeight:appointments,contractWeight,
+          topWeek:topWeek?Number(topWeek[0].replaceAll('-','')):null,topWeekWeight:topWeek?.[1]??null,
+          topMonth:topMonth?Number((topMonth[0]+'01').replace('-','')):null,topMonthWeight:topMonth?.[1]??null}}]};
+        const training=streamedKa?.kpi.training;
+        if(training?.count){
+          const cutoff=invoiceInputs.at(-1)!.execution>latest.execution?invoiceInputs.at(-1)!.execution:latest.execution;
+          const predicted=expectedOutput([...termGroups.values()].sort((a,b)=>a.date.localeCompare(b.date)),training,cutoff);
+          const months=new Set([month,...predicted.expected.keys()]);
+          planSeries.forecast=[...months].sort().map(key=>({date:key+'-01',values:{
+            expected:predicted.expected.get(key)??null,expectedSample:predicted.expected.has(key)?training.count:null,
+            expectedBefore:key===month?predicted.beforeCutoff:null,
+          }}));
+        }
+        // Historical plan/actual uses the same plan-selection rule as the
+        // existing reference calculation; each verified partition is read in
+        // bounded windows rather than reconstructing an entire delivery.
+        const earliest=shiftMonth(month,-23),lastMonth=shiftMonth(month,11),rangeStart=earliest+'-01';
+        const lastPrediction=planSeries.forecast?.at(-1)?.date.slice(0,7)??lastMonth;
+        const reportEnd=lastPrediction>lastMonth?lastPrediction:lastMonth;
+        const rangeEnd=plusDays(shiftMonth(reportEnd,1)+'-01',-1);
+        const originals=new Map(store.entries.filter(entry=>entry.kind==='KA_005'&&entry.previous===null).map(entry=>[entry.execution,entry]));
+        const planVersions=plans.map(entry=>({date:entry.execution,entry:model.planChoice==='first'?(originals.get(entry.execution)??entry):entry}));
+        const monthlyPlans=new Map<string,Map<string,number>>();
+        for(const version of planVersions){
+          const totals=new Map<string,number>();
+          for await(const {partition} of store.parts(version.entry)){
+            signal?.throwIfAborted();
+            if(partition.kind!=='KA_005'||partition.execution!==version.date)fail('Historischer Planabschnitt widerspricht dem Lieferbeleg.');
+            const calculated=schedule(partition.rows,rangeStart,rangeEnd,{details:false,openEnd:model.openEnd??true});
+            for(const term of calculated.terms){const key=term.date.slice(0,7),sum=(totals.get(key)??0)+term.weight;
+              if(!Number.isSafeInteger(sum))fail('Das historische Plangewicht überschreitet die sichere Zahlengröße.');totals.set(key,sum);}
+          }
+          monthlyPlans.set(version.date,totals);
+        }
+        const asOf=kaEntries.map(entry=>entry.execution).sort().at(-1)!,invoiceDay=streamedKa ? invoiceInputs.at(-1)?.execution : undefined;
+        const evaluated: {target:string;forecast:number;actual:number}[]=[];
+        try {
+          if(streamedKa && invoiceDay){
+          const candidates=[...new Set([...invoiceInputs,...plans].map(entry=>entry.execution))].sort();
+          let previousMonth='';const origins:{day:string;target:string;plan:typeof plans[number]}[]=[];
+          for(const day of candidates){
+            const originMonth=day.slice(0,7),plan=plans.findLast(entry=>entry.execution<=day);
+            if(!plan||!invoiceInputs.some(entry=>entry.execution<=day)||originMonth===previousMonth)continue;
+            previousMonth=originMonth;origins.push({day,target:shiftMonth(originMonth,1),plan});
+          }
+          const valid:{target:string;forecast:number}[]=[];
+          for(const origin of origins){
+            signal?.throwIfAborted();
+            const index=streamedKa.kpi.report.cubeBlocks?.KA_001;
+            if(!index)fail('Für die historische Latenz fehlt der geprüfte Rechnungsindex.');
+            const histogram=await queryCubeBlockHistogram(privateFolder!,index,{origin:origin.day},'lag','history',signal);
+            const distribution=distributionFromCounts(new Map(histogram));if(!distribution.count)continue;
+            const grouped=new Map<string,Term>(),first=origin.target+'-01',last=plusDays(shiftMonth(origin.target,1)+'-01',-1);
+            for await(const {partition} of store.parts(origin.plan)){
+              signal?.throwIfAborted();
+              if(partition.kind!=='KA_005'||partition.execution!==origin.plan.execution)fail('Rückprüfungsplan widerspricht dem Lieferbeleg.');
+              for(const term of schedule(partition.rows,first,last,{details:false,openEnd:model.openEnd??true}).terms){
+                const key=JSON.stringify([term.date,term.flavor,term.monthly]),old=grouped.get(key),weight=(old?.weight??0)+term.weight;
+                if(!Number.isSafeInteger(weight))fail('Das Rückprüfungsgewicht überschreitet die sichere Zahlengröße.');grouped.set(key,{...term,weight});
+              }
+            }
+            const forecast=expectedOutput([...grouped.values()].sort((a,b)=>a.date.localeCompare(b.date)),distribution,origin.day).expected.get(origin.target)??0;
+            if(!Number.isFinite(forecast))fail('Die historische Prognose ist nicht endlich.');
+            valid.push({target:origin.target,forecast});if(valid.length>12)valid.shift();
+          }
+          for(const origin of valid){
+            const last=plusDays(shiftMonth(origin.target,1)+'-01',-1);if(last>invoiceDay)continue;
+            const actual=(streamedKa.kpi.report.series.output??[]).filter(point=>point.date>=origin.target+'-01'&&point.date<=last)
+              .reduce((sum,point)=>sum+(point.values.issued??0),0);
+            if(!Number.isSafeInteger(actual))fail('Die Rückprüfungsmenge überschreitet die sichere Zahlengröße.');
+            evaluated.push({...origin,actual});
+          }
+          historicalBacktest={count:evaluated.length,mae:evaluated.length?evaluated.reduce((sum,item)=>sum+Math.abs(item.actual-item.forecast),0)/evaluated.length:null};
+          }
+        }catch(error){signal?.throwIfAborted();dependencyWarnings.push('Historische Forecast-Rückprüfung nicht verfügbar: '+userError(error));}
+        const points=new Map((planSeries.forecast??[]).map(point=>[point.date.slice(0,7),point]));
+        const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
+        for(let key=earliest;key<=reportEnd;key=shiftMonth(key,1)){
+          const chosen=pickPlan(planVersions,asOf,key,model.planChoice??'before',model.planDate);
+          const planned=chosen ? monthlyPlans.get(chosen.date)?.get(key)??0 : null;
+          const actual=streamedKa && invoiceDay && key<=invoiceDay.slice(0,7)?streamedKa.cohort.get(key)??null:null;
+          const staffPlan=staffing.get(key);
+          const valid=key>=month&&key<=lastMonth;
+          if(!chosen && !valid && actual===null && !staffPlan && !points.has(key))continue;
+          const point=points.get(key)??{date:key+'-01',values:{expected:null,expectedSample:null,expectedBefore:null}};
+          const selected=valid?[...termGroups.values()].filter(term=>term.date.slice(0,7)===key):undefined;
+          const weight=(predicate:(term:Term)=>boolean)=>selected ? selected.filter(predicate).reduce((sum,term)=>sum+term.weight,0) : null;
+          const staffingValues=staffPlan?staff(staffPlan):undefined;
+          const backtest=evaluated.find(item=>item.target===key);
+          Object.assign(point.values,planActual(planned,actual),{planVersion:chosen?Number(chosen.date.replaceAll('-','')):null,
+            retrospective:chosen?Number(chosen.date>=key+'-01'):null,
+            standard:weight(term=>term.flavor==='Standard'),fixed:weight(term=>term.flavor==='FIX'),special:weight(term=>term.flavor==='SA'),
+            monthly:weight(term=>term.monthly),terminations:valid?terminations.get(key)??0:null,open:valid?openWeight:null,infinite:valid?infiniteWeight:null,
+            cases:staffPlan?.cases??null,minutes:staffPlan?.minutes??null,effort:staffingValues?.effort??null,
+            fte:staffingValues?.fte??null,capacityGap:staffingValues?.capacityGap??null});
+          if(historicalBacktest)Object.assign(point.values,{backtest:backtest?.forecast??null,backtestActual:backtest?.actual??null});
+          if(Object.values(point.values).some(value=>typeof value==='number'&&!Number.isFinite(value)))fail('Eine Plankennzahl ist nicht endlich.');
+          points.set(key,point);
+        }
+        planSeries.forecast=[...points.values()].sort((a,b)=>a.date.localeCompare(b.date));
+        blocks.KA_005=index;
+        for(const entry of plans){
+          let row=auditByDay.get(entry.execution);
+          if(!row){const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:entry.execution,rows:[]}]);
+            row=empty.finish().series[0];audit.series.push(row);auditByDay.set(entry.execution,row);}
+          row.totals.KA_005=entry.rows;
+        }
+        delete failedKa.KA_005;
+      }catch(error){signal?.throwIfAborted();delete blocks.KA_005;planSeries={};failedKa.KA_005=userError(error);}
+    }
+    audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+    if(!Object.keys(failedKa).length)failedKa=undefined;
+    const scenario:NonNullable<Calculation['report']['series']['scenario']> = [];
+    let outlook:NonNullable<Calculation['report']['series']['outlook']> = [];
+    const backlog=snapshotSeries.backlog?.at(-1)?.values.stock,asOf=kaEntries.map(entry=>entry.execution).sort().at(-1);
+    if(backlog!==null && backlog!==undefined && asOf){
+      let stock=backlog;const staffing=new Map((model.staffPlans??[]).map(plan=>[plan.month,plan]));
+      outlook=riskOutlook(backlogForRisk,asOf,staffing.get(plusDays(asOf,7).slice(0,7)));
+      for(let i=1;i<=52;i++){
+        const date=plusDays(asOf,i*7),input=staffing.get(date.slice(0,7));if(!input)break;
+        const values=simulateWeek(stock,input);stock=values.stock;scenario.push({date,values});
+      }
+    }
+    result={audit,kpi:{...base.kpi,report:checkedReport({version:2,profile:'ka-0.4.7-finance-v2',cube:{version:4,profile:'ka-0.4.7-finance-v2',sources:{}},...(base.kpi.report.version===2?base.kpi.report:{}),series:{...base.kpi.report.series,...planSeries,...snapshotSeries,...relationSeries,...(scenario.length?{scenario}:{}),...(outlook.length?{outlook}:{})},...(Object.keys(blocks).length?{cubeBlocks:blocks}:{}),...(lw?{lw}:{})})}};
+    kaFailure=undefined;
+  }
   const {lw:_lw,...kaReport}=result.kpi.report;
-  if(!cachedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
-  const base=cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
+  if(!cachedKa && !kaFailure && !segmentedSnapshots && !failedKa)kaAggregateCache={key:kaKey,audit:{...result.audit,series:result.audit.series.filter(row=>Object.values(row.totals).some(v=>v!==null))},kpi:{...result.kpi,report:kaReport}};
+  const base=kaFailure || segmentedSnapshots || failedKa ? result : cachedKa??kaAggregateCache!;result.kpi={...base.kpi,report:checkedReport({...base.kpi.report,...(Object.keys(sources).length?{lw:{version:1,calculation:'lw-051.1',sources,overlap}}:{})})};
   result.audit={...base.audit,series:[...base.audit.series]};const dates=new Set(result.audit.series.map(row=>row.execution));for(const day of new Set(active.map(e=>e.execution))){if(dates.has(day))continue;const empty=analysisSession(period,filter,model.openEnd);empty.add([{kind:'LW_003',execution:day,rows:[]}]);result.audit.series.push(...empty.finish().series);}result.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
-  if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note='Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
+  if(segmentedSnapshots && streamedKa && !kaFailure){
+    const report=result.kpi.report, invoice=streamedKa.kpi.report;
+    if(report.version!==2 || invoice.version!==2 || !report.cube || !invoice.cubeBlocks?.KA_001 || !invoice.periodBlocks)
+      fail('KA-Quellen können ohne bestätigtes gemeinsames Berichtsformat nicht veröffentlicht werden.');
+    const series={...report.series,...invoice.series};
+    if(series.invoiceStats)series.invoiceStats=series.invoiceStats.map(point=>({...point,values:{...Object.fromEntries(
+      Object.entries(point.values).filter(([field])=>field!=='backtests'&&field!=='mae')),
+      ...(historicalBacktest?{backtests:historicalBacktest.count,mae:historicalBacktest.mae}:{})}}));
+    const invoiceRows=new Map(streamedKa.audit.series.map(row=>[row.execution,row]));
+    for(const row of result.audit.series){
+      const source=invoiceRows.get(row.execution);
+      if(source){row.totals.KA_001=source.totals.KA_001;row.deltaStock=source.deltaStock;
+        row.newInvoices=source.newInvoices;row.changedInvoices=source.changedInvoices;row.amounts=source.amounts;}
+    }
+    result.kpi={...result.kpi,training:streamedKa.kpi.training,report:checkedReport({...report,series,
+      cubeBlocks:{...report.cubeBlocks,KA_001:invoice.cubeBlocks.KA_001},periodBlocks:invoice.periodBlocks})};
+  }
+  if(streamedKaFailure && !kaFailure){
+    const report=result.kpi.report,series={...report.series};
+    if(!segmentedSnapshots)delete series.forecast;
+    delete series.bookingLinks;delete series.bookingLinksWeekly;
+    for(const key of ['backlog','backlogWeekly'] as const)if(series[key])series[key]=series[key]!.map(point=>({...point,values:Object.fromEntries(
+      Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
+    result.kpi={...result.kpi,report:checkedReport({...report,series})};
+  }
+  if(streamedKa){let stock:number|null=null;for(const row of result.audit.series){if(row.totals.KA_001!==null)stock=row.deltaStock;else row.deltaStock=stock;}}
+  if(activeTrace&&(cachedKa||sourceHits.size))activeTrace.value.note=(activeTrace.value.note?activeTrace.value.note+' ':'')+'Unveränderte Aggregate aus derselben Sitzung wiederverwendet: '+(cachedKa?'KA; ':'')+[...sourceHits.keys()].join(', ')+'. Eingangs- und Partitionsprüfsummen bleiben geprüft.';
 
   await store.assertUnchanged();
-  return { ...result, slicedLw, failedLw, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
+  return { ...result, ...(experimental&&invoiceInputs.length?{invoiceStream:true}:{}), slicedLw, failedLw, kaFailure, failedKa, dependencyWarnings, referenceDay: reference?.execution, referenceId: reference?.id, readMs, bytes: store.io.read - read, computeMs: performance.now() - started - readMs,
     rows: active.reduce((sum, entry) => sum + entry.rows, 0) };
 }
 
@@ -1317,7 +1820,7 @@ action('review-source', 'Quellstand lokal prüfen', async () => {
   if (asOf === null) return fail('Geben Sie einen gültigen Kontrollstichtag ein.');
   const latest = store.active().findLast(entry => entry.kind === kind && (!asOf || entry.execution <= asOf));
   if (!latest) return fail('Für diesen Exporttyp gibt es bis zur Auswahl keinen gespeicherten Stand.');
-  if(kind.startsWith('LW_')){const ids=new Set<string>(),categories=new Map<string,number>();let rows=0;for await(const p of store.parts(latest)){for(const row of p.partition.rows){rows++;ids.add(cell(kind,row,adapters[kind].key!)!);for(const field of ['SPARTE','FXPROZESSSTATUSID','CRM_STATUS_ID','CRM_STATUSID','STATUSID_EINGEHEND','ANTWORT_PROZESSSTATUSID','IST_KUENDIGUNG']){const raw=cell(kind,row,field);if(raw===null)continue;const key=field+' · '+raw;if(categories.has(key)||categories.size<10000)categories.set(key,(categories.get(key)??0)+1);}}await new Promise(r=>setTimeout(r,0));}await store.assertUnchanged();table(byId('review-summary'),['Quellprüfung','Ergebnis'],[['Nominale Liefergrenze',date(latest.execution)],['Kenntnis im Dashboard',time(latest.importedAt)],['Eindeutige Hauptschlüssel dieser Lieferung',number(ids.size)],['Normalisierte Zeilen einschließlich Kindbeziehungen',number(rows)],['Identische Zeilen im Export',number(latest.duplicates)],['Quellgröße',bytes(latest.bytes)],['Gespeicherte Abschnitte',number(latest.segmentCount??1)]],'Keine Quelle.');smartTable(byId('review-fields'),['Belegtes Merkmal','Zeilen (keine additive Hauptobjektmenge)'],[...categories].map(([key,n])=>[key,number(n)]),'Keine entsprechenden Merkmale.');return 'Quelle abschnittsweise geprüft. Merkmalsanzeige auf 10.000 Kategorien begrenzt; Originalfelder und Historie unverändert erhalten.';}
+  if(kind.startsWith('LW_')){const ids=new Set<string>(),categories=new Map<string,number>();let rows=0;for await(const p of store.parts(latest)){for(const row of p.partition.rows){rows++;ids.add(cell(kind,row,adapters[kind].key!)!);for(const field of ['SPARTE','FXPROZESSSTATUSID','CRM_STATUS_ID','CRM_STATUSID','STATUSID_EINGEHEND','ANTWORT_PROZESSSTATUSID','IST_KUENDIGUNG']){const raw=cell(kind,row,field);if(raw===null)continue;const key=field+' · '+raw;if(categories.has(key)||categories.size<10000)categories.set(key,(categories.get(key)??0)+1);}}await new Promise(r=>setTimeout(r,0));}await store.assertUnchanged();table(byId('review-summary'),['Quellprüfung','Ergebnis'],[['Nominale Liefergrenze',date(latest.execution)],['Kenntnis im Dashboard',time(latest.importedAt)],['Eindeutige Hauptschlüssel dieser Lieferung',number(ids.size)],['Normalisierte Zeilen einschließlich Kindbeziehungen',number(rows)],['Identische Zeilen im Export',number(latest.duplicates)],['Quellgröße',bytes(latest.bytes)],['Gespeicherte Abschnitte',number(latest.segmentCount??1)]],'Keine Quelle.');table(byId('review-fields'),['Belegtes Merkmal','Zeilen (keine additive Hauptobjektmenge)'],[...categories].map(([key,n])=>[key,number(n)]),'Keine entsprechenden Merkmale.');return 'Quelle abschnittsweise geprüft. Merkmalsanzeige auf 10.000 Kategorien begrenzt; Originalfelder und Historie unverändert erhalten.';}
   const { rows } = await store.load(latest);
   await store.assertUnchanged();
   const fields: Partial<Record<Kind, string[]>> = {
@@ -1422,6 +1925,14 @@ async function displayBackup() {
     'Noch kein bestätigter Vollsicherungsbeleg für diesen Arbeitsstand.';
 }
 
+const weekPolicyTable = byId('week-policy-table');
+const weekPolicyRows = [...weekPolicyTable.querySelectorAll<HTMLTableRowElement>('tbody tr')].map(row=>
+  [...row.cells].map(cell=>cell.querySelector('input,select') as HTMLElement | null ?? cell.textContent));
+const weekPolicyColumns = ['Typ',{label:'Tagesabweichung',kind:'number' as const},
+  {label:'Lieferturnus',kind:'status' as const},{label:'Mindestens Zeilen (optional)',kind:'number' as const},
+  {label:'Höchstens Zeilen (optional)',kind:'number' as const}];
+table(weekPolicyTable,weekPolicyColumns,weekPolicyRows,'Keine Lieferregeln.');
+
 function displayWeekPolicy(policy: WeekPolicy) {
   select('week-invoice-mode').value = policy.invoiceMode;
   input('week-open-end').checked = true;
@@ -1432,6 +1943,7 @@ function displayWeekPolicy(policy: WeekPolicy) {
     input('week-min-' + kind).value = String(policy.limits?.[kind].minimum ?? '');
     input('week-max-' + kind).value = String(policy.limits?.[kind].maximum ?? '');
   }
+  table(weekPolicyTable,weekPolicyColumns,weekPolicyRows,'Keine Lieferregeln.');
 }
 function displayWeek() {
   const result = weeklyRun;
@@ -1515,9 +2027,30 @@ async function launchWeek(resume = false) {
   const store = requireImport(), workspace = privateFolder!, results = releaseFolder ?? windowResults!;
   const execution = async () => {
     const trace=new RunTrace(__KA_VERSION__);const controller=new AbortController(),signal=controller.signal;weekAbort=controller;button('week-cancel').disabled=false;let traceStatus: 'PASS'|'WARN'|'BLOCK'|'Abgebrochen'='BLOCK';let traceNote='Vorbereitung unterbrochen';
-    const pulse=window.setInterval(()=>{updateGlobalProgress();if(location.hash==='#performance')renderMetrics(byId('import-performance'));},1000);
+    const checkpoints: string[] = [];
+    let checkpointIndex = 0, pendingCheckpoint: Promise<void> | undefined;
+    let lastCheckpoint = performance.now(), diagnosticWarning = '';
+    const diagnosticDirectory = navigator.locks ? privateHandle : undefined;
+    const pulse=window.setInterval(() => {
+      const displayStart = performance.now();
+      updateGlobalProgress();
+      if(location.hash==='#performance')renderMetrics(byId('import-performance'));
+      const display = trace.value.displayCost ??= {ms:0,samples:0};
+      display.ms+=performance.now()-displayStart; display.samples++;
+      if (!diagnosticDirectory || !startVerified || pendingCheckpoint || diagnosticWarning || performance.now()-lastCheckpoint < 45000) return;
+      lastCheckpoint = performance.now();
+      pendingCheckpoint = (async () => {
+        checkpoints.push(await persistCheckpoint(workspace,trace.snapshot(),++checkpointIndex));
+        while (checkpoints.length > 3) {
+          await diagnosticDirectory.removeEntry(checkpoints[0]);
+          checkpoints.shift();
+        }
+      })().catch(() => { diagnosticWarning = ' · Diagnose-Zwischenbeleg oder dessen Bereinigung nicht bestätigt.'; })
+        .finally(() => { pendingCheckpoint = undefined; });
+    },1000);
+    let startVerified = false;
     let lastBeat=performance.now();const heartbeat=window.setInterval(()=>{const now=performance.now();trace.value.heartbeatMaxMs=Math.max(trace.value.heartbeatMaxMs??0,now-lastBeat-100);lastBeat=now;},100);
-    try { await persistMetric(workspace,trace.snapshot(),false);
+    try { await persistMetric(workspace,trace.snapshot(),false); startVerified = true;
     const configuration = await savedPolicy(workspace);
     const boardSettings = await readBoardSettings(workspace);
     const settings = await store.settings();
@@ -1529,7 +2062,18 @@ async function launchWeek(resume = false) {
     signal.throwIfAborted();
     button('week-cancel').disabled = false;
     const bar = byId<HTMLProgressElement>('week-progress');
-    bar.value = 0;
+    bar.removeAttribute('value');
+    const showProgress = (phase: string, done?: number, total?: number, unit?: ProgressUnit) => {
+      trace.phase(phase);
+      if (done !== undefined && unit) {
+        trace.progress(done,total,unit);
+        if (unit === 'Datensätze') trace.current.rows = done;
+      }
+      if (unit && total && done !== undefined && done <= total) { bar.max = total; bar.value = done; }
+      else bar.removeAttribute('value');
+      byId('week-progress-label').textContent = phase + (done !== undefined && unit ?
+        (phase.endsWith(unit)?'':' · '+unit)+' · '+number(done)+(total? ' / '+number(total):'') : '');
+    };
     try {
       if (rootHandle) {
         const dirs = await rootChildren(rootHandle);
@@ -1542,6 +2086,9 @@ async function launchWeek(resume = false) {
       const incoming = resume ? [] : exception ? files.map(item=>({file:item.file,reread:async()=>item.file})) : await weekFiles(sourceHandle!, signal);
       weeklyRun=undefined;intakeStatus.clear();
       trace.value.files=incoming.filter(s=>/\.csv$/i.test(s.file.name)).length;
+      const fileOutcomes = {stored:0,duplicate:0,conflict:0,error:0,open:trace.value.files};
+      trace.value.fileOutcomes = fileOutcomes;
+      const outcomes = new Map<File,keyof typeof fileOutcomes>();
       displayIntake(incoming);
       weeklyRun = await runWeek({ correction: chosenCorrection, rollbackResolution: input('rollback-resolved').checked ? input('rollback-resolution').value.trim() : undefined, ledger: store, workspace, results, policy: configuration.policy, files: incoming,
         scope: pilotScope, scratch: privateHandle, frozen: projections.items, layout: settings.layout, design: boardSettings.design, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, mappingRevision: mapping.names.length, signal,
@@ -1550,12 +2097,23 @@ async function launchWeek(resume = false) {
           const result = await archiveIntake(source, entry, workspace, target, signal, false);
           return result.state === 'copy-only' ? { ...result, detail: 'BASE-Teilkopie geprüft. Das Original bleibt im Eingang.' } : result;
         } : undefined,
-        progress(phase, step, done, total) {
-          trace.phase(phase);if(step===6){bar.max=trace.value.files||1;bar.value=bar.max;}else if(total&&done!==undefined){bar.max=total;bar.value=done;}else bar.removeAttribute('value');
-          byId('week-progress-label').textContent = phase + (total && done !== undefined ? ' · ' + number(done) + ' / ' + number(total) : '');
-        },
+        progress(phase, _step, done, total, unit) { showProgress(phase,done,total,unit); },
         verifyPartition:async(store,entry)=>{for await(const p of store.encodedParts(entry))await verifyEncodedPiece(p.entry,p.text);},
-        fileStatus(file,state){intakeStatus.set(file,state);scheduleIntake();trace.value.currentFile=file.name;trace.lastProgress=performance.now();trace.value.processed=[...intakeStatus.values()].filter(s=>['Übernommen','Verspätet übernommen','Korrektur übernommen','Dublette','Konflikt','Fehler','Speicherung prüfen'].includes(s)).length;},
+        fileStatus(file,state) {
+          if (intakeStatus.get(file) !== state) {
+            intakeStatus.set(file,state); scheduleIntake(); trace.confirm();
+          }
+          trace.value.currentFile=file.name;
+          if (!/\.csv$/i.test(file.name)) return;
+          const previous = outcomes.get(file) ?? 'open';
+          const next = /übernommen$|^BASE-Teil.*gespeichert/i.test(state) ? 'stored' : state === 'Dublette' ? 'duplicate' :
+            /Konflikt/.test(state) ? 'conflict' : /Fehler|Speicherung prüfen|Nicht unterstützt/.test(state) ? 'error' : 'open';
+          if (previous !== next) {
+            fileOutcomes[previous]--; fileOutcomes[next]++;
+            outcomes.set(file,next);
+            trace.value.processed = trace.value.files!-fileOutcomes.open;
+          }
+        },
         async assertConfiguration() {
           const policy = await savedPolicy(workspace), boards = await readBoardSettings(workspace);
           if (json([policy.names, boards.designs, boards.models, (await store.settings()).name, (await readMappings(workspace)).names, (await financeSettings(workspace)).names, (await savedFrozen(workspace)).names,(await readPlatform(workspace)).names]) !== matching) {
@@ -1570,12 +2128,15 @@ async function launchWeek(resume = false) {
           const abort = () => cancel?.();
           signal.addEventListener('abort', abort, { once: true });
           try {
-            return await worker({ file, scratch: privateHandle }, item => {progress(item.phase,item.done,item.total);if(item.total){bar.max=item.total;bar.value=item.done;byId('week-progress-label').textContent=item.phase+' · '+number(item.done)+' / '+number(item.total);}}, true);
+            return await worker({ file, scratch: privateHandle }, item => progress(item.phase,item.done,item.total), true);
           } finally { signal.removeEventListener('abort', abort); }
         },
         analyze: (cutoff, abortSignal) => computeAnalysis(store, cutoff.slice(0, 7), '',
           { openEnd: true, planChoice: 'before', asOf: cutoff, staffPlans: boardSettings.staffPlans, mappings: mapping.rules, finance: financial.effective, financeRevision: financial.names.length }, undefined, abortSignal,
-          (done, total) => { byId('week-progress-label').textContent = 'Verifizierte Partitionen auswerten · ' + number(done) + ' / ' + number(total); }, true),
+          (done, total, label, unit) => {
+            trace.value.currentFile='';
+            showProgress(label ?? 'Lieferungen auswerten',done,total,unit);
+          }, true),
       });
       interruptedRun = undefined;
       trace.phase('Freigabe und Importbelege nachlesen');foundVersions = await releaseIndex(results);
@@ -1589,7 +2150,15 @@ async function launchWeek(resume = false) {
       return weeklyRun.released === weeklyRun.previous ? 'Die aktuelle Freigabe ist bereits vorhanden.' :
         'Version ' + number(weeklyRun.released) + ' automatisch veröffentlicht.';
     } finally { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Gespeicherte Teilresultate und letzte Freigabe erhalten.';} chosenCorrection = undefined; input('week-correction-confirm').checked = false; input('rollback-resolved').checked = false; weekAbort = undefined; button('week-cancel').disabled = true; }
-    } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);await persistMetric(workspace,trace.end(traceStatus,traceNote),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
+    } catch(error) { if(signal.aborted){traceStatus='Abgebrochen';traceNote='Abbruch bestätigt. Bereits gespeicherte private Stände und letzte Freigabe bleiben erhalten.';return traceNote;} if(traceStatus!=='Abgebrochen'){traceNote=userError(error);traceStatus='BLOCK';}throw error; } finally {if(signal.aborted)traceStatus='Abgebrochen';weekAbort=undefined;button('week-cancel').disabled=true;window.clearInterval(pulse);window.clearInterval(heartbeat);
+      if (traceStatus === 'BLOCK' || traceStatus === 'Abgebrochen') {
+        const bar = byId<HTMLProgressElement>('week-progress');
+        bar.max = 1;
+        bar.value = 0;
+        byId('week-progress-label').textContent = traceStatus === 'Abgebrochen' ? 'Lauf abgebrochen.' : 'Lauf angehalten. Details im Laufbericht.';
+      }
+      await pendingCheckpoint;
+      await persistMetric(workspace,trace.end(traceStatus,traceNote+diagnosticWarning),true);updateGlobalProgress();displayWeek();renderMetrics(byId('import-performance'));}
   };
   if (!navigator.locks) return execution();
   return navigator.locks.request(writerLock(), { ifAvailable: true },
@@ -1605,13 +2174,39 @@ action('week-preview', 'Posteingang prüfen', async () => {
   return 'Posteingang geprüft. Starten Sie den Import für die Dateiprüfung.';
 }, 'click', false);
 let intakeFiles: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]=[];const intakeStatus=new Map<File,string>();let intakeTimer:ReturnType<typeof setTimeout>|undefined;function scheduleIntake(){if(!intakeTimer)intakeTimer=setTimeout(()=>{intakeTimer=undefined;displayIntake(intakeFiles);},200);}
+const profileRows: AdminCell[][] = (Object.keys(exportContracts) as ActiveSource[]).flatMap(kind => {
+  const profile = exportContracts[kind];
+  return headerRevisions(kind).map((header, index) => {
+    const revision = headerRevisionNumber(kind, header);
+    const controls = element('div', '', 'actions');
+    for (const base of kind === 'REF_001' ? [false] : [false, true]) {
+      const label = kind === 'REF_001' ? 'Referenz' : base ? 'BASE' : 'Regulär';
+      const link = element('button', label + ' · CSV');
+      link.type = 'button';
+      link.setAttribute('aria-label', kind + ' Revision ' + revision + ' ' + label + ' CSV herunterladen');
+      link.onclick = () => {
+        const {name, text} = importTemplate(kind, index, base);
+        download(name, text, 'text/csv;charset=utf-8');
+      };
+      controls.append(link);
+    }
+    return [kind, profile.label, {text: number(header.length), value: header.length},
+      {text: number(revision) + (index === 0 ? ' (führend)' : ''), value: revision},
+      sourceStrategy(kind), profile.keyColumns.join(', '), filenamePatterns(kind).join(' oder '), controls];
+  });
+});
+profileRows.push([contactAssignmentContract.source, 'Kontaktzuweisungen', null, null,
+  'Vollständiger Bestandsstand', contactAssignmentContract.key, 'Noch nicht freigeschaltet', 'Nur dokumentierter Vertrag']);
+table(byId('import-profile-table'), ['Export-ID', 'Bezeichnung', {label:'Spalten',kind:'number'},
+  {label:'Revision',kind:'number'}, 'Importstrategie', 'Schlüssel', 'Dateiname', 'Leere CSV-Vorlage'],
+  profileRows, 'Keine Importprofile verfügbar.');
 function displayIntake(files: {file:Pick<File,'name'|'size'>;persisted?:IntakeRecord}[]) {
  intakeFiles=files;const search=input('intake-search').value.toLocaleLowerCase('de');byId('intake-count').textContent=number(files.filter(s=>/\.csv$/i.test(s.file.name)).length)+' CSV-Dateien · '+number(files.filter(s=>s.persisted||intakeStatus.has(s.file as File)).length)+' mit Verarbeitungsstatus';
   table(byId('week-intake'), ['Datei', 'Exporttyp', 'Fachlicher Quell-/BASE-Stichtag', 'ISO-Woche', 'Dateigröße', 'Prüfstatus', 'Lieferrolle und Strategie', 'Schlüssel','Archiv','Veröffentlichung'],
     files.filter(({ file }) => /\.csv$/i.test(file.name)&&file.name.toLocaleLowerCase('de').includes(search)).map(({ file,persisted }) => {
       const match = identity(persisted?.name??file.name);
-      return [file.name, match?.kind ?? 'Unbekannt', date(match?.execution), match ? isoWeek(match.execution) : '—',
-        bytes(file.size), persisted?.state ?? intakeStatus.get(file as File) ?? (match ? 'In der Warteschlange' : 'Nicht unterstützt'), match ? (match.base ? 'BASE-Ausgangsstand · ' : 'Laufend/Legacy · ') + strategyLabels[adapters[match.kind].mode] : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
+      return [file.name, match?.kind ?? 'Unbekannt', {text:date(match?.execution),value:match?.execution??null}, match ? isoWeek(match.execution) : '—',
+        {text:bytes(file.size),value:file.size}, persisted?.state ?? intakeStatus.get(file as File) ?? (match ? 'In der Warteschlange' : filenameDiagnostic(file.name)), match ? sourceRole(match.kind,Boolean(match.base)) + ' · ' + sourceStrategy(match.kind) : '—', match ? adapters[match.kind].keyColumns.join(', ') : '—', persisted?.archive??'Noch nicht bestätigt',persisted?.publication??'Noch nicht bestätigt'];
     }), 'Keine CSV-Dateien im Eingang.');
 }
 action('week-report', 'Importlauf-Protokoll bereitstellen', () => {
@@ -1647,12 +2242,10 @@ action('week-correction-run', 'Korrektur und Freigabe', async () => {
 byId('error-catalog-version').textContent = errorCatalogVersion;
 table(byId('error-catalog'), ['Interner EWD-Code','Quelle','Fachliche Fehlergruppe','Obergruppe','Regelart','Statische geprüfte Muster','Regelreihenfolge · keine Dringlichkeit','Revision'], errorCatalog.map(rule=>[rule.code,rule.kind,rule.label,rule.cluster,rule.mode==='exact'?'Genaue normalisierte Kategorie':'Statische Überschrift am Meldungsanfang',rule.aliases.join(' / '),rule.priority,rule.revision]), 'Keine Regeln.');
 let latestErrorCoverage:ReturnType<ReturnType<typeof errorCoverageSession>['finish']>|undefined;
-let unknownMessages: (string|number)[][] = [], unknownPage = 0;
-function showUnknown() { table(byId('error-unknown'), ['Quelle','Stichtag','Originaltext · privat'], unknownMessages.slice(unknownPage*50,unknownPage*50+50), 'Keine unbekannten Meldungen.'); }
-byId('unknown-prev').addEventListener('click',()=>{unknownPage=Math.max(0,unknownPage-1);showUnknown();});
-byId('unknown-next').addEventListener('click',()=>{unknownPage=Math.min(Math.max(0,Math.ceil(unknownMessages.length/50)-1),unknownPage+1);showUnknown();});
+let unknownMessages: (string|number)[][] = [];
+function showUnknown() { table(byId('error-unknown'), ['Quelle','Stichtag','Originaltext · privat'], unknownMessages, 'Keine unbekannten Meldungen.'); }
 action('error-audit','Lokale Fehlerregeln prüfen',async()=>{
- const coverage=errorCoverageSession();const store=requireLedger(), counts=new Map<string,number>(); unknownMessages=[]; unknownPage=0;
+ const coverage=errorCoverageSession();const store=requireLedger(), counts=new Map<string,number>(); unknownMessages=[];
  for(const entry of store.active().filter(e=>e.kind==='KA_003'||e.kind==='KA_006')){
   const part=await store.load(entry);coverage.add(part);
   for(const row of part.rows){const raw=cell(part.kind,row,part.kind==='KA_003'?'Fehlergrund':'FEHLERGRUND')??'', result=classifyErrors(part.kind as 'KA_003'|'KA_006',raw);
@@ -1671,14 +2264,31 @@ action('error-audit','Lokale Fehlerregeln prüfen',async()=>{
 action('week-file-run','Synthetische Ausnahme · gleiche Engine',()=>{if(!memory||pilotScope)return fail('Dieser Ausnahmeweg erfordert den synthetischen Test im Fenster.');return launchWeek();},'click',false);
 
 input('intake-search').addEventListener('input',()=>displayIntake(intakeFiles));
+const globalImportBox = byId('global-import');
+const globalImportPhase = element('strong'), globalImportDetails = element('span'), globalImportAbort = element('button','Import bewusst abbrechen');
+globalImportAbort.type = 'button';
+globalImportAbort.onclick = () => { weekAbort?.abort(); cancel?.(); updateGlobalProgress(); };
 function updateGlobalProgress() {
- const trace=activeTrace,box=byId('global-import');
- if(!trace){box.textContent=weeklyRun?'Letzter Import: '+weeklyRun.phase:'Kein Import aktiv';return;}
- const snapshot=trace.snapshot();
- const count=snapshot.files===null?'Dateiumfang wird noch ermittelt':number(snapshot.processed)+' / '+number(snapshot.files)+' Dateien';
- const waiting=weekAbort?.signal.aborted?'Abbruch angefordert – warte auf Abschluss des sicheren Schritts':trace.pending?'Warte auf Dateizugriff':'Verarbeitung im Hintergrund';
- box.replaceChildren(element('strong',trace.current.phase),element('span',(snapshot.currentFile?' · '+snapshot.currentFile:'')+' · '+count+' · Laufzeit '+number(snapshot.ms/1000)+' s · letzter bestätigter Fortschritt vor '+number((performance.now()-trace.lastProgress)/1000)+' s · Schritt seit '+number((performance.now()-trace.phaseStarted)/1000)+' s · '+waiting));
- const abort=element('button','Import bewusst abbrechen');abort.type='button';abort.addEventListener('click',()=>{weekAbort?.abort();cancel?.();box.append(element('p','Abbruch angefordert – warte auf Abschluss des sicheren Schritts.'));});box.append(abort);
+ const trace = activeTrace;
+ if (!trace) {
+   globalImportBox.textContent = weeklyRun ? 'Letzter Import: '+weeklyRun.phase : 'Kein Import aktiv';
+   return;
+ }
+ if (!globalImportPhase.isConnected) globalImportBox.replaceChildren(globalImportPhase,globalImportDetails,globalImportAbort);
+ const v = trace.value, p = trace.current;
+ const stopped = weekAbort?.signal.aborted;
+ const since = (performance.now()-trace.lastProgress)/1000;
+ const waiting = stopped ? 'Abbruch angefordert · sicherer Schritt wird abgeschlossen' :
+   trace.pending ? 'Warte auf Dateizugriff · '+number(trace.pending)+' ausstehend' : 'Verarbeitung im Hintergrund';
+ const progress = p.progress, counts = v.fileOutcomes;
+ globalImportPhase.textContent = p.phase;
+ globalImportDetails.textContent = (v.currentFile?' · '+v.currentFile:'') +
+   (progress?' · '+number(progress.done)+(progress.total===null?'':' / '+number(progress.total))+' '+progress.unit:'') +
+   (counts ? ' · '+number(counts.stored)+' übernommen, '+number(counts.duplicate)+' Dubletten, '+number(counts.conflict)+
+    ' Konflikte, '+number(counts.error)+' Fehler, '+number(counts.open)+' offen' : '') +
+   ' · Laufzeit '+number((performance.now()-trace.started)/1000)+' s · Letzter bestätigter Fortschritt vor '+number(since)+
+   ' s · '+waiting+(since>=60&&!stopped?' · Seit mindestens einer Minute kein Fortschritt bestätigt':'');
+ globalImportAbort.disabled = Boolean(stopped) || !weekAbort;
 }
 window.addEventListener('beforeunload',event=>{if(activeTrace){event.preventDefault();event.returnValue='';}});
 

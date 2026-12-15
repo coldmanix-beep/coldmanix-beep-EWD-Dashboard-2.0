@@ -7,7 +7,8 @@ const { files: ka } = require('../scripts/fixtures-profile.cjs');
 const { fixtures } = require('../scripts/fixtures-lw051.cjs');
 
 const installed051 = process.env.EWD_P4_PREVIOUS;
-test('0.5.1 gespeichert ohne Marker → 0.5.2 Wiederanlauf, Sicherung und getrennte Wiederherstellung',
+const migration=process.env.EWD_TEST_PROGRAM==='0.5.3'?'0.5.2 → 0.5.3':'0.5.1 → 0.5.2';
+test(migration+' mit gespeichertem Bestand ohne Marker: Wiederanlauf, Sicherung und getrennte Wiederherstellung',
   { timeout: 240_000, skip: !installed051 }, async () => {
     const env = await environment();
     try {

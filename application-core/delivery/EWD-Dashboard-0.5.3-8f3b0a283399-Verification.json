@@ -1,0 +1,504 @@
+{
+  "version": "0.5.3",
+  "packageVersion": "0.5.3-8f3b0a283399",
+  "kind": "program-and-source-verification-1",
+  "sourceCommit": "8f3b0a283399f09dee31cbeee1c81ee341bc985d",
+  "sourceDirty": false,
+  "calculationSourceFingerprint": "582a8956c505cff496456257ad3bee02aa9119bc61b16c16f5e2d3c61e57b180",
+  "syntheticOnly": true,
+  "acceptance": {
+    "status": "DEVELOPMENT_TEST_PACKAGE",
+    "productionApproved": false,
+    "unverifiedAcceptanceTests": [
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10",
+      "T11",
+      "T12"
+    ],
+    "localAcceptance": "OPEN",
+    "internalTechnical": "OPEN"
+  },
+  "programHashes": {
+    "08_DOKUMENTATION/052_ANWENDERANLEITUNG.html": "c31030cfcf0920e60fdd56ac0a7382fb366fdd9c9be0c397083805c1d1cc37bb",
+    "08_DOKUMENTATION/051_ANWENDERANLEITUNG.html": "ec270c21c751058bdcedb70fe3f8fe455fd8461912ae79cf27db158d2687f943",
+    "08_DOKUMENTATION/050_ANWENDERANLEITUNG.html": "310480d3931c0ba9c1480fe366fa34da781dc20d76c5e74a48d1ea0354d13052",
+    "START_HIER.html": "1e035a409277f5d2dd0d9108588bf3a9498112b83604f51c3462201c79a5cb44",
+    "01_ADMIN/Admin.html": "1d91627f576bbce7caab2088327c1a1fafa2b5a429c00fc82b8ea34eb67d1fb4",
+    "01_ADMIN/P2-Admin.html": "6ba6c507a2cbdffa7008a8085438ee0ef226d1eeaaa507da50c6d690a190f4a4",
+    "04_RELEASE/Dashboard.html": "89729257f3d4a50a5435bb55955cb28305a6346d04e51b98e120ed97e6937c1f",
+    "04_RELEASE/P2-Dashboard.html": "4be52a243f6c77f8ffa09e5dcfed04192a4b60101de44cee8f44b0c48c3f7dc0",
+    "08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html": "749967e62faea43ad49b8c964de834d87f87ee8e820df7931d8273e22307418f",
+    "08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html": "c1673ad1ef1edb78607a05eff0372ae41bb8df34e7cb97adc0809957f88d4d29",
+    "08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html": "97e80fa240669f434e31806b7401916ceb3e79b20ee83a284368a879998d8da1",
+    "08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html": "fb0b658506b5db0bb77eaf3193c9b6379c588dbc7f582c0ce3d76d2c6ba0ea6a",
+    "08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html": "b77c71689ce48abc5d26500eafc2f880a7f67593586272b89b22e94f078b0eb5",
+    "08_DOKUMENTATION/P410_WIEDERANLAUF.html": "cf3053ccc5f25f0b06fca95a6ee1579e9672e43daaabe28804569f80d7580f92",
+    "08_DOKUMENTATION/UPDATE.html": "4c31a67cb89aee9f9a623cc21b99adac6b82a1cd154bf00b24409d5a9e8e7548",
+    "08_DOKUMENTATION/P4_PRUEFUNG.html": "10edd175075be915cdca9b86bbba082a55df074ea761e6702627309a24be78ed"
+  },
+  "note": "Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart.",
+  "baselinePackageCommit": "d180bef0cb9af58e65006c0255902883c08d2403",
+  "packageIntegrity": [
+    {
+      "file": "EWD-Dashboard-0.5.3-8f3b0a283399.zip",
+      "sha256": "c2f53030da4f896c1f75dd3962d2d65498bc9d4fe27a8f8e79281da1cc37eb50",
+      "bytes": 31149527,
+      "members": 1169,
+      "checksummed": 1160,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": true
+    },
+    {
+      "file": "EWD-Dashboard-0.5.3-8f3b0a283399-Update.zip",
+      "sha256": "6d7de6246b88fc146d6bcc30148eb0baccdf66d39ccb3e978bdccf92fc259ec4",
+      "bytes": 1027451,
+      "members": 19,
+      "checksummed": 18,
+      "testedProgramsUnchanged": true,
+      "sourceMatches": null
+    }
+  ],
+  "testRuns": {
+    "quickRegression": {
+      "status": "PASS",
+      "tests": 287,
+      "pass": 287,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "additionalCore": {
+      "status": "PASS",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "additionalBrowser": {
+      "status": "PASS",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "baselineBrowser": {
+      "status": "PASS",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "safetyBrowser": {
+      "status": "PASS",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "migrationBrowser": {
+      "status": "PASS",
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "historicalWorkerInterruptionScenario": {
+      "status": "FAIL",
+      "baseline": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "candidate": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "note": "In beiden Paketständen wartet der historische Test auf die markierte Worker-Nachricht finish:true und erreicht seinen künstlichen Unterbrechungspunkt nicht innerhalb von 30 Sekunden."
+    },
+    "mediumSyntheticProfile": {
+      "status": "PASS",
+      "note": "Erweitertes synthetisches Profil. Wandzeit, aktueller Renderer-Heap, Browser-I/O und zwei Importstände getrennt."
+    },
+    "nativeFileURL": {
+      "status": "BLOCKED",
+      "reason": "Chromium meldet net::ERR_BLOCKED_BY_ADMINISTRATOR. Paketbrowserprüfung am vorhandenen Loopback-Testpfad mit aktiver Chromium-Sandbox."
+    },
+    "gbScale": {
+      "status": "SKIP",
+      "reason": "Nachgelagerte GB-Großnachweise nicht ausgeführt."
+    },
+    "localBusinessAndOperations": {
+      "status": "BLOCKED",
+      "reason": "Echtdaten, Windows, SMB, ACL und Betriebsfreigabe erfordern die lokale Abnahme."
+    }
+  },
+  "performance": {
+    "browserRuns": [
+      {
+        "variant": "baseline",
+        "label": "Erstimport",
+        "sourceFiles": 25,
+        "wallMs": 6918,
+        "traceMs": 6816,
+        "ioOperations": 13287,
+        "readBytes": 1779582,
+        "writtenBytes": 633543,
+        "workerElapsedMs": 692,
+        "displayCost": null,
+        "heartbeatMaxMs": 12,
+        "pageHeapPeak": 23110820,
+        "heapMethod": "CDP Runtime.getHeapUsage, Admin-Hauptseite, 250 ms, ohne Worker und ohne kurze Spitzen",
+        "phases": {
+          "KA_001 · Aktuelle Vertragsmuster": 10,
+          "KA_001 · Historische Vertragsmuster": 5,
+          "KA_003 · KA_003 Vertragsmuster": 143,
+          "KA_006 · KA_006 Vertragsmuster": 50
+        }
+      },
+      {
+        "variant": "baseline",
+        "label": "Folgeimport",
+        "sourceFiles": 2,
+        "wallMs": 5260,
+        "traceMs": 4302,
+        "ioOperations": 15550,
+        "readBytes": 2156959,
+        "writtenBytes": 306378,
+        "workerElapsedMs": 187,
+        "displayCost": null,
+        "heartbeatMaxMs": 4,
+        "pageHeapPeak": 23110820,
+        "heapMethod": "CDP Runtime.getHeapUsage, Admin-Hauptseite, 250 ms, ohne Worker und ohne kurze Spitzen",
+        "phases": {
+          "KA_001 · Aktuelle Vertragsmuster": 11,
+          "KA_001 · Historische Vertragsmuster": 9,
+          "KA_003 · KA_003 Vertragsmuster": 81
+        }
+      },
+      {
+        "variant": "candidate",
+        "label": "Erstimport",
+        "sourceFiles": 25,
+        "wallMs": 7108,
+        "traceMs": 6977,
+        "ioOperations": 13463,
+        "readBytes": 2275273,
+        "writtenBytes": 1129222,
+        "workerElapsedMs": 636,
+        "displayCost": {
+          "ms": 0.9999999997671694,
+          "samples": 6
+        },
+        "heartbeatMaxMs": 79,
+        "pageHeapPeak": 21326296,
+        "heapMethod": "CDP Runtime.getHeapUsage, Admin-Hauptseite, 250 ms, ohne Worker und ohne kurze Spitzen",
+        "phases": {
+          "KA_001 · Aktuelle Vertragsmuster · Mustervergleich": 6,
+          "KA_001 · Aktuelle Vertragsmuster · Mustervergleich · bestätigt": 10,
+          "KA_001 · Historische Vertragsmuster · Mustervergleich": 16,
+          "KA_001 · Historische Vertragsmuster · Mustervergleich · bestätigt": 4,
+          "KA_003 · KA_003 Vertragsmuster · Zuordnungen": 1,
+          "KA_003 · KA_003 Sortierläufe schreiben": 173,
+          "KA_003 · KA_003 Vertragsmuster · Mustervergleich": 14,
+          "KA_006 · KA_006 Vertragsmuster · Zuordnungen": 0,
+          "KA_006 · KA_006 Sortierläufe schreiben": 33,
+          "KA_006 · KA_006 Vertragsmuster · Mustervergleich": 22
+        }
+      },
+      {
+        "variant": "candidate",
+        "label": "Folgeimport",
+        "sourceFiles": 2,
+        "wallMs": 6096,
+        "traceMs": 3455,
+        "ioOperations": 15373,
+        "readBytes": 2667270,
+        "writtenBytes": 828471,
+        "workerElapsedMs": 140,
+        "displayCost": {
+          "ms": 0.8000000000465661,
+          "samples": 3
+        },
+        "heartbeatMaxMs": 71,
+        "pageHeapPeak": 21609964,
+        "heapMethod": "CDP Runtime.getHeapUsage, Admin-Hauptseite, 250 ms, ohne Worker und ohne kurze Spitzen",
+        "phases": {
+          "KA_001 · Aktuelle Vertragsmuster · Mustervergleich": 6,
+          "KA_001 · Aktuelle Vertragsmuster · Mustervergleich · bestätigt": 4,
+          "KA_001 · Historische Vertragsmuster · Mustervergleich": 6,
+          "KA_001 · Historische Vertragsmuster · Mustervergleich · bestätigt": 7,
+          "KA_003 · KA_003 Vertragsmuster · Zuordnungen": 0,
+          "KA_003 · KA_003 Sortierläufe schreiben": 84,
+          "KA_003 · KA_003 Vertragsmuster · Mustervergleich": 11
+        }
+      }
+    ],
+    "mediumBrowserRuns": [
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "baseline",
+        "label": "Erstimport",
+        "sourceBytes": 12750933,
+        "quantities": {
+          "KA_001": 12000,
+          "KA_003": 512,
+          "KA_006": 2500,
+          "LW_002": 1200,
+          "LW_003": 8000,
+          "LW_005": 8000,
+          "LW_006": 2500,
+          "LW_007": 1800
+        },
+        "wallMs": 42618,
+        "traceMs": 42550,
+        "reads": 64275658,
+        "writes": 14251317,
+        "ioOperations": 16400,
+        "workerElapsedMs": 5933,
+        "heartbeatMaxMs": 578,
+        "heapPeak": 46850020,
+        "displayCost": null
+      },
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "baseline",
+        "label": "Folgeimport",
+        "sourceBytes": 59964,
+        "quantities": {
+          "KA_001": 12000,
+          "KA_003": 512,
+          "KA_006": 2500,
+          "LW_002": 1200,
+          "LW_003": 8000,
+          "LW_005": 8000,
+          "LW_006": 2500,
+          "LW_007": 1800
+        },
+        "wallMs": 25796,
+        "traceMs": 25675,
+        "reads": 67851061,
+        "writes": 605698,
+        "ioOperations": 19041,
+        "workerElapsedMs": 973,
+        "heartbeatMaxMs": 256,
+        "heapPeak": 53973544,
+        "displayCost": null
+      },
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "baseline",
+        "result": "PASS"
+      },
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "candidate",
+        "label": "Erstimport",
+        "sourceBytes": 12750933,
+        "quantities": {
+          "KA_001": 12000,
+          "KA_003": 512,
+          "KA_006": 2500,
+          "LW_002": 1200,
+          "LW_003": 8000,
+          "LW_005": 8000,
+          "LW_006": 2500,
+          "LW_007": 1800
+        },
+        "wallMs": 35592,
+        "traceMs": 35466,
+        "reads": 74614979,
+        "writes": 24590615,
+        "ioOperations": 16785,
+        "workerElapsedMs": 5364,
+        "heartbeatMaxMs": 317,
+        "heapPeak": 55136768,
+        "displayCost": {
+          "ms": 8.299999999348074,
+          "samples": 35
+        }
+      },
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "candidate",
+        "label": "Folgeimport",
+        "sourceBytes": 59964,
+        "quantities": {
+          "KA_001": 12000,
+          "KA_003": 512,
+          "KA_006": 2500,
+          "LW_002": 1200,
+          "LW_003": 8000,
+          "LW_005": 8000,
+          "LW_006": 2500,
+          "LW_007": 1800
+        },
+        "wallMs": 21376,
+        "traceMs": 21237,
+        "reads": 78147084,
+        "writes": 10913495,
+        "ioOperations": 19026,
+        "workerElapsedMs": 806,
+        "heartbeatMaxMs": 240,
+        "heapPeak": 53695376,
+        "displayCost": {
+          "ms": 3.5999999998603016,
+          "samples": 21
+        }
+      },
+      {
+        "profile": "heterogeneous-medium",
+        "variant": "candidate",
+        "result": "PASS"
+      }
+    ],
+    "contractMembershipRuns": [
+      {
+        "profile": "heterogeneous-contract-memberships",
+        "mode": "baseline",
+        "ms": 3409,
+        "files": 1354,
+        "patternFiles": 1353,
+        "lookups": 3980,
+        "opens": 2626,
+        "writes": 14350,
+        "writtenBytes": 1315366,
+        "removals": 1356,
+        "patterns": 104
+      },
+      {
+        "profile": "heterogeneous-contract-memberships",
+        "mode": "candidate",
+        "ms": 844,
+        "files": 13,
+        "patternFiles": 12,
+        "lookups": 26,
+        "opens": 13,
+        "writes": 60,
+        "writtenBytes": 1211670,
+        "removals": 15,
+        "patterns": 104
+      }
+    ],
+    "comparability": "Identische synthetische Eingänge, einmal je Paket gemessen. Neue Instrumentierung deckt zusätzliche Dateioperationen ab. Die angegebenen Zeiten sind Browser-Wandzeiten, keine reine CPU- oder Netztransfermessung."
+  },
+  "measureStatus": {
+    "PERF-001": {
+      "status": "BLOCKED",
+      "evidence": "Erst-/Folgeimport aller zehn Quellen am identischen synthetischen Profil gemessen. Vollständige Quell-I/O-Aufschlüsselung und lokaler Leistungsnachweis im vorgesehenen Betriebsumfang stehen aus."
+    },
+    "PERF-002": {
+      "status": "PASS",
+      "evidence": "ISO-Start/Ende, Laufdauer und letzte Bestätigung in Zeitbelegen. Laufender Schritt im Import- und Performance Center."
+    },
+    "PERF-003": {
+      "status": "PASS",
+      "evidence": "Gemeinsame Spaltenfilter, Sortierung, Seiten und wählbarer Laufvergleich. Live-Filter-/Fokus-Regressionsfall am Paket."
+    },
+    "PERF-004": {
+      "status": "PASS",
+      "evidence": "Laufende Phase oberhalb der Tabellen. Phasenstatus Alle, Nicht beendet, Beendet und Unterbrochen/Fehler. Historische Belege behalten unbekannte Zeitpunkte."
+    },
+    "PERF-005": {
+      "status": "PASS",
+      "evidence": "Zeitgesteuerte Integritätsbelege, Rücklesen und bis zu drei bestätigte Zwischenbelege pro Lauf. Browser prüft Live-Beleg; Kerntest prüft Rückfall bei beschädigtem Beleg."
+    },
+    "PERF-006": {
+      "status": "PASS",
+      "evidence": "Getrennte explizite Fortschrittseinheiten und Dateiendzustände. Der Zuordnungs-/Mustervergleich zählt keine Datensätze der Lieferung."
+    },
+    "PERF-007": {
+      "status": "PASS",
+      "evidence": "Bereinigter Export per technischer Whitelist. Volumen optional. Vorschau, Live-Export, unterbrochener Beleg und Schutzassertionen."
+    },
+    "PERF-008": {
+      "status": "PASS",
+      "evidence": "Steuerelemente bleiben im DOM, maximal 50 Zeilen je Tabelle. Erfasste Wandzeit der UI-Taktaktualisierung in performance.browserRuns."
+    },
+    "PERF-009": {
+      "status": "PASS",
+      "evidence": "Importphasen, Quellenphasen, Sortieren, Vertragsmuster, Ergebnisblöcke und Prüfung im bestehenden Ablauf."
+    },
+    "PERF-010": {
+      "status": "PASS",
+      "evidence": "Verbrauchermatrix, unveränderte Fachformate und Sollwertvergleich für verschieden lange, gleiche und unterschiedliche Mitgliedschaftsmengen."
+    },
+    "PERF-011": {
+      "status": "PASS",
+      "evidence": "Fortschritt am tatsächlichen Arbeitsschritt, unbestimmter Balken bei unbekannter Gesamtmenge."
+    },
+    "PERF-012": {
+      "status": "PASS",
+      "evidence": "Stillstandshinweis mit letzter Bestätigung und ausstehender I/O, soweit instrumentiert. Zeitprognose nicht aktiviert."
+    },
+    "PERF-013": {
+      "status": "BLOCKED",
+      "evidence": "Messbare Optimierung und exakte Auswahl der Inline-Grenze. Quell-/Abhängigkeitscache innerhalb derselben Sitzung. Inkrementelle Wiederverwendung einzelner Stichtage einer geänderten Quelle und Langlaufnachweis im mittleren Profil sind offen."
+    },
+    "PERF-014": {
+      "status": "PASS",
+      "evidence": "Sicherer Testabbruch während blockierter Ergebnisdatei, bytegleiche Altfreigabe und Wiederanlauf aus gespeicherten Daten."
+    },
+    "ADM-001": {
+      "status": "BLOCKED",
+      "evidence": "Gemeinsame Komponente in den direkten KA/LW-Admin-Tabellen, einschließlich Lieferregeln, Protokollen, Katalogen und Referenz. Vollständige Browserinventur eingebetteter Ansichten steht aus."
+    },
+    "ADM-002": {
+      "status": "PASS",
+      "evidence": "Posteingang mit Quell-/Rollen-/Archiv-/Publikationsfiltern und echten Bytes. Bildschirmtest für 900 KB, 2 MB und 10 MB."
+    },
+    "ADM-003": {
+      "status": "PASS",
+      "evidence": "Kombinierbare Text-, Mehrwert-, Zahlen-, Datums- und Leerwertfilter. Stabile Sortierung und aria-sort."
+    },
+    "ADM-004": {
+      "status": "PASS",
+      "evidence": "Gemeinsame Admin-Komponente begrenzt die DOM-Zeilen. Filterung und Sortierung vor der Paginierung."
+    },
+    "ADM-005": {
+      "status": "PASS",
+      "evidence": "Fokus und Filter bleiben während der aktualisierten Anzeige erhalten. Bestehende Aktionsobjekte und Auswahlbindungen behalten ihre Schlüssel."
+    },
+    "ADM-006": {
+      "status": "BLOCKED",
+      "evidence": "Kleine und große Tabellen, Zahlenfilter, Datum, Tastatur und Live-Aktualisierung geprüft. Vollständige Regression aller Status- und Aktionskombinationen ist offen."
+    },
+    "IMP-001": {
+      "status": "PASS",
+      "evidence": "Header-only-Vorlagen aus derselben Registry wie die Importprüfung."
+    },
+    "IMP-002": {
+      "status": "PASS",
+      "evidence": "Nur akzeptierte Revisionen, UTF-8 und Semikolon. Regulär-/BASE-/Referenznamen mit lokalem Datum beim Download."
+    },
+    "IMP-003": {
+      "status": "PASS",
+      "evidence": "Vorlagen für zehn aktive Quellen, Profile je Revision und Rolle. LW_005 nur 175 Spalten. EWD_001 ohne Download."
+    },
+    "IMP-004": {
+      "status": "PASS",
+      "evidence": "Validator-Roundtrip aller Revisionen und Rollen sowie Browserdownload und Inhaltsvergleich."
+    }
+  },
+  "measureTotals": {
+    "BLOCKED": 4,
+    "PASS": 20
+  }
+}

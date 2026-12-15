@@ -1,3 +1,4 @@
+import { readPeriodGroups } from './cube-blocks';
 import { cubeBlocks,cubeBlockName,verifyCubeBlocks,stageReportCubes } from './cube-blocks';
 import { projectSmall } from '../lw/public-projection';
 import { copySlices } from '../lw/sliced-history';
@@ -20,7 +21,7 @@ const weightedKeys = ['weight', 'regular', 'infinite', 'open', 'monthEnd'] as co
 type Weighted = Record<typeof weightedKeys[number], string> & { infiniteRows: number; openRows: number };
 export type PublicRow = { date: string; totals: Record<Kind, number | null>; forecast: Weighted | null } &
   Record<typeof countKeys[number], number | null>;
-export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true; slicedLw?: SlicedSource[]; lwStatus?: Partial<Record<import('../lw/headers').LwKind, 'stale' | 'missing'>> };
+export type Draft = { month: string; rows: PublicRow[]; layout: 'compact' | 'wide'; kpi?: Report; design?: Design; weekly?: WeekRelease; frozen?: FrozenForecast[]; pilot?: true; slicedLw?: SlicedSource[]; lwStatus?: Partial<Record<import('../lw/headers').LwKind, 'stale' | 'missing'>>; kaStatus?: Partial<Record<import('./schema').KaKind, 'stale' | 'missing'>> };
 export type Release = Draft & { schema: 'ewd-ka-release-1' | 'ewd-ka-release-2'; generation: number; id: string; at: string; rollbackOf: string | null };
 type Marker = { id: string; generation: number; sha256: string };
 const markerPattern = /^ka-view-(\d{7})-([a-f0-9]{32})\.ok\.json$/;
@@ -65,7 +66,7 @@ export function checkedWeekRelease(value: unknown): WeekRelease {
   }
   return value as WeekRelease;
 }
-const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot', 'slicedLw', 'lwStatus'] as const;
+const optionalDraftKeys = ['kpi', 'design', 'weekly', 'frozen', 'pilot', 'slicedLw', 'lwStatus', 'kaStatus'] as const;
 const present = (value: Record<string, unknown>) => optionalDraftKeys.filter(key => Object.hasOwn(value, key));
 
 export function makeDraft(audit: Audit, layout: Draft['layout'], kpi?: Report, design?: Design): Draft {
@@ -98,6 +99,9 @@ export function checkedDraft(value: unknown): Draft {
   if (Object.hasOwn(value, 'lwStatus') && (!isRecord(value.lwStatus) ||
       Object.entries(value.lwStatus).some(([kind, state]) => !types.includes(kind as SourceKind) ||
         !kind.startsWith('LW_') || state !== 'stale' && state !== 'missing'))) fail('Ungültiger Status einer LW-Quelle.');
+  if (Object.hasOwn(value, 'kaStatus') && (!isRecord(value.kaStatus) ||
+      Object.entries(value.kaStatus).some(([kind, state]) => !kaTypes.includes(kind as import('./schema').KaKind) ||
+        state !== 'stale' && state !== 'missing'))) fail('Ungültiger Status einer KA-Quelle.');
   let previous = '';
   for (const row of value.rows) {
     if (!isRecord(row) || !hasKeys(row, ['date', 'totals', 'forecast', ...countKeys]) || !date(row.date) ||
@@ -137,7 +141,7 @@ async function verify(marker: unknown, payload: string): Promise<Release> {
       !count(marker.generation) || !isHash(marker.sha256) || await digest(payload) !== marker.sha256) fail('Die Freigabe-Prüfsumme stimmt nicht.');
   const value: unknown = JSON.parse(payload);
   if (!isRecord(value) || !hasKeys(value, ['schema', 'id', 'generation', 'at', 'rollbackOf', 'month', 'layout', 'rows', ...present(value)]) ||
-      value.schema !== ((Object.hasOwn(value, 'slicedLw')||(value.kpi as Report|undefined)?.cubeBlocks) ? 'ewd-ka-release-2' : 'ewd-ka-release-1') || value.id !== marker.id || value.generation !== marker.generation ||
+      value.schema !== ((Object.hasOwn(value, 'slicedLw')||((value.kpi as Report|undefined)?.cubeBlocks || (value.kpi as Report|undefined)?.periodBlocks)) ? 'ewd-ka-release-2' : 'ewd-ka-release-1') || value.id !== marker.id || value.generation !== marker.generation ||
       Number(value.generation) < 1 || Number(value.generation) > 9999999 || typeof value.at !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value.at) ||
       !(value.rollbackOf === null || isId(value.rollbackOf))) fail('Die veröffentlichte Versionsbeschreibung ist ungültig.');
@@ -186,6 +190,10 @@ async function inspectReleases(folder: FileReader, keep: (release: Release) => v
       for (const source of current.slicedLw ?? []) {
         if (source.slices.some(block => !names.has(sliceName(block.hash)))) fail('Ein freigegebener LW-Ergebnisabschnitt fehlt.');
         if (checkSlices || checkQuarantine) for await (const _ of readSlices(folder, source)) { /* Verify each bounded block. */ }
+      }
+      if(current.kpi?.periodBlocks){
+        if(current.kpi.periodBlocks.blocks.some(b=>!names.has(cubeBlockName(b.hash)))) fail('Ein KA-Zeitreihenblock fehlt.');
+        if(checkSlices) for await(const _ of readPeriodGroups(folder,current.kpi.periodBlocks)) {}
       }
       for(const index of Object.values(current.kpi?.cubeBlocks??{})){if([...cubeBlocks(index)].some(b=>!names.has(cubeBlockName(b.hash))))fail('Ein KA-Ergebnisblock fehlt.');if(checkSlices||checkQuarantine)await verifyCubeBlocks(folder,index);}
       occupied.set(generation, (occupied.get(generation) ?? 0) + 1);
@@ -247,7 +255,7 @@ export function fitsViewPackage(payload: string, marker: Marker, limit = 64 * 10
 export async function prepare(draft: Draft, generation: number, rollbackOf: string | null = null) {
   checkedDraft(draft);
   if(draft.slicedLw?.some(s=>!s.projection)||Object.values(draft.kpi?.lw?.sources??{}).some(s=>s&&!s.publicSummary))fail('Private LW-Kohorten dürfen nicht veröffentlicht werden. Geprüfte KPI-Projektion erforderlich.');
-  const release: Release = { ...draft, schema: (draft.slicedLw||draft.kpi?.cubeBlocks) ? 'ewd-ka-release-2' : 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
+  const release: Release = { ...draft, schema: (draft.slicedLw||draft.kpi?.cubeBlocks||draft.kpi?.periodBlocks) ? 'ewd-ka-release-2' : 'ewd-ka-release-1', generation, id: newId(), at: new Date().toISOString(), rollbackOf };
   const payload = json(release);
   const marker: Marker = { id: release.id, generation, sha256: await digest(payload) };
   if (!fitsViewPackage(payload,marker)) {
@@ -277,6 +285,7 @@ export async function publish(folder: FileWriter, draft: Draft, simulate = false
     if (check?.strict) await verifySliceHashes(folder, source);
     else for await (const _ of readSlices(folder, source)) { /* Verify standalone publication and rollback. */ }
   }
+  if(built.release.kpi?.periodBlocks) for await(const _ of readPeriodGroups(folder,built.release.kpi.periodBlocks)) {}
   for(const index of Object.values(built.release.kpi?.cubeBlocks??{}))await verifyCubeBlocks(folder,index);
   const current = await releaseIndex(folder);
   if (current.conflict || current.highest !== scan.highest || check?.strict && current.rejected) fail('Der Ergebnisordner wurde geändert. Prüfen Sie die Versionsliste erneut.');
@@ -289,6 +298,6 @@ export async function openPackage(text: string) {
   if (!isRecord(value) || !hasKeys(value, ['format', 'marker', 'payload']) || value.format !== 'ewd-ka-view-package-1' ||
       typeof value.payload !== 'string') return fail('Wählen Sie ein veröffentlichtes KA-Ergebnispaket.');
   const release = await verify(value.marker, value.payload);
-  if (release.slicedLw||release.kpi?.cubeBlocks) fail('Diese Freigabe enthält externe Ergebnisabschnitte. Öffnen Sie den freigegebenen Ergebnisordner.');
+  if (release.slicedLw||release.kpi?.cubeBlocks||release.kpi?.periodBlocks) fail('Diese Freigabe enthält externe Ergebnisabschnitte. Öffnen Sie den freigegebenen Ergebnisordner.');
   return release;
 }

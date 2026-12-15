@@ -1,0 +1,48 @@
+{
+  "version": "0.5.3",
+  "kind": "program-and-source-verification-1",
+  "sourceCommit": "d180bef0cb9af58e65006c0255902883c08d2403",
+  "sourceDirty": false,
+  "calculationSourceFingerprint": "861f6e295a50a00bf7e86ad23f68b47d00efdc209db7f2a2ef14c4af5a7b39dc",
+  "syntheticOnly": true,
+  "acceptance": {
+    "version": "0.5.3",
+    "status": "DEVELOPMENT_TEST_PACKAGE",
+    "internalTechnical": "OPEN",
+    "localAcceptance": "OPEN",
+    "productionApproved": false,
+    "unverifiedAcceptanceTests": [
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10",
+      "T11",
+      "T12"
+    ]
+  },
+  "programHashes": {
+    "08_DOKUMENTATION/052_ANWENDERANLEITUNG.html": "ad0ea283bdcba55029b0f89099ef2935b0eb419cd37b62ff76c6ac8b9aab99fc",
+    "08_DOKUMENTATION/051_ANWENDERANLEITUNG.html": "fe40e01efcc8b1fa3641053f006e9333d0cb598cf87ccee647691cf66fe6efe7",
+    "08_DOKUMENTATION/050_ANWENDERANLEITUNG.html": "70ce59fef7440aa9a4af374c19ce269c299211cfb3cdb2b9d091d0d3364e6542",
+    "START_HIER.html": "cc40e6dd96551642ebddc2139519d6a5d7ff087817902835d72dfc3dcb51ae50",
+    "01_ADMIN/Admin.html": "bba5c43419370a98826c07710b49ddee25e9dca11cf2ff64af0b25bc98852806",
+    "01_ADMIN/P2-Admin.html": "28c2b6f21196013559bbaa4d2c4c7bca19aff21750e1179bdb4e3afbb3c8077f",
+    "04_RELEASE/Dashboard.html": "bfb5717a5d126577cee5ffac6e4761222edeb34c19ed2ebedcad6b0450e6099e",
+    "04_RELEASE/P2-Dashboard.html": "b173a6e95bca0bda02bc64bfc2362c745332c8ba4dc93ee3ef32a504cf5c1238",
+    "08_DOKUMENTATION/047_ANWENDERPRUEFUNG.html": "0a477630a58df5b24bb063967579d00251c9fa8a800bb0c0ab8a52ce99daeaa9",
+    "08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html": "e16fc4036d15b045a323989b6d45b72483568bd4b1ab16aabe266bbf54e3894f",
+    "08_DOKUMENTATION/049_ANWENDERPRUEFUNG.html": "4d5077c8fce749b753d00496aa09cda0178a1a779f4513f92034c649fb06f628",
+    "08_DOKUMENTATION/0410_BETRIEBSPRUEFUNG.html": "fb0b658506b5db0bb77eaf3193c9b6379c588dbc7f582c0ce3d76d2c6ba0ea6a",
+    "08_DOKUMENTATION/P410_PERFORMANCE_DIAGNOSE.html": "b77c71689ce48abc5d26500eafc2f880a7f67593586272b89b22e94f078b0eb5",
+    "08_DOKUMENTATION/P410_WIEDERANLAUF.html": "cf3053ccc5f25f0b06fca95a6ee1579e9672e43daaabe28804569f80d7580f92",
+    "08_DOKUMENTATION/UPDATE.html": "9ce080f25ea27382330924770f9bd3a9a84f64d59af630d593251ca5c60be0da",
+    "08_DOKUMENTATION/P4_PRUEFUNG.html": "48ff956f3771392ea7955f566142291c75b225d928046fc8c4b5101c4b5b5868"
+  },
+  "note": "Paketprüfsummen stehen außerhalb dieses ZIPs; keine zirkuläre Selbstreferenz. Kein Merge oder Produktivstart."
+}

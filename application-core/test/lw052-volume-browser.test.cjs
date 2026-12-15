@@ -3,6 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const { createReadStream } = require('node:fs');
 const fs = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -21,27 +23,50 @@ const auditCohorts = process.env.EWD_LW052_AUDIT_COHORTS === '1';
 const multipart = process.env.EWD_LW052_PARTS_DIR;
 const resume = process.env.EWD_LW052_RESUME;
 const combinedGenerations = process.env.EWD_LW052_COMBINED_GENERATIONS === '1';
-const rows = Number(process.env.EWD_LW052_ROWS ?? (supplied ? 3_000_000 : 66_000));
+const t05 = process.env.EWD_LW053_T05 === '1';
+const t06 = process.env.EWD_LW053_T06 === '1';
+const largeRun = Boolean(supplied) || t05 || t06;
+const rows = Number(process.env.EWD_LW052_ROWS ?? (largeRun ? 3_000_000 : 66_000));
 const gas = Number(process.env.EWD_LW052_GAS ?? 1_000_062);
 const name = 'LW_003_VERSORGERWECHSEL_BASE_2026-12-07.csv';
 
-test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: supplied ? 7_200_000 : 360_000, skip:combinedGenerations }, async () => {
+test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { timeout: largeRun ? 7_200_000 : 360_000, skip:combinedGenerations }, async () => {
   const temp = await fs.mkdtemp(join(tmpdir(), 'ewd052-browser-fixture-'));
   const env = await environment();
   let tick;
   let peakRss = 0, peakRenderer = 0;
   try {
     const file = supplied ?? join(temp, name);
-    const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined });
+    const expected = supplied ? { rows, population: { Gas: gas } } : await generate(file, rows, 385052, { matchedReference: combined, largeRows:t05 });
+    if (t05) {
+      assert.equal(multipart, undefined, 'T05 benötigt eine einzelne, ungeteilte BASE-Datei.');
+      assert.ok(rows >= 3_000_000, 'T05 benötigt mindestens drei Millionen Datensätze.');
+      assert.ok((await fs.stat(file)).size >= 2_500_000_000, 'T05 benötigt mindestens 2,5 GB in einer Datei.');
+    }
     let context = await env.launch('de-DE'), admin = context.pages()[0];
     const root = 'SYN-052-LARGE';
     await admin.goto(env.url('01_ADMIN/Admin.html'));
-    const companions = combined ? companionSources() : [];
+    let companions = combined ? companionSources() : [];
+    if(t06){
+      const fixturePath=process.env.EWD_KA053_FIXTURE;
+      assert.ok(fixturePath,'T06 benötigt den Generatorbeleg für KA001.');
+      const fixture=JSON.parse(await fs.readFile(fixturePath,'utf8'));
+      const stat=await fs.stat(fixture.path);
+      assert.ok(stat.size>=150_000_000 && stat.size===fixture.bytes,'KA001 benötigt mindestens 150 MB und einen passenden Beleg.');
+      const hash=createHash('sha256');
+      for await(const chunk of createReadStream(fixture.path))hash.update(chunk);
+      assert.equal(hash.digest('hex'),fixture.sha256,'KA001-Datei widerspricht dem Generatorbeleg.');
+      assert.ok(Number.isSafeInteger(fixture.rows) && fixture.rows>0);
+      companions=companions.filter(([filename])=>!/^KA_001_/i.test(filename));
+      await seedFromFiles(admin,root,[fixture.path]);
+      console.log(JSON.stringify({checkpoint:'T06 KA001 geprüft',bytes:stat.size,rows:fixture.rows,sha256:fixture.sha256}));
+    }
     if (!resume) await prepare(admin, root, mixed ? companions.filter(([filename]) => !filename.startsWith('LW_')) : companions);
+    let companionBytes=0;
     if (mixed && !resume) {
       const otherFiles = (await fs.readdir(mixed)).filter(filename => /^LW_(002|005|006|007)_.*\.csv$/i.test(filename));
       assert.ok(otherFiles.length >= 4);
-      await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
+      companionBytes=await seedFromFiles(admin, root, otherFiles.map(filename=>join(mixed,filename)));
     }
     let bytes;
     const partFiles = multipart ? [1,2,3].map(part=>join(multipart,name.replace('.csv','_PART0' + part + '_OF03.csv'))) : [];
@@ -85,6 +110,11 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       console.log(JSON.stringify({checkpoint:'Unvollständige BASE-Gruppe bis zum Browserverlassen ohne Marker',inputBytes:bytes}));
     } else bytes = await seedFromFiles(admin, root, [file]);
     if (rows >= 3_000_000) assert.ok(bytes >= 1024 ** 3);
+    if(t06){
+      assert.ok(combined && mixed && supplied && !resume && !multipart,'T06 benötigt einen vollständigen, kombinierten Erstimport.');
+      assert.ok(bytes+companionBytes>=3_000_000_000,'T06 benötigt mindestens 3 GB im Eingang.');
+      console.log(JSON.stringify({checkpoint:'T06 kombinierter Browser-Eingang',baseBytes:bytes,companionBytes,totalBytes:bytes+companionBytes}));
+    }
     await choose(admin, root);
     await click(admin, 'dashboard-root', 'Stammordner verbunden');
     await panel(admin, 'wochenlauf');
@@ -98,9 +128,9 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     };
     tick = setInterval(() => {
       try { sample(); } catch { /* The browser may have stopped between samples. */ }
-      if (supplied) admin.locator('#week-progress-label').textContent({timeout:1500})
+      if (largeRun) admin.locator('#week-progress-label').textContent({timeout:1500})
         .then(phase => console.log(JSON.stringify({ elapsedMs: Math.round(performance.now()-start), phase, peakRenderer, peakRss }))).catch(()=>{});
-    }, supplied ? 15_000 : 2_000);
+    }, largeRun ? 15_000 : 2_000);
     let releasedMs = null;
     if (resume !== 'released') {
       let interruptedBlock;
@@ -140,7 +170,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await admin.locator(resume === 'stored' || interruptSlice ? '#week-resume' : '#week-run').click();
       try {
         await admin.waitForFunction(() => /Version 1 automatisch veröffentlicht|Import angehalten/.test(document.querySelector('#status').textContent),
-          undefined, { timeout: supplied ? 3_900_000 : 240_000 });
+          undefined, { timeout: largeRun ? 3_900_000 : 240_000 });
       } catch (error) {
         console.error(await admin.locator('#status').textContent());
         console.error(await admin.locator('#week-progress-label').textContent());
@@ -173,7 +203,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     }, root);
     assert.equal(index.generation, 1);
     console.log(JSON.stringify({checkpoint:'Marker geprüft',releaseMs:releasedMs,manifestBytes:index.manifestBytes,sources:index.sources}));
-    if (combined) assert.ok(['REF_001','LW_002','LW_003','LW_005','LW_006','LW_007','KA_001'].every(source=>index.sources.includes(source)));
+    if (combined) assert.ok(['REF_001','LW_002','LW_003','LW_005','LW_006','LW_007','KA_001','KA_003','KA_005','KA_006'].every(source=>index.sources.includes(source)));
     assert.equal(index.index.metadata.rows, expected.rows);
     assert.equal(index.index.projection,'lw-fixed-kpi-1');assert.equal(index.index.slices.length,1);
     assert.ok(index.index.slices.every(block => block.bytes <= 8 * 1024 ** 2));
@@ -237,7 +267,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     const metric = viewer.locator('[data-binding="LW3-K01"] tbody td').nth(1);
     const localized = n => new Intl.NumberFormat('de-DE').format(n);
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
-      localized(expected.rows), { timeout: supplied ? 950_000 : 90_000 });
+      localized(expected.rows), { timeout: largeRun ? 950_000 : 90_000 });
     const viewerMs = Math.round(performance.now() - start - (releasedMs ?? 0));
     console.log(JSON.stringify({checkpoint:'Gesamtmenge im Viewer sichtbar',viewerMs,rows:expected.rows}));
     assert.equal(await viewer.locator('#board [data-widget]').count(), 14);
@@ -245,7 +275,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
     await viewer.locator('summary').filter({ hasText: /^Sparte ·/ }).click();
     await viewer.getByLabel('Gas', { exact: true }).check();
     await viewer.waitForFunction(expected => document.querySelectorAll('[data-binding="LW3-K01"] tbody td')[1]?.textContent === expected,
-      localized(expected.population.Gas), { timeout: supplied ? 950_000 : 90_000 });
+      localized(expected.population.Gas), { timeout: largeRun ? 950_000 : 90_000 });
     assert.equal(await metric.textContent(), localized(expected.population.Gas));
     console.log(JSON.stringify({checkpoint:'Gasfilter im Viewer geprüft',gas:expected.population.Gas}));
     if (stale) {
@@ -351,7 +381,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       await choose(admin,'SYN-052-LARGE-BACKUP' + suffix);
       const backupStart = performance.now();
       await admin.locator('#system-backup').click();
-      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:supplied ? 900_000 : 360_000});
+      await admin.getByText(/Sicherungsteile geprüft/).waitFor({timeout:largeRun ? 900_000 : 360_000});
       console.log(JSON.stringify({checkpoint:'Sicherungsmanifest bestätigt',backupMs:Math.round(performance.now()-backupStart)}));
       await click(admin,'restore-source','Sicherung gewählt');
       await choose(admin,'SYN-052-LARGE-DATA' + suffix);
@@ -361,7 +391,7 @@ test('Dateibasierter BASE bis zum abschnittsweise gelesenen Browser-Widget', { t
       admin.once('dialog',dialog=>dialog.accept());
       const restoreStart = performance.now();
       await admin.locator('#system-restore').click();
-      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:supplied ? 900_000 : 400_000});
+      await admin.getByText(/Teile wiederhergestellt/).waitFor({timeout:largeRun ? 900_000 : 400_000});
       console.log(JSON.stringify({checkpoint:'Wiederherstellung bestätigt',restoreMs:Math.round(performance.now()-restoreStart)}));
       const restored = await context.newPage();
       await restored.goto(env.url('04_RELEASE/Dashboard.html#lw-003'));

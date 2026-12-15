@@ -189,7 +189,7 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
   const heading = element('h2', title(id));
   heading.dataset.helpReady = 'yes';
   const explanation = kpis[id];
-  heading.append(help(title(id), explanation ? { source: explanation.source, ...(report.version === 1 && /Betrag|Volumen|Forderung|Guthaben/i.test(title(id)) ? { calculation: 'Unveränderte historische Finance-v1-Definition dieses gespeicherten Releases. Nicht mit der aktuellen Finance-v2-Regel umdeuten; Definitionen dieser alten Freigabe und deren damalige Werte sind maßgeblich.' } : { calculation: explanation.note }), object: explanation.unit } : undefined));
+  heading.append(help(title(id), explanation ? { source: explanation.source, ...(report.version === 1 && !report.periodBlocks && /Betrag|Volumen|Forderung|Guthaben/i.test(title(id)) ? { calculation: 'Unveränderte historische Finance-v1-Definition dieses gespeicherten Releases. Nicht mit der aktuellen Finance-v2-Regel umdeuten; Definitionen dieser alten Freigabe und deren damalige Werte sind maßgeblich.' } : { calculation: explanation.note }), object: explanation.unit } : undefined));
   card.append(heading);
   const scalar = cubeScalarWidgets[id];
   if (scalar && report.cube && report.cube.version >= scalar.minimumCube) {
@@ -232,7 +232,7 @@ export function renderWidget(id: string, report: Report, start = '', end = '', b
     return card;
   }
   let base = kpis[id];
-  if (base && report.version === 1 && base.fields.some(([field]) => field.endsWith('Cents') || field === 'financeCount')) {
+  if (base && report.version === 1 && !report.periodBlocks && base.fields.some(([field]) => field.endsWith('Cents') || field === 'financeCount')) {
     base = { ...base, note: 'Historische Finanzdefinition v1: die damals lokal bestätigte gemeinsame Betragsbasis und Vorzeichenregel. Klassifizierte gültige Beträge bilden das Volumen und den Durchschnitt; keine RESTBETRAG-v2-Definition. Die Freigabe bleibt unverändert.',
       fields: base.fields.map(([field, label]) => [field, label.replace(/RESTBETRAG/g, 'damalige Betragsbasis').replace('Gültige Gesamtbeträge', 'Klassifizierte gültige Beträge')]) };
   }
@@ -348,7 +348,7 @@ export function renderGrid(layout: Placement[], report: Report, start = '', end 
   return grid;
 }
 
-export function renderCatalog(target: HTMLElement) {
+export function renderCatalog(target: HTMLElement, renderTable: typeof table = table) {
   const order=Object.keys(sections), rank=(section:string)=>{const index=order.indexOf(section);return index<0?order.length:index;};
   const items = Object.entries(registry).sort(([a,x],[b,y])=>rank(x.section)-rank(y.section)||a.localeCompare(b,'de',{numeric:true})).map(([id, widget]) => [id, widget.sources] as const);
   const rows = items.map(([id, sources]) => {
@@ -356,5 +356,5 @@ export function renderCatalog(target: HTMLElement) {
     return [id, cubeScalarWidgets[id]?.label ?? title(id), sources.join(', '), definition?.unit ?? '—', definition ? String(definition.version) : '—',
       missing?.type ?? 'Berechnet', [definition?.note, missing?.reason].filter(Boolean).join(' ')];
   });
-  table(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');
+  renderTable(target, ['ID', 'Kennzahl', 'Quelle', 'Einheit', 'Version', 'Stand', 'Berechnung oder Grund'], rows, 'Der Katalog ist leer.');
 }

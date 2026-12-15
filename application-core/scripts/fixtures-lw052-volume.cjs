@@ -22,7 +22,7 @@ const label = i => String.fromCharCode(65 + (i >> 5) % 26) + String.fromCharCode
 const statusId = (workflow, status, matched) => 'SYN-STATUS-' + (matched ? workflow + '-' : '') + status;
 const csv = value => /[";\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 
-async function generate(fileName, rows, seed, { matchedReference = false } = {}) {
+async function generate(fileName, rows, seed, { matchedReference = false, largeRows = false } = {}) {
   assert.match(basename(fileName), /^LW_003_VERSORGERWECHSEL_BASE_2026-12-07\.csv$/);
   assert.ok(Number.isInteger(rows) && rows >= 1 && rows <= 3_000_000);
   assert.ok(Number.isInteger(seed) && seed > 0 && seed <= 0xffffffff);
@@ -79,6 +79,34 @@ async function generate(fileName, rows, seed, { matchedReference = false } = {})
         statusId(workflow, status, matchedReference), phases[status % phases.length] + ' im Bearbeitungsschritt ' + (status + 1),
         'SYN-PROZESS-' + workflow, process, 'SYN-GRUPPE-' + workflow, 'Prozessfamilie ' + process, sectors[sector],
       ];
+      if (largeRows) {
+        // Distinct business-like descriptions; reference keys remain unchanged.
+        const caseDetails = [
+          'Anmeldung eines neuen Energielieferanten mit Prüfung von Marktlokation und geplantem Lieferbeginn',
+          'Einzug in eine bestehende Verbrauchsstelle mit Prüfung der Zuordnung und des vereinbarten Beginns',
+          'Auszug aus einer Verbrauchsstelle mit Prüfung des bestätigten Lieferendes und offener Nachrichten',
+          'Rücknahme einer zuvor gesendeten Wechselmeldung nach Prüfung von Terminen und Antwortstatus',
+          'Korrektur einer fehlerhaften Wechselmeldung mit erneuter Prüfung der betroffenen Prozessschritte',
+          'Abgleich unterschiedlicher Informationen zwischen den beteiligten Marktpartnern zum Wechselvorgang',
+        ];
+        const phaseDetails = [
+          'Eingehende Nachricht und zugehörige Referenzen wurden zur fachlichen Bearbeitung vorgemerkt',
+          'Der laufende Vorgang wartet auf eine fristgerechte Rückmeldung des zuständigen Marktpartners',
+          'Eine Antwort liegt vor und wird anhand der zugehörigen Nachricht und des Status geprüft',
+          'Eine fachliche Klärung zu Terminen und beteiligten Marktpartnern ist noch erforderlich',
+          'Der Vorgang ist abgeschlossen und die bestätigten Informationen stehen für Vergleiche bereit',
+        ];
+        const partnerDetails = [
+          'Abteilung Marktkommunikation für Lieferbeginn und Abrechnung an registrierten Verbrauchsstellen',
+          'Team Wechselprozesse für eingehende Meldungen, Statusänderungen und Terminabstimmungen',
+          'Koordination für Netzbetreiberanfragen und Antworten zu bestehenden Lieferverhältnissen',
+        ];
+        fields[6] = (caseDetails[workflow] + ' – Abstimmung mit Netzbetreiber und Lieferant').slice(0,120);
+        fields[7] = (phaseDetails[phase] + ' – dokumentierte Bearbeitung').slice(0,120);
+        if (fields[8]) fields[8] = fields[8] + ' – ' + phaseDetails[(phase + 2) % phaseDetails.length];
+        fields[9] = (fields[9] + ' – ' + partnerDetails[sender % partnerDetails.length]).slice(0,120);
+        fields[11] = (fields[11] + ' – ' + partnerDetails[recipient % partnerDetails.length]).slice(0,120);
+      }
       section += fields.map(csv).join(';') + '\r\n';
       if (section.length >= 1024 * 1024) await flush();
     }
@@ -87,6 +115,7 @@ async function generate(fileName, rows, seed, { matchedReference = false } = {})
     await fd.close();
   }
   if (rows === 3_000_000) assert.ok(bytes >= 1024 ** 3, 'Fixture unterschreitet 1 GiB');
+  if (largeRows && rows === 3_000_000) assert.ok(bytes >= 2_500_000_000, 'T05-Fixture unterschreitet 2,5 GB');
   return { seed, rows, bytes, sha256: digest.digest('hex'), expectedUniqueIds: rows,
     population, selectedConditions, nulls, distinctDaySenderStatusSector };
 }

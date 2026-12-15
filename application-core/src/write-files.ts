@@ -24,17 +24,27 @@ export async function chooseWritable(role: 'workspace' | 'results', other?: Dire
 
 export function openWriter(directory: Directory, maxBytes: number): FolderWriter {
   const reader = asReader(directory, maxBytes);
-  async function write(handle: FileSystemFileHandle, text: string, emptyOnly = false) {
+  async function write(handle: FileSystemFileHandle, text: string | Blob, emptyOnly = false) {
     const name = directory.name+'/'+handle.name;
     const writable = await ioMeasure('Schreibstrom öffnen',name,()=>handle.createWritable());
     try {
       if (emptyOnly && (await handle.getFile()).size !== 0) fail('Die vorhandene Datei wurde zwischenzeitlich befüllt. Öffnen Sie den Datenordner erneut.');
-      await ioMeasure('Inhalt schreiben',name,()=>writable.write(text),()=>({written:new TextEncoder().encode(text).byteLength}));
+      await ioMeasure('Inhalt schreiben',name,()=>writable.write(text),()=>({written:typeof text === 'string' ? new TextEncoder().encode(text).byteLength : text.size}));
       await ioMeasure('Schreiben abschließen',name,()=>writable.close());
     } catch (error) {
       await ioMeasure('Schreibstrom abbrechen',name,()=>writable.abort()).catch(() => {});
       throw error;
     }
+  }
+  async function create(name: string, text: string | Blob) {
+      try {
+        await ioMeasure('Vorhandensein prüfen',directory.name+'/'+name,()=>directory.getFileHandle(name));
+        fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error;
+      }
+      const handle = await ioMeasure('Datei anlegen',directory.name+'/'+name,()=>directory.getFileHandle(name, { create: true }));
+      await write(handle,text);
   }
   return {
     ...reader,
@@ -44,15 +54,6 @@ export function openWriter(directory: Directory, maxBytes: number): FolderWriter
       const handle = await ioMeasure('Dateihandle öffnen',directory.name+'/'+name,()=>directory.getFileHandle(name));
       await write(handle,text,true);
     },
-    async create(name, text) {
-      try {
-        await ioMeasure('Vorhandensein prüfen',directory.name+'/'+name,()=>directory.getFileHandle(name));
-        fail('Eine Datei mit diesem Namen ist bereits vorhanden. Vorhandene Dateien bleiben erhalten.');
-      } catch (error) {
-        if (!(error instanceof DOMException) || error.name !== 'NotFoundError') throw error;
-      }
-      const handle = await ioMeasure('Datei anlegen',directory.name+'/'+name,()=>directory.getFileHandle(name, { create: true }));
-      await write(handle,text);
-    },
+    create, createBlob: create,
   };
 }

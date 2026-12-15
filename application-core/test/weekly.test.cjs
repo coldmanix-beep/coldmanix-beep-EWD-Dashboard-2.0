@@ -141,6 +141,7 @@ test('Erstimport, automatische Folgewoche und unveränderte Wiederholung behalte
   assert.equal(start.status, 'WARN', start.notes.join(' '));
   assert.equal(start.released, 1);
   assert.equal(state.ledger.entries.length, 48);
+  assert.ok(!(await state.workspace.names()).some(name => name.startsWith("ka-draft-")));
   const next = await state.run([...history, ...groups.at(-1)]);
   assert.equal(next.released, 2, next.notes.join(' '));
   assert.equal(next.outside, 0);
@@ -726,4 +727,247 @@ test('Explizite geprüfte Zuordnung anders datierter LW003-Originale behält Nam
  const run=files=>state.run(files,{scratch:scratch(dir),parse:(file,progress)=>parseFile(file,(text,s)=>state.ledger.stage(text,s),progress,undefined,scratch(dir))});
  try{await saveAssignments(state.workspace,assignments);const partial=await run([files[2],files[0]]);assert.equal(partial.released,null);assert.equal(state.ledger.active().length,0);const complete=await run([files[1]]);assert.equal(complete.released,1,complete.notes.join(' '));const entry=state.ledger.active()[0];assert.equal(entry.execution,'2026-12-07');assert.equal(entry.rows,3);assert.equal(entry.source.originalName,null);assert.equal(entry.source.role,'BASE');assert.equal(entry.source.groupAssignment.reason,assignments[0].reason);assert.deepEqual((await readAssignments(state.workspace)).map(a=>a.name),files.map(f=>f[0]));assert.equal((await run(files)).released,1);const backup=memory();await out('full-backup').fullBackup(state.workspace,state.results,backup,'0.5.2');const restored=memory(),results=memory();await out('full-backup').fullRestore(backup,restored,results);assert.equal((await readAssignments(restored)).length,3);assert.equal((await new KaLedger(restored).open()).active()[0].rows,3);
  }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('Übergroßer 0.5.2-Entwurf bleibt privat und ist bytegenau in geprüften Teilen wiederherstellbar', async()=>{
+  const {createHash}=require('node:crypto');
+  function blobs(folder) {
+    folder.blob=async name=>{const value=folder.files.get(name);assert.ok(value instanceof Blob);return value;};
+    folder.createBlob=folder.create;
+    return folder;
+  }
+  const state=await setup();
+  assert.equal((await state.run(groups[0])).released,1);
+  const old='ka-draft-1796650000000-'+'a'.repeat(32)+'.json';
+  const unit=Buffer.alloc(1024*1024,65),sha=createHash('sha256');
+  const chunks=Array.from({length:239},()=>{sha.update(unit);return new Blob([unit]);});
+  const original=new Blob(chunks),expected=sha.digest('hex');
+  blobs(state.workspace).files.set(old,original);
+  const backup=blobs(memory()), restored=blobs(memory());
+  await fullBackup(state.workspace,undefined,backup,'0.5.3');
+  const saved=[...backup.files.keys()].filter(name=>name.startsWith('workspace--'+old+'.block-'));
+  assert.equal(saved.length,60);
+  assert.ok(saved.every(key=>backup.files.get(key).size<=4*1024*1024));
+  await fullRestore(backup,restored);
+  const hash=createHash('sha256');
+  for await(const part of restored.files.get(old).stream())hash.update(part);
+  assert.equal(hash.digest('hex'),expected);
+  backup.files.set(saved[0],new Blob([Buffer.alloc(4*1024*1024,66)]));
+  const empty=blobs(memory());
+  await assert.rejects(fullRestore(backup,empty),/Prüfsumme/);
+  assert.equal(empty.files.size,0);
+});
+
+test('KA-Berechnungsfehler lässt geprüfte LW-Ergebnisse zur Freigabe zu', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw],{
+    async analyze(cutoff) {
+      const session = kpiSession({}, {asOf:cutoff});
+      const parts = [];
+      for (const entry of state.ledger.active().filter(entry => entry.kind === 'LW_003')) {
+        parts.push(await state.ledger.load(entry));
+      }
+      session.add(parts);
+      if (!parts.some(part => part.execution === cutoff)) parts.push({kind:'LW_003',execution:cutoff,rows:[]});
+
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),kaFailure:'Synthetischer Analysefehler'};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.deepEqual(Object.keys(result.sources),['LW_003']);
+  assert.ok(result.records.filter(file => file.name.startsWith('KA_')).every(file => file.publication === 'Gespeichert · Freigabe offen'));
+  const published = (await releases(state.results)).versions[0];
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row => row.totals.KA_001 === null));
+});
+
+test('Unabhängige KA001-Berechnung bleibt bei Fehler weiterer KA-Quellen veröffentlicht', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw],{
+    async analyze(cutoff) {
+      const session=kpiSession({}, {asOf:cutoff});
+      const parts=[];
+      for(const entry of state.ledger.active().filter(entry=>entry.kind==='KA_001'||entry.kind==='LW_003'))
+        parts.push(await state.ledger.load(entry));
+      session.add(parts);
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),
+        failedKa:{KA_003:'Synthetischer Quellenfehler',KA_005:'Synthetischer Quellenfehler',KA_006:'Synthetischer Quellenfehler'}};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.ok(result.sources.KA_001);
+  assert.equal(result.sources.KA_003,undefined);
+  const published=(await releases(state.results)).versions[0];
+  assert.deepEqual(published.kaStatus,{KA_003:'missing',KA_005:'missing',KA_006:'missing'});
+  assert.ok(published.kpi.cube.sources.KA_001);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row=>row.totals.KA_003===null));
+});
+
+test('Fehler der KA001-Quellberechnung hält unabhängige KA003- und LW-Ergebnisse nicht zurück', async () => {
+  const state = await setup();
+  const {csv,name,row}=require('../scripts/fixtures-lw051.cjs');
+  const lw=[name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result=await state.run([...groups[0].filter(([filename])=>/^KA_00[13]_/.test(filename)),lw],{
+    async analyze(cutoff){
+      const session=kpiSession({}, {asOf:cutoff}),parts=[];
+      for(const entry of state.ledger.active().filter(entry=>entry.kind==='KA_003'||entry.kind==='LW_003'))
+        parts.push(await state.ledger.load(entry));
+      session.add(parts);
+      return {audit:calculate(parts,cutoff.slice(0,7)),kpi:session.finish(),invoiceStream:true,
+        failedKa:{KA_001:'Synthetischer Quellenfehler'}};
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.ok(result.sources.KA_003);
+  assert.equal(result.sources.KA_001,undefined);
+  const published=(await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_001,'missing');
+  assert.ok(published.kpi.cube.sources.KA_003);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.rows.every(row=>row.totals.KA_001===null));
+});
+
+test('Fehlender KA-Ergebnisblock lässt LW frei und hält KA-Kennzahlen zurück', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const result = await state.run([...groups[0],lw], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const {stageCubeSource} = out('cube-blocks');
+      const index = await stageCubeSource('KA_001',current.kpi.report.cube.sources.KA_001,state.workspace);
+      current.kpi.report.cubeBlocks = {KA_001:index};
+      const block = index.root.arrays.cells[0];
+      assert.ok(block);
+      const filename = [...state.workspace.files.keys()].find(name => name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.match(result.notes.join(' '),/KA-Ergebnisblöcke/);
+  const published = (await releases(state.results)).versions[0];
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.deepEqual(published.kpi.series,{});
+  assert.ok(published.rows.every(row => row.totals.KA_001 === null));
+});
+
+test('Beschädigter segmentierter KA003-Block hält KA001 und LW quellenweise verfügbar', async () => {
+  const state = await setup();
+  const {csv, name, row} = require('../scripts/fixtures-lw051.cjs');
+  const lw = [name('LW_003','2026-11-23'),csv('LW_003',[row('LW_003',0)])];
+  const proof=[{date:'2028-01-03',values:{removed:1,confirmed:1,other:0,contradictions:0,missingContext:0,outsideWindow:0}}];
+  const result = await state.run([...groups[0],lw], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const {stageCubeSource} = out('cube-blocks');
+      const sources = current.kpi.report.cube.sources;
+      const invoice = await stageCubeSource('KA_001',sources.KA_001,state.workspace);
+      const order = await stageCubeSource('KA_003',sources.KA_003,state.workspace);
+      delete sources.KA_001;
+      delete sources.KA_003;
+      current.kpi.report.cubeBlocks = {KA_001:invoice,KA_003:order};
+      current.kpi.report.series.bookingLinks=proof;
+      const block = order.root.arrays.cells[0];
+      assert.ok(block);
+      const filename = [...state.workspace.files.keys()].find(name => name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  assert.equal(result.sources.KA_003,undefined);
+  assert.ok(result.sources.KA_001);
+  assert.ok(result.checkedKpis > 0);
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'missing');
+  assert.ok(published.kpi.cubeBlocks.KA_001);
+  assert.equal(published.kpi.cubeBlocks.KA_003,undefined);
+  assert.ok(published.kpi.lw.sources.LW_003);
+  assert.ok(published.kpi.series.output.length);
+  assert.ok(published.kpi.series.booking.length);
+  assert.deepEqual(published.kpi.series.bookingLinks,proof);
+  assert.ok(published.kpi.series.terms.length);
+  assert.equal(published.kpi.series.joins,undefined);
+  assert.ok(published.kpi.series.invoiceStats.every(point=>!Object.hasOwn(point.values,'mae')));
+  assert.ok(published.rows.every(row => row.totals.KA_003 === null));
+  assert.ok(published.rows.some(row => row.totals.KA_001 !== null));
+});
+
+test('Beschädigter KA003-Block erhält unabhängige ältere Inline-Cubes', async () => {
+  const state = await setup();
+  const result = await state.run(groups[0], {
+    async analyze(cutoff) {
+      const current = await state.analyze(cutoff);
+      const sources = current.kpi.report.cube.sources;
+      const index = await out('cube-blocks').stageCubeSource('KA_003',sources.KA_003,state.workspace);
+      delete sources.KA_003;
+      current.kpi.report.cubeBlocks = {KA_003:index};
+      const filename = [...state.workspace.files.keys()].find(name=>name.includes(index.root.arrays.cells[0].hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+      return current;
+    }
+  });
+  assert.equal(result.released,1,result.notes.join(' '));
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'missing');
+  assert.ok(published.kpi.cube.sources.KA_001);
+  assert.ok(published.kpi.series.output.length);
+  assert.equal(published.kpi.series.joins,undefined);
+  assert.equal(published.weekly.sources.KA_003,undefined);
+});
+
+test('Beschädigter KA003-Block erhält geprüften früheren Stand und dessen Eingangsbeleg', async () => {
+  const state = await setup();
+  const {stageCubeSource} = out('cube-blocks');
+  async function segmented(cutoff,damage) {
+    const current = await state.analyze(cutoff);
+    const sources = current.kpi.report.cube.sources;
+    const invoice = await stageCubeSource('KA_001',sources.KA_001,state.workspace);
+    const order = await stageCubeSource('KA_003',sources.KA_003,state.workspace);
+    delete sources.KA_001;
+    delete sources.KA_003;
+    current.kpi.report.cubeBlocks = {KA_001:invoice,KA_003:order};
+    if (damage) {
+      const block = order.root.arrays.cells[0];
+      const filename = [...state.workspace.files.keys()].find(name=>name.includes(block.hash));
+      assert.ok(filename);
+      state.workspace.files.delete(filename);
+    }
+    return current;
+  }
+  const first = await state.run(groups[0],{analyze:cutoff=>segmented(cutoff,false)});
+  assert.equal(first.released,1,first.notes.join(' '));
+  const second = await state.run(groups[1],{analyze:cutoff=>segmented(cutoff,true)});
+  assert.equal(second.released,2,second.notes.join(' '));
+  const published = (await releases(state.results)).versions[0];
+  assert.equal(published.kaStatus.KA_003,'stale');
+  assert.equal(published.weekly.sources.KA_003,'2028-01-03');
+  assert.equal(published.weekly.sources.KA_001,'2028-01-10');
+  assert.ok(published.kpi.cubeBlocks.KA_003);
+  assert.equal(published.kpi.series.joins,undefined);
+  const receipt = await out('ledger').unseal(state.workspace.files.get('ka-week-input-'+published.weekly.receipt+'.json'));
+  assert.ok(receipt.inputs.some(input=>input.kind==='KA_003' && input.day==='2028-01-03'));
+  assert.ok(!receipt.inputs.some(input=>input.kind==='KA_003' && input.day==='2028-01-10'));
+  assert.ok(receipt.inputs.some(input=>input.kind==='KA_001' && input.day==='2028-01-10'));
+});
+
+test('KA-Quellstatus ist versioniert lesbar und weist fremde oder unbekannte Zustände zurück', () => {
+  const { checkedDraft, makeDraft } = out('publication');
+  const { calculate } = out('analysis');
+  const row = {kind:'KA_001',execution:'2026-12-07',rows:[]};
+  const base = makeDraft(calculate([row], '2026-12'), 'wide');
+  assert.deepEqual(checkedDraft({...base,kaStatus:{KA_001:'stale',KA_003:'missing'}}).kaStatus,
+    {KA_001:'stale',KA_003:'missing'});
+  assert.throws(()=>checkedDraft({...base,kaStatus:{LW_003:'stale'}}),/Status einer KA-Quelle/);
+  assert.throws(()=>checkedDraft({...base,kaStatus:{KA_001:'aktuell'}}),/Status einer KA-Quelle/);
+  assert.equal(checkedDraft(base).kaStatus,undefined);
 });

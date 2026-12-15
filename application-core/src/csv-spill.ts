@@ -8,6 +8,7 @@ const maxLeafBytes = 12 * 1024 * 1024;
 const maxBufferChars = 256 * 1024;
 const maxDepth = 64;
 const hexadecimal = '0123456789abcdef';
+export const historyLeafBytes = 6 * 1024 * 1024;
 
 type SpillRecord = [hash: string, key: string, row: Row];
 type Bucket = { name: string; sha256: string; bytes: number };
@@ -175,7 +176,7 @@ export async function createCsvSpill(parent: ScratchFolder,
 export type CsvSpill = Awaited<ReturnType<typeof createCsvSpill>>;
 
 /** Preserves input order within each entity across all observations. */
-export async function createHistorySpill(parent: ScratchFolder, leafBytes = 6 * 1024 * 1024) {
+export async function createHistorySpill(parent: ScratchFolder, leafBytes = historyLeafBytes, streamSingleKey = false) {
   const name = 'ewd-import-staging-' + newId();
   const scratch = await parent.getDirectoryHandle(name, { create: true });
   const first = new BucketWriter(scratch, 'history-', 0);
@@ -189,18 +190,23 @@ export async function createHistorySpill(parent: ScratchFolder, leafBytes = 6 * 
     }
     if (depth >= maxDepth) fail('Die Historie eines Schlüssels überschreitet das Speicherbudget eines Analyseabschnitts.');
     const child = new BucketWriter(scratch, bucket.name + '-', depth);
-    let next: Bucket[];
+    let next: Bucket[] = [];
+    let multiple = false;
     try {
-      let firstHash: string | undefined, multiple = false;
+      let firstHash: string | undefined;
       for await (const line of lines(file, bucket)) {
         const hash = line.slice(2, 66);
         firstHash ??= hash;
         multiple ||= firstHash !== hash;
         await child.write(hash,line);
       }
-      if (!multiple) fail('Die Historie eines Schlüssels überschreitet das Speicherbudget eines Analyseabschnitts.');
-      next = await child.finish();
+      if (!multiple) {
+        if (!streamSingleKey) fail('Die Historie eines Schlüssels überschreitet das Speicherbudget eines Analyseabschnitts.');
+      } else {
+        next = await child.finish();
+      }
     } finally { await child.abort(); }
+    if (!multiple) yield lines(file, bucket);
     await scratch.removeEntry(bucket.name);
     for (const part of next) yield* leaves(part, depth + 1);
   }

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const version = '0.5.2';
+export const version = '0.5.3';
 const buildHash=createHash('sha256');
 async function fingerprintSources(directory){for(const e of(await readdir(join(root,directory),{withFileTypes:true})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){const name=directory+'/'+e.name;if(e.isDirectory())await fingerprintSources(name);else if(/\.(ts|json)$/.test(e.name)){buildHash.update(name+'\0');buildHash.update(await readFile(join(root,name)));}}}
 await fingerprintSources('src');buildHash.update(await readFile(join(root,'package-lock.json')));
@@ -51,7 +51,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
 await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
 await build({
-  absWorkingDir: root, entryPoints: Object.fromEntries([...['analytical-input','cube-blocks','base-assignment','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
+  absWorkingDir: root, entryPoints: Object.fromEntries([...['snapshot-transitions','order-booking-evidence-stream','booking-relations-stream','order-relations-stream','snapshot-entity-stream','ka-snapshot-cube-stream','ka005-cube-stream','analytical-input','invoice-history-spill','ka001-cube-stream','contract-pair-sort','contract-pattern-stream','import-template','cube-blocks','base-assignment','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
     .map(file => [file, 'src/ka/' + file + '.ts']), ...['model','query','registry','settings','geo','report','relations','structures','status-library','sliced-kpis','public-projection','public-contract','sliced-history'].map(file=>['lw-'+file,'src/lw/'+file+'.ts']), ['csv-stream','src/csv-stream.ts'], ['platform-registry','src/platform-registry.ts'], ['kpi-operators','src/kpi-operators.ts'], ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts']]),
   bundle: true, define: { __KA_VERSION__: JSON.stringify(version),__KA_BUILD__:JSON.stringify(fingerprint) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
 });

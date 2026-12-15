@@ -84,3 +84,57 @@ test('0.4.7-Partition ohne Exportbeleg bleibt bytegleich und kann Legacy-BASE oh
  await ledger.import(parsed,false);const before=[...folder.files];const reopened=await new KaLedger(folder).open(),s=kpiSession();for(const e of reopened.active())s.add([await reopened.load(e)]);
  const r=s.finish().report;assert.deepEqual(r.cube.sources.KA_001.coverage.legacyBaseDates,['2028-01-03']);assert.deepEqual([...folder.files],before);assert.doesNotMatch(JSON.stringify(r),/\.csv|PRIVATE/);
 });
+
+test('KA_003 speichert die 18. Feldrevision positionssicher neben bestehenden 17-Feld-Daten',async()=>{
+ const {cell,availability}=out('schema');
+ const {backlogDeadline,backlogHeader}=out('export-contract');
+ const filename=name('KA_003','2026-12-07'), legacy=await parse('KA_003','2026-12-07',sample('KA_003'));
+ const valuesByName=sample('KA_003')[0];
+ const fields=backlogHeader.map(field=>field===backlogDeadline?'Turnus':valuesByName[field]??'');
+ const bytes=new TextEncoder().encode(backlogHeader.join(';')+'\r\n'+fields.join(';')).buffer;
+ const parsed=await parseCSV(filename,bytes),folder=memory(),ledger=await new KaLedger(folder).open();
+ await ledger.import(parsed,false);
+ const reopened=await new KaLedger(folder).open(),part=await reopened.load(reopened.active()[0]);
+ assert.deepEqual(part.rows[0].slice(0,17),legacy.partition.rows[0]);
+ assert.equal(cell('KA_003',part.rows[0],backlogDeadline),'Turnus');
+ assert.equal(availability(legacy.partition,legacy.partition.rows[0],backlogDeadline),'NOT_COLLECTED');
+ assert.equal(availability(part,part.rows[0],backlogDeadline),'VALID');
+});
+
+test('EWD_001 erkennt beide Kontaktverträge ohne P6-Registrierung',()=>{
+ const {contactAssignments}=out('schema');
+ const parse=text=>[...contactAssignments(text)];
+ const old='Anzahl;Fachbereich;ältester Vorgang;Prio;KONTAKTID';
+ const next='ANZAHL;Fachbereich;THEMENBEREICH;ältester Vorgang;Prio;KONTAKTID';
+ assert.equal(parse(old+'\n2;Test;;1;0007')[0].KONTAKTID,'0007');
+ assert.equal(parse(next+'\n2;"Test;Team";;;1;0008')[0].THEMENBEREICH,null);
+ assert.throws(()=>parse(next.replace('THEMENBEREICH','THEMA')+'\n2;Test;;;;0008'),/Kopfzeile/);
+ assert.throws(()=>parse(old+'\n2;Test;;1;'),/KONTAKTID/);
+ assert.equal(exportContracts.EWD_001,undefined);
+});
+
+test('K053 · Alle im Importkatalog angebotenen Revisionen und Dateinamen werden angenommen',async()=>{
+ const {headerRevisions,filenamePatterns,sourceStrategy,filenameDiagnostic}=out('export-contract');
+ for(const [kind,contract] of Object.entries(exportContracts)){
+   const filename=kind==='REF_001'?'Prozess-Status_20261207_120000.csv':contract.exportName+'_2026-12-07.csv';
+   for(const fields of headerRevisions(kind)){
+     const parsed=await parseCSV(filename,new TextEncoder().encode(fields.join(';')+'\r\n').buffer);
+     assert.equal(parsed.partition.kind,kind);
+   }
+   for(const pattern of filenamePatterns(kind)){
+     for(const role of ['','BASE_']){
+       const n=pattern.replace('[BASE_]',role).replace('JJJJ-MM-TT','2026-12-07').replace('JJJJMMTT_HHmmss','20261207_120000').replace('PARTnn_OFnn','PART01_OF02');
+       assert.equal(identifyExport(n)?.id,kind,n);
+     }
+   }
+   assert.equal(identifyExport(contract.exportName+'_2026-02-31.csv'),null);
+   assert.match(filenameDiagnostic(contract.exportName+'_2026-02-31.csv'),new RegExp(kind));
+ }
+ assert.match(sourceStrategy('REF_001'),/^Systemreferenz/);
+ assert.match(sourceStrategy('LW_003'),/^Historisches Vorgangsregister/);
+ assert.match(sourceStrategy('KA_001'),/^Rechnungsregister/);
+ assert.deepEqual(headerRevisions('LW_005').map(h=>h.length),[175]);
+ const fields=[...headerRevisions('LW_003')[0]];fields[1]=fields[0];fields[2]='UNBEKANNT';
+ await assert.rejects(parseCSV('LW_003_VERSORGERWECHSEL_2026-12-07.csv',new TextEncoder().encode(fields.join(';')).buffer),/Fehlend: .*Zusätzlich: UNBEKANNT.*Doppelt:/);
+ assert.match(filenameDiagnostic('EWD_001_test.csv'),/nicht freigeschaltet/);
+});

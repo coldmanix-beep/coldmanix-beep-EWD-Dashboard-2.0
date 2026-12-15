@@ -1,7 +1,8 @@
 import { referenceTimestamp } from '../export-contract';
 import { fieldAliases } from './structures';
 import { activeReference, statusDefinitions, flagFields } from './status-library';
-import { element, smartTable as table, options, download } from '../ui';
+import { element, options, download } from '../ui';
+import { adminTable as table } from '../ka/admin-table';
 import { date, time, number } from '../locale';
 import type { FileWriter } from '../contracts';
 import { fail, newId } from '../contracts';
@@ -30,7 +31,7 @@ export function mountPlatform(hosts:Hosts,context:()=>Context,register:Register)
  const useRef=element('button','Geprüfte Version aktivieren');useRef.id='lw-reference-activate';
  const autoRef=element('button','Neueste geprüfte Version automatisch verwenden');autoRef.id='lw-reference-auto';
  reference.append(openRef,refActive,versions,useRef,autoRef,refInfo,refTable);
- const showRef=async()=>{const {ledger}=context(),entry=ledger.entries.find(e=>e.id===versions.value);refInfo.textContent='Noch keine Systemreferenz importiert.';refTable.replaceChildren();if(!entry)return;
+ const showRef=async()=>{const {ledger}=context(),entry=ledger.entries.find(e=>e.id===versions.value);refInfo.textContent='Noch keine Systemreferenz importiert.';if(!entry){table(refTable,['Status-ID','Originalname','Prozess-ID','Prozessgruppe','Tabelle',...flagFields],[],'Noch keine Systemreferenz importiert.');return;}
  const defs:ReturnType<typeof statusDefinitions>=[];
  const processes=new Set<string>(),groups=new Set<string>();let count=0;
  for await(const p of ledger.parts(entry))for(const definition of statusDefinitions(p.partition.rows)){

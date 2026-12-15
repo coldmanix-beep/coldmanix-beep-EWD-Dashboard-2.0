@@ -32,7 +32,7 @@ export function safeLabel(raw: string) {
   return raw.length <= 128 && !/[\x00-\x1f<>@]|https?:|\b\d{8,}\b/i.test(raw);
 }
 const ageLabel = (n: number | null) => n === null ? 'Datum fehlt' : n < 0 ? 'Negativ' : n <= 7 ? '0–7 Tage' : n <= 30 ? '8–30 Tage' : n <= 60 ? '31–60 Tage' : n <= 90 ? '61–90 Tage' : 'Über 90 Tage';
-function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]) {
+export function dimensions(kind: Kind, row: Row, execution: string, mappings: Mapping[]) {
   const dims: Record<string, string> = {};
   for (const [dimension, column] of Object.entries(profileColumns[kind])) {
     const raw = cell(kind, row, column)?.trim() ?? '';
@@ -84,6 +84,33 @@ const histAdd = (cell: CubeCell, field: string, amount: number, weight = 1) => {
   const prior = histogram.find(([n]) => n === amount);
   if (prior) prior[1] += weight; else histogram.push([amount, weight]);
 };
+
+/** Adds one booked invoice to its already selected public cell. */
+export function addInvoiceMeasures(group: CubeCell, row: Row) {
+  const sums = group.sums;
+  plus(sums, 'count', 1);
+  const finance = financeV2(cell('KA_001', row, 'Gutschrift/Forderung'), cell('KA_001', row, 'GESAMTRECHNUNG'), cell('KA_001', row, 'RESTBETRAG'));
+  if (finance.volume !== null) { plus(sums, 'volume', Number(finance.volume)); plus(sums, 'volumeCount', 1); } else plus(sums, 'missingTotal', 1);
+  if (finance.category) {
+    plus(sums, finance.category + 'Count', 1);
+    if (finance.rest === null) plus(sums, 'missingRest', 1);
+    else { plus(sums, finance.category, Number(finance.category === 'receivable' ? -finance.rest : finance.rest)); plus(sums, finance.category + 'Valid', 1); }
+  } else plus(sums, 'unclassified', 1);
+  if (finance.unexpectedSign) plus(sums, 'unexpectedSign', 1);
+  const bis = dateOnly(cell('KA_001', row, 'BIS')), lag = bis ? days(group.date, bis) : null;
+  if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
+  else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
+}
+/** Independent snapshot measures; cross-source evidence is added separately. */
+export function addSnapshotMeasures(group: CubeCell, kind:'KA_003'|'KA_006', row:Row, execution:string) {
+  plus(group.sums, 'count', 1);
+  if (group.dims.lock === 'Ja') plus(group.sums, 'locked', 1);
+  if (group.dims.status === 'Buchungsdaten fehlerhaft' || group.dims.status === 'geprüft hat Fehler') plus(group.sums, 'errorStatus', 1);
+  const start = dateOnly(cell(kind, row, kind === 'KA_003' ? 'Abrechnungsdatum' : 'ANGELEGTAM'));
+  if (start) histAdd(group, 'age', days(execution, start));
+  const due = kind === 'KA_003' ? dateOnly(cell(kind, row, 'Überfällig Am')) : null;
+  if (due) histAdd(group, 'overdue', days(execution, due));
+}
 type Membership = Map<string, { cells: Set<number>; count: number; errors?: Map<number, string>; texts?: Map<number, string>; statuses?: Map<number, string>; evidence?: number[] }>;
 function membership(map: Membership, id: string | null, cell: number, count = 1, error?: string, status?: string, text?: string) {
   if (!id) return;
@@ -150,20 +177,9 @@ export function cubeSession(mappings: Mapping[] = []) {
             if (cell(kind, row, 'RECHNUNGSSTATUS')?.trim() !== 'Gebucht') return;
             const date = dateOnly(cell(kind, row, 'RECHNUNGSDATUM')); if (!date) return;
             if (date > cutoff) { destination.future++; return; }
-            const { index, cell: group } = get(date, origin, dimensions(kind, row, cutoff, mappings), undefined, undefined, until), sums = group.sums;
-            plus(sums, 'count', 1);
+            const { index, cell: group } = get(date, origin, dimensions(kind, row, cutoff, mappings), undefined, undefined, until);
             membership(activeContracts, cell(kind, row, 'VERTRAGSID'), index);
-            const finance = financeV2(cell(kind, row, 'Gutschrift/Forderung'), cell(kind, row, 'GESAMTRECHNUNG'), cell(kind, row, 'RESTBETRAG'));
-            if (finance.volume !== null) { plus(sums, 'volume', Number(finance.volume)); plus(sums, 'volumeCount', 1); } else plus(sums, 'missingTotal', 1);
-            if (finance.category) {
-              plus(sums, finance.category + 'Count', 1);
-              if (finance.rest === null) plus(sums, 'missingRest', 1);
-              else { plus(sums, finance.category, Number(finance.category === 'receivable' ? -finance.rest : finance.rest)); plus(sums, finance.category + 'Valid', 1); }
-            } else plus(sums, 'unclassified', 1);
-            if (finance.unexpectedSign) plus(sums, 'unexpectedSign', 1);
-            const bis = dateOnly(cell(kind, row, 'BIS')), lag = bis ? days(date, bis) : null;
-            if (lag === null) plus(sums, 'invalidLag', 1); else if (lag < 0) plus(sums, 'negativeLag', 1);
-            else { histAdd(group, 'lag', lag); for (const n of [30, 60, 90]) if (lag > n) plus(sums, 'over' + n, 1); }
+            addInvoiceMeasures(group,row);
           };
           for (const { row } of invoices.values()) addInvoice(row);
           const history: SourceCube = { ...empty(), observed: [...source.observed], coverage: source.coverage, mode: 'register-history' };
@@ -216,7 +232,7 @@ export function cubeSession(mappings: Mapping[] = []) {
             const found = classifyErrors(kind as 'KA_003' | 'KA_006', rawError);
             const errorLabels = localError ? [dims.error] : found.labels;
             const { index, cell: group } = get(part.execution, '', dims, errorLabels, localError ? [dims.errorCluster] : found.clusters);
-            plus(group.sums, 'count', 1);
+            addSnapshotMeasures(group,kind as 'KA_003'|'KA_006',row,part.execution);
             const order = cell(kind, row, kind === 'KA_003' ? 'AbrechnungID' : 'ABRAUFTRAGID'), contract = cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID');
             if (other) { plus(group.sums, 'sourceComparable', 1); if (order && contract && related.get(order)?.has(contract)) plus(group.sums, 'bookingOverlap', 1); }
             const evidence = kind === 'KA_003' && order ? historyForOrder.get(order) ?? [] : invoiceHistory.get(rowKey(kind, row)) ?? [];
@@ -225,12 +241,6 @@ export function cubeSession(mappings: Mapping[] = []) {
             if ([...register.values()].some(invoice => cell('KA_001', invoice, 'RECHNUNGSSTATUS')?.trim() === 'Gebucht' && cell('KA_001', invoice, 'ABRAUFTRAGID') === order && contract && cell('KA_001', invoice, 'VERTRAGSID') === contract && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM')) && dateOnly(cell('KA_001', invoice, 'RECHNUNGSDATUM'))! <= part.execution && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM')) && dateOnly(cell('KA_001', invoice, 'ANGELEGTAM'))! <= part.execution)) plus(group.sums, 'invoiceEvidence', 1);
             membership(entityMap, rowKey(kind, row), index, 1, JSON.stringify(errorLabels), kind === 'KA_006' ? cell(kind, row, 'RECHNUNGSSTATUS')?.trim() ?? '' : '', rawError);
             membership(contractMap, cell(kind, row, kind === 'KA_003' ? 'VertragID' : 'VERTRAGSID'), index);
-            if (dims.lock === 'Ja') plus(group.sums, 'locked', 1);
-            if (dims.status === 'Buchungsdaten fehlerhaft' || dims.status === 'geprüft hat Fehler') plus(group.sums, 'errorStatus', 1);
-            const start = dateOnly(cell(kind, row, kind === 'KA_003' ? 'Abrechnungsdatum' : 'ANGELEGTAM'));
-            if (start) histAdd(group, 'age', days(part.execution, start));
-            const due = kind === 'KA_003' ? dateOnly(cell(kind, row, 'Überfällig Am')) : null;
-            if (due) histAdd(group, 'overdue', days(part.execution, due));
           } }
         }
         if (kind === 'KA_003' || kind === 'KA_006') {
@@ -267,10 +277,7 @@ function indexes(source: SourceCube, query: Query) {
   if (!dates) { const byDay=new Map<string,number[]>(),quality:number[]=[],all:number[]=[];source.cells.forEach((cell,index)=>{const list=byDay.get(cell.date)??[];list.push(index);byDay.set(cell.date,list);all.push(index);if((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)quality.push(index);});dates={days:[...byDay.keys()].sort(),byDay,quality,all};datesIndex.set(source,dates); }
   let candidates = query.from || query.to ? dates.days.filter(day=>(!query.from||day>=query.from)&&(!query.to||day<=query.to)).flatMap(day=>dates!.byDay.get(day)!) : dates.all;
   if (query.origin && dates.quality.length) candidates=[...new Set([...candidates,...dates.quality])];
-  const filters=Object.entries(query.filters??{}).filter(([,values])=>values.length);
-  const result=candidates.filter(index=>{const cell=source.cells[index];return ((( query.origin && ((cell.sums.invalidRule??0)>0||(cell.sums.openRule??0)>0)) || ((!query.from||cell.date>=query.from)&&(!query.to||cell.date<=query.to))) &&
-    (!query.origin || (source.mode==='register-history'?cell.origin<=query.origin&&cell.date<=query.origin&&(!cell.until||cell.until>query.origin):cell.origin===query.origin)) &&
-    filters.every(([dimension,values])=>dimensionValues(cell,dimension).some(value=>values.includes(value))));});
+  const result=candidates.filter(index=>matchesCubeCell(source.cells[index],source.mode,query));
 
   if (cache.size >= 512) cache.clear(); cache.set(key, result); return result;
 }
@@ -294,6 +301,54 @@ function statistics(hist: number[][]) {
   const median = count ? (rank(Math.floor((count - 1) / 2))! + rank(Math.floor(count / 2))!) / 2 : null;
   return { samples: count, mean: count ? total / count : null, median, p90: count ? rank(Math.ceil(.9 * count) - 1) : null };
 }
+export function matchesCubeCell(cell: CubeCell, mode: SourceCube['mode'], query: Query) {
+  const quality = (cell.sums.invalidRule ?? 0) > 0 || (cell.sums.openRule ?? 0) > 0;
+  if (!(query.origin && quality) && ((query.from && cell.date < query.from) || (query.to && cell.date > query.to))) return false;
+  if (query.origin && (mode === 'register-history'
+    ? cell.origin > query.origin || cell.date > query.origin || Boolean(cell.until && cell.until <= query.origin)
+    : cell.origin !== query.origin)) return false;
+  return Object.entries(query.filters ?? {}).every(([dimension,values]) =>
+    !values.length || dimensionValues(cell,dimension).some(value=>values.includes(value)));
+}
+
+export function cubeQueryAccumulator(source: Pick<SourceCube,'observed'|'horizons'|'planning'|'mode'>, query: Query) {
+  const sums: Record<string,number> = Object.fromEntries(numericFields.map(field=>[field,0]));
+  const histograms = {lag:new Map<number,number>(),age:new Map<number,number>(),overdue:new Map<number,number>()};
+  let activeWeight = 0, selected = false;
+  let histogramEntries = 0;
+  return {
+    get histogramEntries() { return histogramEntries; },
+    add(cell: CubeCell) {
+      if (source.planning === 1 && matchesCubeCell(cell,source.mode,{origin:query.origin??source.observed.at(-1),filters:query.filters})) {
+        activeWeight += cell.sums.activeWeight ?? 0;
+      }
+      if (!matchesCubeCell(cell,source.mode,query)) return false;
+      selected = true;
+      for (const [field,amount] of Object.entries(cell.sums)) plus(sums,field,amount);
+      for (const [field,hist] of Object.entries(histograms)) for (const [value,count] of cell.hist[field] ?? []) {
+        if(field==='lag'||value>=0) {
+          if(!hist.has(value))histogramEntries++;
+          hist.set(value,(hist.get(value)??0)+count);
+        }
+      }
+      return true;
+    },
+    finish(contracts: number, weight: number) {
+      const stats = (hist: Map<number,number>) => statistics([...hist].sort(([a],[b])=>a-b));
+      const lag=stats(histograms.lag);
+      const bounds=query.origin ? source.horizons[query.origin] : undefined;
+      const present=selected || Boolean(bounds && (!query.from||query.from>=bounds[0]) && (!query.to||query.to<=bounds[1])) ||
+        source.observed.some(date=>(!query.from||date>=query.from)&&(!query.to||date<=query.to));
+      return {...sums,termination:source.planning===1?sums.termination:null,activeWeight:source.planning===1?activeWeight:null,
+        count:sums.count,present,contracts,weight,mean:lag.mean,median:lag.median,p90:lag.p90,validLag:lag.samples,
+        age:stats(histograms.age).mean,overdue:stats(histograms.overdue).mean,
+        volume:sums.volumeCount?sums.volume:null,average:sums.volumeCount?sums.volume/sums.volumeCount:null,
+        receivable:sums.receivableValid||!sums.receivableCount?sums.receivable:null,
+        credit:sums.creditValid||!sums.creditCount?sums.credit:null};
+    },
+  };
+}
+
 export function queryCube(source: SourceCube, query: Query = {}, selection?: number[]) {
   const subset = selection ? new Set(selection) : undefined;
   const selected = new Set(indexes(source, query).filter(i => !subset || subset.has(i)));

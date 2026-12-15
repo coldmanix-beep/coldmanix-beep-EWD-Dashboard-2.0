@@ -1,4 +1,9 @@
-import { hydrateCube } from './cube-blocks';
+import { hydrateCube, readPeriodGroups, queryCubeBlocks, queryCubeBlockHistogram, queryInvoiceGroups, queryInvoicePeriods, querySourceGroups, querySnapshotMovement, cubeBlockDates, cubeBlockDimensions, type CubeSourceIndex } from './cube-blocks';
+import { completedPeriod, periodEnd as comparisonPeriodEnd } from './operational';
+import { multiSelect } from './multi-select';
+import { labels as cubeLabels,type Query } from './cube';
+import { periodEnd, type OutputPeriod } from './output';
+import { groupChart } from './charts';
 import type { KaKind } from './schema';
 import { renderLw, resetLwState } from '../lw/view';
 import { errorCatalogVersion } from './error-catalog';
@@ -13,13 +18,13 @@ import { kpis, pointsFor, type Facet } from './kpi';
 import { profileLabel, readScope } from './profiles';
 import { permittedFolders, rememberFolders } from './handle-store';
 import { renderGrid, renderWidget, type ChoosePeriod, type Granularity } from './kpi-view';
-import { defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, type Section } from './widget-config';
+import { cubeWidgetGroups, defaultWidgets, outputDetails, outputLayout, primarySource, sections, standardLayouts, title, type Section } from './widget-config';
 import { fail, type FileReader } from '../contracts';
 import { asReader, directoryPicker, readText, roleFile, roleText, type Directory } from '../files';
-import { byId, element, options, status, userError } from '../ui';
+import { byId, element, options, status, table, userError } from '../ui';
 import { boards, widgets } from './boards';
 import { openPackage, releaseIndex, type Release } from './publication';
-import { date, isoWeek, month, number, time } from '../locale';
+import { date, euroCents, isoWeek, month, number, time } from '../locale';
 import { plusDays, shiftMonth } from './planning';
 import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
@@ -33,6 +38,397 @@ let comparisonDay = '';
 let current: Release | undefined;
 let busy = false;
 let cubeQueue=Promise.resolve(),cubeLoading:string|undefined;const cubeUnavailable=new Set<string>();
+let periodsLoading: string | undefined;
+let periodsSelection: string | undefined;
+const periodsUnavailable = new Set<string>();
+let invoiceBlockState: {id:string; filters:Record<string,string[]>; origin:string; year:string; day:string} | undefined;
+
+function renderInvoiceBlocks(folder: FileReader, index: CubeSourceIndex, release: Release, start: string, end: string) {
+  if (invoiceBlockState?.id !== release.id) invoiceBlockState = {id:release.id,filters:{},origin:'',year:'',day:''};
+  const state = invoiceBlockState;
+  const host = element('section','','card');
+  const filter = element('details'); filter.id = 'ka-filter-panel';
+  filter.append(element('summary','Filter und Gruppierung'));
+  const dateLabel = element('label','Quellstand');
+  const day = element('select'); day.setAttribute('aria-label','Quellstand');
+  options(day,[['','Aktueller Stand'],...index.root.meta.observed.map(value=>[value,date(value)] as [string,string])],state.origin);
+  dateLabel.append(day); filter.append(dateLabel);
+  const yearLabel=element('label','Jahr'),year=element('select');year.id='ka-year';yearLabel.append(year);filter.append(yearLabel);
+  const eventLabel=element('label','Rechnungstag'),eventDay=element('select');eventDay.id='ka-day';eventLabel.append(eventDay);filter.append(eventLabel);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';
+  reset.addEventListener('click',()=>{state.filters={};state.origin='';state.year='';state.day='';render();});filter.append(reset);
+  const output = element('div','','ka-metrics'); host.append(filter,output);
+  const grouping = element('details'); grouping.id='ka-block-grouping'; grouping.append(element('summary','Gruppierung'));
+  const groupLabel=element('label','Merkmal'), groupSelect=element('select'), groupOutput=element('div','','table-scroll');
+  const secondLabel=element('label','Zweites Merkmal'), secondGroup=element('select');
+  const groupTitle=element('h3');
+  groupSelect.id='ka-group';secondGroup.id='ka-group-2';
+  groupLabel.append(groupSelect); secondLabel.append(secondGroup);
+  filter.append(groupLabel,secondLabel);grouping.append(groupTitle,groupOutput); host.append(grouping);
+  const latency = element('details');
+  latency.id='ka-block-latency';
+  latency.append(element('summary','Verteilung der Abrechnungslatenz'));
+  const latencyValues=element('div');
+  latency.append(latencyValues);host.append(latency);
+  const quality = element('details');quality.id='ka-block-quality';
+  quality.append(element('summary','Betragsabdeckung und Qualität'));
+  const qualityValues=element('div','','table-scroll');quality.append(qualityValues);host.append(quality);
+  const timeline=element('details');timeline.id='ka-block-timeline';
+  timeline.append(element('summary','Rechnungsoutput und Latenz im Zeitverlauf'));
+  const timelineLabel=element('label','Zeitabschnitt'),grain=element('select'),timelineValues=element('div');
+  grain.setAttribute('aria-label','Zeitabschnitt');
+  options(grain,[['week','Kalenderwochen'],['month','Monate'],['year','Jahre']],byId<HTMLSelectElement>('output-cadence').value);
+  timelineLabel.append(grain);timeline.append(timelineLabel,timelineValues);host.append(timeline);
+  const performanceComparison=element('details');performanceComparison.id='ka-block-period-comparison';
+  performanceComparison.append(element('summary','Rechnungsleistung im Periodenvergleich'));
+  const comparisonGrain=element('select'),comparisonPeriod=element('select'),comparisonBefore=element('select'),partial=element('input');
+  options(comparisonGrain,[['week','Abgeschlossene Kalenderwochen'],['month','Abgeschlossene Monate']]);
+  partial.type='checkbox';
+  for(const [text,control] of [['Vergleichsart',comparisonGrain],['Berichtsperiode',comparisonPeriod],['Vergleichsperiode',comparisonBefore],['Teilperioden ausdrücklich zulassen',partial]] as const){
+    const label=element('label',text);control.setAttribute('aria-label',text);label.append(control);performanceComparison.append(label);
+  }
+  performanceComparison.append(element('p','Die Kalenderperioden ersetzen für diesen Vergleich die Zeitfilter oben. Fachliche Filter und der gewählte Quellstand gelten für beide Perioden.','small'));
+  const comparisonValues=element('div');performanceComparison.append(comparisonValues);host.append(performanceComparison);
+  const financeChart=element('section','','card');financeChart.append(element('h2','Forderungs- und Guthabenvolumen je Gesellschaft (€)'));
+  const financeChartValues=element('div');financeChart.append(financeChartValues);host.append(financeChart);
+  const notice = element('p','Weitere Kennzahlen für diese kombinierte oder historische Auswahl sind noch nicht verfügbar.','notice');
+  notice.hidden = true;
+  host.append(notice);
+  let generation = 0;
+  let pending: AbortController | undefined;
+  const draw = async () => {
+    pending?.abort();
+    pending = new AbortController();
+    const signal = pending.signal;
+    const turn = ++generation;
+    const filtered = Boolean(state.origin || state.year || state.day || Object.values(state.filters).some(values=>values.length));
+    notice.hidden = !filtered;
+    for (const node of host.parentElement?.querySelectorAll<HTMLElement>('.kpi-grid, .output-detail, .bi-more') ?? []) node.hidden = filtered;
+    output.replaceChildren(element('p','Geprüfte Ergebnisblöcke auswerten …'));
+    groupOutput.replaceChildren();qualityValues.replaceChildren();
+    timelineValues.replaceChildren();financeChartValues.replaceChildren();
+    comparisonValues.replaceChildren();
+    if(latency.open)latencyValues.replaceChildren(element('p','Latenzverteilung wird geprüft …'));
+    try {
+      const localFrom=state.day || (state.year?state.year+'-01-01':'');
+      const localTo=state.day || (state.year?state.year+'-12-31':'');
+      const fromDate=start&&localFrom?(start>localFrom?start:localFrom):start||localFrom;
+      const toDate=end&&localTo?(end<localTo?end:localTo):end||localTo;
+      const selection = {filters:{...state.filters},...(fromDate?{from:fromDate}:{}),...(toDate?{to:toDate}:{})};
+      const value = await queryCubeBlocks(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},state.origin?'history':'current',signal);
+      if (turn !== generation || !host.isConnected || !value) return;
+      const labels = {count:'Gebuchte Rechnungen',contracts:'Eindeutige Verträge',volume:'Rechnungsvolumen',
+        average:'Durchschnittlicher Rechnungsbetrag',receivable:'Forderung',credit:'Guthaben',
+        mean:'Durchschnittliche Latenz',median:'Median der Latenz',p90:'90. Perzentil der Latenz'} as const;
+      output.replaceChildren(...(Object.keys(labels) as (keyof typeof labels)[]).map(field=>{
+        const box=element('div','','ka-metric'); box.dataset.measure=field;
+        box.append(element('span',labels[field]),element('strong',
+          ['volume','average','receivable','credit'].includes(field)?euroCents(value[field]):number(value[field])));
+        return box;
+      }));
+      const qualityFields={volumeCount:'Rechnungen mit gültigem Gesamtbetrag',missingTotal:'Gesamtbetrag fehlt oder ist ungültig',
+        receivableCount:'Forderungsrechnungen',creditCount:'Guthabenrechnungen',receivableValid:'Forderungen mit gültigem Restbetrag',
+        creditValid:'Guthaben mit gültigem Restbetrag',missingRest:'Restbetrag fehlt oder ist ungültig',unexpectedSign:'Unerwartetes Vorzeichen',
+        unclassified:'Ohne bestätigte Betragszuordnung',validLag:'Gültige Latenzwerte',invalidLag:'BIS fehlt oder ist ungültig',negativeLag:'Negative Latenz'} as const;
+      table(qualityValues,['Prüfung','Rechnungen'],Object.entries(qualityFields).map(([field,label])=>
+        [label,number(typeof Reflect.get(value,field)==='number'?Reflect.get(value,field):null)]),'Keine Prüfdaten.');
+      const companies=await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},['company'],state.origin?'history':'current',signal);
+      if(turn!==generation||!host.isConnected)return;
+      financeChartValues.replaceChildren(groupChart(companies.map(group=>({label:group.labels[0],values:[group.values.receivable,group.values.credit]})),[['receivable','Forderung'],['credit','Guthaben']],'EUR'));
+      const currentDay = state.origin || index.root.meta.observed.at(-1);
+      const previousDay = index.root.meta.observed.findLast(day=>currentDay && day<currentDay);
+      if (previousDay && index.root.history) {
+        const previous = await queryCubeBlocks(folder,index,{...selection,origin:previousDay},'history',signal);
+        if (turn !== generation || !host.isConnected || !previous) return;
+        const difference = element('div','','table-scroll');difference.style.gridColumn='1 / -1';
+        table(difference,['Kennzahl',date(previousDay),date(currentDay),'Differenz'],[
+          ['Rechnungen',number(previous.count),number(value.count),number(value.count-previous.count)],
+          ['Verträge',number(previous.contracts),number(value.contracts),number(value.contracts-previous.contracts)],
+          ['Rechnungsvolumen',euroCents(previous.volume),euroCents(value.volume),
+            euroCents(previous.volume===null||value.volume===null?null:value.volume-previous.volume)],
+        ],'Kein Vergleichsstand vorhanden.');
+        output.append(difference);
+      }
+      if(latency.open){
+        const histogram=await queryCubeBlockHistogram(folder,index,
+          {...selection,...(state.origin?{origin:state.origin}:{})},'lag',state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        const total=histogram.reduce((sum,[,count])=>sum+count,0);
+        const classes=[[0,30,'0–30 Tage'],[31,60,'31–60 Tage'],[61,90,'61–90 Tage'],[91,Infinity,'Über 90 Tage']] as const;
+        const bins=classes.map(([lo,hi,label])=>({label,count:histogram.reduce((sum,[days,count])=>sum+(days>=lo&&days<=hi?count:0),0)}));
+        const grouped=element('div','','table-scroll');grouped.dataset.kind='classes';
+        table(grouped,['Latenzklasse','Rechnungen','Anteil an gültigen Latenzen (%)'],bins.map(bin=>[bin.label,number(bin.count),number(total?bin.count*100/total:null)]),'Keine gültigen Latenzwerte.');
+        const raw=element('div','','table-scroll');raw.dataset.kind='raw';
+        table(raw,['Latenz in Tagen','Rechnungen'],histogram.map(([days,count])=>[number(days),number(count)]),'Keine gültigen Latenzwerte.');
+        latencyValues.replaceChildren(groupChart(bins.map(bin=>({label:bin.label,values:[bin.count]})),[['count','Rechnungen']],'Rechnungen'),grouped,raw);
+      }
+      if (grouping.open && groupSelect.value) {
+        const dimensions = [groupSelect.value,...(secondGroup.value && secondGroup.value!==groupSelect.value?[secondGroup.value]:[])];
+        const groups = await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},dimensions,state.origin?'history':'current',signal);
+        if (turn !== generation || !host.isConnected) return;
+        groupOutput.replaceChildren();
+        table(groupOutput,[...dimensions.map(dimension=>cubeLabels[dimension]??dimension),'Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[...group.labels,number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Gruppen.');
+      }
+      if(timeline.open){
+        const selectedGrain=grain.value;
+        const groups=await queryInvoiceGroups(folder,index,{...selection,...(state.origin?{origin:state.origin}:{})},['@'+selectedGrain],state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        groups.sort((a,b)=>a.labels[0].localeCompare(b.labels[0]));
+        const label=(value:string)=>selectedGrain==='year'?value.slice(0,4):selectedGrain==='month'?month(value.slice(0,7),true):isoWeek(value);
+        const chart=element('div');
+        chart.append(groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.count]})),[['count','Rechnungen']],'Rechnungen',undefined,{timeline:true}),
+          groupChart(groups.map(group=>({label:label(group.labels[0]),values:[group.values.mean,group.values.median,group.values.p90]})),[['mean','Durchschnitt'],['median','Median'],['p90','P90']],'Tage',undefined,{timeline:true,lines:true}));
+        timelineValues.append(chart);
+        const rows=element('div','','table-scroll');timelineValues.append(rows);
+        table(rows,['Zeitraum','Rechnungen','Verträge','Rechnungsvolumen','Forderung','Guthaben','Durchschnittliche Latenz','Median der Latenz','90. Perzentil der Latenz'],groups.map(group=>[
+          label(group.labels[0]),number(group.values.count),number(group.values.contracts),euroCents(group.values.volume),euroCents(group.values.receivable),euroCents(group.values.credit),number(group.values.mean),number(group.values.median),number(group.values.p90)]),'Keine passenden Zeitabschnitte.');
+      }
+      if(performanceComparison.open){
+        const cadence=comparisonGrain.value as 'week'|'month',cutoff=state.origin||index.root.meta.observed.at(-1)!;
+        const groups=await queryInvoiceGroups(folder,index,state.origin?{origin:state.origin}:{},['@'+cadence],state.origin?'history':'current',signal);
+        if(turn!==generation||!host.isConnected)return;
+        const starts=groups.map(group=>group.labels[0]).filter(day=>comparisonPeriodEnd(day,cadence)<=cutoff||partial.checked);
+        const standard=completedPeriod(cutoff,cadence);if(!starts.includes(standard))starts.push(standard);starts.sort().reverse();
+        const choices=starts.map(day=>[day,(cadence==='week'?isoWeek(day):month(day.slice(0,7),true))+' · '+date(day)+'–'+date(comparisonPeriodEnd(day,cadence))] as [string,string]);
+        options(comparisonPeriod,[['','Letzte abgeschlossene Kalenderperiode'],...choices],comparisonPeriod.value);
+        options(comparisonBefore,[['','Direkt vorherige Kalenderperiode'],...choices],comparisonBefore.value);
+        const result=await queryInvoicePeriods(folder,index,{filters:{...state.filters},...(state.origin?{origin:state.origin}:{})},cadence,comparisonPeriod.value,comparisonBefore.value,partial.checked,signal);
+        if(turn!==generation||!host.isConnected)return;
+        if(!result)comparisonValues.append(element('p','Keine gültige abgeschlossene Vergleichsperiode. Die Vergleichsperiode muss vor der Berichtsperiode liegen.'));
+        else{
+          comparisonValues.append(element('p',date(result.from)+'–'+date(result.to)+' gegenüber '+date(result.beforeFrom)+'–'+date(result.beforeTo)+' · bekannt bis '+date(result.cutoff)),element('p',result.coverage,'small'));
+          const names={count:'Rechnungen',contracts:'Verträge',volume:'Rechnungsvolumen',average:'Durchschnittlicher Rechnungsbetrag',mean:'Durchschnittliche Latenz',median:'Median der Latenz',p90:'90. Perzentil der Latenz'} as const;
+          const values=element('div','','table-scroll');comparisonValues.append(values);
+          table(values,['Kennzahl','Vorperiode','Berichtsperiode','Veränderung','Veränderung (%)'],result.changes.map(row=>{
+            const format=(value:number|null)=>['volume','average'].includes(row.field)?euroCents(value):number(value);
+            return [names[row.field as keyof typeof names],format(row.before),format(row.after),format(row.net),number(row.percent)];
+          }),'Keine Vergleichswerte.');
+        }
+      }
+    } catch (error) { if(turn===generation) {output.replaceChildren(element('p',userError(error),'notice'));latencyValues.replaceChildren();qualityValues.replaceChildren();timelineValues.replaceChildren();} }
+  };
+  day.addEventListener('change',()=>{state.origin=day.value;void draw();});
+  year.addEventListener('change',()=>{state.year=year.value;state.day='';eventDay.value='';void draw();});
+  eventDay.addEventListener('change',()=>{state.day=eventDay.value;void draw();});
+  latency.addEventListener('toggle',()=>{if(latency.open)void draw();});
+  timeline.addEventListener('toggle',()=>{if(timeline.open)void draw();});
+  grain.addEventListener('change',()=>{void draw();});
+  performanceComparison.addEventListener('toggle',()=>{if(performanceComparison.open)void draw();});
+  for(const control of [comparisonGrain,comparisonPeriod,comparisonBefore,partial])control.addEventListener('change',()=>{void draw();});
+  grouping.addEventListener('toggle',()=>{if (grouping.open) void draw();});
+  const updateGrouping=()=>{const dimensions=[groupSelect.value,...(secondGroup.value&&secondGroup.value!==groupSelect.value?[secondGroup.value]:[])].filter(Boolean);
+    groupTitle.textContent=dimensions.length?'Gruppierung: '+dimensions.map(dimension=>cubeLabels[dimension]??dimension).join(' und '):'';};
+  groupSelect.addEventListener('change',()=>{updateGrouping();void draw();});
+  secondGroup.addEventListener('change',()=>{grouping.open=true;updateGrouping();void draw();});
+  void (async()=>{
+    try {
+      const [dimensions,dates]=await Promise.all([cubeBlockDimensions(folder,index),cubeBlockDates(folder,index)]);
+      if (!host.isConnected) return;
+      options(year,[['','Alle verfügbaren'],...[...new Set(dates.map(value=>value.slice(0,4)))].map(value=>[value,value] as [string,string])],state.year);
+      options(eventDay,[['','Alle verfügbaren'],...dates.map(value=>[value,date(value)] as [string,string])],state.day);
+      options(groupSelect,Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string]));
+      options(secondGroup,[['','Keine zweite Gruppe'],...Object.keys(dimensions).map(dimension=>[dimension,cubeLabels[dimension]??dimension] as [string,string])]);
+      for (const [dimension,values] of Object.entries(dimensions)) {
+        const makeControl = (): HTMLDetailsElement => {
+          const control = multiSelect(dimension,cubeLabels[dimension]??dimension,values,state.filters[dimension]??[],selected=>{
+            state.filters[dimension] = selected;
+            const replacement = makeControl();
+            replacement.open = control.open;
+            control.replaceWith(replacement);
+            void draw();
+          });
+          return control;
+        };
+        filter.append(makeControl());
+      }
+      await draw();
+    } catch(error) { output.replaceChildren(element('p',userError(error),'notice')); }
+  })();
+  return host;
+}
+/** Blockwise snapshot details. Evidence requiring other sources remains unavailable. */
+function attachBlockGrouping(host:HTMLElement,folder:FileReader,index:CubeSourceIndex){
+  const grouping=element('details','','card');grouping.append(element('summary','Fachliche Gruppierung'));
+  const groupingLabel=element('label','Gruppenansicht'),groupChoice=element('select');
+  groupChoice.id='ka-snapshot-group';
+  groupingLabel.htmlFor=groupChoice.id;
+  groupChoice.setAttribute('aria-label','Gruppenansicht');
+  groupingLabel.append(groupChoice);
+  const groupResults=element('div');
+  grouping.append(groupingLabel,groupResults);host.append(grouping);
+  let selection:{query:Query;date:string}|undefined;
+  let groupTurn=0,groupPending:AbortController|undefined;
+  async function drawGroups(){
+    groupPending?.abort();
+    const revision=++groupTurn,definition=cubeWidgetGroups[groupChoice.value];
+    groupResults.replaceChildren();
+    if(!grouping.open || !definition || !selection)return;
+    groupPending=new AbortController();
+    const signal=groupPending.signal;
+    groupResults.append(element('p','Geprüfte Gruppenwerte werden gelesen …','small'));
+    try {
+      const rows=await querySourceGroups(folder,index,selection.query,definition.dimension,signal);
+      if(groupTurn!==revision || !host.isConnected)return;
+      const names:Record<string,string>={count:index.kind==='KA_003'?'Aufträge':index.kind==='KA_005'?'Termine':'Rechnungen',contracts:'Verträge',weights:'Gewichtete Verträge',weight:'Gewichtete Verträge',errorStatus:'Fehlerstatus'};
+      const fields=definition.fields.map(field=>[field,names[field]??field] as [string,string]);
+      const value=(row:typeof rows[number],field:string)=>{
+        const metric=Reflect.get(row.values,field);
+        return typeof metric==='number'?metric:null;
+      };
+      const card=element('section','','card');card.dataset.kpi=groupChoice.value;
+      card.append(element('h2',title(groupChoice.value)),element('p',date(selection.date),'small'));
+      if(rows.length)card.append(groupChart(rows.map(row=>({label:row.labels.join(' · '),values:fields.map(([field])=>value(row,field))})),fields,''));
+      const grid=element('div','','table-scroll');
+      table(grid,['Gruppe',...fields.map(([,label])=>label)],rows.map(row=>[row.labels.join(' · '),...fields.map(([field])=>number(value(row,field)))]),'Keine passenden Gruppen.');
+      card.append(grid);groupResults.replaceChildren(card);
+    } catch(error) {
+      if(groupTurn===revision && !signal.aborted)groupResults.replaceChildren(element('p',userError(error),'notice'));
+    }
+  }
+  grouping.addEventListener('toggle',()=>void drawGroups());
+  groupChoice.addEventListener('change',()=>void drawGroups());
+  return {
+    configure(dimensions:Record<string,string[]>){
+      const groups=Object.entries(cubeWidgetGroups).filter(([,definition])=>
+        definition.source===index.kind && !definition.history && Object.hasOwn(dimensions,definition.dimension));
+      options(groupChoice,groups.map(([id])=>[id,title(id)]));
+      grouping.hidden=!groups.length;
+    },
+    draw(query:Query,day:string){
+      selection={query,date:day};
+      void drawGroups();
+    },
+  };
+}
+function renderPlanBlocks(folder:FileReader,index:CubeSourceIndex,release:Release){
+  const host=element('section','','card'), output=element('div','','ka-metrics');
+  const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Planstand und Fachfilter'));
+  const day=element('select');day.setAttribute('aria-label','Planstand');
+  options(day,index.root.meta.observed.map(value=>[value,date(value)] as [string,string]),index.root.meta.observed.at(-1));
+  const label=element('label','Planstand');label.append(day);controls.append(label);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);
+  host.append(controls,output,
+    element('p','Dargestellt sind geprüfte Planungstermine für zwölf Monate ab dem Monat des Planstands. Weitere Forecast-, Vergleichs- und Kapazitätskennzahlen sind noch nicht verfügbar.','notice'));
+  const details=element('details','','card');details.append(element('summary','Weitere geprüfte Planwerte'));
+  const detailValues=element('div');details.append(detailValues);host.append(details);
+  const grouping=attachBlockGrouping(host,folder,index);
+  const filters:Record<string,string[]>={};let turn=0;
+  function drawDetails(){
+    detailValues.replaceChildren();if(!details.open)return;
+    if(day.value!==index.root.meta.observed.at(-1)||Object.values(filters).some(values=>values.length)){
+      detailValues.append(element('p','Diese zusätzlichen Planwerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
+    }
+    if(!release.kpi){detailValues.append(element('p','Keine geprüften Planwerte vorhanden.','notice'));return;}
+    for(const id of ['KA-Q-FORECAST-TOTAL','KA-Q-FORECAST-TERMS','KA-Q-FORECAST-TREND',...(release.kpi.series.forecast?.length?['KA-W060','KA-W064','KA-W065','KA-W066','KA-W067','KA-W068','KA-W070','KA-W071','KA-W072','KA-W073','KA-W074']:[])])
+      detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
+  }
+  async function draw(){
+    const revision=++turn;output.replaceChildren(element('p','Planergebnis wird geprüft …'));drawDetails();
+    try{
+      const month=day.value.slice(0,7),from=month+'-01',to=plusDays(shiftMonth(month,12)+'-01',-1);
+      const query={origin:day.value,from,to,filters};
+      grouping.draw(query,day.value);
+      const value=await queryCubeBlocks(folder,index,query);
+      if(revision!==turn || !host.isConnected || !value)return;
+      output.replaceChildren(...[['count','Geplante Termine'],['weight','Gewichtete Verträge']].map(([field,title])=>{
+        const box=element('div','','ka-metric');box.dataset.measure=field;const amount=Reflect.get(value,field);
+        box.append(element('span',title),element('strong',number(typeof amount==='number'?amount:null)));return box;
+      }));
+    }catch(error){if(revision===turn)output.replaceChildren(element('p',userError(error),'notice'));}
+  }
+  details.addEventListener('toggle',drawDetails);
+  day.addEventListener('change',()=>void draw());
+  void (async()=>{try{
+    const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    grouping.configure(dimensions);
+    for(const [key,values] of Object.entries(dimensions)){
+      const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{
+        filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();
+      });return control;};
+      controls.append(make());
+    }
+    await draw();
+  }catch(error){output.replaceChildren(element('p',userError(error),'notice'));}})();
+  return host;
+}
+function renderSnapshotBlocks(folder:FileReader,index:CubeSourceIndex,release:Release){
+  const host=element('section','','card');
+  const controls=element('details');controls.id='ka-filter-panel';controls.open=true;controls.append(element('summary','Filter und Vergleich'));
+  const label=element('label','Stichtag'),day=element('select');day.setAttribute('aria-label','Stichtag');
+  day.id='ka-day';
+  const grainLabel=element('label','Bestandsfolge'),grain=element('select');grain.id='ka-grain';
+  options(grain,[['day','Jeder beobachtete Stand'],['week','Letzter Stand je ISO-Woche'],['month','Letzter Stand je Monat']]);grainLabel.append(grain);
+  const compareLabel=element('label','Vergleichsstichtag'),compare=element('select');compare.id='ka-compare';compareLabel.append(compare);
+  label.append(day);controls.append(label,grainLabel,compareLabel);
+  const reset=element('button','Filter zurücksetzen');reset.id='ka-reset';reset.type='button';reset.addEventListener('click',()=>render());controls.append(reset);host.append(controls);
+  const output=element('div','','ka-metrics'),movement=element('div','','table-scroll');host.append(output,movement);
+  const hasBookingEvidence=index.kind==='KA_006' && Boolean(release.kpi?.series.bookingLinks?.length);
+  host.append(element('p',hasBookingEvidence
+    ? 'Buchungsnachweise sind unter „Weitere geprüfte Bestandswerte“ für die belegten Stichtage verfügbar. Weitere Fachkennzahlen und Detailansichten fehlen noch.'
+    : 'Diese Ansicht zeigt geprüfte Bestände und Bewegungen. Weitere Fachkennzahlen, bisherige Detailansichten und quellenübergreifende Buchungsnachweise sind hier noch nicht verfügbar.','notice'));
+  const details=element('details','','card');details.append(element('summary','Weitere geprüfte Bestandswerte'));
+  const detailValues=element('div');details.append(detailValues);host.append(details);
+  const grouping=attachBlockGrouping(host,folder,index);
+  const filters:Record<string,string[]>={};let turn=0;let pending:AbortController|undefined;
+  function updateDates(){
+    const dates=grain.value==='day'?index.root.meta.observed:[...new Map(index.root.meta.observed.map(value=>[grain.value==='week'?week(value):value.slice(0,7),value])).values()];
+    const selected=dates.includes(day.value)?day.value:'';
+    options(day,[['','Alle verfügbaren'],...dates.map(value=>[value,date(value)] as [string,string])],selected);
+    const active=day.value||dates.at(-1)!;
+    const before=dates.filter(value=>value<active),chosen=before.includes(compare.value)?compare.value:'';
+    options(compare,[['','Vorheriger verfügbarer Stand'],...before.map(value=>[value,date(value)] as [string,string])],chosen);
+    return {selected:active,before:compare.value||before.at(-1)};
+  }
+  function drawDetails(selected:string){
+    detailValues.replaceChildren();if(!details.open)return;
+    const dataset=index.kind==='KA_003'?'backlog':'booking';
+    const filtered=Object.values(filters).some(values=>values.length);
+    if(!filtered && hasBookingEvidence && release.kpi?.series.bookingLinks?.some(point=>point.date===selected))
+      detailValues.append(renderWidget('KA-Q-BOOKED',release.kpi,selected,selected,undefined,undefined,!release.pilot,true));
+    if(!filtered && index.kind==='KA_003' && release.kpi?.series.backlog?.some(point=>point.date===selected && point.values.bookedEvidence!=null))
+      detailValues.append(renderWidget('KA-W038',release.kpi,selected,selected,undefined,undefined,!release.pilot,true));
+    if(filtered||release.kpi?.series[dataset]?.at(-1)?.date!==selected){
+      detailValues.append(element('p','Diese zusätzlichen Bestandswerte sind für den gewählten älteren Stand oder Fachfilter noch nicht verfügbar.','notice'));return;
+    }
+    if(!release.kpi)return;
+    const ids=index.kind==='KA_003'?['KA-W020','KA-W025','KA-W029','KA-W030','KA-W032','KA-W036','KA-W037','KA-W075','KA-Q-ALTER',...(release.kpi.series.scenario?.length?['KA-W033']:[]),...(release.kpi.series.outlook?.length?['KA-Q-FORECAST-RISK']:[])]:
+      ['KA-W040','KA-W041','KA-W042','KA-W043','KA-W044','KA-W046','KA-W051','KA-Q-BOOKING-STATUS-MOVES'];
+    if(release.kpi.series.orderLinks?.at(-1)?.date===selected)ids.push('KA-Q-ORDER-LINKS','KA-Q-JOIN');
+    for(const id of ids)detailValues.append(renderWidget(id,release.kpi,'','',undefined,undefined,!release.pilot));
+  }
+  async function draw(){
+    pending?.abort();pending=new AbortController();const signal=pending.signal,revision=++turn;
+    const {selected,before}=updateDates();
+    drawDetails(selected);
+    grouping.draw({filters,from:selected,to:selected},selected);
+    output.replaceChildren(element('p','Geprüfte Ergebnisblöcke werden ausgewertet …'));movement.replaceChildren();
+    if(before)movement.append(element('p','Neue Quellschlüssel werden geprüft …','small'));
+    try{
+      const q={filters,from:selected,to:selected};
+      const result=await queryCubeBlocks(folder,index,q,'current',signal);
+      if(!result||turn!==revision||!host.isConnected)return;
+      const fields=index.kind==='KA_003'?[['count','Überfällige Aufträge'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['overdue','Durchschnittlich überfällig'],['locked','Abrechnungssperre']]:[['count','Nicht gebuchte Rechnungen'],['contracts','Verträge'],['age','Durchschnittliches Alter'],['errorStatus','Fehlerstatus']];
+      output.replaceChildren(...fields.map(([field,title])=>{const box=element('div','','ka-metric');box.dataset.measure=field;const value=Reflect.get(result,field);box.append(element('span',title),element('strong',number(typeof value==='number'?value:null)));return box;}));
+      if(before){const m=await querySnapshotMovement(folder,index,{filters},before,selected,signal);
+        if(turn!==revision||!host.isConnected||!m)return;
+        table(movement,['Bestandsbewegung',date(before),date(selected)],[['Bestand',number(m.before),number(m.after)],['Zugänge','—',number(m.incoming)],['Neue Quellschlüssel','—',number(m.newIds)],['Abgänge','—',number(m.outgoing)],['Wiederkehrer','—',number(m.reentry)],['Fehleränderungen','—',number(m.errorChanges)],['Statusänderungen','—',number(m.statusChanges)],['Textänderungen','—',number(m.rawTextChanges)]],'Keine Vergleichsdaten.');
+      }
+    }catch(error){if(turn===revision)output.replaceChildren(element('p',userError(error),'notice'));}
+  }
+  day.addEventListener('change',()=>void draw());compare.addEventListener('change',()=>void draw());
+  grain.addEventListener('change',()=>{day.value='';compare.value='';void draw();});updateDates();
+  details.addEventListener('toggle',()=>drawDetails(updateDates().selected));
+  void (async()=>{try{
+    const dimensions=await cubeBlockDimensions(folder,index);if(!host.isConnected)return;
+    grouping.configure(dimensions);
+    for(const [key,values] of Object.entries(dimensions)){
+      const make=():HTMLDetailsElement=>{const control=multiSelect(key,cubeLabels[key]??key,values,filters[key]??[],selected=>{filters[key]=selected;const replacement=make();replacement.open=control.open;control.replaceWith(replacement);void draw();});return control;};
+      controls.append(make());
+    }
+    await draw();
+  }catch(error){output.replaceChildren(element('p',userError(error),'notice'));}})();
+  return host;
+}
 const select = byId<HTMLSelectElement>('versions');
 const from = dateField('from', 'date'), to = dateField('to', 'date');
 const calendar = ['calendar-year', 'calendar-month', 'calendar-week'].map(id => byId<HTMLSelectElement>(id));
@@ -118,6 +514,12 @@ function render() {
   byId('title').textContent = section ? sections[section] : board.label;
   byId('board-context').textContent = section ? 'Kundenabrechnung · ' + primarySource[section] : 'Freigegebene Ergebnisse';
   const container = byId('board');
+  const kaNotices = () => [...(Object.values(current?.kpi?.cubeBlocks??{}).some(index=>index?.format==='ka-plan-segments-1'||index?.format==='ka-snapshot-segments-1') ?
+    [element('p','Diese Kundenabrechnung ist noch unvollständig. Einzelne Fachkennzahlen, Vergleiche und Beziehungen stehen noch nicht zur Verfügung.','notice')] : []),
+    ...Object.entries(current?.kaStatus ?? {}).map(([source,state]) =>
+    element('p',source + (state === 'stale' ?
+      ' · Letzter geprüfter Quellstand. Die neuere Berechnung oder Freigabe ist fehlgeschlagen.' :
+      ' · Kein geprüfter Quellstand verfügbar. Die Berechnung oder Freigabe ist fehlgeschlagen.'),'notice'))];
   if(code==='wechsel'||code.startsWith('lw-')){ byId('ka-navigation').hidden=true;byId('category-filter').hidden=true;byId('ka-calendar-filters').hidden=true;if (renderLw(current?.kpi?.lw, code, container, reader && current?.slicedLw ? { reader, sources: current.slicedLw } : undefined)) {
     for (const [source, state] of Object.entries(current?.lwStatus ?? {})) {
       if (code !== 'wechsel' && code !== 'lw-' + source.slice(-3)) continue;
@@ -128,11 +530,14 @@ function render() {
     return;
   } }
   const cubes=current?.kpi?.cubeBlocks;
-  const wanted=(code==='projection'?'KA_005':section?primarySource[section]:'') as KaKind;
+  const wanted=(section?primarySource[section]:'') as KaKind;
+  if(cubes?.[wanted]?.format==='ka-plan-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderPlanBlocks(reader,cubes[wanted]!,current));return;}
+  if(cubes?.[wanted]?.format==='ka-snapshot-segments-1' && reader && current){container.replaceChildren(...kaNotices(),renderSnapshotBlocks(reader,cubes[wanted]!,current));return;}
+  const streamedInvoice = wanted === 'KA_001' && Boolean(current?.kpi?.periodBlocks && cubes?.KA_001);
   if(current?.kpi?.cube&&cubes){
     for(const kind of Object.keys(cubes) as KaKind[])if(kind!==wanted)delete current.kpi.cube.sources[kind];
     const index=cubes[wanted],key=current.id+'/'+wanted;
-    if(index&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
+    if(index&&!streamedInvoice&&!current.kpi.cube.sources[wanted]&&reader&&!cubeUnavailable.has(key)){
       container.replaceChildren(element('p','Geprüfte KA-Ergebnisblöcke für diese Ansicht laden …','card'));
       if(cubeLoading!==key){const selected=current,folder=reader;cubeLoading=key;cubeQueue=cubeQueue.catch(()=>{}).then(async()=>{try{if(current?.id!==selected.id)return;const source=await hydrateCube(folder,index);if(current?.id===selected.id){for(const kind of Object.keys(cubes) as KaKind[])delete current.kpi!.cube!.sources[kind];current.kpi!.cube!.sources[wanted]=source;}}catch(error){cubeUnavailable.add(key);status(userError(error),true);}finally{if(cubeLoading===key)cubeLoading=undefined;render();}});}return;
     }
@@ -143,11 +548,55 @@ function render() {
   byId('stock-compare-field').hidden = true;
   byId('filters').hidden = !current || !board.widgets.length;
   byId('output-granularity').hidden = section !== 'output';
-  byId('category-filter').hidden = !section || !current?.kpi;
+  byId('category-filter').hidden = !section || !current?.kpi || streamedInvoice;
+  if (streamedInvoice) byId<HTMLSelectElement>('category-choice').value = '';
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
-  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
+  const periodFacet = byId<HTMLSelectElement>('category-choice').value;
+  const periodKey = current.id + '/' + periodFacet;
+  if (section === 'output' && current.kpi?.periodBlocks && periodsSelection !== periodKey && reader && !periodsUnavailable.has(periodKey)) {
+    container.replaceChildren(element('p','Geprüfte Periodenblöcke werden gelesen …','card'));
+    if (periodsLoading !== periodKey) {
+      const selected = current, folder = reader;
+      periodsLoading = periodKey;
+      void (async () => {
+        try {
+          const periods = new Map<string, Map<string, Record<string,number|null>>>();
+          let fields = 0;
+          const [dimension,code] = periodFacet.split('/');
+          const selectedPrefix = periodFacet ? 'm_' + dimension + '_' + code + '_' : '';
+          for await (const group of readPeriodGroups(folder,selected.kpi!.periodBlocks!)) {
+            if (group.prefix !== '' && group.prefix !== selectedPrefix) continue;
+            let dates = periods.get(group.period);
+            if (!dates) { dates = new Map(); periods.set(group.period,dates); }
+            let values = dates.get(group.date);
+            if (!values) {
+              const end = periodEnd(group.period as OutputPeriod,group.date);
+              const cutoff = selected.kpi!.series.invoiceStats?.at(-1)?.date;
+              values = { windowEnd: Number((cutoff && cutoff < end ? cutoff : end).replaceAll('-','')) };
+              dates.set(group.date,values);
+            }
+            for (const [field,amount] of Object.entries(group.values)) {
+              const name = group.prefix + field;
+              if (!Object.hasOwn(values,name) && ++fields > 200000) throw new Error('Die Periodenauswahl überschreitet das begrenzte Anzeigebudget.');
+              if (Object.hasOwn(values,name)) throw new Error('Eine Periodengruppe ist doppelt vorhanden.');
+              values[name] = amount;
+            }
+          }
+          if (current?.id === selected.id && byId<HTMLSelectElement>('category-choice').value === periodFacet) {
+            for (const [period,dates] of periods) {
+              selected.kpi!.series[period as 'outputWeek'|'outputMonth'|'outputYear'] = [...dates].sort(([a],[b])=>a.localeCompare(b)).map(([date,values])=>({date,values}));
+            }
+            periodsSelection = periodKey;
+          }
+        } catch (error) { periodsUnavailable.add(periodKey); status(userError(error),true); }
+        finally { if (periodsLoading === periodKey) periodsLoading = undefined; render(); }
+      })();
+    }
+    return;
+  }
+  if (underKa && !requested.startsWith('registry-') && !(current.kpi?.cubeBlocks&&(section==='overview'||streamedInvoice||cubeUnavailable.has(current.id+'/'+wanted))) && current.kpi?.cube && renderCube(current, code || 'overview', container)) { container.prepend(...kaNotices()); return; }
   calendarChoices(current);
   const manualStart = from.value(), manualEnd = to.value();
   if (manualStart === null || manualEnd === null || manualStart && manualEnd && manualStart > manualEnd) {
@@ -265,7 +714,7 @@ function render() {
     more.addEventListener('toggle', () => {
       if (more.open && !more.querySelector('.kpi-grid')) more.append(renderGrid(extras, plotReport, start, end, bucket, facet, exportAllowed, strictStart, chooseChartPeriod));
     });
-    container.replaceChildren(...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
+    container.replaceChildren(...kaNotices(), ...(section==='output' && reader && report.cubeBlocks?.KA_001 ? [renderInvoiceBlocks(reader,report.cubeBlocks.KA_001,current,start,end)] : []), ...(comparison ? [comparison] : []), ...(jump ? [jump] : []), grid, ...(projection ? [projection] : []), ...(relationships.childElementCount ? [relationships] : []), ...secondary, ...(extras.length ? [more] : []));
     if (projection && openProjection) {
       openProjection = false;
       projection.tabIndex = -1;

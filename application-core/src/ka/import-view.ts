@@ -1,5 +1,5 @@
 import { deliveryText } from './delivery-view';
-import { exportContracts, strategyLabels } from '../export-contract';
+import { exportContracts, sourceRole, sourceStrategy } from '../export-contract';
 import { bytes, date, duration, number, time } from '../locale';
 import { byId, element, options } from '../ui';
 import { totals, type BatchEnd, type FileResult, type Item } from './batch';
@@ -64,7 +64,7 @@ export function fileTable(rows: DisplayRow[], sorting: string, query: string, fi
     }
     const contract = tr.insertCell();
     contract.textContent = result.source ? deliveryText(result.source) : result.kind ?
-      (result.filenameRole === 'BASE' ? 'BASE-Ausgangsstand · ' : 'Laufende/alte Lieferung · ') + strategyLabels[exportContracts[result.kind].mode] + ' · Schlüssel: ' + exportContracts[result.kind].keyColumns.join(', ') : 'Kein gültiger Exportvertrag';
+      sourceRole(result.kind,result.filenameRole === 'BASE') + ' · ' + sourceStrategy(result.kind) + ' · Schlüssel: ' + exportContracts[result.kind].keyColumns.join(', ') : 'Kein gültiger Exportvertrag';
   }
   target.replaceChildren(node);
 }

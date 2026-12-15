@@ -1,11 +1,11 @@
 import { date, month, number } from '../locale';
-import { deliveryLabels, strategyLabels, type Delivery, type PublicCoverage, type DateRange } from '../export-contract';
+import { deliveryLabels, strategyLabels, sourceStrategy, type Delivery, type PublicCoverage, type DateRange } from '../export-contract';
 import { adapters, type Kind } from './schema';
 const roleLabels: Record<string, string> = { invoice: 'Rechnungsdatum', created: 'Anlagezeit', serviceStart: 'Leistungsbeginn', serviceEnd: 'Leistungsende', order: 'Auftragsdatum', due: 'Fälligkeitsdatum', planMonth: 'Planmonat', contractStart: 'Vertragsbeginn', contractEnd: 'Vertragsende' };
 const rangeText = (r: DateRange) => r.first && r.last ?
   (r.unit === 'month' ? month(r.first, true) + ' bis ' + month(r.last, true) : date(r.first) + ' bis ' + date(r.last)) : 'Keine gültigen Datumswerte';
 export function deliveryText(source: Delivery) {
-  return [deliveryLabels[source.role], strategyLabels[adapters[source.adapter as Kind].mode],
+  return [source.adapter === 'REF_001' ? 'Referenz' : deliveryLabels[source.role], sourceStrategy(source.adapter as Kind),
     'Fachlicher Quellstichtag ' + date(source.sourceAsOf),
     'Technische Ausführung nicht getrennt geliefert',
     ...Object.entries(source.dates).map(([role, r]) => adapters[source.adapter as Kind].dateRoles[role] + ': ' + rangeText(r) +

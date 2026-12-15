@@ -1,4 +1,6 @@
-import { copyCubeBlocks } from './cube-blocks';
+import { filenameDiagnostic } from '../export-contract';
+import { jsonFingerprint } from './json-fingerprint';
+import { copyPeriodBlocks, copyCubeBlocks } from './cube-blocks';
 import { matchAssignments } from './base-assignment';
 import { copySlices, readSlices, type SlicedSource } from '../lw/sliced-history';
 import type { LwKind } from '../lw/headers';
@@ -6,18 +8,18 @@ import { applyBaseParts } from './base-parts';
 import { basePartIdentity, sameReferenceVersion } from '../export-contract';
 import type { ScratchFolder } from '../csv-spill';
 import { hashFile } from '../csv-stream';
-import { activeTrace, readBuffer } from '../io-metrics';
+import { activeTrace, readBuffer, type ProgressUnit } from '../io-metrics';
 import type { FrozenForecast } from './freeze';
 import type { ArchiveResult, Intake } from './intake-archive';
 import type { Mapping } from './mappings';
 import { digest, fail, hasKeys, isHash, isRecord, json, newId, type FileWriter } from '../contracts';
-import { week, type Audit } from './analysis';
+import { analysisSession, week, type Audit } from './analysis';
 import { BatchJournal, execute, queue, totals, type BatchSnapshot } from './batch';
 import { kpis, type Calculation } from './kpi';
 import { KaLedger, seal, unseal, type Entry } from './ledger';
 import { plusDays } from './planning';
 import { checkedDraft, makeDraft, publish, releaseIndex, type Draft, type WeekRelease } from './publication';
-import { cell, csvLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
+import { kaTypes, limitMessage, cell, streamInputLimit, identity, isoDate, sourceTypes as types, type Kind, type Parsed, type Progress } from './schema';
 import type { Design } from './board-settings';
 import { checkScope, type Scope } from './profiles';
 import type { StaffPlan } from './planning';
@@ -89,7 +91,7 @@ export async function interruptedWeek(folder: FileWriter, latest?: WeekRun) {
 }
 
 export type SourceFile = Intake;
-type Analysis = { audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; referenceDay?: string; referenceId?: string };
+type Analysis = { invoiceStream?: boolean; syntheticDevelopment?: boolean; audit: Audit; kpi: Calculation; slicedLw?: SlicedSource[]; failedLw?: LwKind[]; kaFailure?: string; failedKa?: Partial<Record<import('./schema').KaKind,string>>; dependencyWarnings?:string[]; referenceDay?: string; referenceId?: string };
 export type IntakeRecord={name:string;path:string;size:number;state:string;archive:string;publication:string};
 export type WeekRun = {
   version: 1; at: string; id?: string; performanceId?:string; mode: 'initial' | 'weekly' | 'automatic'; week: string | null; cutoff: string | null;
@@ -111,7 +113,7 @@ type Setup = {
   archivePart?(source: Intake, entry: Entry): Promise<ArchiveResult>;
   verifyPartition?(store: KaLedger, entry: Entry): Promise<void>;
   fileStatus?(file: File, state: string): void;
-  progress(phase: string, step: number, done?: number, total?: number): void;
+  progress(phase: string, step: number, done?: number, total?: number, unit?: ProgressUnit): void;
 };
 const accepted = new Set(['Übernommen', 'Verspätet übernommen', 'Korrektur übernommen', 'Dublette']);
 
@@ -294,7 +296,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       if (assignments.has(source.file)||basePartIdentity(source.file.name)) return [];
 
       const id = identity(source.file.name);
-      if (!id) { run.unknown++; return []; }
+      if (!id) { run.unknown++; const record=records.get(source.file); if(record) record.state=filenameDiagnostic(source.file.name); return []; }
       return [{ ...source, ...id }];
     });
     const selected = known;
@@ -339,13 +341,15 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       run.batch = await execute(items, 'Ordner', {
         ledger, journal: new BatchJournal(api.workspace),
         parse: async (file, progress) => {
-          if (!file.size || file.size > csvLimit(identity(file.name)?.kind ?? null)) fail('Die CSV ist leer oder überschreitet die zugelassene Größe.');
+          const limit = streamInputLimit(identity(file.name)?.kind ?? null);
+          if (!file.size) fail('Datei prüfen · 0 Byte. Eine gefüllte CSV-Datei wählen.');
+          if (file.size > limit) fail(limitMessage('Import vorbereiten',file.size,limit,'Byte'));
           const result = await api.parse(file, (name, done, total) => progress({ phase: name, done, total }));
           signal.throwIfAborted();
           progress({ phase: 'Original rücklesen', done: 0, total: file.size });
           const again = await sources.get(file)!.reread();
           if(again.size!==file.size||again.lastModified!==file.lastModified)fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
-          const originalHash=await hashFile(again,(_,done,total)=>progress({phase:'Original rücklesen',done,total}));progress({phase:'Original rückgelesen',done:again.size,total:again.size});
+          const originalHash=await hashFile(again,(_,done,total)=>progress({phase:'Original rücklesen',done,total}),signal);progress({phase:'Original rückgelesen',done:again.size,total:again.size});
           if (originalHash !== result.parsed.hash) {
             fail('Die Datei hat sich während des Laufs verändert. Warten Sie auf den abgeschlossenen Export und starten Sie erneut.');
           }
@@ -359,9 +363,12 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           verifiedSources.set(file, result.parsed.hash);
           return result;
         },
-        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = item.phase === 'CSV-Abschnitte bestätigt' ? item.phase + ' (' + numberText(item.done) + ')' : item.phase;
-          api.progress(label, 2, index, selected.length);},
-        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(['Fehler','Abgebrochen','Speicherung prüfen'].includes(result.state))activeTrace.current.state='unterbrochen';}fileStatus(items[index].file,result.state);api.progress(run.phase, 2, index + 1, selected.length);}, begun: () => {},
+        progress: (index, item) => {const file=items[index].file;if(activeTrace)activeTrace.value.currentFile=file.name;fileStatus(file,/Speichern/.test(item.phase)?'Speichern und rücklesen':/Datei lesen|Original rücklesen/i.test(item.phase)?'Datei wird gelesen':'Validierung');const label = importPhaseLabel(item.phase);
+          const unit: ProgressUnit | undefined = label.endsWith(' · Byte') ? 'Byte' :
+            /Datensätze/.test(label) ? 'Datensätze' : /Partitionen/.test(label) ? 'Partitionen' : undefined;
+          api.progress((items[index].meta.kind ?? 'CSV')+' · '+label, 2, item.done, item.total, unit);},
+        result: (index,result) => {if(activeTrace){activeTrace.current.rows=result.readRows;activeTrace.current.acceptedRows=result.acceptedRows;activeTrace.current.rejectedRows=result.validRows!==null?0:null;activeTrace.current.duplicateRows=result.duplicates;if(result.state==='Abgebrochen')activeTrace.current.state='unterbrochen';else if(['Fehler','Speicherung prüfen'].includes(result.state))activeTrace.current.state='fehlgeschlagen';}fileStatus(items[index].file,result.state);
+          api.progress((result.kind ?? 'CSV') + ' · ' + result.state + (result.acceptedRows === null ? '' : ' · Übernommene Datensätze: ' + numberText(result.acceptedRows)) + ' · Dateien bearbeitet', 2, index + 1, selected.length, 'Dateien');}, begun: () => {},
         aborted: () => signal.aborted,
       }, confirmations);
       if (api.archive && !signal.aborted && run.batch.end?.state === 'Beendet') {
@@ -377,7 +384,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
           const entry = reopened.entries.find(candidate => candidate.hash === verifiedSources.get(item.file) &&
             candidate.kind === source.kind && candidate.execution === source.execution);
           if (!entry) continue;
-          if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length);
+          if(activeTrace)activeTrace.value.currentFile=source.relativePath??source.file.name;api.progress('Archivkopien und Historie prüfen', 2, index, items.length, 'Dateien');
           try {
             if(api.verifyPartition)await api.verifyPartition(reopened,entry);else await reopened.verify(entry);
             const archived=await api.archive(source,entry);run.archive.push(archived);const record=records.get(item.file);if(record)record.archive=archived.detail;
@@ -451,11 +458,40 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     phase('Historie, Kennzahlen und Forecast berechnen', 3);
     await checkpoint(3);
     const analysis = await api.analyze(run.cutoff, signal);
+    if(analysis.dependencyWarnings?.length)run.notes.push(...analysis.dependencyWarnings);
+    if (analysis.syntheticDevelopment) {
+      if (api.scope) fail('Entwicklungsauswertungen sind im Pilotprofil gesperrt.');
+      run.notes.push('Synthetische Entwicklungsfreigabe. Rechnungswerte und kombinierte Filter werden geprüft. Quellübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');
+    }
+    if (analysis.invoiceStream) run.notes.push('KA_001 · Quellenübergreifende Verknüpfungen und weitere Detailansichten sind noch nicht vollständig.');
     if (analysis.referenceDay) {
       run.sources.REF_001 = analysis.referenceDay;
       coverage.REF_001 = { first: analysis.referenceDay, count: 1 };
     }
+    const kaStatus: NonNullable<Draft['kaStatus']> = {};
+    for (const [kind,reason] of Object.entries(analysis.failedKa ?? {}) as [import('./schema').KaKind,string][]) {
+      if (analysis.kpi.report.cube?.sources[kind] || analysis.kpi.report.cubeBlocks?.[kind] ||
+          analysis.audit.series.some(row=>row.totals[kind]!==null))
+        fail(kind + ': Fehlgeschlagene Quelle darf keine ungeprüften Ergebnisse enthalten.');
+      unpublishedKinds.add(kind);
+      delete run.sources[kind];
+      delete coverage[kind];
+      kaStatus[kind] = 'missing';
+      run.notes.push(kind + ' · Berechnung fehlgeschlagen. ' +
+        (kind==='KA_001' && analysis.invoiceStream ? 'Früherer Quellstand wird geprüft. ' : 'Kein geprüfter Quellstand verfügbar. ') + reason);
+    }
     run.checkedKpis = checkedBalances(analysis);
+    function holdKa(reason: string) {
+      for (const kind of kaTypes) {
+        unpublishedKinds.add(kind);
+        delete run.sources[kind];
+        delete coverage[kind];
+      }
+      run.notes.push('Kundenabrechnung · Freigabe offen. ' + reason);
+    }
+
+    if (analysis.kaFailure) holdKa(analysis.kaFailure);
+
     if (Object.values(analysis.audit.gaps).some(gaps => gaps.length)) run.notes.push('Fehlende historische Wochen bleiben als Lücken sichtbar.');
     if (analysis.audit.series.some(row => row.forecast && (row.forecast.openRows || row.forecast.infiniteRows))) {
       run.notes.push('Nicht terminierbare oder unendliche Fristen sind getrennt ausgewiesen.');
@@ -485,7 +521,175 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
         failedLw.add(source.source);
       }
     }
-    if(analysis.kpi.report.cubeBlocks){const indexes={...analysis.kpi.report.cubeBlocks};for(const[k,index]of Object.entries(indexes))indexes[k as import('./schema').KaKind]=await copyCubeBlocks(api.workspace,api.results,index!);analysis.kpi.report={...analysis.kpi.report,cubeBlocks:indexes};}
+    // Independent block sources can be verified separately. If one fails,
+    // retain only verified sources and withhold potentially dependent series.
+    // Legacy reports without independent blocks still use the conservative
+    // all-KA failure path below.
+    let independentBlocksChecked = false;
+    const segmented = analysis.kpi.report.cubeBlocks;
+    const inlineSources = analysis.kpi.report.cube?.sources ?? {};
+    const independentSourceCount = new Set([...Object.keys(segmented ?? {}), ...Object.keys(inlineSources)]).size;
+    const separateSources = segmented && Object.keys(segmented).every(kind => !Object.hasOwn(inlineSources,kind));
+    if (!analysis.kaFailure && analysis.kpi.report.version === 2 && segmented && separateSources && independentSourceCount > 1) {
+      independentBlocksChecked = true;
+      const failed = new Set<import('./schema').KaKind>();
+      const copied: typeof segmented = {};
+      let periods = analysis.kpi.report.periodBlocks;
+      if (periods) {
+        try { periods = await copyPeriodBlocks(api.workspace,api.results,periods); }
+        catch { signal.throwIfAborted(); failed.add('KA_001'); periods = undefined; }
+      }
+      for (const [kind,index] of Object.entries(segmented) as [import('./schema').KaKind, NonNullable<typeof segmented[import('./schema').KaKind]>][]) {
+        signal.throwIfAborted();
+        if (failed.has(kind)) continue;
+        try { copied[kind] = await copyCubeBlocks(api.workspace,api.results,index); }
+        catch { signal.throwIfAborted(); failed.add(kind); }
+      }
+      if (failed.size) {
+        const report = analysis.kpi.report;
+        const sources = {...report.cube!.sources};
+        const prior = old.selected;
+        const recovered = new Set<import('./schema').KaKind>();
+        for (const kind of failed) {
+          delete sources[kind];
+          delete copied[kind];
+          delete run.sources[kind];
+          delete coverage[kind];
+          unpublishedKinds.add(kind);
+          const previousIndex = prior?.kpi?.cubeBlocks?.[kind];
+          const previousWeek = prior?.weekly;
+          if (previousIndex && previousWeek && previousWeek.rule !== 1 && previousWeek.sources[kind] && previousWeek.coverage[kind]) {
+            try {
+              const receipts = await verifiedInputs(api.workspace,previousWeek);
+              if (!receipts.some(input=>input.kind===kind)) fail('Der frühere KA-Quellenbeleg fehlt.');
+              const index = await copyCubeBlocks(api.results,api.results,previousIndex);
+              let previousPeriods = periods;
+              if (kind === 'KA_001') {
+                if (!prior?.kpi?.periodBlocks) fail('Die früheren Rechnungsperioden fehlen.');
+                previousPeriods = await copyPeriodBlocks(api.results,api.results,prior.kpi.periodBlocks);
+              }
+              signal.throwIfAborted();
+              copied[kind] = index;
+              periods = previousPeriods;
+              run.sources[kind] = previousWeek.sources[kind];
+              coverage[kind] = previousWeek.coverage[kind];
+              recovered.add(kind);
+            } catch { signal.throwIfAborted(); }
+          }
+          kaStatus[kind] = recovered.has(kind) ? 'stale' : 'missing';
+          run.notes.push(kind + ' · Ergebnisblöcke konnten nicht geprüft oder gespeichert werden. ' +
+            (recovered.has(kind) ? 'Letzter geprüfter Quellstand bleibt verfügbar.' : 'Kein geprüfter Quellstand verfügbar.'));
+        }
+        const invoiceValid = (!failed.has('KA_001') || recovered.has('KA_001')) && Boolean(copied.KA_001 || sources.KA_001);
+        const invoiceSeries = new Set(['output','created','invoiceStats','outputWeek','outputMonth','outputYear']);
+        const invoiceReport = recovered.has('KA_001') ? prior!.kpi! : report;
+        const series: typeof report.series = invoiceValid ? Object.fromEntries(Object.entries(invoiceReport.series).filter(([key])=>invoiceSeries.has(key))) : {};
+        if (series.invoiceStats) series.invoiceStats = series.invoiceStats.map(point=>({...point,values:Object.fromEntries(
+          Object.entries(point.values).filter(([field])=>field!=='backtests' && field!=='mae'))}));
+        const available = (kind: import('./schema').KaKind) => (!failed.has(kind) || recovered.has(kind)) && Boolean(copied[kind] || sources[kind]);
+        const sourceReport = (kind: import('./schema').KaKind) => recovered.has(kind) ? prior!.kpi! : report;
+        const fresh = (kind: import('./schema').KaKind) => available(kind) && !recovered.has(kind);
+        if (fresh('KA_003') && fresh('KA_006')) {
+          for (const key of ['joins','orderLinks'] as const) if (report.series[key]) series[key] = report.series[key];
+        }
+        if (fresh('KA_001') && fresh('KA_006')) {
+          for (const key of ['bookingLinks','bookingLinksWeekly'] as const) if (report.series[key]) series[key] = report.series[key];
+        }
+        if (available('KA_003')) {
+          for (const key of ['backlog','backlogWeekly'] as const) {
+            const points = sourceReport('KA_003').series[key];
+            // Booking evidence joins KA001 with KA003 and must not be mixed
+            // across a failed or recovered source boundary.
+            if (points) series[key] = fresh('KA_001') && fresh('KA_003') ? points : points.map(point=>({...point,values:Object.fromEntries(
+              Object.entries(point.values).filter(([field])=>!/^booked(?:Evidence|Group)/.test(field)))}));
+          }
+        }
+        if (available('KA_006')) for (const key of ['booking','bookingWeekly'] as const) {
+          const points = sourceReport('KA_006').series[key]; if (points) series[key] = points;
+        }
+        if (available('KA_005')) for (const key of ['terms','forecastStats'] as const) {
+          const points = sourceReport('KA_005').series[key]; if (points) series[key] = points;
+        }
+        analysis.kpi.report = {...report, cube:{...report.cube!,sources}, series,
+          ...(Object.keys(copied).length ? {cubeBlocks:copied} : {cubeBlocks:undefined}),
+          ...(invoiceValid && periods ? {periodBlocks:periods} : {periodBlocks:undefined})};
+        if (!analysis.kpi.report.cubeBlocks) delete analysis.kpi.report.cubeBlocks;
+        if (!analysis.kpi.report.periodBlocks) delete analysis.kpi.report.periodBlocks;
+        const oldRows = analysis.audit.series;
+        const oldByDay = new Map(oldRows.map(row=>[row.execution,row]));
+        const previousByDay = new Map((prior?.rows ?? []).map(row=>[row.date,row]));
+        const empty = analysisSession(analysis.audit.month,analysis.audit.filter);
+        const dates = new Set([...oldRows.map(row=>row.execution),...(recovered.size ? previousByDay.keys() : [])]);
+        for (const day of [...dates].sort()) empty.add([{kind:'LW_003',execution:day,rows:[]}]);
+        analysis.audit = empty.finish();
+        for (const row of analysis.audit.series) {
+          const previous = oldByDay.get(row.execution);
+          const older = previousByDay.get(row.execution);
+          for (const kind of kaTypes) {
+            if (recovered.has(kind)) row.totals[kind] = older?.totals[kind] ?? null;
+            else if (!failed.has(kind)) row.totals[kind] = previous?.totals[kind] ?? null;
+          }
+          if (invoiceValid) row.deltaStock = recovered.has('KA_001') ? older?.deltaStock ?? null : previous?.deltaStock ?? null;
+        }
+        run.checkedKpis = checkedBalances(analysis);
+      } else {
+        analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:copied,...(periods?{periodBlocks:periods}:{})};
+      }
+    }
+    if (!independentBlocksChecked && (analysis.kpi.report.periodBlocks || analysis.kpi.report.cubeBlocks)) {
+      try {
+        if (analysis.kpi.report.periodBlocks) analysis.kpi.report.periodBlocks = await copyPeriodBlocks(api.workspace,api.results,analysis.kpi.report.periodBlocks);
+        const indexes = {...analysis.kpi.report.cubeBlocks};
+        for (const [kind,index] of Object.entries(indexes)) {
+          signal.throwIfAborted();
+          indexes[kind as import('./schema').KaKind] = await copyCubeBlocks(api.workspace,api.results,index!);
+        }
+        if (analysis.kpi.report.cubeBlocks) analysis.kpi.report = {...analysis.kpi.report,cubeBlocks:indexes};
+      } catch {
+        signal.throwIfAborted();
+        analysis.kaFailure = 'KA-Ergebnisblöcke konnten nicht geprüft oder gespeichert werden.';
+        holdKa(analysis.kaFailure);
+        const {lw} = analysis.kpi.report;
+        analysis.kpi.report = {version:1,series:{},...(lw?{lw}:{})};
+        // KA series include cross-source metrics. Keep none when a dependency
+        // failed verification. Use dates only so LW still has a report cutoff.
+        const empty = analysisSession(analysis.audit.month,analysis.audit.filter);
+        for (const row of analysis.audit.series) empty.add([{kind:'LW_003',execution:row.execution,rows:[]}]);
+        analysis.audit = empty.finish();
+        run.checkedKpis = 0;
+      }
+    }
+    if ((analysis.kaFailure || analysis.failedKa?.KA_001) && analysis.invoiceStream) {
+      const prior=old.selected, report=prior?.kpi, index=report?.cubeBlocks?.KA_001;
+      let recovered=false;
+      if(index && report?.version===2 && report.profile==='ka-0.4.7-finance-v2' && report.periodBlocks && prior?.weekly && prior.weekly.rule!==1 && prior.weekly.sources.KA_001 && prior.weekly.coverage?.KA_001){
+        try {
+          const receipts=await verifiedInputs(api.workspace,prior.weekly);
+          if(!receipts.some(input=>input.kind==='KA_001'))fail('Der frühere KA-Quellenbeleg fehlt.');
+          const periodBlocks=await copyPeriodBlocks(api.results,api.results,report.periodBlocks);
+          const invoice=await copyCubeBlocks(api.results,api.results,index);
+          signal.throwIfAborted();
+          const current=analysis.kpi.report, {lw}=current;
+          const series={...current.series,...Object.fromEntries(['output','created','invoiceStats'].map(key=>[key,report.series[key as keyof typeof report.series]??[]]))};
+          if (series.invoiceStats) series.invoiceStats = series.invoiceStats.map(point=>({...point,values:Object.fromEntries(
+            Object.entries(point.values).filter(([field])=>field!=='backtests' && field!=='mae'))}));
+          analysis.kpi.report={version:2,profile:report.profile,cube:current.version===2&&current.cube?current.cube:{version:4,profile:report.profile,sources:{}},
+            cubeBlocks:{...current.cubeBlocks,KA_001:invoice},periodBlocks,series,...(lw?{lw}:{})};
+          run.sources.KA_001=prior.weekly.sources.KA_001;
+          coverage.KA_001=prior.weekly.coverage.KA_001;
+          for(const oldRow of prior.rows.filter(row=>row.totals.KA_001!==null)){
+            let row=analysis.audit.series.find(item=>item.execution===oldRow.date);
+            if(!row){const empty=analysisSession(analysis.audit.month,analysis.audit.filter);empty.add([{kind:'LW_003',execution:oldRow.date,rows:[]}]);row=empty.finish().series[0];analysis.audit.series.push(row);}
+            row.totals.KA_001=oldRow.totals.KA_001;
+            row.deltaStock=oldRow.deltaStock;
+          }
+          analysis.audit.series.sort((a,b)=>a.execution.localeCompare(b.execution));
+          recovered=true;
+        } catch {signal.throwIfAborted();}
+      }
+      kaStatus.KA_001=recovered?'stale':'missing';
+      run.notes.push('KA_001 · '+(recovered?'Letzter geprüfter Rechnungsstand bleibt verfügbar.':'Kein geprüfter Rechnungsstand verfügbar.'));
+    }
     const lwStatus: NonNullable<Draft['lwStatus']> = {};
     for (const kind of failedLw) {
       unpublishedKinds.add(kind);
@@ -522,10 +726,10 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     }
     if (!Object.keys(run.sources).some(kind => kind !== 'REF_001')) fail('Keine gültige Fachquelle verfügbar. Gespeicherte Eingänge bleiben erhalten.');
     const content = { ...makeDraft(analysis.audit, api.layout, analysis.kpi.report, api.design),
-      ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}),
+      ...(slicedLw.length ? { slicedLw } : {}), ...(failedLw.size ? { lwStatus } : {}), ...(Object.keys(kaStatus).length ? { kaStatus } : {}),
       ...(api.frozen?.length ? { frozen: api.frozen } : {}) };
-    const checksum = await digest(json(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
-      api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]));
+    const checksum = jsonFingerprint(['lw-fixed-kpi-1',content, active.map((entry: Entry) => [entry.kind, entry.execution, entry.payloadHash]),
+      api.policy, api.staffPlans, api.mappings ?? [], api.scope?.profile ?? 'synthetic', target, __KA_VERSION__]);
     const common = { week: target, cutoff: run.cutoff, sources: run.sources, coverage, fingerprint: checksum,
       program: __KA_VERSION__, policyHash: await digest(json(api.policy)), mappingRevision: api.mappingRevision ?? 0 };
     const beforeCommit = async () => {
@@ -538,7 +742,7 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
     await beforeCommit();
     if (api.rollbackResolution?.trim() && old.versions[0]?.rollbackOf) await saveWeeklyValue(api.workspace, 'review', { rollback: old.versions[0].id, reason: api.rollbackResolution.trim(), at: new Date().toISOString(), fingerprint: checksum });
     const previous = old.selected;
-    const legacyUnchanged = previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
+    const legacyUnchanged = !analysis.kaFailure && previous?.kpi?.version === analysis.kpi.report.version && previous?.weekly?.rule === 1 && active.every(entry => entry.importedAt <= previous.at) &&
       !totals(run.batch?.results ?? []).successful &&
       previous.weekly.policyHash === common.policyHash && previous.weekly.mappingRevision === common.mappingRevision &&
       previous.layout === api.layout && json(previous.design) === json(api.design) &&
@@ -551,18 +755,16 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
       const inputs = active.filter(entry => !unpublishedKinds.has(entry.kind) &&
         (entry.kind !== 'REF_001' || !analysis.referenceId || entry.id === analysis.referenceId)).flatMap(entry =>
         [entry.hash, ...entry.baseGroup?.parts ?? []].map(hash => ({ kind: entry.kind, day: entry.execution, hash })));
-      if (failedLw.size) {
+      if (failedLw.size || Object.values(kaStatus).includes('stale')) {
         const previousInputs = await verifiedInputs(api.workspace, previous?.weekly);
-        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale'));
+        inputs.push(...previousInputs.filter(input => lwStatus[input.kind as LwKind] === 'stale' || kaStatus[input.kind as import('./schema').KaKind] === 'stale'));
       }
       const receipt = await saveInputReceipt(api.workspace, checksum, inputs);
       const weekly: WeekRelease = { rule: 3, ...common, receipt };
       const proposal = checkedDraft({ ...content, weekly, ...(api.scope ? { pilot: true } : {}) });
-      const draftName = 'ka-draft-' + Date.now() + '-' + newId() + '.json';
-      const text = await seal({ fingerprint: json(active.map(entry => entry.id)), draft: proposal });
-      await api.workspace.create(draftName, text);
-      if (await api.workspace.read(draftName) !== text) fail('Der Freigabeentwurf konnte nicht bestätigt werden.');
-      measure('Freigabeentwurf');
+      // The weekly flow rebuilds from the verified ledger after interruption.
+      // Its input receipt and phase checkpoint suffice before the atomic marker.
+      measure('Freigabeentwurf geprüft');
       phase('Freigabe schreiben und prüfen', 5);
       await checkpoint(5);
       const released = await publish(api.results, proposal, false, null, { expected: old.highest, beforeCommit, strict: true });
@@ -590,3 +792,13 @@ export async function runWeek(api: Setup): Promise<WeekRun> {
 }
 const numberText = (value: number) => new Intl.NumberFormat('de-DE').format(value);
 declare const __KA_VERSION__: string;
+
+export function importPhaseLabel(phase: string) {
+  if (phase === 'CSV-Zeilen gezählt') return 'Gelesene Datensätze';
+  if (phase === 'CSV-Abschnitte bestätigt') return 'Gespeicherte und geprüfte Partitionen';
+  if (phase === 'CSV-Zeilen vollständig bestätigt') return 'Im Parser übernommene Datensätze · Freigabe offen';
+  if (phase === 'CSV-Zeilen prüfen') return 'CSV-Inhalt prüfen · UTF-16-Codeeinheiten';
+  if (phase === 'Typisierte Beziehungen prüfen') return phase+' · Datensätze';
+  if (/^(Original |Datei lesen|CSV lesen|Kodierung ·|Identischer geprüfter Originalinhalt)/.test(phase)) return phase+' · Byte';
+  return phase;
+}

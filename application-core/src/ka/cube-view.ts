@@ -56,7 +56,7 @@ function valuesTable(title: string, rows: { label: string; values: Values; dims?
   if (allowExport) { const save = element('button', 'Angezeigte Werte speichern'); save.addEventListener('click', () => {
     const quote = (v: string) => '"' + (/^[=+@\-\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
     const data = [['Gruppe', ...fields.map(f => fieldTitles[f] ?? f)], ...rows.map(row => [row.label, ...fields.map(field => format(field, val(row.values, field)))])];
-    download('EWD-KA-Auswahl-0.4.10.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    download('EWD-KA-Auswahl-0.4.12.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   }); box.append(save); }
   return box;
 }
@@ -225,7 +225,14 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   let selectedDates = source.observed.filter(d => (!query.from || d >= query.from) && (!query.to || d <= query.to));
   const weeklyDates = [...new Map(source.observed.map(day => [state.grain === 'month' ? day.slice(0, 7) : week(day), day])).values()];
   if (snapshot && state.grain !== 'day') selectedDates = selectedDates.filter(day => weeklyDates.includes(day));
-  const current = selectedDates.at(-1), before = current ? comparisonDay(source.observed, current, state.compareMode, state.compare) ?? undefined : undefined;
+  const unknownDates=new Set<string>();
+  if(board==='backlog' && source.cells[0]?.dims.turnus){
+    for(const c of source.cells)if(c.dims.turnus==='Altbestand ohne Turnus')unknownDates.add(c.date);
+  }
+  const restrict=!!query.filters?.turnus?.some(t=>!['Schlussrechnung','Altbestand ohne Turnus','Andere Rechnungsart'].includes(t));
+  if(restrict)selectedDates=selectedDates.filter(day=>!unknownDates.has(day));
+  const current = selectedDates.at(-1), originalBefore = current ? comparisonDay(source.observed, current, state.compareMode, state.compare) ?? undefined : undefined;
+  const before=restrict&&originalBefore&&unknownDates.has(originalBefore)?undefined:originalBefore;
   const population = snapshot ? { ...query, from: current ?? '9999-12-31', to: current ?? '9999-12-31' } : query;
   const values = queryCube(source, population);
   const evidenceSources = release.kpi!.cube!.sources;
@@ -239,7 +246,20 @@ export function renderCube(release: Release, requested: string, container: HTMLE
   const fields = board === 'output' ? ['count', 'contracts', 'volume', 'receivable', 'credit', 'average', 'mean', 'median'] : board === 'backlog' ? ['count', 'contracts', 'overdue', 'locked'] : board === 'booking' ? ['count', 'errorStatus', 'contracts'] : ['count', 'weight', 'activeWeight', 'termination', 'invalidRule'];
   if (source.coverage) container.append(element('p', (source.coverage.baseDates.length || source.coverage.legacyBaseDates.length ? 'BASE-Stichtag: ' + [...source.coverage.baseDates, ...source.coverage.legacyBaseDates].sort().map(date).join(', ') : 'Kein bestätigter BASE-Stand') + ' · Umfang und Datumsbereiche unter Datenqualität. Keine unbelegte Vollständigkeitszusage.', 'small'));
   const mainTiles=tiles(values,fields);const countTitle=mainTiles.querySelector('[data-measure=count] span');if(countTitle)countTitle.textContent=board==='output'?'Gebuchte Rechnungen':board==='backlog'?'Überfällige Abrechnungsaufträge':board==='booking'?'Nicht gebuchte Rechnungen':'Reguläre Abrechnungstermine';container.append(mainTiles);
-  container.append(operationalComparison(source, board, state, query, current));
+  if(board==='backlog'){
+    if(source.cells[0]?.dims.turnus){
+      const parts=groupCube(source,population,['turnus']);
+      const grid=element('div','','ka-metrics');
+      for(const part of parts){
+        const card=element('article','','ka-metric');
+        card.append(element('span',part.dims.turnus),element('strong',format('count',val(part.values,'count'))),element('small',format('contracts',val(part.values,'contracts'))+(part.values.contracts===1?' Vertrag':' Verträge')));
+        grid.append(card);
+      }
+      container.append(element('h2','Aufträge nach Abrechnungsturnus'),grid,element('p','Vertraglicher Turnus laut Export. Verträge können in mehreren Gruppen vorkommen. Altbestand ohne Turnus bleibt offen.','small'));
+    }else container.append(element('p','Diese ältere Freigabe enthält keine Turnusaufteilung.'));
+  }
+  if(restrict&&originalBefore&&!before)container.append(panel('Kein Turnusvergleich','Der frühere Stand hat keine Turnusspalte. Er bleibt aus der gefilterten Historie ausgeschlossen.'));
+  else container.append(operationalComparison(source, board, state, query, current));
   const charts = element('div', '', 'ka-chart-grid'); container.append(charts);
   const groups = groupCube(source, population, state.group);
   const groupFields = board === 'output' ? ['count', 'contracts', 'volume', 'receivable', 'credit', 'mean', 'median', 'p90'] : board === 'forecast' ? ['count', 'weight', 'annual', 'monthly', 'single', 'termination'] : board === 'backlog' ? ['count', 'contracts', 'overdue', 'age', 'locked'] : ['count', 'contracts', 'errorStatus', 'age'];
@@ -258,6 +278,7 @@ export function renderCube(release: Release, requested: string, container: HTMLE
     const series = selectedDates.map(day => ({ from: day, label: date(day), values: { ...values, count: historyCounts.get(day) ?? 0 } }));
     charts.append(chart('Beobachtete Bestandshistorie · Lücken sind keine Nullstände', series, ['count']));
     if (board === 'backlog') {
+      if(source.cells[0]?.dims.turnus)charts.append(chart('Aufträge nach Turnus · aktueller Stand',groupCube(source,population,['turnus']),['count']));
       for (const dim of ['age','overdue','plan']) charts.append(invoiceBreakdown(source,population,dim,before,current,state.dimensionMode??'pair'));
       const kinds = query.filters?.invoice?.length ? query.filters.invoice : availableCube(source, { ...query, from: '', to: current }, 'invoice');
       const historyTypes = countsByDateDimension(source, query, 'invoice');

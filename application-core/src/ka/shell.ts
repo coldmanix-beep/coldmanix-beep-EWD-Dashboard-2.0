@@ -1,6 +1,6 @@
 import { byId, element } from '../ui';
 const icons: Record<string, string> = {
-  cockpit: '⌂', import: '↓', data: '▤', analysis: '▥', performance: '◴', logs: '≡',
+  statusgruppen:'≣',geo:'◎',catalog:'Σ',cockpit: '⌂', import: '↓', data: '▤', analysis: '▥', performance: '◴', logs: '≡',
   release: '→', layout: '▦',
 };
 export function initShell() {

@@ -1,3 +1,4 @@
+import {connectRef,previewRef,activateRef,historicRef} from './ref-ui';
 import { errorCoverageSession } from './error-coverage';
 import { queryCube } from './cube';
 import { activeTrace, RunTrace, ioMeasure, tagFile } from '../io-metrics';
@@ -251,7 +252,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
@@ -451,6 +452,7 @@ async function connect(folder: FileWriter) {
   const lastBatch = recent[0] && await measurements.open(recent[0]);
   ledger = next;
   privateFolder = folder;
+  await connectRef(folder);
   batchJournal = measurements;
   batchList = recent;
   stopped = false;
@@ -1314,6 +1316,10 @@ function displayWeekPolicy(policy: WeekPolicy) {
 }
 function displayWeek() {
   const result = weeklyRun;
+  const warning=byId('import-warning');
+  const failed=result?.notes.filter(n=>/· Fehler ·|Kopfzeile|abgelehnt/i.test(n))??[];
+  warning.hidden=!failed.length;
+  warning.textContent=failed.length?'Nicht übernommen · Datenstand prüfen. '+failed.map(n=>localeMessage(n)).join(' • '):'';
   if (ledger && privateFolder) void displayBackup().catch(() => {});
   byId('week-outcome').textContent = result ?
     ({ PASS: 'Bestanden', WARN: 'Bestanden mit Hinweisen', BLOCK: 'Angehalten' })[result.status] +
@@ -1542,3 +1548,7 @@ function updateGlobalProgress() {
 window.addEventListener('beforeunload',event=>{if(activeTrace){event.preventDefault();event.returnValue='';}});
 
 action('error-coverage-save','Lokale Abdeckungsübersicht speichern',()=>{if(!latestErrorCoverage)return fail('Zuerst lokale Fehlerregeln prüfen.');download('EWD-Fehlerkatalog-Abdeckung-privat.json',json(latestErrorCoverage));return 'Abdeckungsübersicht nur im geschützten Firmenbereich aufbewahren. Nicht nach GitHub oder in die Cloud übertragen.';},'click',false);
+
+action('psref-preview','Referenz prüfen',previewRef);
+action('psref-save','Prozessstatus speichern',()=>activateRef(privateFolder));
+action('psref-load','Version anzeigen',historicRef);

@@ -1,3 +1,9 @@
+## 0.4.12 · Prozessstammdaten
+
+Fortschreibung der fachlich freigegebenen 0.4.11 im KA-Zweig. Der Import REF_001 ist im Admin Center verfügbar. Unter Prozessstammdaten → Prozessstatus die Datei wählen, Vorschau prüfen und Referenz übernehmen. Status und Kennzeichen werden lokal versioniert. Die Referenz bleibt privat. [Exportvertrag](EXPORTVERTRAG.md) und [Übergabe](P412.md). Das separate LW-Board im Zweig p5a/lieferantenwechsel-053 bleibt unverändert. Kein Merge oder Produktivfreigabe.
+
+## Historischer Stand
+
 # Projektstatus
 Erneute Vorkonfiguration 03.12.2026. Dieses Repository ist eine neue Projektgrundlage; vorheriges Repository nicht erreichbar. KA-Pilot mit KA_001/003/005/006. Projektvorgaben aus dem Chat übernommen, Forecast-Fachentscheidung dokumentiert. Zum Zeitpunkt der Vorkonfiguration lagen kein Quellcode und keine betrieblichen Tests vor. P0 zur Prüfung; P1 Technical Lab als nächster Auftrag. Speichertechnologie nach Firmenrechner-Test entscheiden. Keine produktiven Quelldaten in GitHub.
 

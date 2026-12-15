@@ -41,3 +41,24 @@ jobs:
         env:
           EWD_P31_MODE: loopback
         run: npm run test:ref412:browser
+      - name: Verify and apply local integration candidate
+        working-directory: .
+        run: |
+          echo '4eb2d215e93f83f65256716057b3a8c936d03528fb366050290650d8a680ae6f  docs/ci/0003-alpha1-integration-0412.patch' | sha256sum -c
+          git apply --check docs/ci/0003-alpha1-integration-0412.patch
+          git apply docs/ci/0003-alpha1-integration-0412.patch
+          git diff --stat
+      - name: Candidate typecheck and native build
+        run: |
+          npm run typecheck
+          npm run build:ka
+      - name: Candidate core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs
+      - name: Alpha.1 component and integration tests
+        run: npm run test:lw-alpha1
+      - name: Candidate browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: npm run test:ref412:browser
+      - name: Synthetic preview load test
+        run: npm run benchmark:lw-alpha1

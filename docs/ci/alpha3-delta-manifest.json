@@ -1,0 +1,182 @@
+[
+  {
+    "path": "application-core/package-lock.json",
+    "base": "ac42612812527096b67da92d9d7925bdcce80f7c",
+    "new": "cec3ca20fdbda8a840579c4450d78e88b3a9049b",
+    "bytes": 16521
+  },
+  {
+    "path": "application-core/package.json",
+    "base": "f0b68b9e8c23f15391d402fd801181b59b5aeb7d",
+    "new": "faa342fe869b96d0e353312e60670e467fcfe01a",
+    "bytes": 2775
+  },
+  {
+    "path": "application-core/scripts/benchmark-lw-alpha2.cjs",
+    "base": "08e076659f31193af4e56e54876716d421cf9c87",
+    "new": "94f7f15ca19d071d5508939eaf0850c65f61fed9",
+    "bytes": 7316
+  },
+  {
+    "path": "application-core/scripts/benchmark-lw-alpha3.cjs",
+    "base": null,
+    "new": "168b83bb510a8cf4ac755b918633d179878c5624",
+    "bytes": 8500
+  },
+  {
+    "path": "application-core/scripts/build-ka.mjs",
+    "base": "d042461384bc06f18ebb0d78db3c14d727cfbb70",
+    "new": "11501fa90df10cb71e5f61d460600f0b7d0535f9",
+    "bytes": 3835
+  },
+  {
+    "path": "application-core/scripts/package-ka.mjs",
+    "base": "8670bd26c7b0652e4f934e92afa02fab31c0b846",
+    "new": "e690a5c8fb00a39c006ecdcc04b4cc4d8cde3656",
+    "bytes": 15610
+  },
+  {
+    "path": "application-core/src/ka/admin.ts",
+    "base": "674bc9018ed2d7ac585adf55c61b1f2b351622e3",
+    "new": "76f3d0e5b4cde946e0164901021c4f5fad722fd0",
+    "bytes": 120087
+  },
+  {
+    "path": "application-core/src/ka/cube-view.ts",
+    "base": "c8d40e85a3c815adc5b5a3b345894caf71f38daf",
+    "new": "7faaf72da7b5884f940162d50c14004fe5aff0a3",
+    "bytes": 68987
+  },
+  {
+    "path": "application-core/src/ka/full-backup.ts",
+    "base": "b9484fc7513b364bb9b30198393d235d429025d3",
+    "new": "481b01c5a521b28e219d005676387d3abe502180",
+    "bytes": 8676
+  },
+  {
+    "path": "application-core/src/ka/intake-archive.ts",
+    "base": "d8f12a3429eadcbc78bd45f43894cf76b181c7b3",
+    "new": "344b2e436d755fa75e523d46207f02d61b9dbc29",
+    "bytes": 9535
+  },
+  {
+    "path": "application-core/src/ka/lw-archive.ts",
+    "base": "883bd061e7b3403040f273db46cf79cfa60a58d2",
+    "new": "2b4dbdfe8f64136c7679acf12716bcf242eefb5e",
+    "bytes": 4088
+  },
+  {
+    "path": "application-core/src/ka/lw-base.ts",
+    "base": "4326469c75cf94429637edb59fc51387421f6bb1",
+    "new": "f44fbbb458c0210a77ce3221d47388e27cde65e6",
+    "bytes": 16539
+  },
+  {
+    "path": "application-core/src/ka/lw-history.ts",
+    "base": null,
+    "new": "b33af04919dcf86ae4cb19e1adb428bfd081640f",
+    "bytes": 12525
+  },
+  {
+    "path": "application-core/src/ka/lw-key-buckets.ts",
+    "base": null,
+    "new": "3c5187ac5e4f34b8c281432aa10f9e82f3181a25",
+    "bytes": 5249
+  },
+  {
+    "path": "application-core/src/ka/lw-preview-ui.ts",
+    "base": "66b3877853e6d5f62bf999e1a91693a04e3dea83",
+    "new": "8eb975ac0506f18dd5ab504fbe07293008055f4f",
+    "bytes": 9694
+  },
+  {
+    "path": "application-core/src/ka/lw-preview.ts",
+    "base": "8fa876dedc1a953df3da69e21ed03ddd8f3fea70",
+    "new": "9cd1b203443839602dec8aa1a66a57adc0256a04",
+    "bytes": 13794
+  },
+  {
+    "path": "application-core/src/ka/lw-stage.ts",
+    "base": "fd0088bcdae2a790d0e8c9a6820f66307f5c2146",
+    "new": "6a16faac3df794d6e4ceb14777de20c2f5e24ce0",
+    "bytes": 8553
+  },
+  {
+    "path": "application-core/src/ka/worker.ts",
+    "base": "6cfe5563ba68df7b39ce80770c92950b46a0e98f",
+    "new": "11440009a97b8794e18cac5832e69ef78787e9b5",
+    "bytes": 4198
+  },
+  {
+    "path": "application-core/src/lw-import-profiles.ts",
+    "base": "a9b26362dbee693602b4f4d445d7fc5bcf649827",
+    "new": "545402492113c76fe7142f520d1c45333019d5fd",
+    "bytes": 24840
+  },
+  {
+    "path": "application-core/src/write-files.ts",
+    "base": "0bb68130ce3484014438ae2255fcb2b68f1ebeba",
+    "new": "013e0d173da06a301b61698c33205fd096710ab3",
+    "bytes": 3626
+  },
+  {
+    "path": "application-core/templates/ka/Admin.html",
+    "base": "39969c54354f667861bb738aec6294bd8d3ea27c",
+    "new": "bca79f57c82c7dce6f0fb930b961ba36c0325813",
+    "bytes": 35003
+  },
+  {
+    "path": "application-core/templates/ka/START_HIER.html",
+    "base": "b892cf86da12d4f0907dd1b737ae703df869289d",
+    "new": "7d1cf9564d480a15fd5d16a6f1f0513b7230f5f7",
+    "bytes": 7317
+  },
+  {
+    "path": "application-core/templates/ka/UPDATE.html",
+    "base": "0fe14cc23a7afe9266e89c73c5a2e6695aee58c8",
+    "new": "8da253910a7bbf82244988d6d11f2c34bcd1e3ef",
+    "bytes": 3839
+  },
+  {
+    "path": "application-core/test/lw-alpha1-components.test.cjs",
+    "base": "f5946e8a72afc0160cd0a1cd0e141991d9c58c36",
+    "new": "caa70c7e0f3b778e49aad6b91f569f9b323c62bc",
+    "bytes": 9240
+  },
+  {
+    "path": "application-core/test/lw-alpha2-base.test.cjs",
+    "base": "cbcd0bb8a90546d170a28e967d9a8cf7b7d8443c",
+    "new": "348b51ce10842b1b62849b538fca8763d50aaf1e",
+    "bytes": 14482
+  },
+  {
+    "path": "application-core/test/lw-alpha2-browser.test.cjs",
+    "base": "4fbd6f84e5d82999fef594d3b1420ecd3cf34abf",
+    "new": "ba6103b9105b20322d12d180755c981d5e4bf6a5",
+    "bytes": 22651
+  },
+  {
+    "path": "application-core/test/lw-alpha3-history.test.cjs",
+    "base": null,
+    "new": "98d1a95285daa56ef3a4b5368e57796e3124a154",
+    "bytes": 13203
+  },
+  {
+    "path": "docs/EXPORTVERTRAG.md",
+    "base": "075c49e915fc61e2f768ecb31c03d3f036d5e29b",
+    "new": "6969ad92a407a2894ccac7c0a6e0b4e06254e32f",
+    "bytes": 19557
+  },
+  {
+    "path": "docs/P5A_ALPHA3.md",
+    "base": null,
+    "new": "e920cb08930723a6b04cda673fea527efeaa9366",
+    "bytes": 6370
+  },
+  {
+    "path": "docs/PROJECT_STATUS.md",
+    "base": "24caec2e72a4f1f38e0438527a6e8f2152eecf30",
+    "new": "8c357ad987719d09cd146d6be895333b6f05338e",
+    "bytes": 19679
+  }
+]

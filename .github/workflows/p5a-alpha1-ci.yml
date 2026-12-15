@@ -1,4 +1,4 @@
-name: P5A Alpha.1 technical baseline
+name: P5A Alpha.1 technical verification and package
 on:
   push:
     branches:
@@ -11,7 +11,7 @@ concurrency:
 jobs:
   baseline:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: application-core
@@ -47,6 +47,9 @@ jobs:
           echo '4eb2d215e93f83f65256716057b3a8c936d03528fb366050290650d8a680ae6f  docs/ci/0003-alpha1-integration-0412.patch' | sha256sum -c
           git apply --check docs/ci/0003-alpha1-integration-0412.patch
           git apply docs/ci/0003-alpha1-integration-0412.patch
+          echo '452cfd029f9dd3a17a96c2aafaea5da650175cce179e3ad0c94191ae4d48ce34  docs/ci/0004-alpha1-stage-delivery.patch' | sha256sum -c
+          git apply --check docs/ci/0004-alpha1-stage-delivery.patch
+          git apply docs/ci/0004-alpha1-stage-delivery.patch
           git diff --stat
       - name: Candidate typecheck and native build
         run: |
@@ -60,5 +63,46 @@ jobs:
         env:
           EWD_P31_MODE: loopback
         run: npm run test:ref412:browser
-      - name: Synthetic preview load test
-        run: npm run benchmark:lw-alpha1
+      - name: Alpha.1 native Admin and offline tests
+        env:
+          EWD_P31_MODE: loopback
+        run: npm run test:lw-alpha1:browser
+      - name: Synthetic preview and staging load test
+        run: npm run benchmark:lw-alpha1 -- --stage
+      - name: Build full and update ZIP
+        run: npm run package:ka
+      - name: Verify package checksums and safe contents
+        run: |
+          cd dist/ka
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.1.zip.sha256
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.1-Update.zip.sha256
+          python3 - <<'PY'
+          import zipfile, hashlib
+          for name in ['EWD-Dashboard-0.6.0-alpha.1.zip','EWD-Dashboard-0.6.0-alpha.1-Update.zip']:
+              with zipfile.ZipFile(name) as z:
+                  assert z.testzip() is None
+                  files=[x for x in z.namelist() if not x.endswith('/')]
+                  assert len(files)==len(set(files))
+                  for x in files:
+                      assert '..' not in x.split('/') and not x.startswith('/')
+                      assert not x.lower().endswith(('.csv','.zip','.sqlite','.db'))
+                      assert not x.startswith(('02_IMPORT/','06_ARCHIV/','07_BACKUP/'))
+                      if 'Update.zip' in name: assert not x.startswith('03_DATA/') and x!='04_RELEASE/ewd-p2-ordner.json'
+                  sums=dict((p.split('  ',1)[1],p.split('  ',1)[0]) for p in z.read('SHA256SUMS.txt').decode().splitlines())
+                  assert set(sums)==set(files)-{'SHA256SUMS.txt'}
+                  for file,expected in sums.items(): assert hashlib.sha256(z.read(file)).hexdigest()==expected
+                  assert '01_ADMIN/Admin.html' in files and '04_RELEASE/Dashboard.html' in files
+                  assert b'0.6.0-alpha.1' in z.read('START_HIER.html')
+                  print(name,len(files),'files verified')
+          PY
+      - name: Upload tested Alpha.1 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: EWD-Dashboard-0.6.0-alpha.1-Pruefbuild
+          path: |
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1.zip.sha256
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Update.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.1-Update.zip.sha256
+          if-no-files-found: error
+          retention-days: 30

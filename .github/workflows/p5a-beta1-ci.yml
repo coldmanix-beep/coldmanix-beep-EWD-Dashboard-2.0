@@ -70,14 +70,22 @@ jobs:
           git diff --binary 2ec6fa3712c73ddae660a81fe4d0dd61cc3f9988 de706a7882fabdad0fa51ea63725da86610ca029 > "$editor_patch"
           git apply --check "$editor_patch"
           git apply "$editor_patch"
+          git rev-parse --verify 71d55fa3bce8ecd763c7848be2fc353f6988cb81^{commit}
+          test "$(git rev-parse 71d55fa3bce8ecd763c7848be2fc353f6988cb81^)" = de706a7882fabdad0fa51ea63725da86610ca029
+          test "$(git rev-parse 71d55fa3bce8ecd763c7848be2fc353f6988cb81^{tree})" = 54de834e84002490d194e7e6f5ce8dece82356d3
+          selection_patch=$(mktemp)
+          git diff --binary de706a7882fabdad0fa51ea63725da86610ca029 71d55fa3bce8ecd763c7848be2fc353f6988cb81 > "$selection_patch"
+          git apply --check "$selection_patch"
+          git apply "$selection_patch"
           export GIT_INDEX_FILE=$(mktemp)
           rm "$GIT_INDEX_FILE"
           git read-tree 32c30f021ab2cdde0d7f79f9374244ed51ebe650
           git apply --cached docs/ci/0010-beta1-foundation.patch
           git apply --cached "$fix_patch"
           git apply --cached "$editor_patch"
-          test "$(git write-tree)" = e5d61f8d8c6a15ad5a18ab6b95beb441cc5d84c3
-          rm "$GIT_INDEX_FILE" "$fix_patch" "$editor_patch"
+          git apply --cached "$selection_patch"
+          test "$(git write-tree)" = 54de834e84002490d194e7e6f5ce8dece82356d3
+          rm "$GIT_INDEX_FILE" "$fix_patch" "$editor_patch" "$selection_patch"
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build:ka

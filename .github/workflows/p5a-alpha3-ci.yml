@@ -1,0 +1,126 @@
+# Isolated approved Alpha.3 CI branch; no production data or merge.
+name: P5A Alpha.3 native candidate verification
+on:
+  push:
+    branches: [ci/p5a-alpha3]
+    paths:
+      - '.github/workflows/p5a-alpha3-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p5a-alpha3
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm accepted basis
+        working-directory: .
+        run: |
+          git rev-parse --verify 4380a09ac153e03a4838741cbcb047cfd8b0ba1d^{commit}
+          test "$(git rev-parse 4380a09ac153e03a4838741cbcb047cfd8b0ba1d^{tree})" = 3191835d01c4b237f6d631e6aff8439b6d0c78ee
+          git diff --exit-code 4380a09ac153e03a4838741cbcb047cfd8b0ba1d HEAD -- application-core docs ':!docs/ci'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Baseline core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs test/lw-alpha2-base.test.cjs
+      - name: Install locked Playwright Chromium with sandbox enabled
+        run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Baseline browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha2:browser
+      - name: Apply exact Alpha.3 source candidate
+        working-directory: .
+        run: |
+          echo '2f1b51e4ea9a9d53463326a2dc7f685d6e47bfcc03771d77e8aa3ad0305c2994  docs/ci/0009-alpha3-history.patch' | sha256sum -c
+          git rev-parse --verify a633cd77cfb3982f1f00cd1ee5157b350087f554^{commit}
+          test "$(git rev-parse a633cd77cfb3982f1f00cd1ee5157b350087f554^)" = 4380a09ac153e03a4838741cbcb047cfd8b0ba1d
+          test "$(git rev-parse a633cd77cfb3982f1f00cd1ee5157b350087f554^{tree})" = 56f7cb4f2fab9ab4e70a18dab6aef12c9b9901c0
+          git apply --check docs/ci/0009-alpha3-history.patch
+          git apply docs/ci/0009-alpha3-history.patch
+          export GIT_INDEX_FILE=$(mktemp)
+          rm "$GIT_INDEX_FILE"
+          git read-tree 4380a09ac153e03a4838741cbcb047cfd8b0ba1d
+          git apply --cached docs/ci/0009-alpha3-history.patch
+          test "$(git write-tree)" = 56f7cb4f2fab9ab4e70a18dab6aef12c9b9901c0
+          rm "$GIT_INDEX_FILE"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - name: Candidate core regression
+        run: node --test --test-concurrency=2 test/core.test.cjs test/ka-core.test.cjs test/usability-core.test.cjs test/p4-reference.test.cjs test/p4-business.test.cjs test/profile-finance.test.cjs test/cube.test.cjs test/export-contract.test.cjs test/ka-usability-analysis.test.cjs test/stabilization-core.test.cjs test/ref412-core.test.cjs test/weekly.test.cjs test/lw-alpha1-components.test.cjs test/lw-alpha1-verified.test.cjs test/lw-alpha1-preview.test.cjs test/lw-alpha1-stage.test.cjs test/lw-alpha2-base.test.cjs test/lw-alpha3-history.test.cjs
+      - name: Candidate browser regression
+        env:
+          EWD_P31_MODE: loopback
+          EWD_P31_SCREENSHOTS: ${{ runner.temp }}/alpha3-browser
+        run: |
+          npm run test:ref412:browser
+          npm run test:lw-alpha3:browser
+      - name: Four-source synthetic regression and archive test
+        run: npm run benchmark:lw-alpha2
+      - name: Full LW003 annual load, archive, reopen and overlap test
+        run: |
+          df -h /tmp
+          npm run benchmark:lw-alpha3
+      - name: Build full and update ZIP
+        run: npm run package:ka
+      - name: Verify package checksums and safe contents
+        run: |
+          cd dist/ka
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.3.zip.sha256
+          sha256sum -c EWD-Dashboard-0.6.0-alpha.3-Update.zip.sha256
+          python3 - <<'PY'
+          import hashlib, zipfile
+          for name in ['EWD-Dashboard-0.6.0-alpha.3.zip','EWD-Dashboard-0.6.0-alpha.3-Update.zip']:
+              with zipfile.ZipFile(name) as z:
+                  assert z.testzip() is None
+                  files=[x for x in z.namelist() if not x.endswith('/')]
+                  assert len(files)==len(set(files))
+                  for x in files:
+                      assert '..' not in x.split('/') and not x.startswith('/')
+                      assert not x.lower().endswith(('.csv','.zip','.sqlite','.db'))
+                      assert not x.startswith(('02_IMPORT/','06_ARCHIV/','07_BACKUP/'))
+                      if 'Update.zip' in name:
+                          assert not x.startswith('03_DATA/') and x!='04_RELEASE/ewd-p2-ordner.json'
+                  sums=dict((p.split('  ',1)[1],p.split('  ',1)[0]) for p in z.read('SHA256SUMS.txt').decode().splitlines())
+                  assert set(sums)==set(files)-{'SHA256SUMS.txt'}
+                  for file,expected in sums.items():
+                      assert hashlib.sha256(z.read(file)).hexdigest()==expected
+                  assert '01_ADMIN/Admin.html' in files and '04_RELEASE/Dashboard.html' in files
+                  assert b'0.6.0-alpha.3' in z.read('START_HIER.html')
+                  print(name,len(files),'files verified')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EWD-Dashboard-0.6.0-alpha.3-Pruefbuild
+          path: |
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.3.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.3.zip.sha256
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.3-Update.zip
+            application-core/dist/ka/EWD-Dashboard-0.6.0-alpha.3-Update.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Alpha.3-Synthetic-Browser-Nachweise
+          path: ${{ runner.temp }}/alpha3-browser/*.png
+          if-no-files-found: error
+          retention-days: 30

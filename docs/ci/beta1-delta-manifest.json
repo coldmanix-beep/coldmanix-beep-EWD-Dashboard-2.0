@@ -1,0 +1,52 @@
+[
+  {
+    "path": "application-core/scripts/build-ka.mjs",
+    "base": "f3557fe2ecb4c46a58f9cd3fd1e94456ebca3495",
+    "new": "63e82a23ba7d63060613d1c6152c1cf2b61b676a"
+  },
+  {
+    "path": "application-core/src/ka/admin.ts",
+    "base": "76f3d0e5b4cde946e0164901021c4f5fad722fd0",
+    "new": "2173de16573661bac1a04bd4c966dec74e132b05"
+  },
+  {
+    "path": "application-core/src/ka/full-backup.ts",
+    "base": "481b01c5a521b28e219d005676387d3abe502180",
+    "new": "30e70c5e7bc8f83ccd1ecf96e4d39ea49494bedb"
+  },
+  {
+    "path": "application-core/src/ka/lw-kpi-catalog.ts",
+    "base": null,
+    "new": "382802eb25d2155151c90a0aa28217dc1529df07"
+  },
+  {
+    "path": "application-core/src/ka/lw-kpis.ts",
+    "base": null,
+    "new": "1c5346f99299ca5a6091fa563afe0b46aa72f607"
+  },
+  {
+    "path": "application-core/src/ka/lw-settings.ts",
+    "base": null,
+    "new": "9f126bf2325d2b14fcd58e8dc9e9fc69bc1754f1"
+  },
+  {
+    "path": "application-core/templates/ka/Admin.html",
+    "base": "bca79f57c82c7dce6f0fb930b961ba36c0325813",
+    "new": "4f3b8c0f700960b8be3b70c2e68cea57e9edafbc"
+  },
+  {
+    "path": "application-core/test/lw-beta1-foundation.test.cjs",
+    "base": null,
+    "new": "a776feeb5c454c961723794d06d98cefdd142bf5"
+  },
+  {
+    "path": "docs/P5A_BETA1.md",
+    "base": null,
+    "new": "f41d7f0decf987cf5750d12d50eb32ce4c9bbaa0"
+  },
+  {
+    "path": "docs/PROJECT_STATUS.md",
+    "base": "8c357ad987719d09cd146d6be895333b6f05338e",
+    "new": "b2ee4dda4ecb0f28cd26aca0e051ba8609917b13"
+  }
+]

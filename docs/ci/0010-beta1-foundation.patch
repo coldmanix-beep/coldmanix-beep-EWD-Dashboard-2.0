@@ -1,0 +1,1241 @@
+diff --git a/application-core/scripts/build-ka.mjs b/application-core/scripts/build-ka.mjs
+index f3557fe..63e82a2 100644
+--- a/application-core/scripts/build-ka.mjs
++++ b/application-core/scripts/build-ka.mjs
+@@ -41,7 +41,7 @@ await writeFile(join(root, dist, '01_ADMIN/P2-Admin.html'), (await read('dist/Ad
+ await writeFile(join(root, dist, '04_RELEASE/P2-Dashboard.html'), (await read('dist/Dashboard.html'))
+   .replace('href="START_HIER.html"', 'href="../START_HIER.html"'));
+ await build({
+-  absWorkingDir: root, entryPoints: Object.fromEntries([...['lw-key-buckets','lw-history','lw-base','lw-archive','lw-stage','lw-preview','worker','ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
++  absWorkingDir: root, entryPoints: Object.fromEntries([...['lw-settings','lw-kpi-catalog','lw-kpis','lw-key-buckets','lw-history','lw-base','lw-archive','lw-stage','lw-preview','worker','ref001','performance-view', 'operational', 'axis-format', 'error-coverage', 'error-catalog', 'categories', 'comparisons', 'definitions', 'cube', 'schema', 'forecast', 'analysis', 'ledger', 'publication', 'batch', 'full-backup', 'snapshots', 'kpi', 'widget-config', 'planning', 'output', 'business', 'weekly', 'intake-archive', 'calendar-filter', 'risk-outlook', 'freeze', 'finance', 'profiles', 'mappings', 'relations']
+     .map(file => [file, 'src/ka/' + file + '.ts']), ['io-metrics','src/io-metrics.ts'], ['locale', 'src/locale.ts'], ['export-contract', 'src/export-contract.ts'], ['csv-records','src/csv-records.ts'], ['csv-encoding','src/csv-encoding.ts'], ['csv-sha256','src/csv-sha256.ts'], ['lw-import-profiles','src/lw-import-profiles.ts']]),
+   bundle: true, define: { __KA_VERSION__: JSON.stringify(version) }, platform: 'node', format: 'cjs', outExtension: { '.js': '.cjs' }, outdir: dist + '/test',
+ });
+diff --git a/application-core/src/ka/admin.ts b/application-core/src/ka/admin.ts
+index 76f3d0e..2173de1 100644
+--- a/application-core/src/ka/admin.ts
++++ b/application-core/src/ka/admin.ts
+@@ -1,3 +1,6 @@
++import {checkedLwSettings,emptyLwSettings,readLwSettings,writeLwSettings} from './lw-settings';
++import { checkLwCatalog, lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
++import { observedLwMetrics } from './lw-kpis';
+ import { readRef, versions as referenceVersions } from './ref001';
+ import type { LwPreview, LwReference } from './lw-preview';
+ import { renderLwPreview, renderLwStage, type LwPreviewItem } from './lw-preview-ui';
+@@ -30,7 +33,7 @@ import { layoutDesigner } from './layout-designer';
+ import { checkedStaff, type PlanChoice, type StaffPlan } from './planning';
+ import { backupIncludesResults, fullBackup, fullRestore } from './full-backup';
+ import { renderCatalog, renderGrid } from './kpi-view';
+-import { alphaOverview, title } from './widget-config';
++import { alphaOverview, title, registry } from './widget-config';
+ import type { Calculation } from './kpi';
+ import type { Filter } from './snapshots';
+ import { fail, isLayout, isRecord, json, newId, type FileWriter } from '../contracts';
+@@ -125,6 +128,25 @@ releaseExceptions.append(releasePanel); byId('data').append(releaseExceptions);
+ for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLButtonElement>(id).disabled = true; }
+ initShell();
+ renderCatalog(byId('kpi-catalog'));
++checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)=>all.indexOf(id)===i));
++table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
++table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
++action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');const host=byId('lw-kpi-result');host.replaceChildren(element('p','Berechnung läuft.'));try{const r=await observedLwMetrics(privateFolder);table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung'],r.map(v=>[v.id,v.source,date(v.asOf),number(v.value),v.detail,v.ruleVersion??'—',Object.entries(v.groups??{}).map(([k,n])=>k+': '+number(n)).join(' · ')]),'Keine Ergebnisse.');return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';}catch(e){host.replaceChildren(element('p',userError(e)));throw e;}},'click',false);
++
++let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
++async function showLwSettings(){
++ const host=byId('lw-settings-state');lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
++ if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
++ try{const state=await readLwSettings(privateFolder);lwSettingsView=state;host.append(element('p','Aktive Regelversion: '+(state.active||'keine')+' · Entwurf: '+(state.draft||'keiner')));
++ const t=element('div','','table-scroll');host.append(t);table(t,['Version','Art','Statusregeln','Zuordnungen','Layouts'],[...state.events].reverse().map(([n,e])=>[n,e.kind,number(e.settings.status.length),number(e.settings.aliases.length),number(Object.keys(e.settings.boards).length)]),'Noch keine Versionen.');
++ options(select('lw-settings-rollback-target'),[...state.events].reverse().filter(([n,e])=>e.kind!=='draft'&&n!==state.active).map(([n,e])=>[n,n+' · '+e.kind]));
++ }catch(e){host.textContent=userError(e);}
++}
++action('lw-settings-load','LW-Regelstand lesen',async()=>{await showLwSettings();return 'Regelstand gelesen.';},'click',false);
++byId('lw-settings-template').addEventListener('click',()=>download('LW-Regelentwurf.json',JSON.stringify(lwSettingsView?.settings??emptyLwSettings(),null,2)));
++action('lw-settings-draft','LW-Regelentwurf speichern',async()=>{if(!privateFolder||!lwSettingsView)return fail('Zuerst Regelstand lesen.');const file=input('lw-settings-file').files?.[0];if(!file||file.size>32*1024*1024)return fail('JSON-Regelentwurf bis 32 MiB auswählen.');const value=checkedLwSettings(JSON.parse(await file.text()));await writeLwSettings(privateFolder,lwSettingsView.latest,'draft','',value);input('lw-settings-file').value='';input('lw-settings-confirm').checked=false;await showLwSettings();return 'LW-Regelentwurf gespeichert, noch nicht aktiv.';},'click',false);
++action('lw-settings-approve','LW-Regelentwurf freigeben',async()=>{if(!privateFolder||!lwSettingsView?.draft||!input('lw-settings-confirm').checked)return fail('Gespeicherten Entwurf fachlich prüfen und bestätigen.');await writeLwSettings(privateFolder,lwSettingsView.latest,'approve',lwSettingsView.draft);input('lw-settings-confirm').checked=false;await showLwSettings();byId('lw-kpi-result').replaceChildren();return 'Geprüfter privater LW-Regelstand aktiv. Keine Anwenderfreigabe.';},'click',false);
++action('lw-settings-rollback','LW-Regelstand zurückholen',async()=>{if(!privateFolder||!lwSettingsView||!input('lw-settings-confirm').checked)return fail('Rückfall bestätigen.');await writeLwSettings(privateFolder,lwSettingsView.latest,'rollback',select('lw-settings-rollback-target').value);input('lw-settings-confirm').checked=false;await showLwSettings();byId('lw-kpi-result').replaceChildren();return 'Frühere private LW-Regelversion als neuer Stand aktiviert.';},'click',false);
+ 
+ function navigate() {
+   const requested = location.hash === '#import' ? '#wochenlauf' : location.hash === '#release' ? '#data' : location.hash;
+@@ -260,7 +282,7 @@ function render() {
+ }
+ 
+ type EventLog = Omit<Log, 'id' | 'time'>;
+-const lockedActions = new Set(['psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
++const lockedActions = new Set(['lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
+ const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
+ 
+@@ -462,6 +484,7 @@ async function connect(folder: FileWriter) {
+   privateFolder = folder;
+   renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();lwArchiveStatus.clear();displayIntake([]);await renderLwStage(folder);
+   await connectRef(folder);
++  await showLwSettings();byId('lw-kpi-result').replaceChildren();
+   batchJournal = measurements;
+   batchList = recent;
+   stopped = false;
+@@ -1683,7 +1706,7 @@ async function processLwInbox(selected:SourceFile[],workspace:FileWriter,signal:
+   if(archive.state==='archived')archived++;else if(archive.state==='copy-only')copyOnly++;else archiveOpen++;
+   lwArchiveStatus.set(source.file,archive.detail);item.stage+=' '+archive.detail;signal.throwIfAborted();renderLwPreview(items);scheduleIntake();
+  }
+- renderLwPreview(items);await renderLwStage(workspace);
++ renderLwPreview(items);await renderLwStage(workspace);byId('lw-kpi-result').replaceChildren();
+  const message='LW-Prüfung beendet. '+number(passed)+' / '+number(selected.length)+' Dateien strukturell geprüft. '+number(staged)+' privat bereitgestellt, '+number(duplicates)+' bereits vorhanden, '+number(blocked)+' zurückgestellt. '+number(selected.length-passed)+' nicht geprüft. Datenstände: '+number(activated)+' neu übernommen, '+number(alreadyActive)+' bereits übernommen, '+number(activationIssues)+' Übernahmen offen. Archiv: '+number(archived)+' entfernt nach Prüfung, '+number(copyOnly)+' nur Kopie, '+number(archiveOpen)+' offen. Keine fachliche LW-Freigabe. '+extraNotes.join(' ');
+  byId('lw-preview-progress-label').textContent=message;
+  return {message,issues:blocked>0||passed<selected.length||activationIssues>0||archiveOpen>0};
+diff --git a/application-core/src/ka/full-backup.ts b/application-core/src/ka/full-backup.ts
+index 481b01c..30e70c5 100644
+--- a/application-core/src/ka/full-backup.ts
++++ b/application-core/src/ka/full-backup.ts
+@@ -1,3 +1,4 @@
++import {lwSettingsPattern,readLwSettings} from './lw-settings';
+ import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
+ import { roleFile, roleText } from '../files';
+ import { KaLedger, seal, unseal } from './ledger';
+@@ -18,9 +19,9 @@ const roleFilePatterns: Record<Role, RegExp> = {
+ };
+ const segment = (role: Role, name: string) => role + '--' + name;
+ const memberLimit = 200_000;
+-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name));
++const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name));
+ async function managed(role:Role, folder:FileReader){
+- const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&archiveEvidencePattern.test(name));
++ const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)));
+  if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
+  return files.sort();
+ }
+@@ -54,6 +55,7 @@ async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folde
+   for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest,undefined,scratchOwner);
+   await lwArchiveStates(folder,lw.entries);
+   await readLwHistory(folder,lw);
++  await readLwSettings(folder);
+   const checked = new Set<string>();
+   for (const entry of ledger.entries) {
+     if (!checked.has(entry.payloadHash)) await ledger.load(entry);
+diff --git a/application-core/src/ka/lw-kpi-catalog.ts b/application-core/src/ka/lw-kpi-catalog.ts
+new file mode 100644
+index 0000000..382802e
+--- /dev/null
++++ b/application-core/src/ka/lw-kpi-catalog.ts
+@@ -0,0 +1,922 @@
++/** P5 Revision 8: stable reservations, not executable formulas. Source-specific LW definitions are separate from the existing KA registry. */
++export type LwMetricId = `LW-M${string}`;
++export type LwWidgetId = `LW-W${string}`;
++export type LwMetricDefinition={id:LwMetricId;title:string;rule:string;implementation:'observed'|'scenario'|'reserved'|'unavailable'|'disabled';version:1;sources:readonly string[];grain:string;timeBasis:string};
++export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
++  {
++    "id": "LW-M001",
++    "title": "Klärfallbestand gesamt",
++    "rule": "distinct GPKUWECHSELID im letzten vollständigen freigegebenen Snapshot",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_002"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "letzter beobachteter Snapshot"
++  },
++  {
++    "id": "LW-M002",
++    "title": "Technischer Massenklärfallbestand",
++    "rule": "distinct GPKUWECHSELID mit FXPROZESSSTATUSID=11002361 bzw. freigegebener technischer Massenklasse",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_002"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "letzter beobachteter Snapshot"
++  },
++  {
++    "id": "LW-M003",
++    "title": "Übriger Bestand",
++    "rule": "M001 minus M002; nicht gleich operativ",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_002"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "letzter beobachteter Snapshot"
++  },
++  {
++    "id": "LW-M004",
++    "title": "Operativer Arbeitsbestand",
++    "rule": "Freigegebene operative Klasse, einschließlich aktivem Datenclearing, ohne technischen Massenbestand; Rest unklassifiziert.",
++    "implementation": "observed",
++    "version": 1,
++    "sources": ["LW_002"],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "letzter beobachteter Snapshot"
++  },
++  {
++    "id": "LW-M005",
++    "title": "Fristkritische Aufgaben",
++    "rule": "Nur bei vorhandenem aktiven Fristfeld und freigegebener Regel. Keine pauschale Fristkennzahl aus Anlagealter.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M006",
++    "title": "Vorgangsalter",
++    "rule": "Snapshotdatum minus TAG in Kalendertagen; 0-7/8-30/31-90/91-365/>365",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_002"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "Snapshotdatum minus TAG"
++  },
++  {
++    "id": "LW-M007",
++    "title": "Statusverweildauer",
++    "rule": "Nicht verfügbar ohne Status-seit-Zeitpunkt; TAG nicht ersatzweise verwenden.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M008",
++    "title": "Hinzugekommene IDs",
++    "rule": "Menge B ohne A bei vergleichbaren vollständigen Scopes",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M009",
++    "title": "Entfallene IDs",
++    "rule": "Menge A ohne B; nicht als erledigt bezeichnen",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M010",
++    "title": "Weiterhin enthaltene IDs",
++    "rule": "Schnittmenge A und B bei gleichem Scope",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M011",
++    "title": "Neue Prozessvorgänge",
++    "rule": "distinct GPKUWECHSELID nach TAG, nicht Bearbeitungsleistung",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_003"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "Anlagemonat zum Wissensstichtag"
++  },
++  {
++    "id": "LW-M012",
++    "title": "Beobachtete Prozessstatus",
++    "rule": "M011 gruppiert nach letztem freigegebenen beobachteten Status zum gewählten as-of",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M013",
++    "title": "Fehler/technische Klärfälle nach Status",
++    "rule": "Nur freigegebene Statusfehlerklassen; keine EBD-Zuordnung und kein addierter Gesamtwert aus überlappenden Quellen.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M014",
++    "title": "Marktpartner Prozessvolumen",
++    "rule": "distinct ID je Rolle/Richtung/Partner; rollenspezifische Summen nicht addieren",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M015",
++    "title": "CRM-Neukundenaufträge",
++    "rule": "Eindeutige beobachtete CRMAUFTRAGSID nach CRM-Anlagedatum; bestehende Auswahl nicht stornierter Aufträge, keine Stornofiktion.",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_005"
++    ],
++    "grain": "CRMAUFTRAGSID",
++    "timeBasis": "beobachteter Registerstand / Anlagekohorte"
++  },
++  {
++    "id": "LW-M016",
++    "title": "Aufträge mit Anmeldevorgang",
++    "rule": "distinct CRMAUFTRAGSID mit mindestens einer ANMELDUNG_ID zum as-of",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M017",
++    "title": "Anmeldeversuche",
++    "rule": "Eindeutige beobachtete ANMELDUNG_ID, Versuchshistorie nur soweit geliefert/beobachtet.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M018",
++    "title": "Aufträge mit positiver Anmeldung",
++    "rule": "Distinct CRMAUFTRAGSID mit AA_STATUS_ID 11003237 oder 11000480 zum Wissensstichtag.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M019",
++    "title": "Anmeldequote",
++    "rule": "M018 / M015 in gleicher Auftragskohorte, Scope und Wissensstand; Reife/Abdeckung anzeigen.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M020",
++    "title": "Aufträge ohne Anmeldevorgang",
++    "rule": "M015 minus M016 bei identischer Kohorte",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M021",
++    "title": "Altlieferantenkündigung",
++    "rule": "Flag ALTLIEFKUENDIGUNG, Geschäftsvorfall und vorhandene KUENDIGUNG_ID; fehlend nur bei bestätigter Erforderlichkeit.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M022",
++    "title": "CRM-Kündigungsvorgänge",
++    "rule": "Distinct CRMAUFTRAGSID mit CRM_KATEGORIE=E02; kein tatsächlicher Kundenverlust.",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_006"
++    ],
++    "grain": "CRMAUFTRAGSID E02",
++    "timeBasis": "beobachteter Registerstand"
++  },
++  {
++    "id": "LW-M023",
++    "title": "CRM-Kündigung nach Grund",
++    "rule": "M022 nach normalisiertem CRM_GRUND (Rohcode); keine EBD-Auswertung.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M024",
++    "title": "Eingehende Kündigungs-/sonstige Vorgänge",
++    "rule": "Distinct GPKUWECHSELID; IST_KUENDIGUNG=1 separat von anderen Eingangsvorgängen; Geo-Zeilen nicht zählen.",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_007"
++    ],
++    "grain": "GPKUWECHSELID",
++    "timeBasis": "beobachteter Registerstand"
++  },
++  {
++    "id": "LW-M025",
++    "title": "Eingehende Informationsmeldungen",
++    "rule": "Distinct GPKUWECHSELID mit freigegebener Informationsmeldungsregel nach PI/Transaktionsgrund.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M026",
++    "title": "Antwort erforderlich und überfällig",
++    "rule": "Antwortpflicht, aktive Frist und Antwort fachlich belegt; leere Referenz-ID allein reicht nicht.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M027",
++    "title": "Lieferbeginne nach bestätigtem Termin",
++    "rule": "Maßgeblicher Lieferbeginn gemäß bestätigtem Termin: M018 plus gültiges AA_GEMELDETER_BEGINN bis Stichtag, distinct Aufträge nach Lieferterminperiode. Kein unabhängiger Ist-Nachweis.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M028",
++    "title": "Tatsächliche Lieferenden",
++    "rule": "Maßgebliches Lieferende nur bei fachlich bestätigtem Enddatum der eigenen Versorgung. LW_006 ohne Enddatum; LW_007 ANTWORT_ENDE Kandidat.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M029",
++    "title": "Netto-Versorgungszugang",
++    "rule": "Als vollständiger Versorgungssaldo nicht verfügbar. Nur vergleichbare bestätigte Beginne/Enden ggf. Teilbilanz. Auftragssaldo erhält neue ID.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M030",
++    "title": "Aktiver Versorgungsbestand",
++    "rule": "Nicht verfügbar; kein zusätzlicher Export gefordert.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M031",
++    "title": "Jahresverbrauch Portfolio",
++    "rule": "Nicht verfügbar; kein zusätzlicher Export gefordert.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M032",
++    "title": "Jahresverbrauch netto zu/ab",
++    "rule": "Nicht verfügbar; kein zusätzlicher Export gefordert.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M033",
++    "title": "Ist-Prozessabschlüsse",
++    "rule": "Nicht verfügbar ohne echte Abschlussereignisse. Beobachteter Status ist kein Abschlussereignis.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M034",
++    "title": "Ist-Zufluss operative Aufgaben",
++    "rule": "Nur bei geeigneter tatsächlicher Eintrittshistorie; sonst Szenariozufluss.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M035",
++    "title": "Plan-Kapazität Stück",
++    "rule": "VZÄ × Arbeitstage × produktiver Anteil × Fälle je produktivem VZÄ-Tag",
++    "implementation": "scenario",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M036",
++    "title": "Plan-Arbeitsstunden",
++    "rule": "Summe(Bestand/Zufluss je Gruppe × Minuten pro Fall)/60",
++    "implementation": "scenario",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M037",
++    "title": "Plan-Personalbedarf",
++    "rule": "benötigte Stunden / verfügbare produktive Stunden je VZÄ; Zielabbau je Monat",
++    "implementation": "scenario",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M038",
++    "title": "Plan-Bestandsverlauf",
++    "rule": "max(0, Bestand+Zufluss-min(Bestand+Zufluss,Kapazität)); nur klassifizierter Bestand oder Szenariowert",
++    "implementation": "scenario",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M039",
++    "title": "Geo-Zuordnungsquote",
++    "rule": "Eindeutige geografische Zuordnung / distinct fachliche Einheiten; formale PLZ-Gültigkeit, PLZ-Referenztreffer, exakter Orts-/Gemeindetreffer und Konflikt unterscheiden.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M040",
++    "title": "Import- und Zeitraumabdeckung",
++    "rule": "vollständig/teilweise/fehlend/echte Null aus freigegebenem Manifest; keine Inferenz aus min/max",
++    "implementation": "observed",
++    "version": 1,
++    "sources": [
++      "LW_002",
++      "LW_003",
++      "LW_005",
++      "LW_006",
++      "LW_007"
++    ],
++    "grain": "Liefermanifest",
++    "timeBasis": "Quellstichtag"
++  },
++  {
++    "id": "LW-M041",
++    "title": "Bestätigte Lieferbeginne aus Auftragskohorte",
++    "rule": "Bestätigte Lieferbeginne bis Stichtag nach ursprünglicher Auftragskohorte; kein tatsächlicher Kundenbestand.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M042",
++    "title": "Geplante bestätigte Lieferbeginne",
++    "rule": "AA_STATUS_ID in freigegebenen IDs, AA_GEMELDETER_BEGINN nach Stichtag; distinct CRMAUFTRAGSID.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M043",
++    "title": "Aktive Kunden",
++    "rule": "Nicht verfügbar; keine zusätzliche Quelle als Pflicht.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M044",
++    "title": "Abwanderungsrate",
++    "rule": "Nicht verfügbar ohne vergleichbaren tatsächlichen Anfangsbestand und Abgänge.",
++    "implementation": "unavailable",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M045",
++    "title": "Plan-Produktivstunden",
++    "rule": "VZÄ × Arbeitstage × Sollstunden je VZÄ-Tag × produktiver Anteil; Abwesenheiten nur einmal",
++    "implementation": "scenario",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M046",
++    "title": "EBD-Auswertung (reserviert)",
++    "rule": "Gesperrt; keine Anwenderberechnung, Darstellung, Filter, Tooltip oder Export.",
++    "implementation": "disabled",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  },
++  {
++    "id": "LW-M047",
++    "title": "Abgelehnte Anmeldeversuche",
++    "rule": "Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie.",
++    "implementation": "reserved",
++    "version": 1,
++    "sources": [],
++    "grain": "noch nicht freigegebene Formel",
++    "timeBasis": "noch nicht freigegebene Zeitbasis"
++  }
++];
++export const lwWidgetReservations:readonly {id:LwWidgetId;title:string;metrics:readonly LwMetricId[];disabled:boolean}[] = [
++  {
++    "id": "LW-W001",
++    "title": "Klärfallbestand",
++    "metrics": [
++      "LW-M001"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W002",
++    "title": "Bestandsentwicklung",
++    "metrics": [
++      "LW-M001",
++      "LW-M002",
++      "LW-M004"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W003",
++    "title": "Bestandsüberleitung",
++    "metrics": [
++      "LW-M001",
++      "LW-M008",
++      "LW-M009",
++      "LW-M010"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W004",
++    "title": "Vorgangsalter",
++    "metrics": [
++      "LW-M006"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W005",
++    "title": "Klärfälle nach Prozessstatus",
++    "metrics": [
++      "LW-M001"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W006",
++    "title": "Fristkritische Fälle",
++    "metrics": [
++      "LW-M005"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W007",
++    "title": "Operativer Arbeitsbestand",
++    "metrics": [
++      "LW-M004"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W008",
++    "title": "Technischer Massenbestand und übriger Bestand",
++    "metrics": [
++      "LW-M002",
++      "LW-M003"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W009",
++    "title": "Neu angelegte Prozessvorgänge",
++    "metrics": [
++      "LW-M011"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W010",
++    "title": "Prozessaufkommen nach Wochentag",
++    "metrics": [
++      "LW-M011"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W011",
++    "title": "Beobachtete Prozessstatus",
++    "metrics": [
++      "LW-M012"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W012",
++    "title": "Fehler nach Prüfidentifikator",
++    "metrics": [
++      "LW-M013"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W013",
++    "title": "Fehler nach Netzbetreiber",
++    "metrics": [
++      "LW-M013"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W014",
++    "title": "Fehler nach Lieferant",
++    "metrics": [
++      "LW-M013"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W015",
++    "title": "Neukundenaufträge",
++    "metrics": [
++      "LW-M015"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W016",
++    "title": "Neukundenstufen (gleiche Auftragskohorte)",
++    "metrics": [
++      "LW-M015",
++      "LW-M018",
++      "LW-M041"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W017",
++    "title": "Bestätigte Anmeldung und Quote",
++    "metrics": [
++      "LW-M018",
++      "LW-M019"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W018",
++    "title": "Altlieferanten nach Aufträgen",
++    "metrics": [
++      "LW-M015"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W019",
++    "title": "Tarifentwicklung",
++    "metrics": [
++      "LW-M015"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W020",
++    "title": "Anmeldeablehnungen (freigegebene Rohstatusregeln)",
++    "metrics": [
++      "LW-M047"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W021",
++    "title": "CRM-Kündigungsvorgänge",
++    "metrics": [
++      "LW-M022"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W022",
++    "title": "CRM-Kündigungs- und Abmeldegründe",
++    "metrics": [
++      "LW-M023"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W023",
++    "title": "Eingänge und Informationsmeldungen",
++    "metrics": [
++      "LW-M024",
++      "LW-M025"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W024",
++    "title": "Eingänge nach Transaktionsgrund (roh)",
++    "metrics": [
++      "LW-M024"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W025",
++    "title": "Abwanderungsziele nur bei belastbarer Relation",
++    "metrics": [
++      "LW-M028"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W026",
++    "title": "Netto-Versorgungszugang",
++    "metrics": [
++      "LW-M029"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W027",
++    "title": "Wochen-/Monats-/Jahresvergleich (getrennte Skalen)",
++    "metrics": [
++      "LW-M011",
++      "LW-M015",
++      "LW-M022",
++      "LW-M024"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W028",
++    "title": "Arbeitslast / Bestandsprognose",
++    "metrics": [
++      "LW-M034",
++      "LW-M038"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W029",
++    "title": "Personalbedarf VZÄ",
++    "metrics": [
++      "LW-M037"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W030",
++    "title": "Rückstandsabbau-Simulator",
++    "metrics": [
++      "LW-M035",
++      "LW-M036",
++      "LW-M037",
++      "LW-M038",
++      "LW-M045"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W031",
++    "title": "EBD-Klassifizierungsqualität (reserviert, deaktiviert)",
++    "metrics": [
++      "LW-M046"
++    ],
++    "disabled": true
++  },
++  {
++    "id": "LW-W032",
++    "title": "Importabdeckung und Datenqualität",
++    "metrics": [
++      "LW-M040"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W033",
++    "title": "Tatsächliche Zu- und Abgänge",
++    "metrics": [
++      "LW-M027",
++      "LW-M028",
++      "LW-M029"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W034",
++    "title": "Regionale Neukundenaufträge",
++    "metrics": [
++      "LW-M015",
++      "LW-M039"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W035",
++    "title": "Aktiver Versorgungsbestand und Jahresverbrauch (Layerwechsel)",
++    "metrics": [
++      "LW-M030",
++      "LW-M031"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W036",
++    "title": "Regionale Zu-/Abgänge (Layerwechsel)",
++    "metrics": [
++      "LW-M027",
++      "LW-M028",
++      "LW-M029"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W037",
++    "title": "Geo-Zuordnungsqualität",
++    "metrics": [
++      "LW-M039"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W038",
++    "title": "Aktive Versorgungseinheiten und Kunden (getrennt)",
++    "metrics": [
++      "LW-M030",
++      "LW-M043"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W039",
++    "title": "Jahresverbrauch Bestand und Bewegung getrennt",
++    "metrics": [
++      "LW-M031",
++      "LW-M032"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W040",
++    "title": "Tatsächliche Prozessabschlüsse",
++    "metrics": [
++      "LW-M033"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W041",
++    "title": "Verweildauer im Status",
++    "metrics": [
++      "LW-M007"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W042",
++    "title": "Anmeldeversuche und Aufträge mit/ohne Anmeldung",
++    "metrics": [
++      "LW-M016",
++      "LW-M017",
++      "LW-M020"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W043",
++    "title": "Altlieferantenkündigung – erforderlich / vorhanden",
++    "metrics": [
++      "LW-M021"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W044",
++    "title": "Prozessvolumen nach Marktpartnerrolle",
++    "metrics": [
++      "LW-M014"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W045",
++    "title": "Überfällige erforderliche Antworten",
++    "metrics": [
++      "LW-M026"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W046",
++    "title": "Geplante Lieferbeginne",
++    "metrics": [
++      "LW-M042"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W047",
++    "title": "Abwanderungsrate",
++    "metrics": [
++      "LW-M044"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W048",
++    "title": "Regionale Top-Orte (freigegebenes Geo-Matching)",
++    "metrics": [
++      "LW-M015"
++    ],
++    "disabled": false
++  },
++  {
++    "id": "LW-W049",
++    "title": "Kapazität Stück und Stunden (getrennt)",
++    "metrics": [
++      "LW-M035",
++      "LW-M045"
++    ],
++    "disabled": false
++  }
++];
++export function checkLwCatalog(existing:readonly string[]=[]){const ids=new Set(existing);for(const d of [...lwMetricDefinitions,...lwWidgetReservations]){if(ids.has(d.id))throw Error('Doppelte Registry-ID '+d.id);ids.add(d.id);}const m=new Set(lwMetricDefinitions.map(d=>d.id));if(lwWidgetReservations.some(w=>w.metrics.some(id=>!m.has(id))))throw Error('Unbekannte Kennzahlreferenz.');return {metrics:lwMetricDefinitions.length,widgets:lwWidgetReservations.length};}
+diff --git a/application-core/src/ka/lw-kpis.ts b/application-core/src/ka/lw-kpis.ts
+new file mode 100644
+index 0000000..1c5346f
+--- /dev/null
++++ b/application-core/src/ka/lw-kpis.ts
+@@ -0,0 +1,43 @@
++/** Private Beta.1 working foundation. Observed populations are not completeness claims.
++ * All calculations use existing verified manifests/rows; no duplicate ingestion or viewer export. */
++import { calendarDate, lwProfiles } from '../export-contract';
++import { fail, type FileWriter } from '../contracts';
++import { lwBaseRegistry, lwBaseRows } from './lw-base';
++import { readLwHistory } from './lw-history';
++import { inKeyScratch, KeyBuckets } from './lw-key-buckets';
++import { lwMetricDefinitions, type LwMetricId } from './lw-kpi-catalog';
++import {readLwSettings,resolveLwClass} from './lw-settings';
++import type { Progress } from './schema';
++export type LwMetricValue={id:LwMetricId;value:number|null;source:string;asOf:string|null;state:'observed-incomplete'|'not-available';coverage:'NOT_PROVEN';detail:string;ruleVersion?:string;referenceVersions?:string[];groups?:Record<string,number>};
++const result=(id:LwMetricId,source:string,asOf:string|null,value:number|null,detail:string,groups?:Record<string,number>):LwMetricValue=>({id,source,asOf,value,state:value===null?'not-available':'observed-incomplete',coverage:'NOT_PROVEN',detail,...(groups?{groups}:{})});
++export function ageGroup(created:string|null,day:string):string{if(!created||!calendarDate(created.slice(0,10))||!calendarDate(day))return 'Unbekannt';const n=(Date.parse(day+'T00:00:00Z')-Date.parse(created.slice(0,10)+'T00:00:00Z'))/86400000;return n<0?'Nach Quelltag':n<=7?'0–7':n<=30?'8–30':n<=90?'31–90':n<=365?'91–365':'>365';}
++export function classifyLwStatus(id:string|null,approved:ReadonlyMap<string,'operative'|'technical'>=new Map()):'technical'|'operative'|'unclassified'{return id==='11002361'?'technical':id?(approved.get(id)??'unclassified'):'unclassified';}
++const add=(o:Record<string,number>,k:string)=>{o[k]=(o[k]??0)+1;};
++type Parent={day:string;scope:string|null;status:string|null;statusState:string;reference:string|null;created:string|null;conflict:boolean};
++function merge(old:Parent|undefined,v:Parent):Parent{if(!old)return v;if(v.day<old.day)fail('LW-KPI: falsche Beobachtungsreihenfolge.');if(v.day===old.day){if(v.scope!==old.scope||v.status!==old.status||v.created!==old.created)fail('LW-KPI: widersprüchlicher Kopf.');return old;}return {...v,conflict:old.conflict||Boolean(old.created&&v.created&&old.created!==v.created)};}
++/** Compute only explicitly implemented measures. Per-source latest observed register,
++ * no cross-source additions. The data folder is private and scratch bounded. */
++export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,progress:Progress=()=>{}):Promise<LwMetricValue[]>{
++ const reg=await lwBaseRegistry(folder),hist=await readLwHistory(folder,reg),settings=await readLwSettings(folder),out:LwMetricValue[]=[];
++ for(const source of ['LW_002','LW_003','LW_005','LW_006','LW_007']){
++  const h=hist.summaries.get(source);if(!h)continue;const day=h.lastObservation;
++  if(source==='LW_003'||source==='LW_005'){out.push(result(source==='LW_003'?'LW-M011':'LW-M015',source,day,h.currentParents,'Bekannte eindeutige Vorgänge; keine Aussage über Vollständigkeit des Lieferzeitraums.',h.createdMonths));continue;}
++  const entries=reg.entries.filter(e=>e.manifest.source===source&&(source!=='LW_002'||e.manifest.asOf===day)).sort((a,b)=>a.manifest.asOf.localeCompare(b.manifest.asOf));
++  const total=entries.reduce((n,e)=>n+e.manifest.rows,0);let done=0;
++  const groups:Record<string,number>=Object.create(null),ages:Record<string,number>=Object.create(null);let count=0,mass=0,operative=0;const classes:Record<string,number>=Object.create(null);
++  await inKeyScratch(folder,async scratch=>{const keys=new KeyBuckets<Parent>(scratch,signal);for(const {manifest:m}of entries)for await(const r of lwBaseRows(folder,m,signal)){
++    const pending=keys.add(r.parent,{day:m.asOf,scope:r.scope,status:r.statuses.FXPROZESSSTATUSID?.id??null,statusState:r.statuses.FXPROZESSSTATUSID?.state??'fehlt',reference:m.referenceVersion,created:r.dates.created?.state==='valid'?r.dates.created.value:null,conflict:false});if(pending)await pending;
++    if(++done%512===0)progress('LW-Kennzahlen: bestätigte Lieferstände lesen',done,total);
++  }await keys.reduce(merge,(_,v)=>{count++;if(source==='LW_002'){const kind=resolveLwClass(settings.settings,source,'FXPROZESSSTATUSID',v.status,v.reference,v.statusState);if(kind==='technical')mass++;if(kind==='operative')operative++;add(classes,kind==='technical'?'Technisch':kind==='operative'?'Operativ':'Unklassifiziert');add(ages,ageGroup(v.created,day));}else if(source==='LW_006')add(groups,v.scope==='E02'?'E02':v.scope?'Andere':'Unbekannt');else add(groups,v.scope==='1'?'Kündigung':v.scope==='0'?'Sonstige':'Unbekannt');});},total>=10000);
++  if(count!==h.currentParents)fail('LW-KPI: Kontrollmenge der Historie stimmt nicht.');
++  if(source==='LW_002'){out.push(result('LW-M001',source,day,count,'Letzter beobachteter Klärfallbestand, Vollständigkeit nicht belegt.'),result('LW-M002',source,day,mass,'Rohstatus-ID 11002361 und ausdrücklich freigegebene technische Statusregeln.'),result('LW-M003',source,day,count-mass,'Übriger Bestand, nicht automatisch operativ.'),result('LW-M004',source,day,settings.settings.status.some(r=>r.source===source&&r.field==='FXPROZESSSTATUSID'&&r.class==='operative')?operative:null,'Nur REF-gebundene freigegebene operative Klasse. Unklassifizierte Fälle getrennt.',classes),result('LW-M006',source,day,count,'Verteilung des Anlagealters, keine Statusverweildauer.',ages));}
++  if(source==='LW_006')out.push(result('LW-M022',source,day,groups.E02??0,'E02-CRM-Aufträge; kein tatsächlicher Kundenverlust.',groups));
++  if(source==='LW_007')out.push(result('LW-M024',source,day,count,'Eingänge getrennt nach IST_KUENDIGUNG; keine Addition mit CRM-Abmeldungen.',groups));
++ }
++ const coverage=Object.fromEntries(lwProfiles.map(p=>[p.id,hist.summaries.has(p.id)?1:0]));out.push(result('LW-M040','alle LW-Quellen',null,null,'Vorhandene Historienbelege je Quelle; Lieferzeitraum nicht als vollständig nachgewiesen.',coverage));
++ const seen=new Set(out.map(x=>x.id));for(const d of lwMetricDefinitions){if(d.implementation==='observed'&&!seen.has(d.id))out.push(result(d.id,d.sources.join(', '),null,null,'Kein bestätigter Historienbeleg vorhanden.'));}
++ return out.map(v=>({...v,ruleVersion:settings.active||'builtin-1',referenceVersions:[...new Set(reg.entries.filter(e=>v.source===e.manifest.source||v.source==='alle LW-Quellen').map(e=>e.manifest.referenceVersion).filter((r):r is string=>Boolean(r)))].sort()})).sort((a,b)=>a.id.localeCompare(b.id));
++}
++export type LwScenario={fte:number;days:number;productiveShare:number;hoursPerDay:number;casesPerProductiveDay:number;minutesPerCase:number;stock:number;inflow:number;months:3|6|12};
++export function lwScenario(v:LwScenario){const numbers=[v.fte,v.days,v.hoursPerDay,v.casesPerProductiveDay,v.minutesPerCase,v.stock,v.inflow];if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||!Number.isFinite(v.productiveShare)||v.productiveShare<0||v.productiveShare>1||v.hoursPerDay>24||![3,6,12].includes(v.months)||!Number.isSafeInteger(v.stock)||!Number.isSafeInteger(v.inflow))return fail('Ungültige Szenarioannahmen.');
++ const productiveHours=v.fte*v.days*v.hoursPerDay*v.productiveShare,capacity=Math.floor(v.fte*v.days*v.productiveShare*v.casesPerProductiveDay);let stock=v.stock;const periods=[];for(let i=1;i<=v.months;i++){const available=stock+v.inflow,completed=Math.min(available,capacity);stock=available-completed;const requiredHours=available*v.minutesPerCase/60;const perFte=v.days*v.hoursPerDay*v.productiveShare;periods.push({month:i,available,completed,stock,requiredHours,requiredFte:perFte?requiredHours/perFte:null});}return {kind:'SCENARIO' as const,productiveHours,capacity,periods};}
+diff --git a/application-core/src/ka/lw-settings.ts b/application-core/src/ka/lw-settings.ts
+new file mode 100644
+index 0000000..9f126bf
+--- /dev/null
++++ b/application-core/src/ka/lw-settings.ts
+@@ -0,0 +1,28 @@
++/** Versioned private LW administration. No arbitrary code and no changes to KA settings. */
++import { fail, isRecord, hasKeys, newId, type FileWriter } from '../contracts';
++import { lwProfiles } from '../export-contract';
++import { readRef, refPattern } from './ref001';
++import { seal, unseal } from './ledger';
++import { lwWidgetReservations } from './lw-kpi-catalog';
++export const lwSettingsPattern=/^ka-lw-settings-\d{13}-[a-f0-9]{32}\.json$/;
++export const lwBoards=['management','clarification','process','acquisition','cancellation','staffing','geo'] as const;
++export type LwPlacement={instanceId:string;widgetId:string;x:number;y:number;w:number;h:number;renderer:'number'|'table'|'bar'|'line'};
++export type LwStatusRule={source:string;field:string;id:string;reference:string;class:'operative'|'technical'|'unclassified';priority:'A'|'B'|'C'|'';queue:string;errorClass:string};
++export type LwAliasRule={source:string;field:string;raw:string;dimension:'product'|'generation'|'company'|'partner';code:string;label:string};
++export type LwSettings={status:LwStatusRule[];aliases:LwAliasRule[];boards:Partial<Record<typeof lwBoards[number],LwPlacement[]>>};
++export const emptyLwSettings=():LwSettings=>({status:[],aliases:[],boards:{}});
++const text=(v:unknown,max=128,empty=false):v is string=>typeof v==='string'&&v.length<=max&&(empty||v.trim().length>0)&&v===v.trim()&&!/[\x00-\x1f<>]/.test(v);
++const product=['TARIF','TARIF_LT_AUFTRAG','VERTRAGSVERSION'];
++const company=['LIEFERANTCODENR','LIEFERANT','ABSENDER_ID','EMPFAENGER_ID'];
++const partner=['LIEFERANTCODENR','VNBCODENR','ALTLIEFCODE','ABSENDER_ID','EMPFAENGER_ID','SENDER','EMPFAENGER'];
++export function checkedLwLayout(value:unknown):LwPlacement[]{if(!Array.isArray(value)||value.length>100)fail('Ungültige Anzahl LW-Widgets.');const result:LwPlacement[]=[];for(const x of value){if(!isRecord(x)||!hasKeys(x,['instanceId','widgetId','x','y','w','h','renderer'])||typeof x.instanceId!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(x.instanceId)||!lwWidgetReservations.some(w=>w.id===x.widgetId&&!w.disabled)||!['number','table','bar','line'].includes(String(x.renderer))||![x.x,x.y,x.w,x.h].every(Number.isSafeInteger)||Number(x.x)<0||Number(x.y)<0||Number(x.w)<2||Number(x.h)<2||Number(x.x)+Number(x.w)>12||Number(x.y)+Number(x.h)>200)fail('Ungültiges LW-Widget, Instanz oder Raster.');const p=x as LwPlacement;if(result.some(y=>y.instanceId===p.instanceId||y.x<p.x+p.w&&y.x+y.w>p.x&&y.y<p.y+p.h&&y.y+y.h>p.y))fail('Doppelte Instanz oder überlappendes LW-Layout.');result.push(p);}return result;}
++export function checkedLwSettings(v:unknown):LwSettings{if(!isRecord(v)||!hasKeys(v,['status','aliases','boards'])||!Array.isArray(v.status)||!Array.isArray(v.aliases)||!isRecord(v.boards)||v.status.length>100000||v.aliases.length>100000)fail('Ungültiger LW-Regelentwurf.');const keys=new Set<string>();for(const r of v.status){const p=lwProfiles.find(p=>p.id===r?.source);if(!isRecord(r)||!hasKeys(r,['source','field','id','reference','class','priority','queue','errorClass'])||!p||typeof r.field!=='string'||!p.statusFields.includes(r.field)||typeof r.id!=='string'||!/^\d{1,64}$/.test(r.id)||typeof r.reference!=='string'||!refPattern.test(r.reference)||!['operative','technical','unclassified'].includes(String(r.class))||r.id==='11002361'&&r.class!=='technical'||!['A','B','C',''].includes(String(r.priority))||!text(r.queue,128,true)||!text(r.errorClass,128,true))fail('Ungültige Statusregel oder REF-Rollenbindung.');const k=JSON.stringify([r.source,r.field,r.id,r.reference]);if(keys.has(k))fail('Doppelte Statusregel.');keys.add(k);}
++ keys.clear();for(const r of v.aliases){const p=lwProfiles.find(p=>p.id===r?.source);if(!isRecord(r)||!hasKeys(r,['source','field','raw','dimension','code','label'])||!p||typeof r.field!=='string'||!p.revisions.some(v=>v.columns.includes(r.field as string))||!['product','generation','company','partner'].includes(String(r.dimension))||!(r.dimension==='company'?company:r.dimension==='partner'?partner:product).includes(r.field)||!text(r.raw,512)||!text(r.code)||!text(r.label))fail('Ungültige exakte LW-Zuordnung.');const k=JSON.stringify([r.source,r.field,r.dimension,r.raw]);if(keys.has(k))fail('Widersprüchliche LW-Zuordnung.');keys.add(k);}
++ for(const [board,items] of Object.entries(v.boards)){if(!lwBoards.includes(board as typeof lwBoards[number]))fail('Unbekanntes LW-Board.');checkedLwLayout(items);}return v as LwSettings;}
++export function resolveLwClass(settings:LwSettings,source:string,field:string,id:string|null,reference:string|null,state:string){if(id==='11002361')return 'technical';if(!id||!reference||state!=='zugeordnet')return 'unclassified';return settings.status.find(r=>r.source===source&&r.field===field&&r.id===id&&r.reference===reference)?.class??'unclassified';}
++export function resolveLwAlias(settings:LwSettings,source:string,field:string,dimension:LwAliasRule['dimension'],raw:string){return settings.aliases.find(r=>r.source===source&&r.field===field&&r.dimension===dimension&&r.raw===raw.trim())??null;}
++type Event={schema:'ewd-lw-settings-1';previous:string;kind:'draft'|'approve'|'rollback';target:string;settings:LwSettings};
++export async function readLwSettings(folder:FileWriter){const names=(await folder.names()).filter(n=>lwSettingsPattern.test(n)).sort(),events=new Map<string,Event>();let latest='',active='',draft='';for(const name of names){const v=await unseal(await folder.read(name));if(!isRecord(v)||!hasKeys(v,['schema','previous','kind','target','settings'])||v.schema!=='ewd-lw-settings-1'||v.previous!==latest||!['draft','approve','rollback'].includes(String(v.kind))||typeof v.target!=='string')fail('LW-Regelversionskette beschädigt.');const event=v as Event;checkedLwSettings(event.settings);if(event.kind==='draft'){if(event.target!=='')fail('LW-Entwurf enthält eine ungültige Referenz.');draft=name;}else{const t=events.get(event.target);if(!t||(event.kind==='approve'?(event.target!==draft||t.kind!=='draft'):t.kind==='draft')||JSON.stringify(t.settings)!==JSON.stringify(event.settings))fail('LW-Freigabe oder Rückfall stimmt nicht mit geprüftem Stand überein.');active=name;draft='';}events.set(name,event);latest=name;}const refs=new Map<string,Awaited<ReturnType<typeof readRef>>>();for(const event of events.values())for(const r of event.settings.status){let ref=refs.get(r.reference);if(!ref){ref=await readRef(folder,r.reference);refs.set(r.reference,ref);}if(!ref.index.has(r.id))fail('Status-ID fehlt in der gespeicherten REF-Version.');}return {names,latest,active,draft,events,settings:active?events.get(active)!.settings:emptyLwSettings()};}
++export async function writeLwSettings(folder:FileWriter,expected:string,kind:Event['kind'],target:string,value?:unknown){const state=await readLwSettings(folder);if(state.latest!==expected)fail('LW-Regelstand geändert. Neu lesen.');const previous=state.events.get(target);let settings:LwSettings;if(kind==='draft'){if(target)fail('Entwurf darf keine Freigabereferenz haben.');settings=checkedLwSettings(value);}else{if(!previous||(kind==='approve'?(target!==state.draft||previous.kind!=='draft'):previous.kind==='draft'))fail('Nur geprüften Entwurf freigeben oder genehmigte Version zurückholen.');settings=previous.settings;}
++ const refs=new Map<string,Awaited<ReturnType<typeof readRef>>>();for(const r of settings.status){let ref=refs.get(r.reference);if(!ref){ref=await readRef(folder,r.reference);refs.set(r.reference,ref);}if(!ref.index.has(r.id))fail('Status-ID fehlt in der gewählten REF-Version.');}
++ if((await readLwSettings(folder)).latest!==expected)fail('LW-Regelstand während Prüfung geändert.');const name='ka-lw-settings-'+Math.max(Date.now(),Number(expected.slice(15,28)||0)+1)+'-'+newId()+'.json';const data=await seal({schema:'ewd-lw-settings-1',previous:expected,kind,target,settings});await folder.create(name,data);if(await folder.read(name)!==data)fail('LW-Regelversion nicht bestätigt.');return readLwSettings(folder);}
+diff --git a/application-core/templates/ka/Admin.html b/application-core/templates/ka/Admin.html
+index bca79f5..4f3b8c0 100644
+--- a/application-core/templates/ka/Admin.html
++++ b/application-core/templates/ka/Admin.html
+@@ -147,7 +147,7 @@
+ <p id="designer-status" role="status"></p><div id="designer-grid" class="designer-grid" aria-label="Raster mit zwölf Spalten"></div>
+ <div class="actions"><button id="designer-reset">Standardlayout laden</button><button id="designer-preview">Vorschau zeigen</button><button id="designer-save" class="primary">Board-Entwurf speichern</button></div>
+ <div id="designer-preview-area"></div></div></section>
+-<section id="catalog" data-panel hidden><h1>KPI-Katalog</h1><details class="card"><summary>KA_003 · Abrechnungsturnus</summary><p>Je Snapshot zählt eine AbrechnungID einmal. JVA mit „zum Monatsende“ gilt als monatliche JVR, „zum TT.MM.“ oder „FIX zum TT.MM.“ als jährliche JVR. SR bleibt Schlussrechnung. Altbestand, leere Werte, unendlich und ungeklärte Angaben stehen separat. Verträge je Gruppe werden eindeutig gezählt und dürfen gruppenübergreifend nicht addiert werden.</p></details>
++<section id="catalog" data-panel hidden><h1>KPI-Katalog</h1><div class="card"><h2>LW-Regeln und Layoutentwürfe</h2><p>Private Versionierung von exakten Statusrollen, Produkt- und Partnerzuordnungen und registrierten Widgetinstanzen. REF_001 bleibt die zentrale Statusbibliothek. JSON enthält ausschließlich deklarative Regeln. Keine freie Codeausführung. Dieser Entwicklungsstand enthält noch keine LW-Fachboardfreigabe.</p><div class="actions"><button id="lw-settings-load">Regelstand lesen</button><button id="lw-settings-template">Aktiven Stand als Entwurf exportieren</button></div><div id="lw-settings-state">Kein Regelstand gelesen.</div><label>Geprüften JSON-Entwurf wählen <input id="lw-settings-file" type="file" accept=".json,application/json"></label><button id="lw-settings-draft">Entwurf speichern</button><label class="inline"><input id="lw-settings-confirm" type="checkbox"> Ich bestätige die fachliche Prüfung der gewählten Regelversion.</label><div class="actions"><button id="lw-settings-approve">Gespeicherten Entwurf aktivieren</button><label>Frühere freigegebene Version <select id="lw-settings-rollback-target"></select></label><button id="lw-settings-rollback">Gewählte Version zurückholen</button></div></div><div class="card"><h2>Lieferantenwechsel · Kennzahlen-Studio (Entwicklungsstand)</h2><p>Reservierte Definitionen aus Revision 8. Nur implementierte, bestätigte Beobachtungskennzahlen werden berechnet; fehlende Abdeckung ist nicht Null. Keine LW-Anwenderfreigabe.</p><button id="lw-kpi-calculate">LW-Kennzahlen aus Datenbestand prüfen</button><div class="table-scroll" id="lw-kpi-result"></div><details><summary>Kennzahlenkatalog LW</summary><div class="table-scroll" id="lw-kpi-registry"></div></details><details><summary>Widgetreservierungen LW</summary><div class="table-scroll" id="lw-widget-registry"></div></details></div><details class="card"><summary>KA_003 · Abrechnungsturnus</summary><p>Je Snapshot zählt eine AbrechnungID einmal. JVA mit „zum Monatsende“ gilt als monatliche JVR, „zum TT.MM.“ oder „FIX zum TT.MM.“ als jährliche JVR. SR bleibt Schlussrechnung. Altbestand, leere Werte, unendlich und ungeklärte Angaben stehen separat. Verträge je Gruppe werden eindeutig gezählt und dürfen gruppenübergreifend nicht addiert werden.</p></details>
+ <div class="card"><h2>Fachlich freigegebene Zuordnungen</h2><p>Hinterlegen Sie bestätigte exakte Zuordnungen. Der Quellwert bleibt privat. Gesellschaft, Version, Rechnungs- und Ableseart verwenden im neuen Profil automatisch zulässige Originalbezeichnungen. Fehlertexte müssen hier einmalig geprüft und ausdrücklich freigegeben werden. Frühere A–D-Zuordnungen bleiben lesbar. Keine Kundendaten in Gruppenbezeichnungen.</p>
+ <div class="filters"><label>Exporttyp <select id="mapping-kind"><option>KA_001</option><option>KA_003</option><option>KA_005</option><option>KA_006</option></select></label>
+ <label>Merkmal <select id="mapping-dimension"></select></label><label>Quellwert <input id="mapping-raw" maxlength="512" autocomplete="off"></label>
+diff --git a/application-core/test/lw-beta1-foundation.test.cjs b/application-core/test/lw-beta1-foundation.test.cjs
+new file mode 100644
+index 0000000..a776fee
+--- /dev/null
++++ b/application-core/test/lw-beta1-foundation.test.cjs
+@@ -0,0 +1,65 @@
++'use strict';
++const {test}=require('node:test'),assert=require('node:assert/strict');
++const {lwProfiles}=require('../dist/ka/test/export-contract.cjs');
++const {KeyBuckets,exactParents,keyBucket}=require('../dist/ka/test/lw-key-buckets.cjs');
++const {previewLw,previewDeliveryGroups}=require('../dist/ka/test/lw-preview.cjs');
++const {stageLw,lwStageRegistry}=require('../dist/ka/test/lw-stage.cjs');
++const {activateLwBase,lwBaseRegistry,lwBaseRows,verifyLwBase}=require('../dist/ka/test/lw-base.cjs');
++const {refreshLwHistory,readLwHistory,lwParentHistory,lwCurrentParent,historySummaryPattern}=require('../dist/ka/test/lw-history.cjs');
++const {archiveLwBase,lwArchiveStates}=require('../dist/ka/test/lw-archive.cjs');
++const {fullBackup,fullRestore}=require('../dist/ka/test/full-backup.cjs');
++const {saveRef,versions}=require('../dist/ka/test/ref001.cjs');
++const {seal}=require('../dist/ka/test/ledger.cjs');
++const profile=id=>lwProfiles.find(p=>p.id===id);
++function store(){const files=new Map();let scratchCalls=0;return{files,get scratchCalls(){return scratchCalls},async names(){return [...files.keys()]},async read(n){if(!files.has(n))throw Error('missing');return files.get(n)},async create(n,v){if(files.has(n))throw Error('exists');files.set(n,v)},async withScratch(run){scratchCalls++;return run(store());}};}
++const quote=s=>/[;"\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s;
++function make(id,overrides=[{}],{day='2026-12-01',base=true,revision,cp1252=false}={}){
++ const p=profile(id),rev=revision?p.revisions.find(r=>r.revision===revision):p.revisions[0];
++ const rows=overrides.map((o,i)=>rev.columns.map(c=>quote(String(Object.hasOwn(o,c)?o[c]:c===p.key?'000'+(i+1):c===p.creationField?(p.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:34:56'):c==='SPARTE'?'Strom':c==='CRM_KATEGORIE'?'E02':c==='IST_KUENDIGUNG'?'1':''))).join(';'));
++ const text=rev.columns.join(';')+'\r\n'+rows.join('\r\n')+'\r\n';return new File([cp1252?Buffer.from(text,'latin1'):text],p.exportName+(base?'_BASE_':'_')+day+'.csv',{lastModified:100});
++}
++async function ingest(s,f,ref){const preview=await s.withScratch(scratch=>previewLw(f,ref,()=>{},{scratch}));const {receipt}=await stageLw(s,f,preview);const out=await activateLwBase(s,receipt);return{r:receipt,m:out.manifest,state:out.state,p:preview};}
++const rows=async(gen)=>{const a=[];for await(const r of gen)a.push(r);return a;};
++function archiveSim(f){let removed=false;const archive=new Map();return{get removed(){return removed},archive,source:{file:f,reread:async()=>f,async remove(){if(removed)throw Error('missing');removed=true;}},target:async path=>({async inspect(n){return archive.get(path.join('/')+'/'+n)??null},async write(n,file){const k=path.join('/')+'/'+n;if(archive.has(k))throw Error('overwrite');archive.set(k,new File([file],n,{lastModified:file.lastModified}));}})};}
++const archive=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,new AbortController().signal,exclusive);
++
++
++const {checkLwCatalog,lwMetricDefinitions,lwWidgetReservations}=require('../dist/ka/test/lw-kpi-catalog.cjs');
++const {observedLwMetrics,ageGroup,classifyLwStatus,lwScenario}=require('../dist/ka/test/lw-kpis.cjs');
++test('beta1 preserves 47 metrics, 49 widget reservations, no reused IDs or enabled EBD',()=>{
++ assert.deepEqual(checkLwCatalog(['KA-W001','KA-Q-JOIN']),{metrics:47,widgets:49});assert.throws(()=>checkLwCatalog(['LW-M001']),/Doppelte/);
++ assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M046').implementation,'disabled');assert.equal(lwWidgetReservations.find(w=>w.id==='LW-W031').disabled,true);
++ assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M007').implementation,'unavailable');
++});
++test('beta1 exact age boundaries, technical status and no inferred operative class',()=>{
++ assert.deepEqual(['2026-12-01','2026-11-24','2026-11-23','2026-11-01','2026-10-31','2026-09-02','2026-09-01','2025-12-01','2025-11-30','2026-12-02',null].map(d=>ageGroup(d,'2026-12-01')),['0–7','0–7','8–30','8–30','31–90','31–90','91–365','91–365','>365','Nach Quelltag','Unbekannt']);
++ assert.equal(classifyLwStatus('11002361',new Map([['11002361','operative']])),'technical');assert.equal(classifyLwStatus('101'),'unclassified');assert.equal(classifyLwStatus('101',new Map([['101','operative']])),'operative');
++});
++test('beta1 missing sources stay missing; a known zero is not a missing value',async()=>{
++ const s=store();const missing=await observedLwMetrics(s);assert.equal(missing.length,10);assert.ok(missing.every(x=>x.value===null));
++ await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101'}]));await refreshLwHistory(s);const v=Object.fromEntries((await observedLwMetrics(s)).map(x=>[x.id,x]));assert.equal(v['LW-M001'].value,1);assert.equal(v['LW-M002'].value,0);assert.equal(v['LW-M003'].value,1);assert.equal(v['LW-M011'].value,null);assert.equal(v['LW-M040'].groups.LW_002,1);assert.equal(v['LW-M040'].groups.LW_003,0);
++});
++test('beta1 snapshot vs accumulated register, dedupe, scope and no cross-source addition',async()=>{
++ const s=store();await ingest(s,make('LW_002',[{GPKUWECHSELID:'old'.replace('old','99')}]));await ingest(s,make('LW_002',[{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'11002361'},{GPKUWECHSELID:'001',FXPROZESSSTATUSID:'11002361'},{GPKUWECHSELID:'002',FXPROZESSSTATUSID:'101'}],{day:'2026-12-08',base:false}));
++ await ingest(s,make('LW_003',[{GPKUWECHSELID:'001'},{GPKUWECHSELID:'002'}]));await ingest(s,make('LW_003',[{GPKUWECHSELID:'001'},{GPKUWECHSELID:'003'}],{day:'2026-12-08',base:false}));
++ await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'100'},{CRMAUFTRAGSID:'001',ANMELDUNG_ID:'101'}]));await ingest(s,make('LW_006',[{CRMAUFTRAGSID:'001',CRM_KATEGORIE:'E02'}]));await ingest(s,make('LW_007',[{GPKUWECHSELID:'001',IST_KUENDIGUNG:'1',ANTWORT_ID:'201'},{GPKUWECHSELID:'001',IST_KUENDIGUNG:'1',ANTWORT_ID:'202'},{GPKUWECHSELID:'002',IST_KUENDIGUNG:'0'}]));
++ await refreshLwHistory(s);const v=Object.fromEntries((await observedLwMetrics(s)).map(x=>[x.id,x]));for(const [id,n] of Object.entries({'LW-M001':2,'LW-M002':1,'LW-M003':1,'LW-M006':2,'LW-M011':3,'LW-M015':1,'LW-M022':1,'LW-M024':2}))assert.equal(v[id].value,n,id);
++ assert.equal(v['LW-M024'].groups['Kündigung'],1);assert.equal(v['LW-M024'].groups.Sonstige,1);assert.ok(Object.values(v).every(x=>x.coverage==='NOT_PROVEN'));assert.equal(v['LW-M001'].asOf,'2026-12-08');
++});
++test('beta1 scenario preserves zero capacity, productiveness, available work and null denominator',()=>{
++ const p={fte:2,days:20,productiveShare:.5,hoursPerDay:8,casesPerProductiveDay:10,minutesPerCase:30,stock:100,inflow:50,months:3};const x=lwScenario(p);assert.equal(x.capacity,200);assert.equal(x.productiveHours,160);assert.deepEqual(x.periods.map(p=>p.stock),[0,0,0]);assert.equal(x.periods[0].completed,150);assert.equal(x.periods[0].requiredHours,75);assert.equal(lwScenario({...p,productiveShare:0}).periods[0].requiredFte,null);assert.throws(()=>lwScenario({...p,productiveShare:1.1}));assert.throws(()=>lwScenario({...p,stock:-1}));
++});
++const {checkedLwSettings,checkedLwLayout,emptyLwSettings,readLwSettings,writeLwSettings,resolveLwClass,resolveLwAlias}=require('../dist/ka/test/lw-settings.cjs');
++const placement={instanceId:'w1',widgetId:'LW-W001',x:0,y:0,w:4,h:2,renderer:'number'};
++test('beta1 registry layout rejects disabled/foreign widgets, duplicate instances, overlaps and arbitrary fields',()=>{
++ assert.equal(checkedLwLayout([placement,{...placement,instanceId:'w2',x:4}]).length,2);
++ for(const a of [[{...placement,widgetId:'LW-W031'}],[{...placement,widgetId:'KA-W001'}],[placement,{...placement,instanceId:'w2',x:3}],[placement,{...placement,x:4}],[{...placement,renderer:'html'}],[{...placement,script:'x'}],[{...placement,w:13}]])assert.throws(()=>checkedLwLayout(a));
++});
++test('beta1 sealed exact reference and alias rules, draft/approve/rollback and stale-writer rejection',async()=>{
++ const s=store();const ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};await saveRef(s,[ref],'');const rv=(await versions(s))[0];const r={source:'LW_002',field:'FXPROZESSSTATUSID',id:'101',reference:rv,class:'operative',priority:'A',queue:'Test',errorClass:''};const alias={source:'LW_005',field:'TARIF',raw:'Test-Tarif',dimension:'product',code:'test',label:'Test'};const cfg={status:[r],aliases:[alias],boards:{clarification:[placement]}};
++ const d=await writeLwSettings(s,'','draft','',cfg);assert.equal(d.active,'');assert.equal(resolveLwClass(d.settings,'LW_002',r.field,'101',rv,'zugeordnet'),'unclassified');await assert.rejects(writeLwSettings(s,'','draft','',cfg),/geändert/);const a=await writeLwSettings(s,d.latest,'approve',d.draft);assert.equal(resolveLwClass(a.settings,'LW_002',r.field,'101',rv,'zugeordnet'),'operative');assert.equal(resolveLwClass(a.settings,'LW_003',r.field,'101',rv,'zugeordnet'),'unclassified');assert.equal(resolveLwClass(a.settings,'LW_002',r.field,'101',rv,'Konflikt'),'unclassified');assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF','product','Test-Tarif').code,'test');assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF_LT_AUFTRAG','product','Test-Tarif'),null);assert.equal(resolveLwAlias(a.settings,'LW_005','TARIF','product','test-tarif'),null);
++ await assert.rejects(writeLwSettings(s,a.latest,'draft','',{...cfg,status:[{...r,id:'999'}]}),/fehlt/);assert.throws(()=>checkedLwSettings({...cfg,status:[r,r]}));assert.throws(()=>checkedLwSettings({...cfg,status:[{...r,id:'11002361'}]}));
++ const d2=await writeLwSettings(s,a.latest,'draft','',emptyLwSettings());const a2=await writeLwSettings(s,d2.latest,'approve',d2.draft);assert.deepEqual(a2.settings,emptyLwSettings());const r2=await writeLwSettings(s,a2.latest,'rollback',a.active);assert.deepEqual(r2.settings,cfg);
++ await ingest(s,make('LW_002',[{FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'}]),{version:rv,rows:[ref]});await refreshLwHistory(s);const k=(await observedLwMetrics(s)).find(x=>x.id==='LW-M004');assert.equal(k.value,1);assert.equal(k.ruleVersion,r2.active);
++ const b=store(),out=store();await fullBackup(s,undefined,b,'0.6.0-alpha.3');await fullRestore(b,out);assert.deepEqual((await readLwSettings(out)).settings,cfg);assert.deepEqual(await observedLwMetrics(out),await observedLwMetrics(s));
++});
+diff --git a/docs/P5A_BETA1.md b/docs/P5A_BETA1.md
+new file mode 100644
+index 0000000..f41d7f0
+--- /dev/null
++++ b/docs/P5A_BETA1.md
+@@ -0,0 +1,15 @@
++# P5A 0.6.0-beta.1 – Arbeitsstand 01 (interner Kandidat)
++
++15.12.2026 · #49 · Basis: technisch bestandener Alpha.3-Commit `32c30f021ab2cdde0d7f79f9374244ed51ebe650`, Tree `957659343514c572d9af5253a9c1f12e0dc10cbb`, CI 49605477149. Keine Anwenderabnahme Alpha.3 behauptet. Neuer Auftrag: technische Zwischen-Gates bis Beta.3; erste Anwenderlieferung Beta.3, kein Merge/Produktiv-Go/RC.1.
++
++## Integriert
++- Vollständige 47 M- und 49 W-Reservierungen aus Fachkatalog Revision 8; eindeutige Referenzen, Abgleich beim Start gegen bestehende KA-Registry. EBD bleibt deaktiviert. Nicht berechenbare Themen getrennt von beobachteten Kennzahlen und Szenarien; keine stillen Ersatzformeln. Keine zusätzliche Quelle oder Import-Engine.
++- Private Abfrage aus bestätigten Historien und Normalpartitionen: M001–004, M006, M011, M015, M022, M024 und M040 (Manifestvorhandensein, keine Vollständigkeitsquote). Eindeutige Haupt-ID-Zählung, bekannte Null gegenüber fehlenden Daten, technische Klasse 11002361, Regelversionsbindung und unbekannte Fälle. M004 ohne bestätigte operative Regel nicht verfügbar. Kein Nachweis tatsächlichen Kundenzugangs, tatsächlicher Abschlüsse oder vollständiger Historie. M006 zeigt Verteilung des Anlagealters, nicht Verweildauer. M011/M015 aktuell gesamter bekannter Registerumfang mit Monatsverteilung, noch keine ausgewählte Anlagekohorte. M040 weist vorhandene Historienbelege aus; 0 bedeutet kein Beleg, keine echte fachliche Null. Berechnung lokal auf ausdrückliche Anforderung im KPI-Katalog, kein Viewer-Export. Arbeitsspeicherbegrenzte Schlüsselreduktion für Quellen mit Detailberechnung.
++- Versionierte private Regel-/Layout-Snapshots: Statusrolle und exakte REF-Version, technische Klasse geschützt, unveränderte Statusreferenz, Zuordnungen anhand exakter Quelle/Feld/Rohwert/Dimension, Instanz-ID getrennt von Widgettyp, 12-Spalten-Raster, geprüfte Kollisionen, EBD-/Fremdwidget-Sperre. JSON-Entwurf, explizite Aktivierung/Rückfall, Schutz vor veraltetem Stand, versiegelte Dateien, Vollsicherung und Restore. Die Regeldateien bleiben in 03_DATA. Keine automatische Alias-/Datenclearing-Klassifikation aus Namen; fachlich bestätigte Zuordnung nötig. Noch kein grafischer LW-Designer, keine Viewer-Freigabe. Die Layoutgrundlage ist ein Entwurfsschema, kein vollständiger Renderer.
++- Reines manuelles Szenariomodell für M035–038/M045 (Stück- und Stundenmodell getrennt; 3/6/12 Monate); UI und fachlich angebundene Planung folgen. Kein Ist-Leistungswert.
++
++## Prüfungen
++Lokal: 7/7 neue Tests (Reservierungen, Altersgrenzen, Dedupe, Null/fehlend, Szenario, Layoutschutz, REF-/Regelversionen/Rückfall/Backup), 158/158 Gesamtkomponenten mit alternativer TS-Transpilation. Lokale Rekonstruktion enthält acht Alpha.1-Stage-Tests nicht; native CI muss 166 Tests prüfen. Lokale Typprüfung meldet nur dieselben fünf fehlenden ECharts-Diagnosen der Umgebung; kein nativer Typcheck-PASS. Native Browser- und Buildprüfung offen. Keine auslieferbare Zwischenversion; Versionskonstanten bleiben Alpha.3, interner Feature-Zweig.
++
++## Noch offen vor Beta.1-Gate
++Vollständige fachliche Kennzahlenmatrix mit Regeln/Filter/Zeitbasis (insbesondere Anmeldebeziehungen und Antwortstatus, Bewegungsvergleich, Marktpartner, bestätigte Liefertermine, Kohorten), Katalogprüfung je ID, Zuordnungs-/Konfliktpflege in Formularen, integrierter grafischer Designer und Preview, Berechnungsperformance auf großem Jahresregister, vollständige Browserprüfung. Die 47/49 Reservierungen sind keine Behauptung, alle Kennzahlen/Widgets seien umgesetzt. Fachlich nicht belegbare Werte bleiben gesperrt. Kein Beta.2-Gate vor diesen Prüfungen. Danach V5 und V6 im genehmigten Umfang. Beta.3-Anwenderpaket erst nach erfolgreicher Gesamtprüfung.
+diff --git a/docs/PROJECT_STATUS.md b/docs/PROJECT_STATUS.md
+index 8c357ad..b2ee4dd 100644
+--- a/docs/PROJECT_STATUS.md
++++ b/docs/PROJECT_STATUS.md
+@@ -141,3 +141,6 @@ Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der
+ 
+ ## P5A · Alpha.3 · GO 15.12.2026
+ Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Issue #47: LW003-Jahresdatei, bounded Schlüsselprüfung, historische Lieferbeobachtungen aller fünf Quellen, sichere Archivierung und Wiederöffnung. Arbeitsstand und Grenzen siehe P5A_ALPHA3.md. Native Vollprüfung und Paketierung erforderlich; erst danach Anwenderabnahme. Beta.1+ und P5B bleiben gesperrt.
++
++### P5A: zusammenhängender Entwicklungsauftrag bis 0.6.0-beta.3 (15.12.2026)
++Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synthetischer LW003-Zeilen. Technischer Zwischenstand, keine Anwenderabnahme. Matthias autorisiert Beta.1 bis Beta.3 sequenziell nach technischen Gates; keine Zwischenlieferungen an ihn, kein Merge, RC.1 / finale Version / P5B gesperrt. Beta.1-Arbeitsstand 01 siehe P5A_BETA1.md: Katalog, beobachtete erste Kennzahlen, Regelversionierung und Layoutgrundlage implementiert; noch kein vollständiges Beta.1-Gate.

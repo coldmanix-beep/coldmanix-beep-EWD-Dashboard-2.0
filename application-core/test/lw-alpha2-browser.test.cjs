@@ -214,9 +214,9 @@ test('alpha.2: activate existing Alpha.1 receipts without inbox files, reopen an
  assert.ok(beforeArchives.length>0,'KA fixture must contain existing archive files');
  await inbox(page,root,[]);await seedOldReceipts(page,root,four());
  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'wochenlauf');
- assert.equal(await page.locator('#lw-stage-history tbody tr').count(),4);await click(page,'week-run','BASE: 4 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');
+ assert.equal(await page.locator('#lw-stage-history tbody tr').count(),4);assert.match(await page.locator('#lw-stage-history').textContent(),/4 gespeicherte Bereitstellungen/);await click(page,'week-run','BASE: 4 neu übernommen');await status(page,'Keine KA-Freigabe ausgelöst');
  const after=await saved(page,root);assert.equal(receipts(after).length,4);assert.equal(normalized(after).length,4);assert.deepEqual(after.results,before.results);assert.deepEqual(await archiveNames(page,root),beforeArchives);
- await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.match(await page.locator('#lw-base-inventory').textContent(),/4 Quellen mit aktivem BASE/);
+ await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.match(await page.locator('#lw-base-inventory').textContent(),/4 Quellen mit aktivem BASE/);assert.equal(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'Aktiver BASE-Stand'}).count(),4);assert.match(await page.locator('#lw-base-inventory tbody tr').filter({hasText:'LW_003'}).textContent(),/Jahresbestand in Alpha\.3/);
  await page.goto(env.url('01_ADMIN/Admin.html'));await panel(page,'cockpit');await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory tbody tr').count(),5);assert.deepEqual((await saved(page,root)).results,before.results);
  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'alpha2-migration');
  }finally{await env.close()}

@@ -33,7 +33,9 @@ function base64(bytes:Uint8Array){let out='';for(let i=0;i<bytes.length;i+=8192)
 async function readPart(folder:FileReader,receipt:LwStageReceipt,index:number):Promise<Uint8Array> {
  const part=receipt.parts[index], name=partName(receipt.id,index), value=await unseal(await folder.read(name));
  if(!isRecord(value)||!hasKeys(value,['schema','id','index','data'])||value.schema!=='ewd-lw-stage-part-1'||value.id!==receipt.id||value.index!==index||typeof value.data!=='string'||value.data.length!==4*Math.ceil(part.bytes/3))fail('LW-Teil ungültig.');
- const raw=Uint8Array.from(atob(value.data),c=>c.charCodeAt(0));
+ const decoded=atob(value.data);
+ const raw=new Uint8Array(decoded.length);
+ for(let i=0;i<decoded.length;i++)raw[i]=decoded.charCodeAt(i);
  if(raw.length!==part.bytes||await digest(raw.buffer)!==part.sha256)fail('LW-Teil wurde verändert.');
  return raw;
 }
@@ -94,3 +96,4 @@ export async function stageLw(folder:FileWriter,file:File,preview:LwPreview,sign
  await lwStageRegistry(folder);
  return {state:'staged' as const,receipt:r};
 }
+

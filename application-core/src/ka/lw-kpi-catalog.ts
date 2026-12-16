@@ -87,31 +87,31 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M008",
     "title": "Hinzugekommene IDs",
     "rule": "Menge B ohne A bei vergleichbaren vollständigen Scopes",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_002"],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Snapshotvergleich"
   },
   {
     "id": "LW-M009",
     "title": "Entfallene IDs",
     "rule": "Menge A ohne B; nicht als erledigt bezeichnen",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_002"],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Snapshotvergleich"
   },
   {
     "id": "LW-M010",
     "title": "Weiterhin enthaltene IDs",
     "rule": "Schnittmenge A und B bei gleichem Scope",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_002"],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Snapshotvergleich"
   },
   {
     "id": "LW-M011",
@@ -285,11 +285,11 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M025",
     "title": "Eingehende Informationsmeldungen",
     "rule": "Distinct GPKUWECHSELID mit freigegebener Informationsmeldungsregel nach PI/Transaktionsgrund.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_007"],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Anlageperiode und Wissensstand"
   },
   {
     "id": "LW-M026",
@@ -517,12 +517,88 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M047",
     "title": "Abgelehnte Anmeldeversuche",
     "rule": "Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie.",
+    "implementation": "observed",
+    "version": 1,
+    "sources": ["LW_005"],
+    "grain": "ANMELDUNG_ID",
+    "timeBasis": "Anlageperiode und Wissensstand"
+  },
+
+  {
+    "id": "LW-M048",
+    "title": "Auftragssaldo",
+    "rule": "LW005 minus E02-LW006 bei gleichem Zeitraum und Quelltag",
+    "implementation": "observed",
+    "version": 1,
+    "sources": [
+      "LW_005",
+      "LW_006"
+    ],
+    "grain": "CRM-Aufträge",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
+  },
+  {
+    "id": "LW-M049",
+    "title": "Regionale Abmeldeaufträge",
+    "rule": "E02 nach geprüfter Ortszuordnung",
     "implementation": "reserved",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": [
+      "LW_006"
+    ],
+    "grain": "CRM-Aufträge",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
+  },
+  {
+    "id": "LW-M050",
+    "title": "Wettbewerbsaktivität",
+    "rule": "E03-Altlieferanten und Kündigungseingänge getrennt",
+    "implementation": "reserved",
+    "version": 1,
+    "sources": [
+      "LW_005",
+      "LW_007"
+    ],
+    "grain": "getrennte Quell-IDs",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
+  },
+  {
+    "id": "LW-M051",
+    "title": "Kohortenalter",
+    "rule": "Kalendertage seit Auftragsanlage zum Wissensstand",
+    "implementation": "observed",
+    "version": 1,
+    "sources": [
+      "LW_005"
+    ],
+    "grain": "CRM-Aufträge",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
+  },
+  {
+    "id": "LW-M052",
+    "title": "Laufzeitverteilung",
+    "rule": "Nur explizit belegte Zeitpaare, keine Versand-SLA",
+    "implementation": "reserved",
+    "version": 1,
+    "sources": [
+      "LW_005"
+    ],
+    "grain": "CRM-Aufträge",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
+  },
+  {
+    "id": "LW-M053",
+    "title": "Lieferbeginnrisiko",
+    "rule": "Nur mit bestätigter Risikoregel",
+    "implementation": "reserved",
+    "version": 1,
+    "sources": [
+      "LW_005"
+    ],
+    "grain": "CRM-Aufträge",
+    "timeBasis": "Anlageperiode / Wissensstichtag"
   }
+
 ];
 export const lwWidgetReservations:readonly {id:LwWidgetId;title:string;metrics:readonly LwMetricId[];disabled:boolean}[] = [
   {

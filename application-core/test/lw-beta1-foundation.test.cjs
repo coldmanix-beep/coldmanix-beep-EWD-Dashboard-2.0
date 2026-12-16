@@ -27,7 +27,7 @@ const archive=(s,r,m,sim,exclusive)=>archiveLwBase(sim.source,r,m,s,sim.target,n
 const {checkLwCatalog,lwMetricDefinitions,lwWidgetReservations}=require('../dist/ka/test/lw-kpi-catalog.cjs');
 const {observedLwMetrics,ageGroup,classifyLwStatus,lwScenario}=require('../dist/ka/test/lw-kpis.cjs');
 test('beta1 preserves 47 metrics, 49 widget reservations, no reused IDs or enabled EBD',()=>{
- assert.deepEqual(checkLwCatalog(['KA-W001','KA-Q-JOIN']),{metrics:47,widgets:49});assert.throws(()=>checkLwCatalog(['LW-M001']),/Doppelte/);
+ assert.deepEqual(checkLwCatalog(['KA-W001','KA-Q-JOIN']),{metrics:53,widgets:49});assert.throws(()=>checkLwCatalog(['LW-M001']),/Doppelte/);
  assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M046').implementation,'disabled');assert.equal(lwWidgetReservations.find(w=>w.id==='LW-W031').disabled,true);
  assert.equal(lwMetricDefinitions.find(d=>d.id==='LW-M007').implementation,'unavailable');
 });
@@ -119,4 +119,28 @@ test('beta1 shared scope, historical status, role counts and E02 reason',async()
  assert.equal((await read({}))['LW-M012'].groups['102'],1);
  assert.equal((await read({knowledge:'2025-01-01'}))['LW-M012'].value,null);
  assert.equal((await read({from:'2026-02-01'}))['LW-M011'].value,0);
+});
+test('LW snapshots require an attested pair and count exact changes', async()=>{
+ const s=store();
+ for(const [day,ids] of [['2026-12-01',['01','02']],['2026-12-08',['02','03','03']]]){
+  await ingest(s,make('LW_002',ids.map(GPKUWECHSELID=>({GPKUWECHSELID})),{day,base:day.endsWith('01')}));
+ }
+ await refreshLwHistory(s);
+ for(const [snapshotPair,expected] of [['',null],['2026-12-01/2026-12-08',1]]){
+  const v=await observedLwMetrics(s,undefined,undefined,{snapshotPair});
+  for(const id of ['LW-M008','LW-M009','LW-M010'])assert.equal(v.find(x=>x.id===id).value,expected);
+ }
+});
+test('order delta uses matching sources and periods, unsupported company selection stays null',async()=>{
+ const s=store();
+ await ingest(s,make('LW_005',[{TARIF:'A',LIEFERANTCODENR:'0001'},{TARIF:'B'}]));
+ await ingest(s,make('LW_006',[{TARIF:'A'},{CRM_KATEGORIE:'E01'}]));
+ await refreshLwHistory(s);
+ const read=async q=>Object.fromEntries((await observedLwMetrics(s,undefined,undefined,q)).map(x=>[x.id,x]));
+ const window={from:'2026-01-01',to:'2026-01-31'};
+ assert.equal((await read({}))['LW-M048'].value,null);
+ assert.equal((await read(window))['LW-M048'].value,1);
+ assert.equal((await read({...window,tariff:'A'}))['LW-M048'].value,0);
+ const v=await read({...window,company:'0001'});
+ assert.equal(v['LW-M015'].value,1);assert.equal(v['LW-M022'].value,null);assert.equal(v['LW-M048'].value,null);
 });

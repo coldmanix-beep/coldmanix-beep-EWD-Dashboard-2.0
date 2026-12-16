@@ -129,3 +129,7 @@ Die Testfälle in application-core/test/lw-beta1-foundation.test.cjs verwenden s
 | M050 | getrennte E03-Aufträge und Kündigungseingänge | 2 / 1 ohne Summe | 2 / 1 ohne Summe |
 
 M048 und M051 sind beobachtete Kennzahlen. M050 verwendet getrennte Rohbezeichnungen und hat keinen gemeinsamen Zahlenwert. M049 bleibt an die geprüfte Ortszuordnung gebunden. M052 und M053 sind offen. M040 weist bislang nur Belege nach. Die Bestätigung von Vergleichspaar und Informationsregel erfolgt je privater Abfrage. Eine dauerhafte fachliche Regelversion für diese Bestätigungen steht aus. Die vollständige Einzelprüfung aller Widgets und Platzierungen sowie die Jahreslast im Browser stehen aus.
+
+### Nachprüfung M013 und M040
+- M013 mit zwei Vorgängen desselben Rohstatus und einem Prozesskonflikt. Soll und Ist vor Freigabe nicht verfügbar, nach Freigabe genau ein zugeordneter Fehler. Test „M013 counts only approved errors“.
+- M040 weist Anzahl der bestätigten Lieferungen, letzte Zeilenmenge und letzte eindeutige Hauptschlüssel je Quelle zum Wissensstand aus. Soll und Ist bei zwei Zeilen für dieselbe ID sind 2 und 1. Nach leerer Folgebeobachtung sind zwei Lieferungen belegt und die letzte enthält 0 Zeilen. Eine fehlende Quelle bleibt ohne Zeilenzahl. Test „M040 distinguishes missing“. Der Manifestvertrag belegt keine lückenlose Zeitreihe.

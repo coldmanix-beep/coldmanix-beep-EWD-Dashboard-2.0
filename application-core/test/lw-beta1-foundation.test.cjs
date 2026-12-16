@@ -187,3 +187,29 @@ test('M050 separates E03 acquisition partners from incoming cancellations and do
  await ingest(s,make('LW_007',[{GPKUWECHSELID:'01',ABSENDER:'Test LF',IST_KUENDIGUNG:'1',ANTWORT_ID:'21'},{GPKUWECHSELID:'01',ABSENDER:'Test LF',IST_KUENDIGUNG:'1',ANTWORT_ID:'22'},{GPKUWECHSELID:'02',ABSENDER:'Test LF',IST_KUENDIGUNG:'0'}]));await refreshLwHistory(s);
  const v=(await observedLwMetrics(s)).find(v=>v.id==='LW-M050');assert.equal(v.value,null);assert.equal(v.state,'observed-incomplete');assert.equal(v.groups['E03-Aufträge nach Altlieferant'],2);assert.equal(v.groups['LW007-Kündigungseingänge'],1);assert.equal(v.dimensions.Altlieferant['0001'],2);assert.equal(v.dimensions.Absender['Test LF'],1);
 });
+
+test('M040 distinguishes missing, empty and repeated deliveries at knowledge date',async()=>{
+ const s=store();
+ await ingest(s,make('LW_003',[{GPKUWECHSELID:'01'},{GPKUWECHSELID:'01'}]));
+ await ingest(s,make('LW_003',[],{day:'2026-12-08',base:false}));
+ await refreshLwHistory(s);
+ const read=async knowledge=>(await observedLwMetrics(s,undefined,undefined,{knowledge})).find(x=>x.id==='LW-M040');
+ const a=await read('2026-12-01'),b=await read('2026-12-08');
+ assert.equal(a.dimensions.Lieferungen.LW_003,1);
+ assert.equal(a.dimensions['Letzte Zeilenzahl'].LW_003,2);
+ assert.equal(a.dimensions['Letzte eindeutige IDs'].LW_003,1);
+ assert.equal(b.dimensions.Lieferungen.LW_003,2);
+ assert.equal(b.dimensions['Letzte Zeilenzahl'].LW_003,0);
+ assert.equal(b.dimensions['Letzte Zeilenzahl'].LW_005,undefined);
+ assert.equal(b.value,null);assert.match(b.detail,/leere Lieferung/);
+});
+test('M013 counts only approved errors in exact REF and excludes process conflicts',async()=>{
+ const s=store(),ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};
+ await saveRef(s,[ref],'');const rv=(await versions(s))[0];
+ const row={FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'};
+ await ingest(s,make('LW_003',[row,{...row,FXPROZESSID:'12'}]),{version:rv,rows:[ref]});await refreshLwHistory(s);
+ const read=async()=> (await observedLwMetrics(s)).find(x=>x.id==='LW-M013');
+ const d=await writeLwSettings(s,'','draft','',{...emptyLwSettings(),status:[{source:'LW_003',field:'FXPROZESSSTATUSID',id:'101',reference:rv,class:'operative',priority:'A',queue:'Test',errorClass:'Prüffall'}]});
+ assert.equal((await read()).value,null);await writeLwSettings(s,d.latest,'approve',d.draft);
+ const v=await read();assert.equal(v.value,1);assert.equal(v.groups['Prüffall'],1);assert.deepEqual(v.referenceVersions,[rv]);
+});

@@ -24,13 +24,20 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
  const infoPairs=new Set(scope.infoPairs?scope.infoPairs.toUpperCase().split(','):[]);
  const eligible=reg.entries.filter(e=>!scope.knowledge||e.manifest.asOf<=scope.knowledge);
  const coverage:Record<string,number>={};
+ const deliveries:Record<string,number>={},latestRows:Record<string,number>={},latestParents:Record<string,number>={};
+ const evidence:string[]=[];
  for(const profile of lwProfiles){
   const source=profile.id;
   const h=hist.summaries.get(source);
   const known=eligible.filter(e=>e.manifest.source===source).sort((a,b)=>a.manifest.asOf.localeCompare(b.manifest.asOf));
   const day=known.at(-1)?.manifest.asOf;
   coverage[source]=h&&day?1:0;
-  if(!h||!day)continue;
+  if(!h||!day){evidence.push(source+' fehlt');continue;}
+  const latest=known.at(-1)!.manifest;
+  deliveries[source]=known.length;
+  latestRows[source]=latest.rows;
+  latestParents[source]=latest.parents;
+  evidence.push(source+' bis '+day.split('-').reverse().join('.')+(latest.rows===0?' (leere Lieferung, Bestand offen)':' (beobachtet)'));
   if(source==='LW_005'){out.push(...await acquisitionMetrics(folder,scope,signal,progress,reg));continue;}
   if(scope.company||scope.tariff&&source!=='LW_006'){
    for(const def of lwMetricDefinitions.filter(d=>d.implementation==='observed'&&d.sources.length===1&&d.sources[0]===source))
@@ -149,7 +156,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   if(source==='LW_007')emit('LW-M025',infoPairs.size&&!incompleteInfo&&!unknown?infos:null,'Nur ausdrücklich bestätigte Kombinationen aus PRUEFIDENT_EINGANG und NATRANSAKTIONSGRUND. Nicht klassifizierbare IDs: '+incompleteInfo+'. Fehlende Zuordnung sperrt die Berechnung.');
   if(source==='LW_007')emit('LW-M024',count,'Eingänge getrennt nach IST_KUENDIGUNG.',groups);
  }
- out.push({...result('LW-M040','alle LW-Quellen',scope.knowledge||null,null,'Historienbeleg bis Wissensstichtag je Quelle. Unabhängig von Anlage und Sparte. Keine Vollständigkeitsquote.',coverage),referenceVersions:[]});
+ out.push({...result('LW-M040','alle LW-Quellen',scope.knowledge||null,null,'Bestätigte Belege unabhängig von Anlage und Sparte. '+evidence.join(' · ')+'. Zeilen und eindeutige IDs beziehen sich auf die letzte Lieferung je Quelle. Zeitraumvollständigkeit und fachliche Null sind nicht nachgewiesen.',coverage),state:Object.keys(deliveries).length?'observed-incomplete':'not-available',dimensions:{Lieferungen:deliveries,'Letzte Zeilenzahl':latestRows,'Letzte eindeutige IDs':latestParents}});
  const orders=out.find(x=>x.id==='LW-M015'),ends=out.find(x=>x.id==='LW-M022');
  const same=orders&&ends&&orders.value!==null&&ends.value!==null&&!orders.uncertain&&!ends.uncertain&&scope.from&&scope.to&&(orders.sourceAsOf??orders.asOf)===ends.asOf&&!!ends.asOf&&scope.to<=ends.asOf;
  if(orders||ends)out.push(result('LW-M048','LW_005 / LW_006',same?ends!.asOf:null,same?orders!.value!-ends!.value!:null,

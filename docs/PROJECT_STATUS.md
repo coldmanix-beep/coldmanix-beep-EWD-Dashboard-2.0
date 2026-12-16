@@ -153,3 +153,8 @@ Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synt
 - #49 · Arbeitsstand 04. Verbindlicher Umfang in P5A_LW_ABNAHME.md. Vorgezogene private Admin-Prüfung, keine Beta.1-Gesamtabnahme. Anlagezeit, Sparte und Wissensstand für fünf LW-Quellen. M012–014 und M023 ergänzt. Offene Punkte siehe Prüfumfang.
 
 - #49 · Schritte 1–2. Jahreslast mit EWD_LW_YEAR=1 EWD_LW3_SMOKE_ROWS=1060000 node scripts/benchmark-lw-integrated.cjs nach Build. Test auf Stand 04 gestartet. M008–010 nur mit bestätigtem Paar, M025 mit PI/Grund, M047 mit freigegebener Fehlerklasse, M048 und M051 ergänzt. M049/050/052/053 als zusätzliche Themen registriert. 53 gezielte lokale Kernprüfungen erfolgreich. Keine Gesamtfreigabe.
+
+## 16.12.2026 · P5A #49 · Erweiterung des Kennzahlenstudios
+Auf Basis von c54588b im bestehenden PR #50. Fehler in M025 behoben, Gesellschaft über aktivierte exakte Zielcodes, Tarif und bestätigte Snapshotpaare im Admin, getrennte M050-Mengen. Fortschritt und Abbruch der privaten Berechnung ergänzt. Import- und Speicherformate, KA und Viewer unverändert. Siehe P5A_LW_ABNAHME.md.
+
+Lokale synthetische Wiederholungsprüfung nach Ergänzung fehlender Repository-Testfixtures und Korrektur des leeren Regelfelds erfolgreich. TypeScript 5.9.3, Build mit esbuild 0.28.2, 175/175 Kernprüfungen (alle *.test.cjs außer Browser), 8/8 Browserprüfungen (lw-alpha2-browser und ref412-browser, Chromium im Loopback-Testmodus mit Playwright Core 1.66.0). Die Werkzeugversionen weichen teilweise vom Lockfile ab. Zielsystem, native CI, Jahreslast und vollständige Abnahmematrix offen. Kein Abschluss von Gate 1, keine Zwischenlieferung, kein Merge.

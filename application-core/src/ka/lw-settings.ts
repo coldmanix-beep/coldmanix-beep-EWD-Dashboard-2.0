@@ -22,6 +22,20 @@ export function checkedLwSettings(v:unknown):LwSettings{if(!isRecord(v)||!hasKey
  for(const [board,items] of Object.entries(v.boards)){if(!lwBoards.includes(board as typeof lwBoards[number]))fail('Unbekanntes LW-Board.');checkedLwLayout(items);}return v as LwSettings;}
 export function resolveLwClass(settings:LwSettings,source:string,field:string,id:string|null,reference:string|null,state:string){if(id==='11002361')return 'technical';if(!id||!reference||state!=='zugeordnet')return 'unclassified';return settings.status.find(r=>r.source===source&&r.field===field&&r.id===id&&r.reference===reference)?.class??'unclassified';}
 export function resolveLwAlias(settings:LwSettings,source:string,field:string,dimension:LwAliasRule['dimension'],raw:string){return settings.aliases.find(r=>r.source===source&&r.field===field&&r.dimension===dimension&&r.raw===raw.trim())??null;}
+/** Company selection is a confirmed target code, not an inferred identity from names.
+ * Pre-index once per source. Ambiguous matches across roles cannot qualify a row. */
+export function lwCompanyResolver(settings:LwSettings,source:string){
+ const index=new Map<string,Map<string,string>>();
+ for(const a of settings.aliases)if(a.source===source&&a.dimension==='company'){
+  let field=index.get(a.field);if(!field){field=new Map();index.set(a.field,field);}field.set(a.raw,a.code);
+ }
+ return (at:(field:string)=>string|null):string|null=>{
+  let code:string|null=null;
+  for(const [field,values] of index){const raw=at(field);const matched=raw?values.get(raw):undefined;if(!matched)continue;if(code!==null&&code!==matched)return null;code=matched;}
+  return code;
+ };
+}
+
 type Event={schema:'ewd-lw-settings-1';previous:string;kind:'draft'|'approve'|'rollback';target:string;settings:LwSettings};
 export async function readLwSettings(folder:FileWriter){const names=(await folder.names()).filter(n=>lwSettingsPattern.test(n)).sort(),events=new Map<string,Event>();let latest='',active='',draft='';for(const name of names){const v=await unseal(await folder.read(name));if(!isRecord(v)||!hasKeys(v,['schema','previous','kind','target','settings'])||v.schema!=='ewd-lw-settings-1'||v.previous!==latest||!['draft','approve','rollback'].includes(String(v.kind))||typeof v.target!=='string')fail('LW-Regelversionskette beschädigt.');const event=v as Event;checkedLwSettings(event.settings);if(event.kind==='draft'){if(event.target!=='')fail('LW-Entwurf enthält eine ungültige Referenz.');draft=name;}else{const t=events.get(event.target);if(!t||(event.kind==='approve'?(event.target!==draft||t.kind!=='draft'):t.kind==='draft')||JSON.stringify(t.settings)!==JSON.stringify(event.settings))fail('LW-Freigabe oder Rückfall stimmt nicht mit geprüftem Stand überein.');active=name;draft='';}events.set(name,event);latest=name;}const refs=new Map<string,Awaited<ReturnType<typeof readRef>>>();for(const event of events.values())for(const r of event.settings.status){let ref=refs.get(r.reference);if(!ref){ref=await readRef(folder,r.reference);refs.set(r.reference,ref);}if(!ref.index.has(r.id))fail('Status-ID fehlt in der gespeicherten REF-Version.');}return {names,latest,active,draft,events,settings:active?events.get(active)!.settings:emptyLwSettings()};}
 export async function writeLwSettings(folder:FileWriter,expected:string,kind:Event['kind'],target:string,value?:unknown){const state=await readLwSettings(folder);if(state.latest!==expected)fail('LW-Regelstand geändert. Neu lesen.');const previous=state.events.get(target);let settings:LwSettings;if(kind==='draft'){if(target)fail('Entwurf darf keine Freigabereferenz haben.');settings=checkedLwSettings(value);}else{if(!previous||(kind==='approve'?(target!==state.draft||previous.kind!=='draft'):previous.kind==='draft'))fail('Nur geprüften Entwurf freigeben oder genehmigte Version zurückholen.');settings=previous.settings;}

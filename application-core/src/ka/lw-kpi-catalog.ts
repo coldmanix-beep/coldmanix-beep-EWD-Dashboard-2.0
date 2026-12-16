@@ -552,8 +552,8 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
   {
     "id": "LW-M050",
     "title": "Wettbewerbsaktivität",
-    "rule": "E03-Altlieferanten und Kündigungseingänge getrennt",
-    "implementation": "reserved",
+    "rule": "E03-Altlieferanten und LW007-Kündigungseingänge getrennt nach Rohbezeichnungen, ohne Verknüpfung oder addierten Gesamtwert",
+    "implementation": "observed",
     "version": 1,
     "sources": [
       "LW_005",

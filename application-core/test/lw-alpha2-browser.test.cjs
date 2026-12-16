@@ -291,3 +291,19 @@ test('beta.1: private graphical mapping and widget instance draft, collision and
  assert.deepEqual((await saved(page,root)).results,initial.results);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'beta1-editor');
  }finally{await env.close()}
 });
+
+test('beta.1: confirmed LW007 information rule reaches common KPI UI and changing rule clears stale results',async()=>{
+ const env=await environment();try{
+ const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwBeta1Query';page.setDefaultTimeout(20000);
+ const p=lwProfiles.find(p=>p.id==='LW_007'),cols=p.revisions[0].columns;
+ const row=(id,reason)=>cols.map(c=>c===p.key?id:c===p.creationField?'01.01.2026 10:00:00':c==='PRUEFIDENT_EINGANG'?'12345':c==='NATRANSAKTIONSGRUND'?reason:c==='SPARTE'?'Strom':c==='IST_KUENDIGUNG'?'0':'').join(';');
+ await page.goto(env.url('01_ADMIN/Admin.html'));await prepare(page,root,[[p.exportName+'_BASE_2026-12-01.csv',cols.join(';')+'\r\n'+row('01','Z01')+'\r\n'+row('02','Z02')+'\r\n']]);await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');
+ await panel(page,'wochenlauf');await click(page,'week-run','Datenstände: 1 neu übernommen');await panel(page,'catalog');
+ const kpi=()=>page.locator('#lw-kpi-result tbody tr').filter({hasText:'LW-M025'}).locator('td').nth(3);
+ await page.locator('#lw-info-pairs').fill('12345:Z01');await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');assert.notEqual(await kpi().textContent(),'1');
+ await page.locator('#lw-info-confirm').check();await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');assert.equal(await kpi().textContent(),'1');
+ await page.locator('#lw-info-pairs').fill('12345:Z99');await page.locator('#lw-info-pairs').press('Tab');assert.equal(await page.locator('#lw-info-confirm').isChecked(),false);assert.equal(await page.locator('#lw-kpi-result tbody tr').count(),0);
+ await page.locator('#lw-info-confirm').check();await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');assert.equal(await kpi().textContent(),'0');assert.equal(await page.locator('#lw-kpi-cancel').isDisabled(),true);
+ assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'beta1-info-query');
+ }finally{await env.close()}
+});

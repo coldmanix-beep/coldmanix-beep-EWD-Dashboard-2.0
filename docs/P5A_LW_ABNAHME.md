@@ -13,9 +13,9 @@ Der Katalog vom 03.12.2026 gilt mit den fachlichen Korrekturen der Revision 8. A
 | LW-M005 | Fristkritische Aufgaben | Nur bei vorhandenem aktiven Fristfeld und freigegebener Regel. Keine pauschale Fristkennzahl aus Anlagealter. | unavailable |
 | LW-M006 | Vorgangsalter | Snapshotdatum minus TAG in Kalendertagen; 0-7/8-30/31-90/91-365/>365 | observed |
 | LW-M007 | Statusverweildauer | Nicht verfügbar ohne Status-seit-Zeitpunkt; TAG nicht ersatzweise verwenden. | unavailable |
-| LW-M008 | Hinzugekommene IDs | Menge B ohne A bei vergleichbaren vollständigen Scopes | reserved |
-| LW-M009 | Entfallene IDs | Menge A ohne B; nicht als erledigt bezeichnen | reserved |
-| LW-M010 | Weiterhin enthaltene IDs | Schnittmenge A und B bei gleichem Scope | reserved |
+| LW-M008 | Hinzugekommene IDs | Menge B ohne A bei vergleichbaren vollständigen Scopes | observed (bedingt) |
+| LW-M009 | Entfallene IDs | Menge A ohne B; nicht als erledigt bezeichnen | observed (bedingt) |
+| LW-M010 | Weiterhin enthaltene IDs | Schnittmenge A und B bei gleichem Scope | observed (bedingt) |
 | LW-M011 | Neue Prozessvorgänge | distinct GPKUWECHSELID nach TAG, nicht Bearbeitungsleistung | observed |
 | LW-M012 | Beobachtete Prozessstatus | M011 gruppiert nach letztem freigegebenen beobachteten Status zum gewählten as-of | observed |
 | LW-M013 | Fehler/technische Klärfälle nach Status | Nur freigegebene Statusfehlerklassen; keine EBD-Zuordnung und kein addierter Gesamtwert aus überlappenden Quellen. | observed |
@@ -30,7 +30,7 @@ Der Katalog vom 03.12.2026 gilt mit den fachlichen Korrekturen der Revision 8. A
 | LW-M022 | CRM-Kündigungsvorgänge | Distinct CRMAUFTRAGSID mit CRM_KATEGORIE=E02; kein tatsächlicher Kundenverlust. | observed |
 | LW-M023 | CRM-Kündigung nach Grund | M022 nach normalisiertem CRM_GRUND (Rohcode); keine EBD-Auswertung. | observed |
 | LW-M024 | Eingehende Kündigungs-/sonstige Vorgänge | Distinct GPKUWECHSELID; IST_KUENDIGUNG=1 separat von anderen Eingangsvorgängen; Geo-Zeilen nicht zählen. | observed |
-| LW-M025 | Eingehende Informationsmeldungen | Distinct GPKUWECHSELID mit freigegebener Informationsmeldungsregel nach PI/Transaktionsgrund. | reserved |
+| LW-M025 | Eingehende Informationsmeldungen | Distinct GPKUWECHSELID mit freigegebener Informationsmeldungsregel nach PI/Transaktionsgrund. | observed (bedingt) |
 | LW-M026 | Antwort erforderlich und überfällig | Antwortpflicht, aktive Frist und Antwort fachlich belegt; leere Referenz-ID allein reicht nicht. | unavailable |
 | LW-M027 | Lieferbeginne nach bestätigtem Termin | Maßgeblicher Lieferbeginn gemäß bestätigtem Termin: M018 plus gültiges AA_GEMELDETER_BEGINN bis Stichtag, distinct Aufträge nach Lieferterminperiode. Kein unabhängiger Ist-Nachweis. | observed |
 | LW-M028 | Tatsächliche Lieferenden | Maßgebliches Lieferende nur bei fachlich bestätigtem Enddatum der eigenen Versorgung. LW_006 ohne Enddatum; LW_007 ANTWORT_ENDE Kandidat. | unavailable |
@@ -52,7 +52,7 @@ Der Katalog vom 03.12.2026 gilt mit den fachlichen Korrekturen der Revision 8. A
 | LW-M044 | Abwanderungsrate | Nicht verfügbar ohne vergleichbaren tatsächlichen Anfangsbestand und Abgänge. | unavailable |
 | LW-M045 | Plan-Produktivstunden | VZÄ × Arbeitstage × Sollstunden je VZÄ-Tag × produktiver Anteil; Abwesenheiten nur einmal | scenario |
 | LW-M046 | EBD-Auswertung (reserviert) | Gesperrt; keine Anwenderberechnung, Darstellung, Filter, Tooltip oder Export. | disabled |
-| LW-M047 | Abgelehnte Anmeldeversuche | Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie. | reserved |
+| LW-M047 | Abgelehnte Anmeldeversuche | Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie. | observed (bedingt) |
 
 observed = Berechnungsweg, Abdeckung offen. scenario = Planmodell. reserved = offen. unavailable = fachliche Voraussetzung fehlt. disabled = gesperrt. M040 zeigt nur Belege. M021 prüft Flag und ID. M014 zählt getrennte Rollen und Rohbezeichnungen, keine Identitätszusammenführung. M013 braucht passende Fehlerklassen.
 
@@ -116,4 +116,16 @@ Auftragssaldo (LW005 minus E02-LW006, gleiche Periode und Auswahl), regionale Ab
 
 Pro Kennzahl sind Zähleinheit, Herkunft, Referenzversion, Stichtag, Filter, Grenzwerte, fehlende Daten und Kontrollsumme nachzuweisen. Pro Widget sind Diagrammtyp, Gruppierung, Filter, Rückweg, Größenänderung und Rechte zu testen. Alle sieben Ansichten und 57 Platzierungen bleiben im Prüfumfang.
 
-Nächster Schritt: Kontrollsummen der fünf Quellen im geschützten Testordner prüfen, dann Bestandsvergleich, Gesellschaftsfilter, Statusregeln und Diagramme abschließen. Keine Veröffentlichung.
+## Ergänzung zum Prüfstand vom 16.12.2026
+
+Die Testfälle in application-core/test/lw-beta1-foundation.test.cjs verwenden synthetische Daten.
+
+| Kennzahl | Bedingung | Soll | Ist |
+|---|---|---|---|
+| M008–010 | Zwei bestätigte vergleichbare Stände | 1 Zugang, 1 entfallen, 1 geblieben | 1 / 1 / 1 |
+| M025 | bestätigtes Paar und doppelte Antwortzeile | 2 insgesamt, 1 Strom | 2 / 1 |
+| M025 | leere Regel oder fehlende PI | nicht verfügbar | nicht verfügbar |
+| M048 | Gesellschaft mit unklaren Zuordnungen | Saldo gesperrt | gesperrt |
+| M050 | getrennte E03-Aufträge und Kündigungseingänge | 2 / 1 ohne Summe | 2 / 1 ohne Summe |
+
+M048 und M051 sind beobachtete Kennzahlen. M050 verwendet getrennte Rohbezeichnungen und hat keinen gemeinsamen Zahlenwert. M049 bleibt an die geprüfte Ortszuordnung gebunden. M052 und M053 sind offen. M040 weist bislang nur Belege nach. Die Bestätigung von Vergleichspaar und Informationsregel erfolgt je privater Abfrage. Eine dauerhafte fachliche Regelversion für diese Bestätigungen steht aus. Die vollständige Einzelprüfung aller Widgets und Platzierungen sowie die Jahreslast im Browser stehen aus.

@@ -144,3 +144,46 @@ test('order delta uses matching sources and periods, unsupported company selecti
  const v=await read({...window,company:'0001'});
  assert.equal(v['LW-M015'].value,1);assert.equal(v['LW-M022'].value,null);assert.equal(v['LW-M048'].value,null);
 });
+
+test('LW007 M025 matches explicit PI/reason pairs on distinct latest parents, not rows or generic text',async()=>{
+ const s=store();
+ await ingest(s,make('LW_007',[
+  {GPKUWECHSELID:'01',PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z01',ANTWORT_ID:'201'},
+  {GPKUWECHSELID:'01',PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z01',ANTWORT_ID:'202'},
+  {GPKUWECHSELID:'02',PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z02'},
+  {GPKUWECHSELID:'03',PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z01',SPARTE:'Gas'}
+ ]));await refreshLwHistory(s);
+ const q=async opts=>(await observedLwMetrics(s,undefined,undefined,opts)).find(v=>v.id==='LW-M025');
+ assert.equal((await q({})).value,null);
+ assert.equal((await q({infoPairs:''})).value,null);
+ assert.equal((await q({infoPairs:'12345:z01'})).value,2);
+ assert.equal((await q({infoPairs:'12345:Z01',sector:'Strom'})).value,1);
+ assert.equal((await q({infoPairs:'12345:Z99'})).value,0);
+ await ingest(s,make('LW_007',[{GPKUWECHSELID:'02',PRUEFIDENT_EINGANG:'',NATRANSAKTIONSGRUND:'Z02'}],{day:'2026-12-08',base:false}));await refreshLwHistory(s);
+ assert.equal((await q({infoPairs:'12345:Z01'})).value,null);
+ assert.equal((await q({infoPairs:'12345:Z01',knowledge:'2026-12-01'})).value,2);
+ assert.throws(()=>checkedAcquisitionScope({snapshotPair:'2026-02-30/2026-12-01'}));
+ assert.throws(()=>checkedAcquisitionScope({snapshotPair:'2026-12-08/2026-12-01'}));
+ assert.throws(()=>checkedAcquisitionScope({infoPairs:'12345:Z01,invalid'}));
+});
+test('approved company target code filters both CRM sources; ambiguous, missing and draft mappings fail closed',async()=>{
+ const s=store();const cfg={status:[],boards:{},aliases:[
+  {source:'LW_005',field:'LIEFERANTCODENR',raw:'001',dimension:'company',code:'A',label:'Gesellschaft A'},
+  {source:'LW_005',field:'LIEFERANTCODENR',raw:'002',dimension:'company',code:'B',label:'Gesellschaft B'},
+  {source:'LW_006',field:'ABSENDER_ID',raw:'10',dimension:'company',code:'A',label:'Gesellschaft A'},
+  {source:'LW_006',field:'EMPFAENGER_ID',raw:'20',dimension:'company',code:'B',label:'Gesellschaft B'}
+ ]};
+ await ingest(s,make('LW_005',[{LIEFERANTCODENR:'001'},{LIEFERANTCODENR:'002'}]));
+ await ingest(s,make('LW_006',[{ABSENDER_ID:'10'},{ABSENDER_ID:'10',EMPFAENGER_ID:'20'},{ABSENDER_ID:'99'}]));await refreshLwHistory(s);
+ const read=async q=>Object.fromEntries((await observedLwMetrics(s,undefined,undefined,q)).map(v=>[v.id,v]));
+ const q={companyCode:'A',from:'2026-01-01',to:'2026-01-31'};
+ const draft=await writeLwSettings(s,'','draft','',cfg);assert.equal((await read(q))['LW-M015'].value,null);
+ const active=await writeLwSettings(s,draft.latest,'approve',draft.draft);const r=await read(q);
+ assert.equal(r['LW-M015'].value,1);assert.equal(r['LW-M022'].value,1);assert.equal(r['LW-M022'].uncertain,2);assert.equal(r['LW-M048'].value,null);assert.equal(r['LW-M022'].ruleVersion,active.active);
+ assert.equal((await read({...q,companyCode:'B'}))['LW-M015'].value,1);assert.equal((await read({...q,companyCode:'B'}))['LW-M022'].value,null);
+});
+test('M050 separates E03 acquisition partners from incoming cancellations and does not invent a total',async()=>{
+ const s=store();await ingest(s,make('LW_005',[{KATEGORIE_CODE:'E03',ALTLIEFCODE:'0001'},{KATEGORIE_CODE:'E03',ALTLIEFCODE:'0001'},{KATEGORIE_CODE:'E02',ALTLIEFCODE:'0001'}]));
+ await ingest(s,make('LW_007',[{GPKUWECHSELID:'01',ABSENDER:'Test LF',IST_KUENDIGUNG:'1',ANTWORT_ID:'21'},{GPKUWECHSELID:'01',ABSENDER:'Test LF',IST_KUENDIGUNG:'1',ANTWORT_ID:'22'},{GPKUWECHSELID:'02',ABSENDER:'Test LF',IST_KUENDIGUNG:'0'}]));await refreshLwHistory(s);
+ const v=(await observedLwMetrics(s)).find(v=>v.id==='LW-M050');assert.equal(v.value,null);assert.equal(v.state,'observed-incomplete');assert.equal(v.groups['E03-Aufträge nach Altlieferant'],2);assert.equal(v.groups['LW007-Kündigungseingänge'],1);assert.equal(v.dimensions.Altlieferant['0001'],2);assert.equal(v.dimensions.Absender['Test LF'],1);
+});

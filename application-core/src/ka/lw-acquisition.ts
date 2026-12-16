@@ -1,6 +1,6 @@
 /** Private acquisition cohort: one order, distinct attempts and latest known
  * answer observation per answer ID. Missing later rows never delete an edge. */
-import {readLwSettings} from './lw-settings';
+import {readLwSettings,lwCompanyResolver} from './lw-settings';
 import { calendarDate, lwProfiles } from '../export-contract';
 import { fail, type FileWriter } from '../contracts';
 import { lwBaseRegistry, lwBaseRows } from './lw-base';
@@ -8,18 +8,18 @@ import { inKeyScratch, KeyBuckets } from './lw-key-buckets';
 import type { LwMetricValue } from './lw-kpis';
 import type { Progress } from './schema';
 
-export type AcquisitionScope={snapshotPair?:string;infoPairs?:string;company?:string;tariff?:string;knowledge?:string;from?:string;to?:string;sector?:'Strom'|'Gas'|''};
+export type AcquisitionScope={snapshotPair?:string;infoPairs?:string;company?:string;companyCode?:string;tariff?:string;knowledge?:string;from?:string;to?:string;sector?:'Strom'|'Gas'|''};
 export function checkedAcquisitionScope(scope:AcquisitionScope):AcquisitionScope{
- if(!scope||typeof scope!=='object'||Object.keys(scope).some(k=>!['knowledge','from','to','sector','company','tariff','snapshotPair','infoPairs'].includes(k)))return fail('Ungültiger LW-Kohortenfilter.');
+ if(!scope||typeof scope!=='object'||Object.keys(scope).some(k=>!['knowledge','from','to','sector','company','companyCode','tariff','snapshotPair','infoPairs'].includes(k)))return fail('Ungültiger LW-Kohortenfilter.');
  for(const d of [scope.knowledge,scope.from,scope.to])if(d!==undefined&&d!==''&&(typeof d!=='string'||!calendarDate(d)))return fail('Ungültiges Kohorten- oder Wissensdatum.');
  if(scope.from&&scope.to&&scope.from>scope.to)return fail('Kohortenbeginn liegt nach dem Ende.');
  if(scope.sector!==undefined&&!['','Strom','Gas'].includes(scope.sector))return fail('Unbekannter Spartenfilter.');
- for(const v of [scope.company,scope.tariff])if(v!==undefined&&(typeof v!=='string'||v.length>512))fail('Ungültiger Dimensionsfilter.');
- if(scope.snapshotPair&&!/^\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/.test(scope.snapshotPair))fail('Snapshotpaar im Format JJJJ-MM-TT/JJJJ-MM-TT erforderlich.');
- if(scope.infoPairs&&!/^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+:[A-Za-z0-9_-]+)*$/.test(scope.infoPairs))fail('Informationsregel als PI:Grund angeben.');
+ for(const v of [scope.company,scope.companyCode,scope.tariff])if(v!==undefined&&(typeof v!=='string'||v.length>512))fail('Ungültiger Dimensionsfilter.');
+ if(scope.snapshotPair&&(typeof scope.snapshotPair!=='string'||scope.snapshotPair.split('/').length!==2||!scope.snapshotPair.split('/').every(calendarDate)||scope.snapshotPair.split('/')[0]>=scope.snapshotPair.split('/')[1]))fail('Snapshotpaar im Format JJJJ-MM-TT/JJJJ-MM-TT erforderlich.');
+ if(scope.infoPairs&&(typeof scope.infoPairs!=='string'||scope.infoPairs.length>4096||!/^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+:[A-Za-z0-9_-]+)*$/.test(scope.infoPairs)))fail('Informationsregel als PI:Grund angeben.');
  return scope;
 }
-type Traits={company:string|null;tariff:string|null;region:string|null;partner:string|null};
+type Traits={companyCode:string|null;company:string|null;tariff:string|null;region:string|null;partner:string|null};
 type OrderObservation=Traits&{negative:boolean;kind:'order';day:string;created:string|null;sector:string|null;attempt:string|null;answer:string|null;status:string|null;start:string|null;cancel:boolean;flag:string|null;category:string|null};
 type IdentityObservation={kind:'identity';owner:string};
 type Observation=OrderObservation|IdentityObservation;
@@ -35,11 +35,11 @@ function merge(old:State|undefined,v:Observation):State{
   return v;
  }
  if(old&&old.kind!=='order')return fail('LW005: Schlüsselart stimmt nicht.');
- const s:OrderState=old??{company:v.company,tariff:v.tariff,partner:v.partner,region:v.region,kind:'order',day:v.day,created:v.created,creationConflict:false,sector:v.sector,sectorConflict:false,attempts:Object.create(null),answers:Object.create(null),cancel:false,flag:v.flag,flagConflict:false,category:v.category,categoryConflict:false};
+ const s:OrderState=old??{companyCode:v.companyCode,company:v.company,tariff:v.tariff,partner:v.partner,region:v.region,kind:'order',day:v.day,created:v.created,creationConflict:false,sector:v.sector,sectorConflict:false,attempts:Object.create(null),answers:Object.create(null),cancel:false,flag:v.flag,flagConflict:false,category:v.category,categoryConflict:false};
  if(v.day<s.day)return fail('LW005: falsche Beobachtungsreihenfolge.');
  if(s.created&&v.created&&s.created!==v.created)s.creationConflict=true;
  if(!s.created&&v.created)s.created=v.created;
- for(const key of ['company','tariff','region','partner'] as const){
+ for(const key of ['companyCode','company','tariff','region','partner'] as const){
   if(v.day>s.day)s[key]=v[key];else if(s[key]!==v[key])s[key]=null;
  }
  if(v.day>s.day){s.day=v.day;s.sector=v.sector;s.sectorConflict=false;s.flag=v.flag;s.flagConflict=false;s.category=v.category;s.categoryConflict=false;}
@@ -61,9 +61,11 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  const last=entries.at(-1)?.manifest.asOf??null,day=scope.knowledge||last;
  const refs=[...new Set(entries.map(e=>e.manifest.referenceVersion).filter((x):x is string=>Boolean(x)))].sort();
  const label='Kohorte '+(scope.from||'offen')+' bis '+(scope.to||'offen')+'; Sparte '+(scope.sector||'alle')+'; letzter gelesener Quelltag '+(last||'keiner')+'. Abdeckung nicht nachgewiesen. ';
- const value=(id:typeof acquisitionIds[number],n:number|null,detail:string,groups?:Record<string,number>):LwMetricValue=>({id,source:'LW_005',asOf:day,value:n,state:n===null?'not-available':'observed-incomplete',coverage:'NOT_PROVEN',detail:label+detail,referenceVersions:refs,...(groups?{groups}:{})});
+ const value=(id:typeof acquisitionIds[number],n:number|null,detail:string,groups?:Record<string,number>):LwMetricValue=>({id,source:'LW_005',asOf:day,sourceAsOf:last,value:n,state:n===null?'not-available':'observed-incomplete',coverage:'NOT_PROVEN',detail:label+detail,referenceVersions:refs,...(groups?{groups}:{})});
  if(!entries.length||!day)return acquisitionIds.map(id=>value(id,null,'Kein bestätigter Lieferstand zum Wissensstichtag.'));
- const rules=(await readLwSettings(folder)).settings.status.filter(r=>r.source==='LW_005'&&r.field==='AA_STATUS_ID'&&r.errorClass==='Anmeldung abgelehnt'&&!isPositive(r.id));
+ const settings=(await readLwSettings(folder)).settings;
+ const company=lwCompanyResolver(settings,'LW_005');
+ const rules=settings.status.filter(r=>r.source==='LW_005'&&r.field==='AA_STATUS_ID'&&r.errorClass==='Anmeldung abgelehnt'&&!isPositive(r.id));
  const negativeRules=new Set(rules.map(r=>r.reference+'|'+r.id));
  let rejected=0;
  const p=lwProfiles.find(p=>p.id==='LW_005')!;
@@ -82,7 +84,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
     const answer=attempt&&ans?.state==='valid'&&ans.outgoing===attempt?ans.id:null;
     const created=r.dates.created?.state==='valid'?r.dates.created.value?.slice(0,10)??null:null;
     const start=r.dates.reportedStart?.state==='valid'?r.dates.reportedStart.value?.slice(0,10)??null:null;
-    const v:OrderObservation={negative:r.statuses.AA_STATUS_ID?.state==='zugeordnet'&&negativeRules.has(m.referenceVersion+'|'+r.statuses.AA_STATUS_ID.id),company:at('LIEFERANTCODENR'),tariff:at('TARIF'),region:r.geo.state==='candidate'?JSON.stringify([r.geo.plz,r.geo.ort]):null,partner:at('ALTLIEFCODE'),kind:'order',day:m.asOf,created,sector:at('SPARTE'),attempt,answer,status:r.statuses.AA_STATUS_ID?.id??null,start,cancel:r.relations.cancellation?.state==='valid',flag:r.flags.ALTLIEFKUENDIGUNG?.state==='valid'?r.flags.ALTLIEFKUENDIGUNG.value:null,category:at('KATEGORIE_CODE')};
+    const v:OrderObservation={negative:r.statuses.AA_STATUS_ID?.state==='zugeordnet'&&negativeRules.has(m.referenceVersion+'|'+r.statuses.AA_STATUS_ID.id),companyCode:company(at),company:at('LIEFERANTCODENR'),tariff:at('TARIF'),region:r.geo.state==='candidate'?JSON.stringify([r.geo.plz,r.geo.ort]):null,partner:at('ALTLIEFCODE'),kind:'order',day:m.asOf,created,sector:at('SPARTE'),attempt,answer,status:r.statuses.AA_STATUS_ID?.id??null,start,cancel:r.relations.cancellation?.state==='valid',flag:r.flags.ALTLIEFKUENDIGUNG?.state==='valid'?r.flags.ALTLIEFKUENDIGUNG.value:null,category:at('KATEGORIE_CODE')};
     let pending=keys.add(JSON.stringify(['parent',r.parent]),v);if(pending)await pending;
     if(attempt){pending=keys.add(JSON.stringify(['attempt',attempt]),{kind:'identity',owner:r.parent});if(pending)await pending;}
     if(answer){pending=keys.add(JSON.stringify(['answer',answer]),{kind:'identity',owner:JSON.stringify([r.parent,attempt])});if(pending)await pending;}
@@ -92,14 +94,14 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
   await keys.reduce(merge,(_,s)=>{
    if(s.kind!=='order')return;
    const c=s.creationConflict?null:s.created,sector=s.sectorConflict?null:s.sector;
-   if((scope.company&&!s.company)||(scope.tariff&&!s.tariff)){uncertain++;return;}
-   if((scope.company&&s.company!==scope.company)||(scope.tariff&&s.tariff!==scope.tariff)){excluded++;return;}
+   if((scope.companyCode&&!s.companyCode)||(scope.company&&!s.company)||(scope.tariff&&!s.tariff)){uncertain++;return;}
+   if((scope.companyCode&&s.companyCode!==scope.companyCode)||(scope.company&&s.company!==scope.company)||(scope.tariff&&s.tariff!==scope.tariff)){excluded++;return;}
    if((scope.from||scope.to)&&!c||scope.sector&&!sector){uncertain++;return;}
    if((scope.from&&c&&c<scope.from)||(scope.to&&c&&c>scope.to)||(scope.sector&&sector&&sector.toLocaleLowerCase('de-DE')!==scope.sector.toLocaleLowerCase('de-DE'))){excluded++;return;}
    count++;
    plus(regions,s.region||'Unbekannt');plus(tariffs,s.tariff||'Unbekannt');
    if(!s.categoryConflict&&s.category==='E03')plus(partners,s.partner||'Unbekannt');
-   plus(maturity,c?String(Math.floor((Date.parse(day)-Date.parse(c))/86400000)):'Unbekannt');
+   plus(maturity,c&&c<=day?String(Math.floor((Date.parse(day)-Date.parse(c))/86400000)):c?'Nach Wissensstichtag':'Unbekannt');
    const month=c?.slice(0,7)??'Unbekannt';plus(months,month);
    const n=Object.keys(s.attempts).length;attempts+=n;if(n)withAttempt++;
    const flag=s.flagConflict?null:s.flag;

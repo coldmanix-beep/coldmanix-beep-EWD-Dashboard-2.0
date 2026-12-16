@@ -133,7 +133,35 @@ checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)
 table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
 table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
 const lwEditor=lwSettingsEditor();
-action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');const host=byId('lw-kpi-result');host.replaceChildren(element('p','Berechnung läuft.'));try{const r=await observedLwMetrics(privateFolder,undefined,()=>{}, {knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|''});lwEditor.setValues(r);table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung'],r.map(v=>[v.id,v.source,date(v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,v.ruleVersion??'—',Object.entries(v.groups??{}).map(([k,n])=>k+': '+number(n)).join(' · ')]),'Keine Ergebnisse.');return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';}catch(e){host.replaceChildren(element('p',userError(e)));throw e;}},'click',false);
+let lwKpiAbort:AbortController|undefined;
+const lwFilterIds=['lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
+for(const id of lwFilterIds)byId(id).addEventListener('change',()=>{
+ if(id==='lw-snapshot-from'||id==='lw-snapshot-to')input('lw-snapshot-confirm').checked=false;
+ if(id==='lw-info-pairs')input('lw-info-confirm').checked=false;
+ byId('lw-kpi-result').replaceChildren();lwEditor.setValues([]);byId('lw-kpi-progress').textContent='Filter geändert. Kennzahlen erneut berechnen.';
+});
+byId('lw-kpi-cancel').addEventListener('click',()=>lwKpiAbort?.abort());
+action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
+ if(!privateFolder)return fail('Zuerst privaten Datenordner verbinden.');
+ const host=byId('lw-kpi-result'),progress=byId('lw-kpi-progress'),cancel=byId<HTMLButtonElement>('lw-kpi-cancel');
+ host.replaceChildren();lwEditor.setValues([]);progress.textContent='Filter prüfen.';
+ const from=input('lw-snapshot-from').value,to=input('lw-snapshot-to').value,pairs=input('lw-info-pairs').value.trim();
+ if(input('lw-snapshot-confirm').checked&&(!from||!to))return fail('Beide Snapshotdaten sind erforderlich.');
+ if(input('lw-info-confirm').checked&&!pairs)return fail('Mindestens eine PI-/Grund-Kombination angeben.');
+ progress.textContent='Berechnung läuft.';lwKpiAbort=new AbortController();cancel.disabled=false;let lastPaint=0;
+ try{
+  const r=await observedLwMetrics(privateFolder,lwKpiAbort.signal,(phase,done,total)=>{
+   if(performance.now()-lastPaint>150||done===total){progress.textContent=phase+' · '+number(done)+' / '+number(total);lastPaint=performance.now();}
+  },{knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|'',companyCode:input('lw-cohort-company').value.trim(),tariff:input('lw-cohort-tariff').value.trim(),snapshotPair:input('lw-snapshot-confirm').checked?from+'/'+to:'',infoPairs:input('lw-info-confirm').checked?pairs:''});
+  if(lwKpiAbort.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
+  lwEditor.setValues(r);
+  const summarize=(groups:Record<string,number>)=>{const values=Object.entries(groups);return values.slice(0,20).map(([k,n])=>k+': '+number(n)).join(' · ')+(values.length>20?' · '+number(values.length-20)+' weitere Gruppen (Prüfkurzansicht)':'');};
+  table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung (Kurzansicht)'],r.map(v=>[v.id,v.source,date(v.sourceAsOf??v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,v.ruleVersion??'—',[summarize(v.groups??{}),...Object.entries(v.dimensions??{}).map(([key,value])=>key+': '+summarize(value))].filter(Boolean).join(' | ')]),'Keine Ergebnisse.');
+  progress.textContent='Berechnung abgeschlossen. Keine Freigabe.';
+  return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';
+ }catch(e){host.replaceChildren(element('p',userError(e)));progress.textContent=lwKpiAbort.signal.aborted?'Berechnung abgebrochen.':'Berechnung nicht abgeschlossen.';throw e;}
+ finally{lwKpiAbort=undefined;cancel.disabled=true;}
+},'click',false);
 
 let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
 async function showLwSettings(){

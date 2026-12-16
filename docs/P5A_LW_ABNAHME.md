@@ -1,0 +1,119 @@
+# P5A · Verbindlicher Prüfumfang ab Arbeitsstand 04
+
+Der Katalog vom 03.12.2026 gilt mit den fachlichen Korrekturen der Revision 8. Alle IDs bleiben erhalten. Die ursprünglichen Layouts sind Prüfvorlagen. Fehlende Daten sichtbar erklären. EBD bleibt deaktiviert. Zusätzliche Themen erhalten eigene IDs nach Abgleich. Keine Freigabe durch bloße Registrierung.
+
+## Kennzahlen
+
+| ID | Thema | Prüfregel | Stand im Code |
+|---|---|---|---|
+| LW-M001 | Klärfallbestand gesamt | distinct GPKUWECHSELID im letzten vollständigen freigegebenen Snapshot | observed |
+| LW-M002 | Technischer Massenklärfallbestand | distinct GPKUWECHSELID mit FXPROZESSSTATUSID=11002361 bzw. freigegebener technischer Massenklasse | observed |
+| LW-M003 | Übriger Bestand | M001 minus M002; nicht gleich operativ | observed |
+| LW-M004 | Operativer Arbeitsbestand | Freigegebene operative Klasse, einschließlich aktivem Datenclearing, ohne technischen Massenbestand; Rest unklassifiziert. | observed |
+| LW-M005 | Fristkritische Aufgaben | Nur bei vorhandenem aktiven Fristfeld und freigegebener Regel. Keine pauschale Fristkennzahl aus Anlagealter. | unavailable |
+| LW-M006 | Vorgangsalter | Snapshotdatum minus TAG in Kalendertagen; 0-7/8-30/31-90/91-365/>365 | observed |
+| LW-M007 | Statusverweildauer | Nicht verfügbar ohne Status-seit-Zeitpunkt; TAG nicht ersatzweise verwenden. | unavailable |
+| LW-M008 | Hinzugekommene IDs | Menge B ohne A bei vergleichbaren vollständigen Scopes | reserved |
+| LW-M009 | Entfallene IDs | Menge A ohne B; nicht als erledigt bezeichnen | reserved |
+| LW-M010 | Weiterhin enthaltene IDs | Schnittmenge A und B bei gleichem Scope | reserved |
+| LW-M011 | Neue Prozessvorgänge | distinct GPKUWECHSELID nach TAG, nicht Bearbeitungsleistung | observed |
+| LW-M012 | Beobachtete Prozessstatus | M011 gruppiert nach letztem freigegebenen beobachteten Status zum gewählten as-of | observed |
+| LW-M013 | Fehler/technische Klärfälle nach Status | Nur freigegebene Statusfehlerklassen; keine EBD-Zuordnung und kein addierter Gesamtwert aus überlappenden Quellen. | observed |
+| LW-M014 | Marktpartner Prozessvolumen | distinct ID je Rolle/Richtung/Partner; rollenspezifische Summen nicht addieren | observed |
+| LW-M015 | CRM-Neukundenaufträge | Eindeutige beobachtete CRMAUFTRAGSID nach CRM-Anlagedatum; bestehende Auswahl nicht stornierter Aufträge, keine Stornofiktion. | observed |
+| LW-M016 | Aufträge mit Anmeldevorgang | distinct CRMAUFTRAGSID mit mindestens einer ANMELDUNG_ID zum as-of | observed |
+| LW-M017 | Anmeldeversuche | Eindeutige beobachtete ANMELDUNG_ID, Versuchshistorie nur soweit geliefert/beobachtet. | observed |
+| LW-M018 | Aufträge mit positiver Anmeldung | Distinct CRMAUFTRAGSID mit AA_STATUS_ID 11003237 oder 11000480 zum Wissensstichtag. | observed |
+| LW-M019 | Anmeldequote | M018 / M015 in gleicher Auftragskohorte, Scope und Wissensstand; Reife/Abdeckung anzeigen. | observed |
+| LW-M020 | Aufträge ohne Anmeldevorgang | M015 minus M016 bei identischer Kohorte | observed |
+| LW-M021 | Altlieferantenkündigung | Flag ALTLIEFKUENDIGUNG, Geschäftsvorfall und vorhandene KUENDIGUNG_ID; fehlend nur bei bestätigter Erforderlichkeit. | observed |
+| LW-M022 | CRM-Kündigungsvorgänge | Distinct CRMAUFTRAGSID mit CRM_KATEGORIE=E02; kein tatsächlicher Kundenverlust. | observed |
+| LW-M023 | CRM-Kündigung nach Grund | M022 nach normalisiertem CRM_GRUND (Rohcode); keine EBD-Auswertung. | observed |
+| LW-M024 | Eingehende Kündigungs-/sonstige Vorgänge | Distinct GPKUWECHSELID; IST_KUENDIGUNG=1 separat von anderen Eingangsvorgängen; Geo-Zeilen nicht zählen. | observed |
+| LW-M025 | Eingehende Informationsmeldungen | Distinct GPKUWECHSELID mit freigegebener Informationsmeldungsregel nach PI/Transaktionsgrund. | reserved |
+| LW-M026 | Antwort erforderlich und überfällig | Antwortpflicht, aktive Frist und Antwort fachlich belegt; leere Referenz-ID allein reicht nicht. | unavailable |
+| LW-M027 | Lieferbeginne nach bestätigtem Termin | Maßgeblicher Lieferbeginn gemäß bestätigtem Termin: M018 plus gültiges AA_GEMELDETER_BEGINN bis Stichtag, distinct Aufträge nach Lieferterminperiode. Kein unabhängiger Ist-Nachweis. | observed |
+| LW-M028 | Tatsächliche Lieferenden | Maßgebliches Lieferende nur bei fachlich bestätigtem Enddatum der eigenen Versorgung. LW_006 ohne Enddatum; LW_007 ANTWORT_ENDE Kandidat. | unavailable |
+| LW-M029 | Netto-Versorgungszugang | Als vollständiger Versorgungssaldo nicht verfügbar. Nur vergleichbare bestätigte Beginne/Enden ggf. Teilbilanz. Auftragssaldo erhält neue ID. | unavailable |
+| LW-M030 | Aktiver Versorgungsbestand | Nicht verfügbar; kein zusätzlicher Export gefordert. | unavailable |
+| LW-M031 | Jahresverbrauch Portfolio | Nicht verfügbar; kein zusätzlicher Export gefordert. | unavailable |
+| LW-M032 | Jahresverbrauch netto zu/ab | Nicht verfügbar; kein zusätzlicher Export gefordert. | unavailable |
+| LW-M033 | Ist-Prozessabschlüsse | Nicht verfügbar ohne echte Abschlussereignisse. Beobachteter Status ist kein Abschlussereignis. | unavailable |
+| LW-M034 | Ist-Zufluss operative Aufgaben | Nur bei geeigneter tatsächlicher Eintrittshistorie; sonst Szenariozufluss. | unavailable |
+| LW-M035 | Plan-Kapazität Stück | VZÄ × Arbeitstage × produktiver Anteil × Fälle je produktivem VZÄ-Tag | scenario |
+| LW-M036 | Plan-Arbeitsstunden | Summe(Bestand/Zufluss je Gruppe × Minuten pro Fall)/60 | scenario |
+| LW-M037 | Plan-Personalbedarf | benötigte Stunden / verfügbare produktive Stunden je VZÄ; Zielabbau je Monat | scenario |
+| LW-M038 | Plan-Bestandsverlauf | max(0, Bestand+Zufluss-min(Bestand+Zufluss,Kapazität)); nur klassifizierter Bestand oder Szenariowert | scenario |
+| LW-M039 | Geo-Zuordnungsquote | Eindeutige geografische Zuordnung / distinct fachliche Einheiten; formale PLZ-Gültigkeit, PLZ-Referenztreffer, exakter Orts-/Gemeindetreffer und Konflikt unterscheiden. | reserved |
+| LW-M040 | Import- und Zeitraumabdeckung | vollständig/teilweise/fehlend/echte Null aus freigegebenem Manifest; keine Inferenz aus min/max | observed |
+| LW-M041 | Bestätigte Lieferbeginne aus Auftragskohorte | Bestätigte Lieferbeginne bis Stichtag nach ursprünglicher Auftragskohorte; kein tatsächlicher Kundenbestand. | observed |
+| LW-M042 | Geplante bestätigte Lieferbeginne | AA_STATUS_ID in freigegebenen IDs, AA_GEMELDETER_BEGINN nach Stichtag; distinct CRMAUFTRAGSID. | observed |
+| LW-M043 | Aktive Kunden | Nicht verfügbar; keine zusätzliche Quelle als Pflicht. | unavailable |
+| LW-M044 | Abwanderungsrate | Nicht verfügbar ohne vergleichbaren tatsächlichen Anfangsbestand und Abgänge. | unavailable |
+| LW-M045 | Plan-Produktivstunden | VZÄ × Arbeitstage × Sollstunden je VZÄ-Tag × produktiver Anteil; Abwesenheiten nur einmal | scenario |
+| LW-M046 | EBD-Auswertung (reserviert) | Gesperrt; keine Anwenderberechnung, Darstellung, Filter, Tooltip oder Export. | disabled |
+| LW-M047 | Abgelehnte Anmeldeversuche | Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie. | reserved |
+
+observed = Berechnungsweg, Abdeckung offen. scenario = Planmodell. reserved = offen. unavailable = fachliche Voraussetzung fehlt. disabled = gesperrt. M040 zeigt nur Belege. M021 prüft Flag und ID. M014 zählt getrennte Rollen und Rohbezeichnungen, keine Identitätszusammenführung. M013 braucht passende Fehlerklassen.
+
+## Widgets und ursprüngliche Platzierungen
+
+| ID | Widget | KPI | Darstellung | Mindestgröße | Board und Position x/y/b/h |
+|---|---|---|---|---|
+| LW-W001 | Klärfallbestand | LW-M001 | kpi | 3×2 | Management Cockpit 0/0/4/2, Klärfallmanagement 0/0/4/2 |
+| LW-W002 | Bestandsentwicklung | LW-M001, LW-M002, LW-M004 | line | 6×4 | Klärfallmanagement 6/2/6/4 |
+| LW-W003 | Bestandsüberleitung | LW-M001, LW-M008, LW-M009, LW-M010 | waterfall | 6×4 | Klärfallmanagement 0/6/6/4 |
+| LW-W004 | Vorgangsalter | LW-M006 | bar | 6×4 | Klärfallmanagement 6/6/6/4 |
+| LW-W005 | Klärfälle nach Prozessstatus | LW-M001 | pareto | 6×4 | Klärfallmanagement 0/10/6/4 |
+| LW-W006 | Fristkritische Fälle | LW-M005 | kpi | 3×2 | Klärfallmanagement 8/0/4/2 |
+| LW-W007 | Operativer Arbeitsbestand | LW-M004 | kpi | 3×2 | Management Cockpit 4/0/4/2, Klärfallmanagement 4/0/4/2 |
+| LW-W008 | Technischer Massenbestand und übriger Bestand | LW-M002, LW-M003 | stacked_bar | 6×4 | Management Cockpit 0/2/6/4, Klärfallmanagement 0/2/6/4 |
+| LW-W009 | Neu angelegte Prozessvorgänge | LW-M011 | line | 6×4 | Management Cockpit 6/2/6/4, Prozessmonitor 0/0/6/4 |
+| LW-W010 | Prozessaufkommen nach Wochentag | LW-M011 | heatmap | 6×4 | Prozessmonitor 0/4/6/4 |
+| LW-W011 | Beobachtete Prozessstatus | LW-M012 | stacked_bar | 6×4 | Prozessmonitor 6/0/6/4 |
+| LW-W012 | Fehler nach Prüfidentifikator | LW-M013 | bar | 6×4 | Prozessmonitor 0/8/6/4 |
+| LW-W013 | Fehler nach Netzbetreiber | LW-M013 | bar | 6×4 | Prozessmonitor 6/8/6/4 |
+| LW-W014 | Fehler nach Lieferant | LW-M013 | bar | 6×4 | Prozessmonitor 0/12/6/4 |
+| LW-W015 | Neukundenaufträge | LW-M015 | kpi | 3×2 | Management Cockpit 0/6/4/2, Neukundengewinnung 0/0/4/2 |
+| LW-W016 | Neukundenstufen (gleiche Auftragskohorte) | LW-M015, LW-M018, LW-M041 | funnel | 6×4 | Neukundengewinnung 0/6/6/4 |
+| LW-W017 | Bestätigte Anmeldung und Quote | LW-M018, LW-M019 | kpi | 3×2 | Neukundengewinnung 6/6/4/2 |
+| LW-W018 | Altlieferanten nach Aufträgen | LW-M015 | bar | 6×4 | Neukundengewinnung 0/10/6/4 |
+| LW-W019 | Tarifentwicklung | LW-M015 | stacked_bar | 6×4 | Neukundengewinnung 6/10/6/4 |
+| LW-W020 | Anmeldeablehnungen (freigegebene Rohstatusregeln) | LW-M047 | pareto | 6×4 | Neukundengewinnung 6/14/6/4 |
+| LW-W021 | CRM-Kündigungsvorgänge | LW-M022 | line | 6×4 | Management Cockpit 4/6/6/4, Kundenabwanderung 0/0/6/4 |
+| LW-W022 | CRM-Kündigungs- und Abmeldegründe | LW-M023 | bar | 6×4 | Kundenabwanderung 6/4/6/4 |
+| LW-W023 | Eingänge und Informationsmeldungen | LW-M024, LW-M025 | stacked_bar | 6×4 | Kundenabwanderung 6/0/6/4 |
+| LW-W024 | Eingänge nach Transaktionsgrund (roh) | LW-M024 | bar | 6×4 | Kundenabwanderung 0/4/6/4 |
+| LW-W025 | Abwanderungsziele nur bei belastbarer Relation | LW-M028 | bar | 6×4 | Kundenabwanderung 6/12/6/4 |
+| LW-W026 | Netto-Versorgungszugang | LW-M029 | kpi | 3×2 | Management Cockpit 0/10/4/2, Kundenabwanderung 0/8/4/2 |
+| LW-W027 | Wochen-/Monats-/Jahresvergleich (getrennte Skalen) | LW-M011, LW-M015, LW-M022, LW-M024 | comparison | 6×4 | Management Cockpit 0/12/12/4 |
+| LW-W028 | Arbeitslast / Bestandsprognose | LW-M034, LW-M038 | line | 6×4 | Einsatzplanung 0/7/6/4 |
+| LW-W029 | Personalbedarf VZÄ | LW-M037 | bar | 6×4 | Einsatzplanung 0/15/6/4 |
+| LW-W030 | Rückstandsabbau-Simulator | LW-M035, LW-M036, LW-M037, LW-M038, LW-M045 | scenario | 6×4 | Einsatzplanung 0/0/12/7 |
+| LW-W031 | EBD-Klassifizierungsqualität (reserviert, deaktiviert) | LW-M046 | bar | –×– | deaktiviert |
+| LW-W032 | Importabdeckung und Datenqualität | LW-M040 | table | 6×4 | Management Cockpit 0/16/12/4 |
+| LW-W033 | Tatsächliche Zu- und Abgänge | LW-M027, LW-M028, LW-M029 | waterfall | 6×4 | Management Cockpit 0/20/6/4, Kundenabwanderung 4/8/6/4 |
+| LW-W034 | Regionale Neukundenaufträge | LW-M015, LW-M039 | geo_map | 6×4 | Versorgungskarte 0/0/12/7 |
+| LW-W035 | Aktiver Versorgungsbestand und Jahresverbrauch (Layerwechsel) | LW-M030, LW-M031 | geo_map | 6×4 | Versorgungskarte 0/11/12/7 |
+| LW-W036 | Regionale Zu-/Abgänge (Layerwechsel) | LW-M027, LW-M028, LW-M029 | geo_map | 6×4 | Versorgungskarte 0/18/12/7 |
+| LW-W037 | Geo-Zuordnungsqualität | LW-M039 | kpi | 3×2 | Versorgungskarte 0/7/4/2 |
+| LW-W038 | Aktive Versorgungseinheiten und Kunden (getrennt) | LW-M030, LW-M043 | kpi | 3×2 | Management Cockpit 6/20/4/2 |
+| LW-W039 | Jahresverbrauch Bestand und Bewegung getrennt | LW-M031, LW-M032 | line | 6×4 | Management Cockpit 0/24/6/4 |
+| LW-W040 | Tatsächliche Prozessabschlüsse | LW-M033 | line | 6×4 | Prozessmonitor 0/16/6/4, Einsatzplanung 6/15/6/4 |
+| LW-W041 | Verweildauer im Status | LW-M007 | bar | 6×4 | Klärfallmanagement 6/10/6/4 |
+| LW-W042 | Anmeldeversuche und Aufträge mit/ohne Anmeldung | LW-M016, LW-M017, LW-M020 | comparison | 6×4 | Neukundengewinnung 0/2/12/4 |
+| LW-W043 | Altlieferantenkündigung – erforderlich / vorhanden | LW-M021 | bar | 6×4 | Neukundengewinnung 0/14/6/4 |
+| LW-W044 | Prozessvolumen nach Marktpartnerrolle | LW-M014 | bar | 6×4 | Prozessmonitor 6/4/6/4 |
+| LW-W045 | Überfällige erforderliche Antworten | LW-M026 | kpi | 3×2 | Prozessmonitor 6/12/4/2 |
+| LW-W046 | Geplante Lieferbeginne | LW-M042 | line | 6×4 | Einsatzplanung 0/19/6/4 |
+| LW-W047 | Abwanderungsrate | LW-M044 | line | 6×4 | Kundenabwanderung 0/12/6/4 |
+| LW-W048 | Regionale Top-Orte (freigegebenes Geo-Matching) | LW-M015 | bar | 6×4 | Versorgungskarte 4/7/6/4 |
+| LW-W049 | Kapazität Stück und Stunden (getrennt) | LW-M035, LW-M045 | comparison | 6×4 | Einsatzplanung 0/11/12/4 |
+
+## Zusätzliche Prüfziele
+
+Auftragssaldo (LW005 minus E02-LW006, gleiche Periode und Auswahl), regionale Abmeldungen, getrennte Wettbewerbsaktivität, Kohortenreife, Laufzeitverteilung und Lieferbeginnrisiko. Eigene IDs erst nach Prüfung der Regeln.
+
+Pro Kennzahl sind Zähleinheit, Herkunft, Referenzversion, Stichtag, Filter, Grenzwerte, fehlende Daten und Kontrollsumme nachzuweisen. Pro Widget sind Diagrammtyp, Gruppierung, Filter, Rückweg, Größenänderung und Rechte zu testen. Alle sieben Ansichten und 57 Platzierungen bleiben im Prüfumfang.
+
+Nächster Schritt: Kontrollsummen der fünf Quellen im geschützten Testordner prüfen, dann Bestandsvergleich, Gesellschaftsfilter, Statusregeln und Diagramme abschließen. Keine Veröffentlichung.

@@ -102,3 +102,21 @@ test('beta1 acquisition fails closed on an attempt ID reused by a different pare
  await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'002',ANMELDUNG_ID:'100'}],{day:'2026-12-08',base:false}));
  await assert.rejects(acquisitionMetrics(s),/widersprüchliche Zuordnung/);
 });
+
+test('beta1 shared scope, historical status, role counts and E02 reason',async()=>{
+ const s=store();
+ await ingest(s,make('LW_003',[{GPKUWECHSELID:'01',FXPROZESSSTATUSID:'101',SENDER:'A',SENDER_ROLLE:'LF'},{GPKUWECHSELID:'02',SPARTE:'Gas'}]));
+ await ingest(s,make('LW_003',[{GPKUWECHSELID:'01',FXPROZESSSTATUSID:'102'}],{day:'2026-12-08',base:false}));
+ await ingest(s,make('LW_006',[{CRM_GRUND:'abc'},{CRM_KATEGORIE:'E01'},{SPARTE:'Gas'}]));
+ await refreshLwHistory(s);
+ const read=async q=>Object.fromEntries((await observedLwMetrics(s,undefined,undefined,q)).map(x=>[x.id,x]));
+ const v=await read({knowledge:'2026-12-02',sector:'Strom'});
+ assert.equal(v['LW-M012'].groups['101'],1);
+ assert.equal(v['LW-M014'].groups['SENDER · LF · A'],1);
+ assert.equal(v['LW-M013'].value,null);
+ assert.equal(v['LW-M023'].groups.ABC,1);
+ assert.equal(v['LW-M023'].value,1);
+ assert.equal((await read({}))['LW-M012'].groups['102'],1);
+ assert.equal((await read({knowledge:'2025-01-01'}))['LW-M012'].value,null);
+ assert.equal((await read({from:'2026-02-01'}))['LW-M011'].value,0);
+});

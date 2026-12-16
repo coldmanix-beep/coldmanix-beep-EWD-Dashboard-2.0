@@ -45,7 +45,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Freigegebene operative Klasse, einschließlich aktivem Datenclearing, ohne technischen Massenbestand; Rest unklassifiziert.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_002"],
+    "sources": [
+      "LW_002"
+    ],
     "grain": "GPKUWECHSELID",
     "timeBasis": "letzter beobachteter Snapshot"
   },
@@ -127,31 +129,37 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M012",
     "title": "Beobachtete Prozessstatus",
     "rule": "M011 gruppiert nach letztem freigegebenen beobachteten Status zum gewählten as-of",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": [
+      "LW_003"
+    ],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Anlageperiode / letzter beobachteter Stand bis Wissensstichtag"
   },
   {
     "id": "LW-M013",
     "title": "Fehler/technische Klärfälle nach Status",
     "rule": "Nur freigegebene Statusfehlerklassen; keine EBD-Zuordnung und kein addierter Gesamtwert aus überlappenden Quellen.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": [
+      "LW_003"
+    ],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Anlageperiode / letzter beobachteter Stand bis Wissensstichtag"
   },
   {
     "id": "LW-M014",
     "title": "Marktpartner Prozessvolumen",
     "rule": "distinct ID je Rolle/Richtung/Partner; rollenspezifische Summen nicht addieren",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": [
+      "LW_003"
+    ],
+    "grain": "GPKUWECHSELID",
+    "timeBasis": "Anlageperiode / letzter beobachteter Stand bis Wissensstichtag"
   },
   {
     "id": "LW-M015",
@@ -171,7 +179,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "distinct CRMAUFTRAGSID mit mindestens einer ANMELDUNG_ID zum as-of",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
@@ -181,7 +191,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Eindeutige beobachtete ANMELDUNG_ID, Versuchshistorie nur soweit geliefert/beobachtet.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "ANMELDUNG_ID",
     "timeBasis": "Anlagekohorte des Auftrags / Wissensstichtag"
   },
@@ -191,7 +203,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Distinct CRMAUFTRAGSID mit AA_STATUS_ID 11003237 oder 11000480 zum Wissensstichtag.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
@@ -201,7 +215,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "M018 / M015 in gleicher Auftragskohorte, Scope und Wissensstand; Reife/Abdeckung anzeigen.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "M018 / M015",
     "timeBasis": "gleiche Anlagekohorte / Wissensstichtag"
   },
@@ -211,7 +227,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "M015 minus M016 bei identischer Kohorte",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
@@ -221,7 +239,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Flag ALTLIEFKUENDIGUNG, Geschäftsvorfall und vorhandene KUENDIGUNG_ID; fehlend nur bei bestätigter Erforderlichkeit.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "Anlagekohorte / Wissensstichtag"
   },
@@ -241,11 +261,13 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M023",
     "title": "CRM-Kündigung nach Grund",
     "rule": "M022 nach normalisiertem CRM_GRUND (Rohcode); keine EBD-Auswertung.",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": [
+      "LW_006"
+    ],
+    "grain": "CRMAUFTRAGSID",
+    "timeBasis": "Anlageperiode / letzter beobachteter Stand bis Wissensstichtag"
   },
   {
     "id": "LW-M024",
@@ -285,7 +307,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Maßgeblicher Lieferbeginn gemäß bestätigtem Termin: M018 plus gültiges AA_GEMELDETER_BEGINN bis Stichtag, distinct Aufträge nach Lieferterminperiode. Kein unabhängiger Ist-Nachweis.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "bestätigter Liefertermin bis Wissensstichtag"
   },
@@ -431,7 +455,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "Bestätigte Lieferbeginne bis Stichtag nach ursprünglicher Auftragskohorte; kein tatsächlicher Kundenbestand.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "ursprüngliche Anlagekohorte / bestätigter Termin"
   },
@@ -441,7 +467,9 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "rule": "AA_STATUS_ID in freigegebenen IDs, AA_GEMELDETER_BEGINN nach Stichtag; distinct CRMAUFTRAGSID.",
     "implementation": "observed",
     "version": 1,
-    "sources": ["LW_005"],
+    "sources": [
+      "LW_005"
+    ],
     "grain": "CRMAUFTRAGSID",
     "timeBasis": "bestätigter Termin nach Wissensstichtag"
   },
@@ -920,3 +948,4 @@ export const lwWidgetReservations:readonly {id:LwWidgetId;title:string;metrics:r
   }
 ];
 export function checkLwCatalog(existing:readonly string[]=[]){const ids=new Set(existing);for(const d of [...lwMetricDefinitions,...lwWidgetReservations]){if(ids.has(d.id))throw Error('Doppelte Registry-ID '+d.id);ids.add(d.id);}const m=new Set(lwMetricDefinitions.map(d=>d.id));if(lwWidgetReservations.some(w=>w.metrics.some(id=>!m.has(id))))throw Error('Unbekannte Kennzahlreferenz.');return {metrics:lwMetricDefinitions.length,widgets:lwWidgetReservations.length};}
+

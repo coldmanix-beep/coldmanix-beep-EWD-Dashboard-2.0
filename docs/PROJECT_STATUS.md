@@ -148,3 +148,6 @@ Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synt
 - P5A Beta.1 Arbeitsstand 02: private LW005-Kohorten-/Anmeldekennzahlen erweitert, drei neue Tests vorbereitet; native CI ausstehend. Keine Zwischenlieferung. #49, #51, #52, GO bis Beta.3.
 
 - P5A Beta.1 Arbeitsstand 03: grafische Regel-/Aliasentwürfe und LW-Rasterdesigner, Browserprüfung vorbereitet; keine Anwenderfreigabe, keine Beta.2-Fertigstellung. #49.
+
+
+- #49 · Arbeitsstand 04. Verbindlicher Umfang in P5A_LW_ABNAHME.md. Vorgezogene private Admin-Prüfung, keine Beta.1-Gesamtabnahme. Anlagezeit, Sparte und Wissensstand für fünf LW-Quellen. M012–014 und M023 ergänzt. Offene Punkte siehe Prüfumfang.

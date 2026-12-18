@@ -181,3 +181,7 @@ Synthetische Browserprobe mit 2.200 Zeilen und überlappendem Folgeimport bestan
 ### #49 · Designer und Offline-Testpfad
 
 W009-Browserprobe mit echten synthetischen Zählwerten und grafischer Bedienung bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Reservierte EBD-Einträge aus den sichtbaren Katalogen entfernt. EWD_TEST_PICKER=opfs simuliert für die Offline-Regression nur die Ordnerwahl. Ein erfolgreicher Loopback-Test belegt keinen file://-Start.
+
+### #49 · Private Bestätigungen und KA-Regression
+
+Typprüfung, Build und 179/179 Kerntests bestanden. M008–010 und M025 erhalten einen in der Vollsicherung enthaltenen Beleg, siehe [Matrix](P5A_LW_ABNAHME.md). Der erste [Offline-CI-Lauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313879199) scheiterte im Browserabschnitt. Lokale KA-Regression fand fehlenden Link zur historischen Anleitung und überholte Statusabfrage. Link ergänzt und Test an „KA-Freigabe“ angepasst. Im Wiederholungslauf bestanden Admin→Viewer, Korrektur/Rückfall und Update der per SHA-256 geprüften 0.4.9 mit Freeze und Erhalt der Altfreigaben. Kein Beta.3-Update-Nachweis.

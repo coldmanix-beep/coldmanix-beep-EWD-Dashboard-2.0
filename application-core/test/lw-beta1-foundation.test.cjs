@@ -233,3 +233,23 @@ test('M052 counts one elapsed calendar interval per order and excludes ambiguous
  assert.deepEqual({...m.groups},{0:1,2:1});
  assert.match(m.detail,/Ohne verwertbares Zeitpaar: 4/);
 });
+
+test('private LW confirmation evidence binds exact selection and input, survives restore, never auto-consents',async()=>{
+ const s=store();
+ await ingest(s,make('LW_007',[{PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z01'}]));
+ await refreshLwHistory(s);
+ const read=async(folder,scope)=>(await observedLwMetrics(folder,undefined,undefined,scope)).find(x=>x.id==='LW-M025');
+ const q={infoPairs:'12345:Z01'};
+ const proof=(await read(s,q)).confirmation;
+ assert.match(proof,/^ka-lw-confirmation-[a-f0-9]{64}\.json$/);
+ assert.equal((await read(s,{infoPairs:'12345:z01'})).confirmation,proof);
+ assert.notEqual((await read(s,{...q,sector:'Strom'})).confirmation,proof);
+ assert.notEqual((await read(s,{infoPairs:'12345:Z02'})).confirmation,proof);
+ const b=store(),restored=store();
+ await fullBackup(s,undefined,b,'0.6.0-alpha.3');
+ await fullRestore(b,restored);
+ assert.equal(await restored.read(proof),await s.read(proof));
+ assert.equal((await read(restored,{})).value,null);
+ s.files.set(proof,'{}');
+ await assert.rejects(read(s,q),/Bestätigung/);
+});

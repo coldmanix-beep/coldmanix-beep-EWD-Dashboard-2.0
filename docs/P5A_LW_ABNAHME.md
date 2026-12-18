@@ -176,3 +176,7 @@ Abbruch über die Schaltfläche beim Öffnen des ersten Staging-Teils und danach
 ### #49 · Designer mit berechneten Werten
 
 [W009 im Admin](P5A_W009.png) zeigt die Testkohorte Januar 1, Februar 2 aus M011. Nach Einschränkung auf Februar bleibt 2. Der Test „process chart“ prüft den Wechsel zwischen Linie, Balken und Tabelle, leere Vorschau nach Filteränderung, Pfeiltaste, Umschalt+Pfeil, Drag/Resize, Mindestgröße und Rückfall auf die Linienversion. „graphical mapping“ prüft Kollision und Wiederöffnung. Beide Proben im Loopback-Modus bestanden. Die Bindungen in lw-renderer.ts verwenden ausschließlich ausgewählte Gruppen oder Dimensionen. Fehlende Zeitreihen ergeben keine erfundene Linie. Weitere spezialisierte Diagrammtypen und Platzierungsprüfungen stehen aus.
+
+### #49 · Bestätigungen und Rücksicherung
+
+M008–010 und M025 dokumentieren eine erfolgreiche ausdrückliche Bestätigung in einem versiegelten privaten Beleg. Darin stehen Filter, Regelversion, exaktes Snapshotpaar bzw. PI-/Grund-Menge und die zugehörigen Quellstände mit Hash und Referenzversion. Der Admin zeigt den Belegnamen an. Er ist kein automatisches Einverständnis für einen weiteren Abruf. Der Test „private LW confirmation evidence“ prüft wechselnde Kombinationen und Filter, kanonische Schreibweise, Wiederherstellung, fehlende erneute Bestätigung und einen beschädigten Beleg. Die Browserprobe „confirmed LW007“ prüft zwei Belege und das Zurücksetzen der Bestätigung. Beide bestanden.

@@ -1,5 +1,6 @@
 /** Private Beta.1 working foundation. Observed populations are not completeness claims.
  * All calculations use existing verified manifests/rows; no duplicate ingestion or viewer export. */
+import { confirmLwQuery } from './lw-confirmation';
 import { calendarDate, lwProfiles } from '../export-contract';
 import { fail, type FileWriter } from '../contracts';
 import { lwBaseRegistry, lwBaseRows } from './lw-base';
@@ -9,7 +10,7 @@ import { lwMetricDefinitions, type LwMetricId } from './lw-kpi-catalog';
 import {readLwSettings,resolveLwClass,lwCompanyResolver} from './lw-settings';
 import type { Progress } from './schema';
 import { checkedAcquisitionScope, acquisitionMetrics, type AcquisitionScope } from './lw-acquisition';
-export type LwMetricValue={dimensions?:Record<string,Record<string,number>>;uncertain?:number;sourceAsOf?:string|null;id:LwMetricId;value:number|null;source:string;asOf:string|null;state:'observed-incomplete'|'not-available';coverage:'NOT_PROVEN';detail:string;ruleVersion?:string;referenceVersions?:string[];groups?:Record<string,number>};
+export type LwMetricValue={confirmation?:string;dimensions?:Record<string,Record<string,number>>;uncertain?:number;sourceAsOf?:string|null;id:LwMetricId;value:number|null;source:string;asOf:string|null;state:'observed-incomplete'|'not-available';coverage:'NOT_PROVEN';detail:string;ruleVersion?:string;referenceVersions?:string[];groups?:Record<string,number>};
 const result=(id:LwMetricId,source:string,asOf:string|null,value:number|null,detail:string,groups?:Record<string,number>):LwMetricValue=>({id,source,asOf,value,state:value===null?'not-available':'observed-incomplete',coverage:'NOT_PROVEN',detail,...(groups?{groups}:{})});
 export function ageGroup(created:string|null,day:string):string{if(!created||!calendarDate(created.slice(0,10))||!calendarDate(day))return 'Unbekannt';const n=(Date.parse(day+'T00:00:00Z')-Date.parse(created.slice(0,10)+'T00:00:00Z'))/86400000;return n<0?'Nach Quelltag':n<=7?'0–7':n<=30?'8–30':n<=90?'31–90':n<=365?'91–365':'>365';}
 export function classifyLwStatus(id:string|null,approved:ReadonlyMap<string,'operative'|'technical'>=new Map()):'technical'|'operative'|'unclassified'{return id==='11002361'?'technical':id?(approved.get(id)??'unclassified'):'unclassified';}
@@ -166,6 +167,14 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
  if(orders?.value!==null&&orders?.dimensions?.partners){competition['E03-Aufträge nach Altlieferant']=Object.values(orders.dimensions.partners).reduce((a,b)=>a+b,0);competitionDims.Altlieferant=orders.dimensions.partners;}
  if(incoming?.value!==null&&incoming?.dimensions?.senders){competition['LW007-Kündigungseingänge']=Object.values(incoming.dimensions.senders).reduce((a,b)=>a+b,0);competitionDims.Absender=incoming.dimensions.senders;}
  if(Object.keys(competition).length)out.push({...result('LW-M050','LW_005 / LW_007',null,null,'Getrennte beobachtete Mengen: E03-Aufträge mit Altlieferanten-Rohcode und eingehende Kündigungen mit Absender-Rohbezeichnung. Keine Identitätsverknüpfung, kein Gesamtwert, keine tatsächliche Abwanderung. Quellstände: LW005 '+(orders?.sourceAsOf??orders?.asOf??'fehlt')+'; LW007 '+(incoming?.asOf??'fehlt')+'. Nicht verfügbare Teilmengen werden nicht als 0 ausgegeben.',competition),state:'observed-incomplete',dimensions:competitionDims});
+ signal?.throwIfAborted();
+ for(const source of ['LW_002','LW_007'] as const){
+  const ids=source==='LW_002'?['LW-M008','LW-M009','LW-M010']:['LW-M025'];
+  const metrics=out.filter(m=>ids.includes(m.id)&&m.value!==null);
+  if(!metrics.length)continue;
+  const name=await confirmLwQuery(folder,scope,settings.active||'builtin-1',eligible,source);
+  for(const metric of metrics)metric.confirmation=name;
+ }
  const seen=new Set(out.map(x=>x.id));for(const d of lwMetricDefinitions){if(d.implementation==='observed'&&!seen.has(d.id))out.push(result(d.id,d.sources.join(', '),null,null,'Kein bestätigter Historienbeleg vorhanden.'));}
  return out.map(v=>({...v,ruleVersion:settings.active||'builtin-1',referenceVersions:v.referenceVersions??[...new Set(eligible.filter(e=>lwMetricDefinitions.find(d=>d.id===v.id)?.sources.includes(e.manifest.source)||v.source==='alle LW-Quellen').map(e=>e.manifest.referenceVersion).filter((r):r is string=>Boolean(r)))].sort()})).sort((a,b)=>a.id.localeCompare(b.id));
 }

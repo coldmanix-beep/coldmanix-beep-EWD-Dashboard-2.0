@@ -306,6 +306,10 @@ test('beta.1: confirmed LW007 information rule reaches common KPI UI and changin
  await page.locator('#lw-info-confirm').check();await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');assert.equal(await kpi().textContent(),'1');
  await page.locator('#lw-info-pairs').fill('12345:Z99');await page.locator('#lw-info-pairs').press('Tab');assert.equal(await page.locator('#lw-info-confirm').isChecked(),false);assert.equal(await page.locator('#lw-kpi-result tbody tr').count(),0);
  await page.locator('#lw-info-confirm').check();await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');assert.equal(await kpi().textContent(),'0');assert.equal(await page.locator('#lw-kpi-cancel').isDisabled(),true);
+ const proofs=(await saved(page,root)).data.filter(([name])=>name.startsWith('ka-lw-confirmation-'));
+ assert.equal(proofs.length,2);
+ await page.locator('#lw-cohort-sector').selectOption('Strom');
+ assert.equal(await page.locator('#lw-info-confirm').isChecked(),false);
  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'beta1-info-query');
  }finally{await env.close()}
 });

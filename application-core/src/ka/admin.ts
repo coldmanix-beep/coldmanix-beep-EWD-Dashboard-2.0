@@ -137,6 +137,7 @@ let lwKpiAbort:AbortController|undefined;
 const lwFilterIds=['lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
 for(const id of lwFilterIds)byId(id).addEventListener('change',()=>{
  lwKpiAbort?.abort();
+ if(id.startsWith('lw-cohort-')){input('lw-snapshot-confirm').checked=false;input('lw-info-confirm').checked=false;}
  if(id==='lw-snapshot-from'||id==='lw-snapshot-to')input('lw-snapshot-confirm').checked=false;
  if(id==='lw-info-pairs')input('lw-info-confirm').checked=false;
  byId('lw-kpi-result').replaceChildren();lwEditor.setValues([]);byId('lw-kpi-progress').textContent='Filter geändert. Kennzahlen erneut berechnen.';
@@ -157,7 +158,7 @@ action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
   if(lwKpiAbort.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
   lwEditor.setValues(r);
   const summarize=(groups:Record<string,number>)=>{const values=Object.entries(groups);return values.slice(0,20).map(([k,n])=>k+': '+number(n)).join(' · ')+(values.length>20?' · '+number(values.length-20)+' weitere Gruppen (Prüfkurzansicht)':'');};
-  table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung (Kurzansicht)'],r.map(v=>[v.id,v.source,date(v.sourceAsOf??v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,v.ruleVersion??'—',[summarize(v.groups??{}),...Object.entries(v.dimensions??{}).map(([key,value])=>key+': '+summarize(value))].filter(Boolean).join(' | ')]),'Keine Ergebnisse.');
+  table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung (Kurzansicht)'],r.map(v=>[v.id,v.source,date(v.sourceAsOf??v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,[v.ruleVersion??'—',v.confirmation].filter(Boolean).join(' · '),[summarize(v.groups??{}),...Object.entries(v.dimensions??{}).map(([key,value])=>key+': '+summarize(value))].filter(Boolean).join(' | ')]),'Keine Ergebnisse.');
   progress.textContent='Berechnung abgeschlossen. Keine Freigabe.';
   return 'LW-Kennzahlen aus bestätigten Beobachtungen berechnet. Keine Anwenderfreigabe.';
  }catch(e){host.replaceChildren(element('p',userError(e)));progress.textContent=lwKpiAbort.signal.aborted?'Berechnung abgebrochen.':'Berechnung nicht abgeschlossen.';throw e;}
@@ -165,7 +166,14 @@ action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
 },'click',false);
 
 let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
+function resetLwApproval(){
+ input('lw-snapshot-confirm').checked=false;
+ input('lw-info-confirm').checked=false;
+ lwEditor.setValues([]);
+ byId('lw-kpi-result').replaceChildren();
+}
 async function showLwSettings(){
+ resetLwApproval();
  const host=byId('lw-settings-state');lwEditor.clear();lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
  if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
  try{const state=await readLwSettings(privateFolder);lwSettingsView=state;host.append(element('p','Aktive Regelversion: '+(state.active||'keine')+' · Entwurf: '+(state.draft||'keiner')));
@@ -1502,7 +1510,7 @@ async function launchWeek() {
         const existing=new Set(pendingLw.entries.map(e=>e.receipt.id));
         const knownHistory=await readLwHistory(workspace,pendingLw);
         if(lw.length||pendingLw.staged.receipts.some(r=>isLwBaseEligible(r)&&!existing.has(r.id))||knownHistory.summaries.size!==pendingLw.active.size){
-          lwWork=true;await store.assertUnchanged();await checkScope(workspace,pilotScope);
+          lwWork=true;resetLwApproval();await store.assertUnchanged();await checkScope(workspace,pilotScope);
           trace.phase('LW-Dateien prüfen und privat bereitstellen');
           const result=await processLwInbox(lw,workspace,signal,bar,target,exclusive);
           lwSummary=result.message;lwIssues=result.issues;

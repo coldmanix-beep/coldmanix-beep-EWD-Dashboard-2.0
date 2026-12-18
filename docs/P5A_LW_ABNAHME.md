@@ -184,3 +184,9 @@ M008–010 und M025 dokumentieren eine erfolgreiche ausdrückliche Bestätigung 
 ### #49 · Revision 8 im Designer
 
 Der Test „Revision 8 matrix“ liest die obige Tabelle unabhängig vom Layoutcode. Alle 49 Widget-IDs mit Kennzahlbindung, die Sperre W031 und 57 eindeutige Platzierungen passen einschließlich Koordinaten, Größen und Kollisionsprüfung. „load all 57 default slots“ prüft im Admin das Laden der sieben Raster (12, 9, 9, 8, 8, 6, 5), identische Instanzen beim abgewiesenen zweiten Ladeversuch und unveränderte gespeicherte Dateien. Beide Tests bestanden. Das sind Layoutprüfungen. Weder vollständige fachliche Renderer noch fertige Viewer-Boards sind damit nachgewiesen.
+
+### #49 · Jahresregister in Node und erweiterte kleine Browserprobe
+
+Node 24.22.3, Linux, Stand ae0145e, EWD_LW_YEAR=1 EWD_LW3_SMOKE_ROWS=1060000. Ungeteilte 632.820.264 Byte, 1.060.000 Zeilen, 1.011.819 eindeutige Vorgänge und nach Überlappung 1.011.820 bestätigt. Vorschau 52.078 ms, Staging 77.703 ms, Aktivierung 100.822 ms, Historie 22.370 ms, Archiv 222.978 ms, Wiederöffnung 68.358 ms, Folgeimport 27.639 ms. Stichprobenmaximum Prozess-RSS 361 MiB, privater Speicher nach Lauf 1.918.328.798 Byte. M011/012/014 jeweils 1.011.820 → 84.319 → 1.011.820, M013 505.909 → 84.318 → 505.909. Berechnungen 39.406 / 35.890 / 32.968 ms. Die Browserfixture enthält zusätzlich einen Prozesskonflikt für ID 3. Daher im Jahreswert M013 im Browser eins weniger erwartet.
+
+Erweiterte Browserprobe mit 2.200 Zeilen und Folgeimport einschließlich Abbruch, Speicherplatzfehler, Dublette und Konflikt bestanden (34.756 ms). M011/012/014 je 2.101 → 176 → 2.101, M013 1.049 → 175 → 1.049. Beide Richtungen separat und Statusgruppen gegen unabhängige Sollmengen geprüft. Wiederholung und abweichender Hash der Folgequelle änderten weder bestätigte Belege noch KA-Freigabe oder Archivliste. Der Konflikt verbleibt im Eingang.

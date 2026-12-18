@@ -189,3 +189,7 @@ Typprüfung, Build und 179/179 Kerntests bestanden. M008–010 und M025 erhalten
 ### #49 · Standardraster
 
 [Matrix](P5A_LW_ABNAHME.md) und Browserprobe für 57 Platzierungen bestanden. Zehn KA-Browserprüfungen einschließlich der geprüften Altversion 0.4.9 lokal im Loopback-Modus erfolgreich. Im [zusätzlichen file://-Versuch](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50314673815) schlugen die direkten Ordnersimulationen fehl. Offline-Dateistart und OPFS-Import über den lokalen Testserver separat verifizieren.
+
+### #49 · Folgeimport unter bestehender Historie
+
+Node-Jahresregister und erweiterte Browserprobe (2.200 Zeilen) bestanden. [Messwerte und Abgrenzung der Fixtures](P5A_LW_ABNAHME.md). Der Browser prüft zusätzlich Dublette und Konflikt der Folgequelle nach der Aktivierung sowie die sichtbaren Statuszahlen und beide Partnerrollen.

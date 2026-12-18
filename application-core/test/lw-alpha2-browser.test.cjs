@@ -358,7 +358,7 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
   assert.ok(prior.ka.some(([n])=>n.startsWith('ka-view-')));
   assert.ok(prior.lw.length);
   const archiveBefore=await archiveNames(page,root);
-  const write=async(base)=>{
+  const write=async(base,conflict=false)=>{
    const name=p.exportName+(base?'_BASE_2026-12-31':'_2027-01-07')+'.csv';
    const stream=await page.evaluateHandle(async({root,name})=>{
     const folder=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');
@@ -377,7 +377,7 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
      batch+=row(id,undefined,id===3?'12':'11');
      if(i%2048===0){await flush(batch);batch='';}
     }
-   }else batch+=row(1,'102')+row(parents+1);
+   }else batch+=row(1,conflict?'101':'102')+row(parents+1);
    if(batch)await flush(batch);
    await stream.evaluate(w=>w.close());
    await stream.dispose();
@@ -466,6 +466,17 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    await status(page,'1 entfernt nach Prüfung');
    await check(base?parents:parents+1);
   }
+  const stable=await snapshot(),archives=await archiveNames(page,root);
+  for(const conflict of [false,true]){
+   await write(false,conflict);
+   await open();
+   await panel(page,'wochenlauf');
+   await page.locator('#archive-exclusive').check();
+   await measure('week-run',conflict?'1 zurückgestellt':'Datenstände: 0 neu übernommen, 1 bereits übernommen',conflict?'conflict':'duplicate');
+   assert.deepEqual(await snapshot(),stable);
+   assert.deepEqual(await archiveNames(page,root),archives);
+   assert.deepEqual(await intake(page,root),conflict?[p.exportName+'_2027-01-07.csv']:[]);
+  }
   await open();
   await check(parents+1);
   await panel(page,'catalog');
@@ -499,6 +510,15 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    for(const id of ['LW-M011','LW-M012','LW-M014']){
     const cells=page.locator('#lw-kpi-result tbody tr').filter({hasText:id}).locator('td');
     assert.equal(await cells.nth(3).textContent(),expected.toLocaleString('de-DE'),id);
+    const groups=await cells.nth(6).textContent();
+    if(id==='LW-M014')for(const role of ['SENDER','EMPFAENGER']){
+     assert.ok(groups.includes(role+' · TEST-WERT-000000 · TEST-WERT-000000: '+expected.toLocaleString('de-DE')),role);
+    }
+    if(id==='LW-M012'){
+     const odd=feb?expected-1:Math.ceil((parents+1)/2)-1;
+     assert.ok(groups.includes('101: '+odd.toLocaleString('de-DE')));
+     assert.ok(groups.includes('102: '+(expected-odd).toLocaleString('de-DE')));
+    }
    }
   }
   assert.deepEqual(env.errors,[]);

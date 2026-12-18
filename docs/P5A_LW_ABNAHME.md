@@ -220,3 +220,7 @@ Die private Berechnung erfolgt im Admin. Der Viewer wechselt zwischen ausdrückl
 ## #52 · Gesamtprüfung
 
 [Einzelnachweise der 57 Plätze](P5A_PLAETZE.md) und [53 Kennzahlentscheidungen](P5A_KPI_PRUEFUNG.md) ergänzen die 49 Bindungen oben. W031 ist aus der Oberfläche ausgeschlossen. [GEO-Prüfstand und Betriebsgrenzen](P5A_BETA3.md). Der [native Lauf e2d85c0](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50321795106) ist bestanden. Abschlussläufe und genauer Programmstand siehe separaten Prüfbericht.
+
+## Abschlussnachweis für #49, #51 und #52
+
+[Programmstand bb83377](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/commit/bb833773e89c65eddb728cf2b910b38ae6a68717) mit [Jahreslauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326318646) und [Offline- und Updateprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326321946). [Messungen und Grenzen](P5A_BETA3_PRUEFBERICHT.txt) sowie [ZIP-, Neuinstallations- und Rückfallprüfung](P5A_BETA3_PAKETPRUEFUNG.md). Die betrieblichen und fachlichen Abnahmen bleiben offen.

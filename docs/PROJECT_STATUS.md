@@ -217,3 +217,7 @@ Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konf
 ### #52 · Navigations- und Updateprüfung
 
 [49647af](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50324832388) bestand die native Offline- und KA-Regression. Der frühere Hinweis unter Geodaten wurde durch den Referenzimport ersetzt. Die Auswahl bleibt im Kennzahlen-Studio. Technischer Zellschutz um kleine Differenzen zwischen bestätigten Lieferbeginnen und Aufträgen ergänzt. 189 lokale Kernprüfungen erfolgreich. [Wiederholbarer Updateversuch](P5A_BETA3.md) mit 0.4.12 und Alpha.3. Abschlussprüfungen auf geändertem Stand erneut erforderlich.
+
+### 18.12.2026 · #49 / #51 / #52 · 0.6.0-beta.3 zur Anwenderabnahme
+
+Geprüfter Programmstand [bb83377](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/commit/bb833773e89c65eddb728cf2b910b38ae6a68717). [Native Jahresprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326318646) und [Offline-, REF-, KA- und Updateprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326321946) erfolgreich. 189 Kerntests, sieben Ansichten, beide ZIPs geprüft. [Prüfbericht](P5A_BETA3_PRUEFBERICHT.txt), [Paketprüfung und Prüfsummen](P5A_BETA3_PAKETPRUEFUNG.md) und [Matrix](P5A_LW_ABNAHME.md). Vollpaket und Update liegen in application-core/delivery. Lokale GEO-Quellen, Lizenz- und Schutzregeln, Windows und S: sind extern zu prüfen. Stopp bei Beta.3 zur Anwenderabnahme. Kein Merge oder Produktiv-Go.

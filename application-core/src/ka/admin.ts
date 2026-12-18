@@ -130,12 +130,13 @@ for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLBut
 initShell();
 renderCatalog(byId('kpi-catalog'));
 checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)=>all.indexOf(id)===i));
-table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
-table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
+table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.filter(d=>d.implementation!=='disabled').map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
+table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.filter(w=>!w.disabled).map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
 const lwEditor=lwSettingsEditor();
 let lwKpiAbort:AbortController|undefined;
 const lwFilterIds=['lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
 for(const id of lwFilterIds)byId(id).addEventListener('change',()=>{
+ lwKpiAbort?.abort();
  if(id==='lw-snapshot-from'||id==='lw-snapshot-to')input('lw-snapshot-confirm').checked=false;
  if(id==='lw-info-pairs')input('lw-info-confirm').checked=false;
  byId('lw-kpi-result').replaceChildren();lwEditor.setValues([]);byId('lw-kpi-progress').textContent='Filter geändert. Kennzahlen erneut berechnen.';

@@ -140,7 +140,7 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
   {
     "id": "LW-M013",
     "title": "Fehler/technische Klärfälle nach Status",
-    "rule": "Nur freigegebene Statusfehlerklassen; keine EBD-Zuordnung und kein addierter Gesamtwert aus überlappenden Quellen.",
+    "rule": "Nur freigegebene Statusfehlerklassen; kein addierter Gesamtwert aus überlappenden Quellen.",
     "implementation": "observed",
     "version": 1,
     "sources": [
@@ -260,7 +260,7 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
   {
     "id": "LW-M023",
     "title": "CRM-Kündigung nach Grund",
-    "rule": "M022 nach normalisiertem CRM_GRUND (Rohcode); keine EBD-Auswertung.",
+    "rule": "M022 nach normalisiertem CRM_GRUND (Rohcode).",
     "implementation": "observed",
     "version": 1,
     "sources": [
@@ -516,7 +516,7 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
   {
     "id": "LW-M047",
     "title": "Abgelehnte Anmeldeversuche",
-    "rule": "Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine EBD-Regel, keine vollständige Versuchshistorie.",
+    "rule": "Nur beobachtete ANMELDUNG_ID mit fachlich freigegebenem negativem Rohstatus; keine vollständige Versuchshistorie.",
     "implementation": "observed",
     "version": 1,
     "sources": ["LW_005"],

@@ -4,7 +4,8 @@ import { fail, newId } from '../contracts';
 import { lwProfiles } from '../export-contract';
 import { byId, element, options, userError } from '../ui';
 import { number } from '../locale';
-import { lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
+import { minimum, renderLwMetric } from './lw-renderer';
+import { lwWidgetReservations } from './lw-kpi-catalog';
 import { checkedLwSettings, checkedLwLayout, emptyLwSettings, lwBoards, lwAliasFields, type LwSettings, type LwStatusRule, type LwAliasRule, type LwPlacement } from './lw-settings';
 import type { LwMetricValue } from './lw-kpis';
 
@@ -87,11 +88,17 @@ export function lwSettingsEditor(){
   }
   showPlacement();showPreview();
  }
- function changeLayout(rows:LwPlacement[]){edit({...current,boards:{...current.boards,[board()]:checkedLwLayout(rows)}});showGrid();note('Layout im Arbeitsentwurf geändert.');}
+ function changeLayout(rows:LwPlacement[]){
+  for(const p of rows){
+   const min=minimum(p.widgetId,p.renderer);
+   if(p.w<min.w||p.h<min.h)fail('Mindestgröße '+min.w+' × '+min.h+' für '+p.widgetId+'.');
+  }
+  edit({...current,boards:{...current.boards,[board()]:checkedLwLayout(rows)}});showGrid();note('Layout im Arbeitsentwurf geändert.');}
  function adjust(delta:Partial<Pick<LwPlacement,'x'|'y'|'w'|'h'|'renderer'>>){if(!selected)fail('Zuerst ein Widget auswählen.');changeLayout(items().map(p=>p.instanceId===selected?{...p,...delta}:p));}
  function appendWidget(copy?:LwPlacement){
   const widgetId=copy?.widgetId??select('lw-editor-widget').value;if(!widget(widgetId)||widget(widgetId)!.disabled)fail('Widget nicht zugelassen.');
-  const rows=items(),w=copy?.w??4,h=copy?.h??3;
+  const min=minimum(widgetId,'number');
+  const rows=items(),w=copy?.w??Math.max(4,min.w),h=copy?.h??Math.max(3,min.h);
   for(let y=0;y+h<=200;y++)for(let x=0;x+w<=12;x++){
    if(rows.some(p=>p.x<x+w&&p.x+p.w>x&&p.y<y+h&&p.y+p.h>y))continue;
    const p:LwPlacement={instanceId:'w'+newId(),widgetId,x,y,w,h,renderer:copy?.renderer??'number'};selected=p.instanceId;changeLayout([...rows,p]);return;
@@ -99,12 +106,13 @@ export function lwSettingsEditor(){
  }
  function showPreview(){
   preview.replaceChildren();
-  const summary=element('p','Strukturvorschau · Werte aus der zuletzt ausdrücklich berechneten aktiven Regelversion, nicht aus diesem Entwurf. Keine Anwenderfreigabe.','small');preview.append(summary);
+  const summary=element('p','Kennzahlenvorschau · Werte aus der zuletzt ausdrücklich berechneten aktiven Regelversion, nicht aus diesem Entwurf. Keine Anwenderfreigabe.','small');preview.append(summary);
   const cards=element('div');cards.style.display='grid';cards.style.gridTemplateColumns='repeat(12,minmax(0,1fr))';cards.style.gap='8px';preview.append(cards);
   for(const p of items()){
    const w=widget(p.widgetId)!;const card=element('div','','card');card.style.gridColumn=(p.x+1)+' / span '+p.w;card.style.gridRow=(p.y+1)+' / span '+p.h;card.style.minWidth='0';card.style.overflowWrap='anywhere';card.append(element('h3',w.title));
-   for(const id of w.metrics){const d=lwMetricDefinitions.find(d=>d.id===id),v=values.find(v=>v.id===id);card.append(element('p',(d?.title??id)+': '+(v?number(v.value)+(id==='LW-M019'&&v.value!==null?' %':''):'Noch nicht berechnet / nicht verfügbar')));}
-   card.append(element('p','Darstellung: '+p.renderer+' · Layoutvorschau, keine fertige Diagrammfreigabe.','small'));cards.append(card);
+   card.dataset.widget=p.widgetId;
+   for(const id of w.metrics)renderLwMetric(card,p,id,values.find(v=>v.id===id));
+   cards.append(card);
   }
  }
  options(select('lw-editor-status-source'),sourceOptions);options(select('lw-editor-alias-source'),sourceOptions);

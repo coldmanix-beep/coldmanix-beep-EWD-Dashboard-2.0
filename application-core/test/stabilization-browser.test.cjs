@@ -65,7 +65,9 @@ async function environment() {
       });
       if (loopback) {
         await context.route(/^https?:/i, route => accepted.has(route.request().url()) ? route.continue() : route.abort());
-        // The browser-managed test directory stands in for the native chooser.
+      }
+      if(loopback || process.env.EWD_TEST_PICKER==='opfs'){
+        // Simulate only directory selection. file:// stays offline and sandboxed.
         await context.addInitScript(() => {
           window.picked = 0;
           window.showDirectoryPicker = async ({ mode }) => {

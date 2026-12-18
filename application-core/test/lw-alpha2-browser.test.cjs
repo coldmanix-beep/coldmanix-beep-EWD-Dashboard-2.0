@@ -65,7 +65,9 @@ async function environment() {
       });
       if (loopback) {
         await context.route(/^https?:/i, route => accepted.has(route.request().url()) ? route.continue() : route.abort());
-        // The browser-managed test directory stands in for the native chooser.
+      }
+      if(loopback || process.env.EWD_TEST_PICKER==='opfs'){
+        // Simulate only directory selection. file:// stays offline and sandboxed.
         await context.addInitScript(() => {
           window.picked = 0;
           window.showDirectoryPicker = async ({ mode }) => {
@@ -495,6 +497,85 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
     assert.equal(await cells.nth(3).textContent(),expected.toLocaleString('de-DE'),id);
    }
   }
+  assert.deepEqual(env.errors,[]);
+  assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});
+
+test('beta.1: process chart, keyboard minimum, filter invalidation and layout rollback',async()=>{
+ const env=await environment();
+ try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwChart';
+  const p=lwProfiles.find(x=>x.id==='LW_003'),row=require('../scripts/lw003-fixture.cjs')(p);
+  const csv=p.revisions[0].columns.join(';')+'\r\n'+row(1)+row(12)+row(13);
+  await page.goto(env.url('01_ADMIN/Admin.html'));
+  await prepare(page,root,[[p.exportName+'_BASE_2026-12-31.csv',csv]]);
+  await choose(page,root);
+  await click(page,'dashboard-root','Stammordner verbunden');
+  await panel(page,'wochenlauf');
+  await click(page,'week-run','Datenstände: 1 neu übernommen');
+  await panel(page,'catalog');
+  await click(page,'lw-settings-load','Regelstand gelesen');
+  const board=async()=>{
+   await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);
+   await page.locator('#lw-editor-board').selectOption('process');
+  };
+  const approve=async()=>{
+   await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
+   await page.locator('#lw-settings-confirm').check();
+   await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
+   await board();
+  };
+  await board();
+  await page.locator('#lw-editor-widget').selectOption('LW-W009');
+  await click(page,'lw-editor-add');
+  const tile=page.locator('#lw-editor-grid [data-instance]');
+  await tile.press('Shift+ArrowLeft');
+  assert.match(await page.locator('#lw-editor-notice').textContent(),/Mindestgröße/);
+  await tile.press('ArrowRight');
+  assert.equal(await page.locator('#lw-editor-x').inputValue(),'1');
+  await tile.press('Shift+ArrowRight');
+  assert.equal(await page.locator('#lw-editor-w').inputValue(),'7');
+  const grid=page.locator('#lw-editor-grid');
+  await tile.dragTo(grid,{targetPosition:{x:10,y:15}});
+  assert.equal(await page.locator('#lw-editor-x').inputValue(),'0');
+  const box=await grid.boundingBox();
+  await tile.locator('span').dragTo(grid,{targetPosition:{x:Math.floor(box.width*7.5/12),y:145}});
+  assert.equal(await page.locator('#lw-editor-w').inputValue(),'8');
+  assert.equal(await page.locator('#lw-editor-h').inputValue(),'5');
+  assert.doesNotMatch(await page.locator('#lw-kpi-registry').innerText(),/EBD|LW-M046/);
+  assert.doesNotMatch(await page.locator('#lw-widget-registry').innerText(),/EBD|LW-W031/);
+  const change=async type=>{
+   await page.locator('#lw-editor-renderer').selectOption(type);
+   await click(page,'lw-editor-position');
+  };
+  await change('line');
+  await approve();
+  const card=page.locator('#lw-editor-preview [data-widget="LW-W009"]');
+  const calculate=()=>click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
+  await calculate();
+  assert.equal(await card.locator('circle').count(),2);
+  assert.deepEqual(await card.locator('td').allTextContents(),['1','2']);
+  if(snapshots){
+   await fs.mkdir(snapshots,{recursive:true});
+   await card.screenshot({path:join(snapshots,'lw-w009.png')});
+  }
+  await page.locator('#lw-cohort-from').fill('2026-02-01');
+  await page.locator('#lw-cohort-from').press('Tab');
+  assert.equal(await card.locator('table').count(),0);
+  await calculate();
+  assert.deepEqual(await card.locator('td').allTextContents(),['2']);
+  await change('bar');
+  assert.equal(await card.locator('td div').count(),1);
+  await change('table');
+  assert.equal(await card.locator('td div').count(),0);
+  assert.equal(await card.locator('td').textContent(),'2');
+  await approve();
+  await page.locator('#lw-settings-confirm').check();
+  await click(page,'lw-settings-rollback','Frühere private LW-Regelversion');
+  await board();
+  await calculate();
+  assert.equal(await card.locator('circle').count(),1);
   assert.deepEqual(env.errors,[]);
   assert.deepEqual(env.external,[]);
  }finally{await env.close();}

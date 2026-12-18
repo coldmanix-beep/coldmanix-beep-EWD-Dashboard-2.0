@@ -177,3 +177,7 @@ Synthetische Browserprobe mit 2.200 Zeilen und überlappendem Folgeimport bestan
 ### #49 · REF und Wiederanlauf auf Basis 5d05a31
 
 [Früherer Jahreslauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50223005756) getrennt von der erweiterten [Admin-Probe](P5A_LW_ABNAHME.md) bewerten. Kleine Probe mit 22 Zeilen bestanden, Typprüfung, KA-Build und 178 Kerntests bestanden. Direkter file://-Start in dieser Cloud per Chromium-Richtlinie gesperrt. Jahresprüfung der Erweiterung und Beta.1-Gate offen.
+
+### #49 · Designer und Offline-Testpfad
+
+W009-Browserprobe mit echten synthetischen Zählwerten und grafischer Bedienung bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Reservierte EBD-Einträge aus den sichtbaren Katalogen entfernt. EWD_TEST_PICKER=opfs simuliert für die Offline-Regression nur die Ordnerwahl. Ein erfolgreicher Loopback-Test belegt keinen file://-Start.

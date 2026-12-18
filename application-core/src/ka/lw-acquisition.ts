@@ -1,3 +1,4 @@
+import {isoWeek} from '../locale';
 /** Private acquisition cohort: one order, distinct attempts and latest known
  * answer observation per answer ID. Missing later rows never delete an edge. */
 import {readLwSettings,lwCompanyResolver,lwAliasIndex} from './lw-settings';
@@ -74,7 +75,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  let rejected=0;
  const p=lwProfiles.find(p=>p.id==='LW_005')!;
  let count=0,withAttempt=0,attempts=0,positive=0,confirmed=0,future=0,cancelled=0,withheld=0,excluded=0,uncertain=0,done=0;
- const regions=group(),tariffs=group(),partners=group(),maturity=group(),months=group(),confirmedMonths=group(),confirmedCohorts=group(),futureMonths=group(),cancelGroups=group();
+ const productMonths=group(),weeks=group(),starts=group(),regions=group(),tariffs=group(),partners=group(),maturity=group(),months=group(),confirmedMonths=group(),confirmedCohorts=group(),futureMonths=group(),cancelGroups=group();
  const total=entries.reduce((n,e)=>n+e.manifest.rows,0);
  await inKeyScratch(folder,async scratch=>{
   const keys=new KeyBuckets<Observation>(scratch,signal);
@@ -88,7 +89,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
     const answer=attempt&&ans?.state==='valid'&&ans.outgoing===attempt?ans.id:null;
     const created=r.dates.created?.state==='valid'?r.dates.created.value?.slice(0,10)??null:null;
     const start=r.dates.reportedStart?.state==='valid'?r.dates.reportedStart.value?.slice(0,10)??null:null;
-    const v:OrderObservation={negative:r.statuses.AA_STATUS_ID?.state==='zugeordnet'&&negativeRules.has(m.referenceVersion+'|'+r.statuses.AA_STATUS_ID.id),companyCode:company(at),company:at('LIEFERANTCODENR'),tariff:at('TARIF'),region:r.geo.state==='candidate'?JSON.stringify([r.geo.plz,r.geo.ort]):null,partner:at('ALTLIEFCODE'),kind:'order',day:m.asOf,created,sector:at('SPARTE'),attempt,answer,status:r.statuses.AA_STATUS_ID?.id??null,start,cancel:r.relations.cancellation?.state==='valid',flag:r.flags.ALTLIEFKUENDIGUNG?.state==='valid'?r.flags.ALTLIEFKUENDIGUNG.value:null,category:at('KATEGORIE_CODE')};
+    const v:OrderObservation={negative:r.statuses.AA_STATUS_ID?.state==='zugeordnet'&&negativeRules.has(m.referenceVersion+'|'+r.statuses.AA_STATUS_ID.id),companyCode:company(at),company:at('LIEFERANTCODENR'),tariff:at('TARIF'),region:r.geo.plz?JSON.stringify([r.geo.plz,r.geo.ort]):'Unbekannt',partner:at('ALTLIEFCODE'),kind:'order',day:m.asOf,created,sector:at('SPARTE'),attempt,answer,status:r.statuses.AA_STATUS_ID?.id??null,start,cancel:r.relations.cancellation?.state==='valid',flag:r.flags.ALTLIEFKUENDIGUNG?.state==='valid'?r.flags.ALTLIEFKUENDIGUNG.value:null,category:at('KATEGORIE_CODE')};
     let pending=keys.add(JSON.stringify(['parent',r.parent]),v);if(pending)await pending;
     if(attempt){pending=keys.add(JSON.stringify(['attempt',attempt]),{kind:'identity',owner:r.parent});if(pending)await pending;}
     if(answer){pending=keys.add(JSON.stringify(['answer',answer]),{kind:'identity',owner:JSON.stringify([r.parent,attempt])});if(pending)await pending;}
@@ -103,7 +104,9 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
    if((scope.from||scope.to)&&!c||scope.sector&&!sector){uncertain++;return;}
    if((scope.from&&c&&c<scope.from)||(scope.to&&c&&c>scope.to)||(scope.sector&&sector&&sector.toLocaleLowerCase('de-DE')!==scope.sector.toLocaleLowerCase('de-DE'))){excluded++;return;}
    count++;
-   plus(regions,s.region||'Unbekannt');plus(tariffs,s.tariff||'Unbekannt');
+   plus(weeks,c?isoWeek(c):'Unbekannt');
+   plus(productMonths,(c?.slice(0,7)??'Unbekannt')+' · '+(alias('TARIF','product',s.tariff)?.code??'Nicht zugeordnet'));
+   plus(regions,s.region||'Konflikt');plus(tariffs,s.tariff||'Unbekannt');
    for(const [key,output] of [['product',products],['generation',generations]] as const){
     const rule=alias('TARIF',key,s.tariff);
     plus(output,rule?rule.code+' · '+rule.label:'Nicht zugeordnet');
@@ -136,14 +139,14 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
     plus(durations,String(days));
     timedOrders++;
    }
-   if(d<=day){confirmed++;plus(confirmedMonths,d.slice(0,7));plus(confirmedCohorts,month);}else{future++;plus(futureMonths,d.slice(0,7));}
+   if(d<=day){confirmed++;plus(starts,s.region||'Konflikt');plus(confirmedMonths,d.slice(0,7));plus(confirmedCohorts,month);}else{future++;plus(futureMonths,d.slice(0,7));}
   },(n,t)=>progress('LW005: eindeutige Schlüssel reduzieren',n,t));
  },total>=10000);
  if(uncertain&&!count)return acquisitionIds.map(id=>value(id,null,'Keine eindeutige Filterzuordnung.'));
  const basis='Ausgeschlossen durch Filter: '+excluded+'; nicht zuordenbar zum Filter: '+uncertain+'. ';
  const dateNote=' Eindeutiger gültiger gemeldeter Termin aus positiver Antwort; '+withheld+' positive Aufträge ohne eindeutig belegten Termin. Kein unabhängiger Ist-Nachweis.';
  return [
-  {...value('LW-M015',uncertain&&!count?null:count,basis+'Eindeutige Aufträge nach Anlage.',months),dimensions:{regions,tariffs,partners,maturity,products,generations,mappedSuppliers},uncertain},
+  {...value('LW-M015',uncertain&&!count?null:count,basis+'Eindeutige Aufträge nach Anlage.',months),dimensions:{weeks,productMonths,regions,tariffs,partners,maturity,products,generations,mappedSuppliers},uncertain},
   value('LW-M047',entries.every(e=>rules.some(r=>r.reference===e.manifest.referenceVersion))&&rejected?rejected:null,basis+'Eindeutige Anmeldeversuche mit ausschließlich bestätigten Ablehnungen. Nur REF-gebundene Fehlerklasse „Anmeldung abgelehnt“. Ohne Nachweis offen.'),
   value('LW-M052',timedOrders||null,basis+'Kalendertage von Anlage bis zum eindeutig gemeldeten Beginn aus positiver Antwort bis zum Wissensstichtag. Je Auftrag einmal. Ohne verwertbares Zeitpaar: '+(count-timedOrders)+'. Kein Ist-Nachweis und keine Versand-SLA.',durations),
   value('LW-M051',count,basis+'Aufträge nach Alter in Kalendertagen zum Wissensstand.',maturity),
@@ -153,7 +156,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
   value('LW-M019',count?100*positive/count:null,basis+'Prozent; Zähler '+positive+', Nenner '+count+'; gleiche Kohorte und Wissensstand. Unreife Aufträge bleiben enthalten.',{'Zähler':positive,'Nenner':count}),
   value('LW-M020',count-withAttempt,basis+'Ohne beobachtete Anmelde-ID, nicht automatisch Fehler.'),
   value('LW-M021',cancelled,basis+'Flag gesetzt und Kündigungs-ID beobachtet. Keine pauschale Pflicht- oder Fehlerannahme.',cancelGroups),
-  value('LW-M027',confirmed,basis+dateNote,confirmedMonths),
+  {...value('LW-M027',confirmed,basis+dateNote,confirmedMonths),dimensions:{regions:starts}},
   value('LW-M041',confirmed,basis+'Bestätigte Lieferbeginne bis Wissensstichtag, gruppiert nach Auftragskohorte.'+dateNote,confirmedCohorts),
   value('LW-M042',future,basis+'Gemeldeter bestätigter Termin nach Wissensstichtag.'+dateNote,futureMonths),
  ];

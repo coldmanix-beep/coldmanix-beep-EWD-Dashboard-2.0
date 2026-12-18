@@ -1,3 +1,4 @@
+import {geoPattern,geoHistory} from './geo';
 import {lwPublicPattern,lwReleases} from './lw-release';
 import { confirmationPattern } from './lw-confirmation';
 import {lwSettingsPattern,readLwSettings} from './lw-settings';
@@ -22,9 +23,9 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='results'&&lwPublicPattern.test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name));
+const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='results'&&lwPublicPattern.test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name)||geoPattern.test(name)||confirmationPattern.test(name));
 async function managed(role:Role, folder:FileReader){
- const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='results'&&lwPublicPattern.test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name)));
+ const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='results'&&lwPublicPattern.test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)||geoPattern.test(name)||confirmationPattern.test(name)));
  if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
  return files.sort();
 }
@@ -52,7 +53,8 @@ async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folde
   const ledger = await new KaLedger(folder).open();
   ledger.assertReadableHistory();
   const lw=await lwBaseRegistry(folder),staged=lw.staged;
-  if (!ledger.entries.length && !staged.receipts.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+  const geo=await geoHistory(folder);
+  if (!ledger.entries.length && !staged.receipts.length && !geo.entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
   const activeIds=new Set(lw.entries.map(e=>e.receipt.id));
   for(const receipt of staged.receipts)if(!activeIds.has(receipt.id))await verifyLwStage(folder,receipt);
   for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest,undefined,scratchOwner);

@@ -50,7 +50,7 @@ async function checksum(path, name) {
   await writeFile(path + '.sha256', hash(await readFile(path)) + '  ' + name + '\n');
 }
 
-if (version === '0.6.0-alpha.2' || version === '0.6.0-alpha.3') {
+if (version === '0.6.0-beta.3' || version === '0.6.0-alpha.2' || version === '0.6.0-alpha.3') {
   const docs = {
     'UPDATE.html': updateDoc,
     '08_DOKUMENTATION/UPDATE.html': updateDoc,
@@ -62,6 +62,15 @@ if (version === '0.6.0-alpha.2' || version === '0.6.0-alpha.3') {
   };
   if(version==='0.6.0-alpha.3')docs['08_DOKUMENTATION/ALPHA3_PRUEFSTAND.md']=join(root,'../docs/P5A_ALPHA3.md');
   for(const [component,file] of [['echarts','LICENSE'],['echarts','NOTICE'],['zrender','LICENSE'],['tslib','LICENSE.txt']]) docs['08_DOKUMENTATION/LIZENZEN/'+component+'-'+file+'.txt']=join(root,'node_modules',component,file);
+  if(version==='0.6.0-beta.3'){
+    for(const key of Object.keys(docs))if(key.includes('/ALPHA'))delete docs[key];
+    for(const name of ['P5A_LW_ABNAHME.md','P5A_KPI_PRUEFUNG.md','P5A_LW003_JAHRESLAUF.md','P5A_BETA3.md','P5A_PLAETZE.md','P5A_W009.png','P5A_GEO.png','P5A_PROZESSMONITOR.png']){
+      docs['08_DOKUMENTATION/'+name]=join(root,'../docs',name);
+    }
+    const report=process.env.EWD_BETA3_REPORT;
+    if(!report)throw Error('Konsolidierter Prüfbericht fehlt.');
+    docs['08_DOKUMENTATION/PRUEFBERICHT.txt']=report;
+  }
   const members={...programInputs,...docs};
   const updateName='EWD-Dashboard-'+version+'-Update.zip';
   await checksum(archive(updateName,await withChecksums(members,'update-SHA256SUMS.txt'),[]),updateName);

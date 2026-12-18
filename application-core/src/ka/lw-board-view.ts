@@ -1,5 +1,6 @@
+import {geoCard} from './geo-map';
 import { element,options } from '../ui';
-import { date,number,time } from '../locale';
+import { date,number,time,month } from '../locale';
 import { lwMetricDefinitions,lwWidgetReservations } from './lw-kpi-catalog';
 import { defaultLwLayout } from './lw-layouts';
 import { renderLwMetric } from './lw-renderer';
@@ -8,7 +9,7 @@ import type { LwMetricValue } from './lw-kpis';
 import type { LwRelease } from './lw-release';
 
 const names={management:'Management Cockpit',clarification:'Klärfallmanagement',process:'Prozessmonitor',
- acquisition:'Neukundengewinnung und Tarife',cancellation:'Kündigungen und Wettbewerb',staffing:'Einsatzplanung'};
+ acquisition:'Neukundengewinnung und Tarife',cancellation:'Kündigungen und Wettbewerb',staffing:'Einsatzplanung',geo:'Versorgungskarte'};
 type Board=keyof typeof names;
 function button(label:string,run:()=>void){
  const b=element('button',label);b.type='button';b.onclick=run;return b;
@@ -124,14 +125,41 @@ export function displayLw(host:HTMLElement,releases:LwRelease[]){
     card.append(element('h3',widget.title),element('div','Planungsannahmen oder operativer Bestand fehlen.','lw-plan-result'));continue;
    }
    card.append(element('h3',widget.title));
-   for(const id of widget.metrics){
+   if(['LW-W034','LW-W036','LW-W037','LW-W048'].includes(p.widgetId)){
+    geoCard(card,p.widgetId,selected.geo,selected.metrics.some(m=>m.id==='LW-M048'&&m.value!==null));
+   }else for(const id of widget.metrics){
     const def=lwMetricDefinitions.find(d=>d.id===id)!;
     const a=selected.metrics.find(m=>m.id===id);
     const v:LwMetricValue|undefined=a?{id,value:a.value,source:def.sources.join(', '),asOf:a.day,coverage:'NOT_PROVEN',
      state:a.value===null&&id!=='LW-M040'?'not-available':'observed-incomplete',detail:def.rule,groups:id==='LW-M014'?a.dimensions.roles:a.groups,
-     dimensions:{...a.dimensions,...(id==='LW-M022'?{months:a.groups}:id==='LW-M015'?{tariffs:a.dimensions.products,partners:a.dimensions.mappedSuppliers}:{})}}:undefined;
+     dimensions:{...a.dimensions,...(id==='LW-M022'?{months:a.groups}:id==='LW-M015'?{tariffs:a.dimensions.productMonths??a.dimensions.products,partners:a.dimensions.mappedSuppliers}:{})}}:undefined;
     if(p.widgetId==='LW-W027'||p.widgetId==='LW-W002'||p.widgetId==='LW-W020'){
      card.append(element('p',def.title+' · '+number(a?.value)));
+     if(p.widgetId==='LW-W027'&&a&&a.value!==null){
+      const monthly=id==='LW-M024'?a.dimensions.months:a.groups;
+      const annual:Record<string,number>={};
+      for(const [k,n] of Object.entries(monthly??{})){
+       const year=k==='Unbekannt'?k:k.slice(0,4);annual[year]=(annual[year]??0)+n;
+      }
+      const series=[a.dimensions.weeks,monthly,annual];
+      const unit=element('select'),chart=element('div');
+      unit.setAttribute('aria-label','Zeitbasis '+def.title);
+      options(unit,[['0','ISO-Woche'],['1','Monat'],['2','Jahr']],'1');
+      function drawPeriods(){
+       const values=Object.entries(series[+unit.value]??{}).sort(([a],[b])=>{
+        const order=(s:string)=>s.startsWith('KW ')?s.slice(-4)+s.slice(3,5):s;
+        return order(a).localeCompare(order(b));
+       });
+       const max=values.reduce((m,[,n])=>Math.max(m,n),1);
+       chart.replaceChildren();chart.style.cssText='max-height:14rem;overflow:auto';
+       if(!values.length)chart.append(element('p','Keine belegten Zeitgruppen.'));
+       for(const [k,n] of values){
+        const bar=element('div');bar.style.cssText='height:.5rem;background:#006548;width:'+100*n/max+'%';
+        chart.append(element('p',(unit.value==='1'&&k!=='Unbekannt'?month(k):k)+' · '+number(n)),bar);
+       }
+      }
+      unit.onchange=drawPeriods;drawPeriods();card.append(unit,chart);
+     }
      if(!previous)card.append(element('p','Kein Vergleich ausgewählt.','small'));
     }else renderLwMetric(card,p,id,v);
     if(detail&&a)card.append(element('p','Wert: '+number(a.value)+(id==='LW-M019'?' %':'')));

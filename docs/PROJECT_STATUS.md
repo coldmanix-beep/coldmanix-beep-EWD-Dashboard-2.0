@@ -209,3 +209,7 @@ Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konf
 ### #51 · Aggregate und Fachansichten
 
 [Prüfstand #49](P5A_LW003_JAHRESLAUF.md) und [Fachansichten](P5A_LW_ABNAHME.md). Freigabe mit expliziter Bestätigung, eigener Abschlussdatei und kontrollierten Aggregaten im vorhandenen 04_RELEASE. KA-Marker bleiben unverändert. 185 lokale Kerntests bestanden, darunter abgewiesene private Felder, unvollständiger Schreibvorgang, unveränderte Wiederholung, beschädigte Freigabe und vollständige Wiederherstellung. Sechs Ansichten und 52 Standardplätze mit synthetischen Daten im Browser geprüft. Kein Zwischenpaket.
+
+### #52 · Gemeinsamer Beta.3-Prüfstand
+
+[Native Regression #51](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50321795106) bestanden. [Prüfbereiche und Grenzen](P5A_BETA3.md), [Einzelbelege](P5A_PLAETZE.md). Lokal 188 Kernprüfungen, Typprüfung, Build und Browserfall über alle sieben Ansichten bestanden. Korrekturen an Sicherung, Kartenbeschriftung und Zeitvergleich. Die externe Quellenbelegung, Schutzregel und realer Firmenbetrieb sind nicht abgenommen. Abschließende CI und Paketprüfung separat nachweisen.

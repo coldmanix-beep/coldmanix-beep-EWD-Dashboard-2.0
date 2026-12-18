@@ -1,3 +1,4 @@
+import {isoWeek} from '../locale';
 /** Private Beta.1 working foundation. Observed populations are not completeness claims.
  * All calculations use existing verified manifests/rows; no duplicate ingestion or viewer export. */
 import { confirmLwQuery } from './lw-confirmation';
@@ -53,7 +54,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   let infos=0,incompleteInfo=0,done=0,all=0,count=0,mass=0,operative=0,unknown=0,errors=0;
   const dict=():Record<string,number>=>Object.create(null);
   const roles=dict(),byNetwork=dict(),bySupplier=dict(),unmappedRoles=dict(),mappedPartners=dict();
-  const regions=dict(),byStatus=dict(),byDay=dict(),byPi=dict(),byReason=dict(),queues=dict(),groups=dict(),ages=dict(),classes=dict(),months=dict(),partners=dict(),faults=dict(),reasons=dict(),senders=dict();
+  const weeks=dict(),regions=dict(),byStatus=dict(),byDay=dict(),byPi=dict(),byReason=dict(),queues=dict(),groups=dict(),ages=dict(),classes=dict(),months=dict(),partners=dict(),faults=dict(),reasons=dict(),senders=dict();
   const rules=settings.settings.status.filter(r=>r.source===source&&r.field==='FXPROZESSSTATUSID');
   const bound=entries.every(e=>!!e.manifest.referenceVersion&&rules.some(r=>r.reference===e.manifest.referenceVersion&&r.class==='operative'));
   const errorBound=entries.every(e=>!!e.manifest.referenceVersion&&rules.some(r=>r.reference===e.manifest.referenceVersion&&r.errorClass.trim()));
@@ -68,7 +69,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
      const status=r.statuses.FXPROZESSSTATUSID;
      const pending=keys.add(r.parent,{day:m.asOf,scope:r.scope,status:status?.id??null,statusState:status?.state??'fehlt',
       companyCode:company(at),sender:source==='LW_007'?at('ABSENDER'):null,reference:m.referenceVersion,created:r.dates.created?.state==='valid'?r.dates.created.value:null,conflict:false,
-      tariff:at('TARIF'),region:r.geo.state==='candidate'?JSON.stringify([r.geo.plz,r.geo.ort]):null,pi:(source==='LW_007'?at('PRUEFIDENT_EINGANG'):at('PRUEFIDENT'))?.toUpperCase()??null,
+      tariff:at('TARIF'),region:r.geo.plz?JSON.stringify([r.geo.plz,r.geo.ort]):'Unbekannt',pi:(source==='LW_007'?at('PRUEFIDENT_EINGANG'):at('PRUEFIDENT'))?.toUpperCase()??null,
       sector:at('SPARTE'),reason:at(source==='LW_007'?'NATRANSAKTIONSGRUND':'CRM_GRUND')?.toUpperCase()??null,
       partners:source==='LW_003'?['SENDER','EMPFAENGER'].map(k=>[k,at(k+'_ROLLE'),at(k)] as [string,string|null,string|null]):[]});
      if(pending)await pending;
@@ -84,6 +85,10 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
     if(scope.tariff&&!v.tariff){unknown++;return;}
     if(scope.tariff&&scope.tariff!==v.tariff)return;
     count++;
+    if(source==='LW_003'||source==='LW_007'||source==='LW_006'&&v.scope==='E02'){
+     add(weeks,created?isoWeek(created):'Unbekannt');
+     if(source==='LW_007')add(months,created?.slice(0,7)||'Unbekannt');
+    }
     if(source==='LW_002'){
      add(byStatus,v.status||'Unbekannt');
      const rule=v.statusState==='zugeordnet'?rules.find(r=>r.id===v.status&&r.reference===v.reference):undefined;
@@ -113,7 +118,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
      }
     }else if(source==='LW_006'){
      add(groups,v.scope==='E02'?'E02':v.scope?'Andere':'Unbekannt');
-     if(v.scope==='E02'){add(reasons,v.reason||'Unbekannt / mehrdeutig');add(regions,v.region||'Unbekannt');add(months,created?.slice(0,7)||'Unbekannt');}
+     if(v.scope==='E02'){add(reasons,v.reason||'Unbekannt / mehrdeutig');add(regions,v.region||'Konflikt');add(months,created?.slice(0,7)||'Unbekannt');}
     }else {add(groups,v.scope==='1'?'Kündigung':v.scope==='0'?'Sonstige':'Unbekannt');add(byReason,v.reason||'Unbekannt');
      if(v.scope==='1')add(senders,v.sender||'Unbekannt / mehrdeutig');
      if(infoPairs.size){if(!v.pi||!v.reason)incompleteInfo++;else if(infoPairs.has(v.pi+':'+v.reason))infos++;}
@@ -123,7 +128,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   if(day===h.lastObservation&&all!==h.currentParents)fail('LW-KPI: Kontrollmenge der Historie stimmt nicht.');
   const emit=(id:LwMetricId,n:number|null,detail:string,g?:Record<string,number>)=>{
    const value=unknown&&count===0?null:n;
-   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?(id==='LW-M013'?{byPi,byNetwork,bySupplier,unmappedRoles}:id==='LW-M014'?{mappedPartners,roles}:{byDay}):source==='LW_006'?{regions,months}:{byReason,senders}});
+   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?(id==='LW-M013'?{byPi,byNetwork,bySupplier,unmappedRoles}:id==='LW-M014'?{mappedPartners,roles}:{byDay,weeks}):source==='LW_006'?{regions,months,weeks}:{byReason,senders,months,weeks}});
   };
   if(source==='LW_002'){
    const prior=known.filter(e=>e.manifest.asOf<day).at(-1)?.manifest.asOf;

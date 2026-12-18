@@ -310,8 +310,8 @@ test('Revision 8: cross-check each of the 53 metric decisions with one five-sour
   1:2,2:1,3:1,4:1,5:'unavailable',6:2,7:'unavailable',8:1,9:1,10:1,
   11:2,12:2,13:1,14:2,15:2,16:1,17:1,18:1,19:50,20:1,
   21:1,22:1,23:1,24:1,25:1,26:'unavailable',27:1,28:'unavailable',29:'unavailable',30:'unavailable',
-  31:'unavailable',32:'unavailable',33:'unavailable',34:'unavailable',35:'scenario',36:'scenario',37:'scenario',38:'scenario',39:'reserved',40:null,
-  41:1,42:0,43:'unavailable',44:'unavailable',45:'scenario',46:'disabled',47:null,48:1,49:'reserved',50:null,
+  31:'unavailable',32:'unavailable',33:'unavailable',34:'unavailable',35:'scenario',36:'scenario',37:'scenario',38:'scenario',39:'geo',40:null,
+  41:1,42:0,43:'unavailable',44:'unavailable',45:'scenario',46:'disabled',47:null,48:1,49:'geo',50:null,
   51:2,52:1,53:'reserved'
  };
  const report=[];

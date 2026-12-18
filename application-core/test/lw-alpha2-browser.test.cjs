@@ -246,7 +246,7 @@ test('alpha.2: mixed KA and LW run, conflict retains original and previous activ
  }finally{await env.close()}
 });
 test('alpha.2 offline file startup without external requests',async()=>{
- const env=await environment();try{const ctx=await env.launch('de-DE'),page=ctx.pages()[0];await ctx.setOffline(true);await page.goto(pathToFileURL(join(dist,'START_HIER.html')).href);assert.ok((await page.title()).includes('0.6.0-alpha.3'));await page.goto(pathToFileURL(join(dist,'01_ADMIN/Admin.html')).href);await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-preview-card').count(),1);await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory').count(),1);await page.goto(pathToFileURL(join(dist,'04_RELEASE/Dashboard.html')).href);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);}finally{await env.close()}
+ const env=await environment();try{const ctx=await env.launch('de-DE'),page=ctx.pages()[0];await ctx.setOffline(true);await page.goto(pathToFileURL(join(dist,'START_HIER.html')).href);assert.ok((await page.title()).includes('0.6.0-beta.3'));await page.goto(pathToFileURL(join(dist,'01_ADMIN/Admin.html')).href);await panel(page,'wochenlauf');assert.equal(await page.locator('#lw-preview-card').count(),1);await panel(page,'data');assert.equal(await page.locator('#lw-base-inventory').count(),1);await page.goto(pathToFileURL(join(dist,'04_RELEASE/Dashboard.html')).href);assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);}finally{await env.close()}
 });
 
 test('alpha.3: migrate normalized Alpha.2 delivery; yearly and overlapping regular observations through the worker',async()=>{
@@ -406,7 +406,7 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    await page.waitForFunction(text=>document.querySelector('#status').textContent.includes(text),message,{timeout:3600000});
    const maxTickMs=await page.evaluate(()=>{clearInterval(window.tick);return window.maxPause;});
    await sample();
-   console.log({phase,ms:Date.now()-start,maxTickMs,peakDisk,systemChromiumRssKiB:peakRss});
+   console.log(JSON.stringify({phase,ms:Date.now()-start,maxTickMs,peakDisk,systemChromiumRssKiB:peakRss}));
    }finally{clearInterval(timer);}
   };
   const check=async expected=>{
@@ -616,7 +616,7 @@ test('beta.1: load all 57 default slots once, preserve draft and private setting
   await click(page,'lw-settings-load','Regelstand gelesen');
   await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);
   const initial=await saved(page,root);
-  for(const [board,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,staffing:6,geo:5})){
+  for(const [board,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,geo:5,staffing:6,geo:5})){
    await page.locator('#lw-editor-board').selectOption(board);
    await click(page,'lw-editor-default');
    const tiles=page.locator('#lw-editor-grid [data-instance]');
@@ -632,7 +632,7 @@ test('beta.1: load all 57 default slots once, preserve draft and private setting
  }finally{await env.close();}
 });
 
-test('beta.2: publish approved aggregates, navigate six boards, inspect and return, protect private data',async()=>{
+test('beta.3: publish approved aggregates, navigate seven boards, inspect and return, protect private data',async()=>{
  const env=await environment(),root='LwBoards';
  try{
   const ctx=await env.launch('de-DE'),page=ctx.pages()[0];
@@ -643,7 +643,18 @@ test('beta.2: publish approved aggregates, navigate six boards, inspect and retu
   const cols=stock.revisions[0].columns;
   const entry=(id,status)=>cols.map(c=>({GPKUWECHSELID:id,FXPROZESSSTATUSID:status,FXPROZESSID:'11',FXPROZESSGRUPPENID:'10',TAG:'2026-01-01',SPARTE:'Strom'})[c]??'').join(';');
   const cases=[cols.join(';'),entry('1','101'),entry('2','11002361')].join('\r\n')+'\r\n';
-  await prepare(page,root,[...profileFiles,[p.exportName+'_BASE_2026-12-31.csv',csv],[stock.exportName+'_BASE_2026-12-31.csv',cases]]);
+  const deliveries=['LW_005','LW_006','LW_007'].map(id=>{
+   const profile=lwProfiles.find(x=>x.id===id),fields=profile.revisions[0].columns;
+   const body=Array.from({length:6},(_,i)=>{
+    const data={[profile.key]:String(i+1),[profile.creationField]:profile.dateFormat==='ISO'?'2026-01-01':'01.01.2026 12:34:56',
+     LIEFERSTELLE_PLZ:i<4?'01234':'01235',LIEFERSTELLE_ORT:i<4?'Testort':'Testdorf',SPARTE:'Strom',
+     ANMELDUNG_ID:String(100+i),ANMELDUNG_ANTWORT_ID:String(200+i),AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'02.01.2026',
+     KATEGORIE_CODE:'E03',CRM_KATEGORIE:i===3?'E01':'E02',CRM_GRUND:'Z01',IST_KUENDIGUNG:'1',NATRANSAKTIONSGRUND:'Z01'};
+    return fields.map(c=>data[c]??'').join(';');
+   });
+   return [profile.exportName+'_BASE_2026-12-31.csv',[fields.join(';'),...body].join('\r\n')+'\r\n'];
+  });
+  await prepare(page,root,[...profileFiles,...deliveries,[p.exportName+'_BASE_2026-12-31.csv',csv],[stock.exportName+'_BASE_2026-12-31.csv',cases]]);
   await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');
   await panel(page,'statusgruppen');
   const header='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;Beschreibung';
@@ -664,6 +675,22 @@ test('beta.2: publish approved aggregates, navigate six boards, inspect and retu
   await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
   await page.locator('#lw-settings-confirm').check();
   await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
+  await page.locator('#geo-form summary').click();
+  await page.locator('#geo-day').fill('2026-01-01');
+  await page.locator('#geo-license').fill('TEST');
+  await page.locator('#geo-credit').fill('Synthetische Orte');
+  const geo=['01234\tTestort','01235\tTestdorf'].map((v,i)=>'DE\t'+v+'\t\t\t\t\t\t\t51\t'+(10+i)+'\t4').join('\n');
+  await page.locator('#geo-file').setInputFiles({name:'DE.txt',mimeType:'text/plain',buffer:Buffer.from(geo)});
+  await click(page,'geo-check','Referenz geprüft');
+  assert.match(await page.locator('#geo-preview').innerText(),/2 DE-Punkte/);
+  await page.locator('#geo-confirm').check();
+  await click(page,'geo-save','GEO-Version aktiviert');
+  await page.locator('#geo-base').selectOption({index:1});
+  await page.locator('#geo-min').fill('2');
+  await page.locator('#geo-policy').fill('TEST-2');
+  await page.locator('#lw-cohort-from').fill('2026-01-01');
+  await page.locator('#lw-cohort-to').fill('2026-12-31');
+  await page.locator('#geo-allow').check();
   const ka=(await saved(page,root)).results;
   await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
   await click(page,'lw-share','ausdrücklich bestätigen');
@@ -695,9 +722,101 @@ test('beta.2: publish approved aggregates, navigate six boards, inspect and retu
   await chart.getByRole('button',{name:'Details'}).click();
   assert.match(await chart.innerText(),/LW-M011/);
   await viewer.getByRole('button',{name:'Zurück zur Übersicht'}).click();
-  for(const [key,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,staffing:6})){
+  const expectedCards=[
+  "",
+  "gesamt · 2",
+  "gesamt · 2",
+  "Hinzugekommene IDs · Nicht verfügbar",
+  "91–365 2",
+  "101 1 11002361 1",
+  "Nur bei vorhandenem aktiven Fristfeld",
+  "Arbeitsbestand · 1",
+  "Massenklärfallbestand 1",
+  "01.2026 1 02.2026 2",
+  "Mo 1 Di 1 Sa 1",
+  "101 2 102 1",
+  "Nicht verfügbar",
+  "Nicht verfügbar",
+  "Nicht verfügbar",
+  "Neukundenaufträge · 6",
+  "CRM-Neukundenaufträge 6",
+  "Anmeldequote · 100 %",
+  "Nicht zugeordnet 6",
+  "01.2026 · Nicht zugeordnet 6",
+  "Abgelehnte Anmeldeversuche · Keine Daten",
+  "01.2026 5",
+  "Z01 5",
+  "Informationsmeldungen · Nicht verfügbar",
+  "Z01 6",
+  "LW_006 ohne Enddatum",
+  "Als vollständiger Versorgungssaldo nicht",
+  "01.2026 · 1 02.2026 · 2",
+  "Monat 1 0",
+  "0 VZÄ",
+  "Operative Fälle: 1",
+  "",
+  "LW_002 1 LW_003 1 LW_005 1 LW_006 1 LW_007 1",
+  "bestätigtem Termin 6",
+  "2 sichtbare Positionen",
+  "Nicht verfügbar",
+  "Testort · 1",
+  "M039 100 % von 6",
+  "Nicht verfügbar",
+  "Nicht verfügbar",
+  "Nicht verfügbar ohne echte Abschlussereignisse",
+  "Nicht verfügbar ohne Status-seit-Zeitpunkt",
+  "Anmeldeversuche 6",
+  "E03 / Flag unbekannt / keine ID beobachtet 6",
+  "SENDER · Unbekannt 3",
+  "Antwortpflicht, aktive Frist",
+  "Keine belegte Verteilung",
+  "Nicht verfügbar ohne vergleichbaren tatsächlichen Anfangsbestand",
+  "Testort · 4",
+  "240 Stück 120 produktive Stunden"
+];
+  const evidence=[];
+  for(const [key,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,geo:5,staffing:6})){
    await viewer.locator('[data-lw-board="'+key+'"]').click();
    assert.equal(await viewer.locator('#board [data-widget]').count(),n);
+   if(key==='management'){
+    const periods=viewer.locator('[data-widget="LW-W027"]');
+    assert.equal(await periods.locator('select').count(),4);
+    for(const [unit,expected] of [['0','KW 01 / 2026'],['2','2026 · 3'],['1','02.2026 · 2']]){
+     for(const select of await periods.locator('select').all())await select.selectOption(unit);
+     assert.ok((await periods.innerText()).includes(expected),expected);
+    }
+   }
+   if(key==='geo'){
+    const map=viewer.locator('[data-widget="LW-W034"]'),moves=viewer.locator('[data-widget="LW-W036"]');
+    assert.match(await viewer.locator('[data-widget="LW-W037"]').innerText(),/100 % von 6.*exakt 6/);
+    const search=map.getByLabel('Kartensuche');
+    await search.fill('Test');assert.match(await map.innerText(),/2 Treffer/);
+    await map.getByRole('button',{name:'01234 Testort · 4'}).click();
+    for(const mode of ['heat','cluster','point'])await map.getByLabel('Kartenmodus').selectOption(mode);
+    await map.locator('canvas').press('ArrowLeft');
+    await map.getByRole('button',{name:'Vergrößern'}).click();
+    assert.match(await map.innerText(),/Zoom 32/);
+    await map.getByRole('button',{name:'Karte zurücksetzen'}).click();
+    assert.equal(await search.inputValue(),'');
+    const layer=moves.getByLabel('Kartenebene');
+    assert.equal(await layer.locator('option').count(),3);
+    for(const [index,n] of [4,3,1].entries()){
+     await layer.selectOption({index});await moves.getByLabel('Kartensuche').fill('01234');
+     assert.ok((await moves.innerText()).includes('Testort · '+n));
+    }
+    if(snapshots)await map.screenshot({path:join(snapshots,'lw-geo.png')});
+   }
+   if(key==='acquisition')assert.match(await viewer.locator('[data-widget="LW-W015"]').innerText(),/· 6/);
+   if(key==='cancellation')assert.match(await viewer.locator('[data-widget="LW-W022"]').innerText(),/Z01[ⓘ\s]+5/);
+   for(const card of await viewer.locator('#board [data-widget]').all()){
+    const content=await card.innerText();
+    assert.doesNotMatch(content,/NaN|undefined|Infinity|EBD/);
+    const id=await card.getAttribute('data-widget');
+    assert.ok(content.trim().split('\n').length>=2,id);
+    const expected=expectedCards[Number(id.slice(-3))];
+    assert.ok(expected&&content.replaceAll('ⓘ',' ').replace(/\s+/g,' ').includes(expected),key+' '+id+' '+expected);
+    evidence.push([key,id,content]);
+   }
    const instances=await viewer.locator('#board [data-slot]').evaluateAll(nodes=>nodes.map(e=>e.dataset.slot));
    for(const slot of instances){
     const detail=viewer.locator('[data-slot="'+slot+'"]').getByRole('button',{name:'Details'});
@@ -717,6 +836,8 @@ test('beta.2: publish approved aggregates, navigate six boards, inspect and retu
     await viewer.locator('.lw-boards').screenshot({path:join(snapshots,'lw-process.png')});
    }
   }
+  assert.equal(evidence.length,57);
+  if(snapshots)await fs.writeFile(join(snapshots,'lw-evidence.json'),JSON.stringify(evidence));
   const plan=viewer.locator('[data-widget="LW-W030"]');
   assert.match(await plan.innerText(),/Operative Fälle: 1/);
   await plan.getByLabel('Zufluss pro Monat').fill('241');

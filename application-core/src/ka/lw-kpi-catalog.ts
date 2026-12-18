@@ -1,7 +1,7 @@
 /** P5 Revision 8: stable reservations, not executable formulas. Source-specific LW definitions are separate from the existing KA registry. */
 export type LwMetricId = `LW-M${string}`;
 export type LwWidgetId = `LW-W${string}`;
-export type LwMetricDefinition={id:LwMetricId;title:string;rule:string;implementation:'observed'|'scenario'|'reserved'|'unavailable'|'disabled';version:1;sources:readonly string[];grain:string;timeBasis:string};
+export type LwMetricDefinition={id:LwMetricId;title:string;rule:string;implementation:'observed'|'scenario'|'geo'|'reserved'|'unavailable'|'disabled';version:1;sources:readonly string[];grain:string;timeBasis:string};
 export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
   {
     "id": "LW-M001",
@@ -427,11 +427,11 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M039",
     "title": "Geo-Zuordnungsquote",
     "rule": "Eindeutige geografische Zuordnung / distinct fachliche Einheiten; formale PLZ-Gültigkeit, PLZ-Referenztreffer, exakter Orts-/Gemeindetreffer und Konflikt unterscheiden.",
-    "implementation": "reserved",
+    "implementation": "geo",
     "version": 1,
-    "sources": [],
-    "grain": "noch nicht freigegebene Formel",
-    "timeBasis": "noch nicht freigegebene Zeitbasis"
+    "sources": ["LW_005","LW_006"],
+    "grain": "Eindeutige Aufträge je Quelle",
+    "timeBasis": "Anlageperiode und Wissen"
   },
   {
     "id": "LW-M040",
@@ -541,7 +541,7 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M049",
     "title": "Regionale Abmeldeaufträge",
     "rule": "E02 nach geprüfter Ortszuordnung",
-    "implementation": "reserved",
+    "implementation": "geo",
     "version": 1,
     "sources": [
       "LW_006"

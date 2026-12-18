@@ -1,3 +1,5 @@
+import {geoCard} from './geo-map';
+import type {GeoResult} from './geo-results';
 /** Private LW form and layout editor; the existing sealed settings workflow is
  * the only persistence mechanism. All changes remain in memory until a draft is saved. */
 import { fail, newId } from '../contracts';
@@ -21,6 +23,7 @@ const widget=(id:string)=>lwWidgetReservations.find(w=>w.id===id);
 export function lwSettingsEditor(){
  const host=byId('lw-editor'),notice=byId('lw-editor-notice'),grid=byId('lw-editor-grid'),preview=byId('lw-editor-preview');
  let current:LwSettings=emptyLwSettings(),expected:string|null=null,baseLabel='',dirty=false,refs:string[]=[],values:LwMetricValue[]=[];
+ let geo:GeoResult|undefined;
  let statusIndex=-1,aliasIndex=-1,selected='',drag:{instance:string;mode:'move'|'resize'}|null=null;
  const note=(s:string)=>{notice.textContent=s;};
  const info=()=>{byId('lw-editor-base').textContent=baseLabel+(dirty?' · Nicht gespeicherte Änderungen':' · Keine ungespeicherten Änderungen');};
@@ -112,7 +115,8 @@ export function lwSettingsEditor(){
   for(const p of items()){
    const w=widget(p.widgetId)!;const card=element('div','','card');card.style.gridColumn=(p.x+1)+' / span '+p.w;card.style.gridRow=(p.y+1)+' / span '+p.h;card.style.minWidth='0';card.style.overflowWrap='anywhere';card.append(element('h3',w.title));
    card.dataset.widget=p.widgetId;
-   for(const id of w.metrics)renderLwMetric(card,p,id,values.find(v=>v.id===id));
+   if(['LW-W034','LW-W036','LW-W037','LW-W048'].includes(p.widgetId))geoCard(card,p.widgetId,geo,values.some(m=>m.id==='LW-M048'&&m.value!==null));
+   else for(const id of w.metrics)renderLwMetric(card,p,id,values.find(v=>v.id===id));
    cards.append(card);
   }
  }
@@ -136,9 +140,9 @@ export function lwSettingsEditor(){
  grid.addEventListener('drop',e=>{if(!drag)return;e.preventDefault();const d=drag;drag=null;safe(()=>{const p=items().find(p=>p.instanceId===d.instance);if(!p)return;selected=p.instanceId;const rect=grid.getBoundingClientRect();const x=Math.max(0,Math.floor((e.clientX-rect.left)*12/rect.width)),y=Math.max(0,Math.floor((e.clientY-rect.top+grid.scrollTop)/32));adjust(d.mode==='move'?{x:Math.min(12-p.w,x),y}:{w:Math.max(2,x-p.x+1),h:Math.max(2,y-p.y+1)});});});
  host.hidden=true;
  return {
-  clear(){expected=null;current=emptyLwSettings();values=[];host.hidden=true;preview.replaceChildren();grid.replaceChildren();},
+  clear(){geo=undefined;expected=null;current=emptyLwSettings();values=[];host.hidden=true;preview.replaceChildren();grid.replaceChildren();},
   load(value:LwSettings,versions:readonly string[],latest:string,label:string){current=structuredClone(value);refs=[...versions];expected=latest;baseLabel=label;dirty=false;values=[];host.hidden=false;input('lw-editor-status-search').value='';input('lw-editor-alias-search').value='';showStatus();showAlias();selected='';showGrid();info();note('Änderungen werden erst als geprüfter Entwurf gespeichert.');},
   value(){ready();if(!dirty)fail('Keine Änderungen im Arbeitsentwurf.');return {expected:expected!,settings:checkedLwSettings(structuredClone(current))};},
-  setValues(next:LwMetricValue[]){values=[...next];if(expected!==null)showPreview();}
+  setValues(next:LwMetricValue[],result?:GeoResult){geo=result;values=[...next];if(expected!==null)showPreview();}
  };
 }

@@ -44,7 +44,7 @@ Der Katalog vom 03.12.2026 gilt mit den fachlichen Korrekturen der Revision 8. A
 | LW-M036 | Plan-Arbeitsstunden | Summe(Bestand/Zufluss je Gruppe × Minuten pro Fall)/60 | scenario |
 | LW-M037 | Plan-Personalbedarf | benötigte Stunden / verfügbare produktive Stunden je VZÄ; Zielabbau je Monat | scenario |
 | LW-M038 | Plan-Bestandsverlauf | max(0, Bestand+Zufluss-min(Bestand+Zufluss,Kapazität)); nur klassifizierter Bestand oder Szenariowert | scenario |
-| LW-M039 | Geo-Zuordnungsquote | Eindeutige geografische Zuordnung / distinct fachliche Einheiten; formale PLZ-Gültigkeit, PLZ-Referenztreffer, exakter Orts-/Gemeindetreffer und Konflikt unterscheiden. | reserved |
+| LW-M039 | Geo-Zuordnungsquote | Eindeutige geografische Zuordnung / distinct fachliche Einheiten; formale PLZ-Gültigkeit, PLZ-Referenztreffer, exakter Orts-/Gemeindetreffer und Konflikt unterscheiden. | geo |
 | LW-M040 | Import- und Zeitraumabdeckung | vollständig/teilweise/fehlend/echte Null aus freigegebenem Manifest; keine Inferenz aus min/max | observed |
 | LW-M041 | Bestätigte Lieferbeginne aus Auftragskohorte | Bestätigte Lieferbeginne bis Stichtag nach ursprünglicher Auftragskohorte; kein tatsächlicher Kundenbestand. | observed |
 | LW-M042 | Geplante bestätigte Lieferbeginne | AA_STATUS_ID in freigegebenen IDs, AA_GEMELDETER_BEGINN nach Stichtag; distinct CRMAUFTRAGSID. | observed |
@@ -112,7 +112,7 @@ observed = Berechnungsweg, Abdeckung offen. scenario = Planmodell. reserved = of
 
 ## Zusätzliche Prüfziele
 
-Auftragssaldo (LW005 minus E02-LW006, gleiche Periode und Auswahl), regionale Abmeldungen, getrennte Wettbewerbsaktivität, Kohortenreife, Laufzeitverteilung und Lieferbeginnrisiko. Eigene IDs erst nach Prüfung der Regeln.
+Auftragssaldo (LW005 minus E02-LW006, gleiche Periode und Auswahl), regionale Abmeldungen, getrennte Wettbewerbsaktivität, Kohortenreife, Laufzeitverteilung und Lieferbeginnrisiko. M048 bis M053 siehe Kennzahlprüfung.
 
 Pro Kennzahl sind Zähleinheit, Herkunft, Referenzversion, Stichtag, Filter, Grenzwerte, fehlende Daten und Kontrollsumme nachzuweisen. Pro Widget sind Diagrammtyp, Gruppierung, Filter, Rückweg, Größenänderung und Rechte zu testen. Alle sieben Ansichten und 57 Platzierungen bleiben im Prüfumfang.
 
@@ -216,3 +216,7 @@ Prüfbereich R20–R26 gemäß #51. Die folgende Tabelle ordnet die lokalen Prü
 | Gemeinsame Prüfung | 52 / 52 | Keine Seitenüberbreite bei 740 und 1.366 Pixeln. Detail und Rückweg für alle Schaltflächen, Planung direkt bedienbar |
 
 Die private Berechnung erfolgt im Admin. Der Viewer wechselt zwischen ausdrücklich freigegebenen Auswahlen. Für den Vergleich werden dieselbe Regelversion, Gesellschaft und Sparte verlangt. Tarifgefilterte Auswahlen sind vom Vergleich ausgeschlossen, da Tariftexte nicht im Viewer vorliegen. Eine eigene Abfrage privater Daten aus dem Viewer ist ausgeschlossen. Die Prüfungen zu fehlenden Quellen belegen keinen vollständigen Positivtest aller Diagrammarten. Nicht verfügbare Regeln bleiben offen.
+
+## #52 · Gesamtprüfung
+
+[Einzelnachweise der 57 Plätze](P5A_PLAETZE.md) und [53 Kennzahlentscheidungen](P5A_KPI_PRUEFUNG.md) ergänzen die 49 Bindungen oben. W031 ist aus der Oberfläche ausgeschlossen. [GEO-Prüfstand und Betriebsgrenzen](P5A_BETA3.md). Der [native Lauf e2d85c0](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50321795106) ist bestanden. Abschlussläufe und genauer Programmstand siehe separaten Prüfbericht.

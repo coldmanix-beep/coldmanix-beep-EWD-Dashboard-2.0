@@ -46,7 +46,7 @@ Die Zahlenspalten enthalten das unabhängige Soll und das Ergebnis der Engine. B
 | LW-M036 | — | noch nicht freigegebene Formel | noch nicht freigegebene Zeitbasis | scenario | scenario |
 | LW-M037 | — | noch nicht freigegebene Formel | noch nicht freigegebene Zeitbasis | scenario | scenario |
 | LW-M038 | — | noch nicht freigegebene Formel | noch nicht freigegebene Zeitbasis | scenario | scenario |
-| LW-M039 | — | noch nicht freigegebene Formel | noch nicht freigegebene Zeitbasis | reserved | reserved |
+| LW-M039 | LW_005, LW_006 | Eindeutige Aufträge je Quelle | Anlageperiode und Wissen | geo | geo |
 | LW-M040 | LW_002, LW_003, LW_005, LW_006, LW_007 | Liefermanifest | Quellstichtag | kein Gesamtwert | kein Gesamtwert |
 | LW-M041 | LW_005 | CRMAUFTRAGSID | ursprüngliche Anlagekohorte / bestätigter Termin | 1 | 1 |
 | LW-M042 | LW_005 | CRMAUFTRAGSID | bestätigter Termin nach Wissensstichtag | 0 | 0 |
@@ -56,7 +56,7 @@ Die Zahlenspalten enthalten das unabhängige Soll und das Ergebnis der Engine. B
 | LW-M046 | — | noch nicht freigegebene Formel | noch nicht freigegebene Zeitbasis | disabled | disabled |
 | LW-M047 | LW_005 | ANMELDUNG_ID | Anlageperiode und Wissensstand | kein Gesamtwert | kein Gesamtwert |
 | LW-M048 | LW_005, LW_006 | CRM-Aufträge | Anlageperiode / Wissensstichtag | 1 | 1 |
-| LW-M049 | LW_006 | CRM-Aufträge | Anlageperiode / Wissensstichtag | reserved | reserved |
+| LW-M049 | LW_006 | CRM-Aufträge | Anlageperiode / Wissensstichtag | geo | geo |
 | LW-M050 | LW_005, LW_007 | getrennte Quell-IDs | Anlageperiode / Wissensstichtag | kein Gesamtwert | kein Gesamtwert |
 | LW-M051 | LW_005 | CRM-Aufträge | Anlageperiode / Wissensstichtag | 2 | 2 |
 | LW-M052 | LW_005 | CRM-Aufträge | Anlageperiode / Wissensstichtag | 1 | 1 |
@@ -77,3 +77,7 @@ Für 3, 6 und 12 Monate wurde ein operativer Fall aus M004 übernommen. Der tech
 ## Ergänzender Positiv- und Negativtest M047
 
 „M047 accepts only exclusively negative attempts“ prüft den Ablehnungsstatus 101 unter der präzisen REF-Version des Imports. Drei Versuche bestehen aus einer rein negativen Antwortmenge mit Dublette, einer gemischten Antwortmenge und einem unbekannten Status. Ohne Freigabe kein Wert, nach Freigabe genau ein abgelehnter Versuch. Nach Folgeimport mit anderer Referenzversion wieder kein Wert. Soll und Ist stimmen überein.
+
+## GEO-Zusatzprüfung
+
+„geo“ in der Kohorte ohne Referenz kennzeichnet die separate Auswertung. Im Test „M039 and M049“ ergeben zwölf eindeutige Aufträge vier exakte Zuordnungen, zwei eindeutige reine PLZ-Treffer, zwei mehrdeutige, zwei fehlende, einen ungültigen und einen Konflikt. Soll und Ist für M039 sind sechs von zwölf. Für M049 sind drei und ein E02-Auftrag auf zwei Referenzorte verteilt. Die synthetische Schwelle drei unterdrückt die Einzelzelle und wegen der Differenz zur Gesamtsumme auch die Dreierzelle. Die geschützte E02-Ebene enthält keine Ortsnamen. Im Browserfall ergibt die gesonderte TEST-2-Regel vier und zwei Aufträge, drei und zwei E02 sowie einen Saldo von eins und null. Für Testort sind vier bestätigte Liefertermine geprüft. LW007 bleibt separat. M053 bleibt ohne belegte Risikoregel nicht verfügbar.

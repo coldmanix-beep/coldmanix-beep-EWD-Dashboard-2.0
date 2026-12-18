@@ -1,3 +1,4 @@
+import {geoStudio} from './geo-studio';
 import { lwSettingsEditor } from './lw-settings-editor';
 import {checkedLwSettings,emptyLwSettings,readLwSettings,writeLwSettings} from './lw-settings';
 import { checkLwCatalog, lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
@@ -132,16 +133,19 @@ for (const id of ['publish', 'simulate']) { byId(id).hidden = true; byId<HTMLBut
 initShell();
 renderCatalog(byId('kpi-catalog'));
 checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)=>all.indexOf(id)===i));
-table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.filter(d=>d.implementation!=='disabled').map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
-table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.filter(w=>!w.disabled).map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
+table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.filter(d=>d.implementation!=='disabled').map(d=>[d.id,d.title,d.implementation==='geo'?'Mit GEO-Referenz':d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
+table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.filter(w=>!w.disabled).map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Registriert']), 'Keine Widgetreservierungen.');
 const lwEditor=lwSettingsEditor();
 let lwCandidate:LwRelease|undefined;
 let lwBasis='';
-const lwFingerprint=async(folder:FileWriter)=>json((await folder.names()).filter(n=>/^ka-lw-(base-[a-f0-9]{32}\.json$|history-|settings-)/.test(n)).sort());
+const lwFingerprint=async(folder:FileWriter)=>json((await folder.names()).filter(n=>/^ka-lw-(base-[a-f0-9]{32}\.json$|history-|settings-|geo-)/.test(n)).sort());
 let lwKpiAbort:AbortController|undefined;
-const lwFilterIds=['lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
+const studio=geoStudio(action,()=>privateFolder??fail('Datenordner verbinden.'),resetLwApproval);
+const lwFilterIds=['geo-base','geo-policy','geo-min','geo-allow','lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
 for(const id of lwFilterIds)byId(id).addEventListener('change',()=>{
  lwKpiAbort?.abort();lwCandidate=undefined;input('lw-share-confirm').checked=false;
+ byId("geo-result").replaceChildren();
+ if(id!=='geo-allow')input('geo-allow').checked=false;
  if(id.startsWith('lw-cohort-')){input('lw-snapshot-confirm').checked=false;input('lw-info-confirm').checked=false;}
  if(id==='lw-snapshot-from'||id==='lw-snapshot-to')input('lw-snapshot-confirm').checked=false;
  if(id==='lw-info-pairs')input('lw-info-confirm').checked=false;
@@ -165,10 +169,11 @@ action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
   },query);
   if(lwKpiAbort.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
   if(lwBasis!==await lwFingerprint(privateFolder))return fail('LW-Datenstand während der Berechnung geändert. Neu berechnen.');
-  lwEditor.setValues(r);
+  const geo=await studio.calculate(r);
+  lwEditor.setValues(r,geo);
   const state=await readLwSettings(privateFolder);
   if(r.every(m=>m.ruleVersion===(state.active||'builtin-1'))&&r.some(m=>m.value!==null&&m.asOf)){
-   try{lwCandidate=publicLwMetrics(r,query,state.settings,state.names.indexOf(state.active)+1,!!pilotScope);}
+   try{lwCandidate=publicLwMetrics(r,query,state.settings,state.names.indexOf(state.active)+1,!!pilotScope);if(geo)lwCandidate.geo=geo;}
    catch(e){byId('lw-share-note').textContent=userError(e);}
   }
   const summarize=(groups:Record<string,number>)=>{const values=Object.entries(groups);return values.slice(0,20).map(([k,n])=>k+': '+number(n)).join(' · ')+(values.length>20?' · '+number(values.length-20)+' weitere Gruppen (Prüfkurzansicht)':'');};
@@ -192,6 +197,7 @@ action('lw-share','LW-Aggregate freigeben',async()=>{
  return saved?'LW-Aggregate veröffentlicht. KA-Freigabe unverändert.':'Identischer LW-Stand bereits veröffentlicht.';
 },'click',false);
 function resetLwApproval(){
+ byId("geo-result").replaceChildren();input("geo-allow").checked=false;
  lwCandidate=undefined;
  input('lw-share-confirm').checked=false;
  input('lw-snapshot-confirm').checked=false;
@@ -200,6 +206,7 @@ function resetLwApproval(){
  byId('lw-kpi-result').replaceChildren();
 }
 async function showLwSettings(){
+ studio.disconnect();
  resetLwApproval();
  const host=byId('lw-settings-state');lwEditor.clear();lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
  if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
@@ -350,7 +357,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['lw-share','lw-editor-save','lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['geo-save','geo-restore','lw-share','lw-editor-save','lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 

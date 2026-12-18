@@ -10,7 +10,7 @@ const bindings: Record<string, [string,string]> = {
  'LW-W009':['groups','Anlagemonat'], 'LW-W010':['byDay','Wochentag'],
  'LW-W011':['groups','Rohstatus'], 'LW-W012':['byPi','Prüfidentifikator'],
  'LW-W013':['byNetwork','Netzbetreiber nach Richtung'], 'LW-W014':['bySupplier','Lieferanten nach Richtung'],
- 'LW-W018':['partners','Altlieferant'], 'LW-W019':['tariffs','Tarif'],
+ 'LW-W018':['partners','Altlieferant'], 'LW-W019':['tariffs','Tarif / Produkt'],
  'LW-W021':['months','Anlagemonat'], 'LW-W022':['groups','CRM-Grund'],
  'LW-W024':['byReason','Transaktionsgrund'], 'LW-W032':['Lieferungen','Lieferungen je Quelle'],
  'LW-W043':['groups','Kündigungsmerkmal'], 'LW-W044':['groups','Rolle und Richtung'],
@@ -96,7 +96,7 @@ export function renderLwMetric(card:HTMLElement,p:LwPlacement,id:string,v?:LwMet
  function draw(){
   body.replaceChildren();
   for(const [key,n] of rows.slice(offset,offset+12)){
-   const tr=element('tr'),label=element('th',temporal&&/^\d{4}-\d{2}$/.test(key)?month(key):key);
+   const tr=element('tr'),label=element('th',temporal&&/^\d{4}-\d{2}$/.test(key)?month(key):p.widgetId==='LW-W019'&&/^\d{4}-\d{2} · /.test(key)?month(key.slice(0,7))+key.slice(7):key);
    label.scope='row';tr.append(label);
    const td=element('td',number(n));
    if(p.renderer==='bar'){

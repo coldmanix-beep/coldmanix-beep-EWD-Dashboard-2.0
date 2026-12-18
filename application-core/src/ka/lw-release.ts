@@ -1,3 +1,4 @@
+import {checkedGeo,type GeoResult} from './geo-results';
 import { digest, fail, hasKeys, isRecord, json, newId, type FileReader, type FileWriter } from '../contracts';
 import { calendarDate } from '../export-contract';
 import { seal, unseal } from './ledger';
@@ -12,7 +13,7 @@ type Aggregate={id:LwMetricId;value:number|null;day:string|null;unknown:number;d
 export type LwRelease={
  schema:'ewd-lw-public-1';pilot:boolean;at:string;rule:number;
  filters:{from:string;to:string;knowledge:string;sector:string;company:string;tariff:boolean};
- metrics:Aggregate[];boards:LwSettings['boards'];
+ geo?:GeoResult;metrics:Aggregate[];boards:LwSettings['boards'];
 };
 const observed=lwMetricDefinitions.filter(d=>d.implementation==='observed');
 const months=new Set(['LW-M011','LW-M015','LW-M022','LW-M027','LW-M041','LW-M042']);
@@ -30,13 +31,15 @@ function allowedGroup(id:string,k:string){
  if(id==='LW-M051'||id==='LW-M052')return /^\d{1,7}$/.test(k)||['Unbekannt','Nach Wissensstichtag'].includes(k);
  return false;
 }
+const weeks=/^(KW (0[1-9]|[1-4]\d|5[0-3]) \/ \d{4}|Unbekannt)$/;
 const permitted:Record<string,Record<string,RegExp>>={
  'LW-M001':{byStatus:/^(?:[0-9]{1,8}|Unbekannt)$/},
- 'LW-M011':{byDay:/^(?:Mo|Di|Mi|Do|Fr|Sa|So|Unbekannt)$/},
+ 'LW-M011':{weeks,byDay:/^(?:Mo|Di|Mi|Do|Fr|Sa|So|Unbekannt)$/},
  'LW-M013':{byPi:/^(?:[0-9]{5}|Unbekannt)$/,byNetwork:/^(SENDER|EMPFAENGER) · (?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/,bySupplier:/^(SENDER|EMPFAENGER) · (?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/},
  'LW-M014':{roles:/^(SENDER|EMPFAENGER) · (?:NB|LF|Unbekannt)$/},
- 'LW-M015':{products:/^(?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/,mappedSuppliers:/^(?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/},
- 'LW-M024':{byReason:/^(?:[A-Z][0-9]{2}|Unbekannt)$/},
+ 'LW-M015':{weeks,productMonths:/^(?:\d{4}-(?:0[1-9]|1[012])|Unbekannt) · (?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/,products:/^(?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/,mappedSuppliers:/^(?:[A-Z][A-Z0-9_-]{0,15}|Nicht zugeordnet)$/},
+ 'LW-M022':{weeks},
+ 'LW-M024':{weeks,months:/^(?:\d{4}-(?:0[1-9]|1[012])|Unbekannt)$/,byReason:/^(?:[A-Z][0-9]{2}|Unbekannt)$/},
  'LW-M040':{Lieferungen:/^LW_00[23567]$/,'Letzte Zeilenzahl':/^LW_00[23567]$/,'Letzte eindeutige IDs':/^LW_00[23567]$/}
 };
 function dimensions(m:LwMetricValue){
@@ -58,7 +61,7 @@ function dimensions(m:LwMetricValue){
  return out;
 }
 export function checkedLwRelease(input:unknown):LwRelease{
- if(!isRecord(input)||!hasKeys(input,['schema','pilot','at','rule','filters','metrics','boards'])||
+ if(!isRecord(input)||!hasKeys(input,['schema','pilot','at','rule','filters','metrics','boards',...('geo' in input?['geo']:[])])||
    input.schema!=='ewd-lw-public-1'||typeof input.pilot!=='boolean'||typeof input.at!=='string'||
    !Number.isFinite(Date.parse(input.at))||new Date(input.at).toISOString()!==input.at||!count(input.rule)||
    !isRecord(input.filters)||!Array.isArray(input.metrics)||input.metrics.length!==observed.length||!isRecord(input.boards))
@@ -92,6 +95,11 @@ export function checkedLwRelease(input:unknown):LwRelease{
  for(const [board,items] of Object.entries(input.boards)){
   if(!lwBoards.some(b=>b===board))fail('Ungültiges LW-Board.');
   for(const [i,p] of checkedLwLayout(items).entries())if(p.instanceId!=='slot'+i)fail('Private Instanzkennung im Layout.');
+ }
+ if('geo' in input){
+  const g=checkedGeo(input.geo as GeoResult);
+  for(const [layer,id] of [[g.orders,'LW-M015'],[g.ends,'LW-M022'],[g.starts,'LW-M027']] as const)
+   if(layer&&layer.total!==input.metrics.find(m=>m.id===id)?.value)fail('GEO-Bezug falsch.');
  }
  return input as LwRelease;
 }

@@ -197,3 +197,7 @@ Node-Jahresregister und erweiterte Browserprobe (2.200 Zeilen) bestanden. [Messw
 ### #49 · Quellübergreifende Prüfung und Sicherungsformat
 
 [Einzelstatus M001–053](P5A_KPI_PRUEFUNG.md). Typprüfung, Build und 182/182 Kerntests bestanden. Die Versionsprüfungen für KA-Freigaben und Vollsicherungen ließen bisher nur Alpha- und stabile Versionsnummern zu. Beta-Metadaten zugelassen und vor dem ersten Schreiben geprüft. Vollsicherung und Wiederherstellung mit 0.4.12, Alpha.3 und Beta.3 als Versionsangaben getestet. Das Programm selbst ist noch kein Beta.3-Paket. [CI 28dfdeb](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315159762) bestätigt den direkten Offline-Dateistart und getrennt die Importe im Testserver. Die Browser-Speicher-API hat unter file:// einen SecurityError gemeldet. Keine Aussage über native Windows-Ordnerdialoge.
+
+### #49 · M047 und Browserprüfung
+
+Zusätzlicher M047-Test zu gemischten Antworten und REF-Wechsel bestanden. [Offline- und KA-Regression ec91e4d](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315507933) erfolgreich. Sie enthält einen direkten Dateistart und OPFS-Import über Loopback mit getrenntem Zugriffstest.

@@ -73,3 +73,7 @@ Für 3, 6 und 12 Monate wurde ein operativer Fall aus M004 übernommen. Der tech
 | M037 Bedarf im ersten Monat | 0,3 VZÄ | 0,3 VZÄ |
 | M038 Restbestand nach 3 / 6 / 12 Monaten | 4 / 7 / 13 | 4 / 7 / 13 |
 | M045 Produktivstunden | 40 | 40 |
+
+## Ergänzender Positiv- und Negativtest M047
+
+„M047 accepts only exclusively negative attempts“ prüft den Ablehnungsstatus 101 unter der präzisen REF-Version des Imports. Drei Versuche bestehen aus einer rein negativen Antwortmenge mit Dublette, einer gemischten Antwortmenge und einem unbekannten Status. Ohne Freigabe kein Wert, nach Freigabe genau ein abgelehnter Versuch. Nach Folgeimport mit anderer Referenzversion wieder kein Wert. Soll und Ist stimmen überein.

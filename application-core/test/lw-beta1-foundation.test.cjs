@@ -367,3 +367,31 @@ test('LW full backup accepts beta version metadata and rejects malformed version
  await assert.rejects(fullBackup(source,undefined,rejected,'0.6.0-beta.3/invalid'),/Programmversion/);
  assert.equal(rejected.files.size,0);
 });
+
+test('M047 accepts only exclusively negative attempts in the approved REF revision',async()=>{
+ const s=store();
+ const ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};
+ await saveRef(s,[ref],'');
+ const reference=(await versions(s))[0];
+ const attempt=(a,r,status)=>({CRMAUFTRAGSID:'01',ANMELDUNG_ID:a,ANMELDUNG_ANTWORT_ID:r,AA_STATUS_ID:status});
+ await ingest(s,make('LW_005',[
+  attempt('01','11','101'),attempt('01','11','101'),attempt('01','12','101'),
+  attempt('02','21','101'),attempt('02','22','11003237'),
+  attempt('03','31','102')
+ ]),{version:reference,rows:[ref]});
+ await refreshLwHistory(s);
+ const read=async()=> (await observedLwMetrics(s)).find(v=>v.id==='LW-M047');
+ const d=await writeLwSettings(s,'','draft','',{...emptyLwSettings(),status:[{
+  source:'LW_005',field:'AA_STATUS_ID',id:'101',reference,class:'operative',priority:'A',queue:'Test',errorClass:'Anmeldung abgelehnt'
+ }]});
+ assert.equal((await read()).value,null);
+ await writeLwSettings(s,d.latest,'approve',d.draft);
+ assert.equal((await read()).value,1);
+ const changed={...ref,name:'Anderer Stand'};
+ await saveRef(s,[changed],reference);
+ const other=(await versions(s)).find(v=>v!==reference);
+ assert.ok(other);
+ await ingest(s,make('LW_005',[attempt('04','41','101')],{day:'2026-12-08',base:false}),{version:other,rows:[changed]});
+ await refreshLwHistory(s);
+ assert.equal((await read()).value,null);
+});

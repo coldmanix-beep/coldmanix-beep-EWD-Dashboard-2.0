@@ -307,3 +307,88 @@ test('beta.1: confirmed LW007 information rule reaches common KPI UI and changin
  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);await image(page,'beta1-info-query');
  }finally{await env.close()}
 });
+
+// Opt-in because the full fixture writes several GiB to a temporary browser profile.
+if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen and repeated filter changes',async()=>{
+ const rows=Number(process.env.EWD_LW_ADMIN_ROWS);
+ assert.ok(Number.isSafeInteger(rows)&&rows>=22&&rows<=1060000);
+ const parents=rows-Math.floor(rows/22);
+ const p=lwProfiles.find(p=>p.id==='LW_003'),row=require('../scripts/lw003-fixture.cjs')(p);
+ const env=await environment(),root='LwAnnual';
+ try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0];
+  const open=async()=>{
+   await page.goto(env.url('01_ADMIN/Admin.html'));
+   await choose(page,root);
+   await click(page,'dashboard-root','Stammordner verbunden');
+  };
+  await page.goto(env.url('01_ADMIN/Admin.html'));
+  await prepare(page,root,[]);
+  const write=async(base)=>{
+   const name=p.exportName+(base?'_BASE_2026-12-31':'_2027-01-07')+'.csv';
+   const stream=await page.evaluateHandle(async({root,name})=>{
+    const folder=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');
+    return (await folder.getFileHandle(name,{create:true})).createWritable();
+   },{root,name});
+   let bytes=0;
+   const flush=async text=>{
+    bytes+=Buffer.byteLength(text,'latin1');
+    await stream.evaluate((w,data)=>w.write(Uint8Array.from(atob(data),c=>c.charCodeAt(0))),Buffer.from(text,'latin1').toString('base64'));
+   };
+   let batch=p.revisions[0].columns.join(';')+'\r\n';
+   if(base){
+    for(let i=1;i<=rows;i++){
+     batch+=row(i-Math.floor(i/22));
+     if(i%2048===0){await flush(batch);batch='';}
+    }
+   }else batch+=row(1,'102')+row(parents+1);
+   if(batch)await flush(batch);
+   await stream.evaluate(w=>w.close());
+   await stream.dispose();
+   if(base&&rows===1060000)assert.equal(bytes,632820264);
+   console.log({base,bytes,rows:base?rows:2});
+  };
+  const measure=async(id,message)=>{
+   const start=Date.now();
+   await page.evaluate(()=>{
+    let last=performance.now();
+    window.maxPause=0;
+    window.tick=setInterval(()=>{const now=performance.now();window.maxPause=Math.max(window.maxPause,now-last);last=now;},100);
+   });
+   await click(page,id);
+   await page.waitForFunction(text=>document.querySelector('#status').textContent.includes(text),message,{timeout:3600000});
+   const maxTickMs=await page.evaluate(()=>{clearInterval(window.tick);return window.maxPause;});
+   console.log({id,ms:Date.now()-start,maxTickMs});
+  };
+  const check=async expected=>{
+   await panel(page,'data');
+   const cells=page.locator('#lw-history-inventory tbody tr').filter({hasText:'LW_003'}).locator('td');
+   assert.equal(await cells.nth(4).textContent(),expected.toLocaleString('de-DE'));
+  };
+  for(const base of [true,false]){
+   await write(base);
+   await open();
+   await panel(page,'wochenlauf');
+   await page.locator('#archive-exclusive').check();
+   await measure('week-run','Datenstände: 1 neu übernommen');
+   await status(page,'1 entfernt nach Prüfung');
+   await check(base?parents:parents+1);
+  }
+  await open();
+  await check(parents+1);
+  await panel(page,'catalog');
+  await page.locator('#lw-cohort-sector').selectOption('Strom');
+  for(const feb of [false,true,false]){
+   await page.locator('#lw-cohort-from').fill(feb?'2026-02-01':'2026-01-01');
+   await page.locator('#lw-cohort-to').fill(feb?'2026-02-28':'2026-12-31');
+   await measure('lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
+   const expected=feb?Math.floor(parents/12)+1:parents+1;
+   for(const id of ['LW-M011','LW-M012','LW-M014']){
+    const cells=page.locator('#lw-kpi-result tbody tr').filter({hasText:id}).locator('td');
+    assert.equal(await cells.nth(3).textContent(),expected.toLocaleString('de-DE'),id);
+   }
+  }
+  assert.deepEqual(env.errors,[]);
+  assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});

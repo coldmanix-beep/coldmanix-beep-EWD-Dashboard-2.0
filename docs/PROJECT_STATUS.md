@@ -169,3 +169,7 @@ Offen bleiben insbesondere die integrierte Browser-Jahreslast, Filterwiederholun
 ## 18.12.2026 · #49 · M052 und LW003-Filterwechsel
 
 PR #50, Basis e32f008. M052 und die erweiterten M011–014-Prüfungen sind in [der Abnahmematrix](P5A_LW_ABNAHME.md) beschrieben. Linux, Node 24.22.3, npm ci, typecheck, build:ka und 178/178 Kerntests einschließlich REF und KA erfolgreich im separaten Testverzeichnis mit dem geänderten Quellstand. Integrierter Node-Test mit 2200 synthetischen Zeilen einschließlich Archiv, Wiederöffnung und Folgeimport bestanden. Auf der unveränderten Basis blockierte die verwaltete Chromium-Richtlinie file:// mit ERR_BLOCKED_BY_ADMINISTRATOR. Loopback getrennt bewerten. Vollständiges Gate einschließlich Browser-Jahreslauf, nativer CI und fachlicher Detailmatrix offen. Keine Anwenderlieferung.
+
+### #49 · Admin-Probe mit gemeinsamer LW003-Fixture
+
+Synthetische Browserprobe mit 2.200 Zeilen und überlappendem Folgeimport bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Der [native Lauf für 28e8e3a](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50222584850) hat REF- und LW-Browserregression bestanden. Der neue Admin-Lasttest ist separat zu bewerten. Kein Abschluss des Beta.1-Gates.

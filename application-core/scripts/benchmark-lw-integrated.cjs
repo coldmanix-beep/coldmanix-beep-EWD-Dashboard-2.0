@@ -19,12 +19,7 @@ const writerFor=dir=>({async names(){return fs.promises.readdir(dir)},async read
 const sample=()=>peak=Math.max(peak,process.memoryUsage().rss);
 const refs=['101','102'].map(id=>({id,name:'Test '+id,short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]}));
 const p=lwProfiles.find(p=>p.id==='LW_003'),cols=p.revisions[0].columns;
-const dayFor=id=>'2026-'+String(1+id%12).padStart(2,'0')+'-'+String(1+id%28).padStart(2,'0');
-// Every 22nd record repeats its preceding key and identical head fields.
-function row(id,status=id%2?'101':'102'){
- const values=cols.map(c=>c===p.key?String(id).padStart(12,'0'):c===p.creationField?dayFor(id):c==='FXPROZESSSTATUSID'?status:c==='FXPROZESSID'?'11':c==='FXPROZESSGRUPPENID'?'10':c==='SPARTE'?'Strom':c==='KURZBEZEICHNUNG'?'"Töst;\r\nText '+('X'.repeat(320))+'"':'TEST-WERT-000000');
- return values.join(';')+'\r\n';
-}
+const row=require('./lw003-fixture.cjs')(p);
 function generate(file,n){const fd=fs.openSync(file,'wx');let bytes=0,parents=0,batch=[];const hash=createHash('sha256');const write=s=>{const b=Buffer.from(s,'latin1');fs.writeFileSync(fd,b);hash.update(b);bytes+=b.length;};try{write(cols.join(';')+'\r\n');for(let i=1;i<=n;i++){if(i%22!==0)parents++;batch.push(row(parents));if(batch.length===512){write(batch.join(''));batch=[];sample();}}if(batch.length)write(batch.join(''));}finally{fs.closeSync(fd);}return {bytes,rows:n,parents,hash:hash.digest('hex')};}
 const diskArchive=path.join(root,'archive');fs.mkdirSync(diskArchive);
 const open=async (file,name)=>{const stat=await fs.promises.stat(file),b=await fs.openAsBlob(file);Object.defineProperty(b,'name',{value:name});Object.defineProperty(b,'lastModified',{value:stat.mtimeMs});return b;};

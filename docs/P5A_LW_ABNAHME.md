@@ -146,3 +146,23 @@ M052 ergänzt den früheren offenen Stand. Technische Beobachtung gemäß Katalo
 | gleicher Lauf, M013, freigegebene synthetische REF-Zuordnung 101, Schlüssel 1 wechselt auf 102 | 1050 → 175 → 1050 | 1050 → 175 → 1050 |
 
 Die kleine Lastprobe ersetzt keine Browser-Jahresprüfung. M053 bleibt ohne bestätigte Risikoregel offen.
+
+### #49 · Reproduzierbarer LW003-Admin-Test
+
+Nach `npm run build:ka` in application-core unter Linux mit Chromium-Sandbox:
+
+```sh
+EWD_P31_MODE=loopback EWD_LW_ADMIN_ROWS=2200 node --test --test-name-pattern='LW003 Admin' test/lw-alpha2-browser.test.cjs
+```
+
+Der Browser schreibt die gemeinsame synthetische Node-Fixture blockweise in genau eine Datei im Testeingang. Testprofil und Ordnerauswahl sind simuliert, Import Center, Aktivierung, Archiv, Historie und Kennzahlentabelle laufen in der Anwendung. Keine Aussage zu Windows/S:. Jahresvariante mit EWD_LW_ADMIN_ROWS=1060000. Die Intervallmessung erfasst den größten beobachteten Abstand zwischen 100-ms-Timerticks der Seite.
+
+| Kleine Admin-Probe | Soll | Ist | Dauer ms | größter Tickabstand ms (gerundet) |
+|---|---:|---:|---:|---:|
+| LW003 BASE, IDs | 2100 | 2100 | 46492 | 939 |
+| Folgeimport, IDs auch nach Wiederöffnung | 2101 | 2101 | 4212 | 128 |
+| M011, M012, M014 je Kennzahl, Jahr | 2101 | 2101 | 1893 | 162 |
+| Februar | 176 | 176 | 3673 | 261 |
+| zurück zum Jahr | 2101 | 2101 | 2010 | 130 |
+
+M013 in der großen Browserprobe und Fehlerwiederanlauf bleiben gesondert nachzuweisen.

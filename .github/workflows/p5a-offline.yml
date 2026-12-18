@@ -1,0 +1,36 @@
+name: P5A Offline Admin, REF and KA
+on:
+  push:
+    branches: [ci/p5a-beta1]
+    paths: ['.github/workflows/p5a-offline.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 39d5b7685616bf0f5709f244821049c9165aa669
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 39d5b7685616bf0f5709f244821049c9165aa669
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - run: |
+          mapfile -t tests < <(printf '%s\n' test/*.test.cjs | grep -v browser)
+          node --test --test-concurrency=2 "${tests[@]}"
+      - run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: file protocol with offline Chromium and OPFS test directories
+        env:
+          EWD_TEST_PICKER: opfs
+        run: node --test --test-concurrency=1 test/ref412-browser.test.cjs test/lw-alpha2-browser.test.cjs test/stabilization-browser.test.cjs

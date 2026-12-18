@@ -57,7 +57,7 @@ export function geoStudio(action:Register,folder:()=>FileWriter,reset:()=>void){
   },'click',false);
  }
  return {
-  disconnect(){state=owner=undefined;clear();invalidate();log.replaceChildren();select('base').replaceChildren();select('target').replaceChildren();input('file').value='';},
+  disconnect(){state=owner=undefined;clear();invalidate();log.replaceChildren();options(select('base'),[['','Ohne Karte']]);select('target').replaceChildren();for(const k of ['file','day','credit','license','fields','policy','min'])input(k).value='';},
   async calculate(values:LwMetricValue[]){
    result.replaceChildren();
    const name=select('base').value;

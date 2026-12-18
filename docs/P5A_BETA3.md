@@ -27,3 +27,13 @@ Die Administration verlangt eine bestätigte Schutzregelversion und Mindestmenge
 ## Fehlerkorrekturen und Betrieb
 
 Die frühe Sicherungsprüfung setzte einen KA- oder LW-Import voraus. Jetzt reicht ein geprüftes GEO-Archiv. Kartentexte erhalten kollisionsfreie Positionen oder bleiben per Suche und Tooltip zugänglich. Bestandsabgänge, Verbrauch und Lieferbeginnrisiko bleiben ohne belegte Grundlage offen. Für die Anwenderprüfung START_HIER.html und UPDATE.html verwenden. Bei Zugriffsfehlern keine Sicherheitsvorgaben ändern. Technischer Betrieb prüft den gesicherten Ordner und stellt die vollständige Kopie wieder her.
+
+## Aktualisierung und Rückfall reproduzieren
+
+Die Quellenverwaltung ist unter „Geodaten“ erreichbar, die Auswahl für die Berechnung im KPI-Katalog. Beim Ordnerwechsel werden Vorschau, Freigaben und Eingaben der Referenzverwaltung verworfen. Bei Lieferbeginnen wird zusätzlich die Differenz zur Auftragsmenge geschützt. Eine Teilmenge von sechs aus sieben bei einem Testminimum von drei wird gesperrt. Vier oder sieben aus sieben sind in diesem Test zulässig.
+
+Technik kann die beiden Vorgänger 3c0f211 und 32c30f0 mit npm ci und npm run build:ka in application-core getrennt bauen. EWD_LW_UPGRADE zeigt auf einen Ordner mit den beiden Unterordnern 3c0f211 und 32c30f0, jeweils mit dem Inhalt von dist/ka. Nach dem Build des aktuellen Stands mit EWD_P31_MODE=loopback und dieser Variable in application-core ausführen.
+
+    node --test --test-name-pattern='Beta3 update' test/lw-alpha2-browser.test.cjs
+
+Der synthetische Test erstellt im Vorgänger einen Stammordner samt REF_001, Lieferregel, KA-Freigabe, Archiv und Sicherung. Bei Alpha.3 enthält er zusätzlich fünf LW-Basislieferungen. Er liest alle Bestandsdateien nach Wechsel zur Beta erneut, vergleicht die Bytes, prüft die Vollsicherung in getrennten leeren Ordnern und öffnet eine vollständige ursprüngliche Kopie im Vorgänger. EWD_LW_CAPTURE ist optional und darf ausschließlich für diesen synthetischen Test auf ein neues temporäres Verzeichnis zeigen. Die ZIP-Prüfung in scripts/verify-beta3.py erwartet EWD_DELIVERY_SHA mit dem vollständigen Prüfcommit, dann als Argumente Paketordner, Vergleichsbuild dist/ka, neues Zielverzeichnis und für jeden Vorgänger dessen dist/ka und den zugehörigen synthetischen Bestand.

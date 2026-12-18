@@ -58,3 +58,14 @@ test('GEO archive: stale preview, manual correction, rollback, restore and corru
  const h=await geoHistory(t);assert.equal(h.entries.length,3);assert.equal(h.active.get(meta.slot).source.points[0].town,'Nord');
  t.files.set(one.latest,'{}');await assert.rejects(geoHistory(t));await assert.rejects(fullBackup(t,undefined,store(),'0.6.0-beta.3'));
 });
+test('GEO starts suppress small complements even when both layers pass separately',async()=>{
+ const ref=await inspectGeo(meta,source);
+ const layer=(id,n)=>({id,value:n,dimensions:{regions:{'["01234","Nord"]':n}}});
+ const report=n=>protectGeo(geoLayers([layer('LW-M015',7),layer('LW-M027',n)],ref),ref,1,3,'TEST');
+ assert.equal(report(6).starts,null);
+ assert.equal(report(7).starts.total,7);
+ assert.equal(report(4).starts.total,4);
+ const tampered=report(7);
+ tampered.starts.total=tampered.starts.quality.exact=tampered.starts.cells[0].n=6;
+ assert.throws(()=>checkedGeo(tampered),/Differenz/);
+});

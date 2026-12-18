@@ -206,7 +206,6 @@ function resetLwApproval(){
  byId('lw-kpi-result').replaceChildren();
 }
 async function showLwSettings(){
- studio.disconnect();
  resetLwApproval();
  const host=byId('lw-settings-state');lwEditor.clear();lwSettingsView=undefined;host.replaceChildren();options(select('lw-settings-rollback-target'),[]);
  if(!privateFolder){host.textContent='Kein privater Datenordner verbunden.';return;}
@@ -238,7 +237,7 @@ function navigate() {
 window.addEventListener('hashchange', navigate);
 options(select('policy-kind'), values(types));
 byId('registry').append(...boards.map(board => element('li', board.label + ' · ' +
-  (board.widgets.length ? board.widgets.map(widget => widgets[widget]).join(', ') : 'vorbereitet'))));
+  (board.id==='wechsel'?'Sieben Ansichten im LW-Widget-Designer':board.widgets.length ? board.widgets.map(widget => widgets[widget]).join(', ') : 'vorbereitet'))));
 
 function requireLedger() { return ledger ?? fail('Wählen Sie unter Cockpit zuerst den Datenordner.'); }
 function fingerprint() { return json(requireLedger().active().map(entry => entry.id)); }
@@ -556,6 +555,7 @@ async function connect(folder: FileWriter) {
   const recent = await measurements.list();
   const lastBatch = recent[0] && await measurements.open(recent[0]);
   ledger = next;
+  studio.disconnect();
   privateFolder = folder;
   renderLwPreview([]);byId('lw-preview-progress-label').textContent='Noch keine LW-Dateien in diesem Lauf geprüft.';intakeLive=false;intakeStatus.clear();lwArchiveStatus.clear();displayIntake([]);await renderLwStage(folder);
   await connectRef(folder);

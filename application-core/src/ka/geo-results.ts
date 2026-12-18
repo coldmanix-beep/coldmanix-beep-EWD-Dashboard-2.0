@@ -41,6 +41,19 @@ export function geoLayers(values:LwMetricValue[],ref:Reference):Layers{
  }
  return {orders:layer('LW-M015'),ends:layer('LW-M022'),starts:layer('LW-M027')};
 }
+// Starts form a subset of orders. Never disclose a small complement through subtraction.
+function safeSubset(orders:Layer|null,starts:Layer|null,minimum:number){
+ if(!starts)return true;
+ if(!orders||orders.total<starts.total)return false;
+ const enough=(n:number)=>n===0||n>=minimum;
+ if(!enough(orders.total-starts.total))return false;
+ const counts=new Map(orders.cells.map(c=>[JSON.stringify(c.point),c.n]));
+ for(const {point,n} of starts.cells){
+  const total=counts.get(JSON.stringify(point));
+  if(total===undefined||!enough(total-n))return false;
+ }
+ return true;
+}
 export function protectGeo(raw:Layers,ref:Reference,revision:number,minimum:number,policy:string):GeoResult{
  const {slot,day,license,credit,format}=ref.meta;
  const protect=(layer:Layer|null)=>{
@@ -51,7 +64,9 @@ export function protectGeo(raw:Layers,ref:Reference,revision:number,minimum:numb
   const quality=layer.quality&&Object.values(layer.quality).every(n=>!n||n>=minimum)&&cells.length===layer.cells.length?layer.quality:null;
   return {total:layer.total,cells,quality};
  };
- return checkedGeo({slot,day,license,credit,format,revision,minimum,policy,orders:protect(raw.orders),ends:protect(raw.ends),starts:protect(raw.starts)});
+ const orders=protect(raw.orders),starts=protect(raw.starts);
+ return checkedGeo({slot,day,license,credit,format,revision,minimum,policy,orders,ends:protect(raw.ends),
+  starts:safeSubset(orders,starts,minimum)?starts:null});
 }
 const count=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>=0;
 export function checkedGeo(g:GeoResult){
@@ -74,5 +89,6 @@ export function checkedGeo(g:GeoResult){
   if(q!==null&&(!isRecord(q)||!hasKeys(q,[...keys])||keys.some(k=>!count(q[k])||!!q[k]&&q[k]<g.minimum)||
    keys.reduce((a,k)=>a+Number(q[k]),0)!==l.total||Number(q.exact)+Number(q.postal)!==sum))fail('GEO-Quote prüfen.');
  }
+ if(!safeSubset(g.orders,g.starts,g.minimum))fail('Ungeschützte Differenz zwischen Aufträgen und Lieferbeginnen.');
  return g;
 }

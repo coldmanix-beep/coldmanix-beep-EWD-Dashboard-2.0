@@ -213,3 +213,7 @@ Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konf
 ### #52 · Gemeinsamer Beta.3-Prüfstand
 
 [Native Regression #51](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50321795106) bestanden. [Prüfbereiche und Grenzen](P5A_BETA3.md), [Einzelbelege](P5A_PLAETZE.md). Lokal 188 Kernprüfungen, Typprüfung, Build und Browserfall über alle sieben Ansichten bestanden. Korrekturen an Sicherung, Kartenbeschriftung und Zeitvergleich. Die externe Quellenbelegung, Schutzregel und realer Firmenbetrieb sind nicht abgenommen. Abschließende CI und Paketprüfung separat nachweisen.
+
+### #52 · Navigations- und Updateprüfung
+
+[49647af](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50324832388) bestand die native Offline- und KA-Regression. Der frühere Hinweis unter Geodaten wurde durch den Referenzimport ersetzt. Die Auswahl bleibt im Kennzahlen-Studio. Technischer Zellschutz um kleine Differenzen zwischen bestätigten Lieferbeginnen und Aufträgen ergänzt. 189 lokale Kernprüfungen erfolgreich. [Wiederholbarer Updateversuch](P5A_BETA3.md) mit 0.4.12 und Alpha.3. Abschlussprüfungen auf geändertem Stand erneut erforderlich.

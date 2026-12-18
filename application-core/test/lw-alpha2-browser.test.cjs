@@ -18,7 +18,7 @@ const snapshots = process.env.EWD_P31_SCREENSHOTS;
 const fixtureRoot = join(__dirname, '../fixtures/ka');
 const loopback = process.env.EWD_P31_MODE === 'loopback';
 
-async function environment() {
+async function environment(previousBuild=previous) {
   const profile = await fs.mkdtemp(join(os.tmpdir(), 'ewd-031-browser-'));
   const programs = new Map([
     ['START_HIER.html', join(dist, 'START_HIER.html')], ['01_ADMIN/Admin.html', join(dist, '01_ADMIN/Admin.html')],
@@ -32,7 +32,7 @@ async function environment() {
     ['08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html', join(dist, '08_DOKUMENTATION/048_ANWENDERPRUEFUNG.html')],
   ]);
   if (old) programs.set('old/01_ADMIN/Admin.html', join(old, '01_ADMIN/Admin.html'));
-  if (previous) programs.set('previous/01_ADMIN/Admin.html', join(previous, '01_ADMIN/Admin.html'));
+  if (previousBuild) programs.set('previous/01_ADMIN/Admin.html', join(previousBuild, '01_ADMIN/Admin.html'));
   let base = pathToFileURL(dist + '/').href;
   let server;
   if (loopback) {
@@ -632,6 +632,46 @@ test('beta.1: load all 57 default slots once, preserve draft and private setting
  }finally{await env.close();}
 });
 
+async function loadSyntheticRef(page){
+  await panel(page,'statusgruppen');
+  const header='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;Beschreibung';
+ const first='101;SYN-A;Kurz;A;11;Test;10;Team;12;Tabelle;False;False;True;False;True;True;False;False;False;False;"A;B\nC"';
+
+  await page.locator('#psref-file').setInputFiles({name:'REF_001.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\r\n'+first)});
+  await click(page,'psref-preview','Referenz geprüft');
+  await click(page,'psref-save','Prozessstatus gespeichert');
+}
+async function configureGeoTest(page){
+  await page.locator('#lw-editor-status-source').evaluate(e=>e.closest('details').open=true);
+  await page.locator('#lw-editor-status-source').selectOption('LW_002');
+  await page.locator('#lw-editor-status-field').selectOption('FXPROZESSSTATUSID');
+  await page.locator('#lw-editor-status-id').fill('101');
+  await page.locator('#lw-editor-status-class').selectOption('operative');
+  await click(page,'lw-editor-status-set');
+  await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
+  await page.locator('#lw-settings-confirm').check();
+  await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
+  await panel(page,'geo');
+  await click(page,'geo-load','Quellenregister geprüft');
+  await page.locator('#geo-form summary').click();
+  await page.locator('#geo-day').fill('2026-01-01');
+  await page.locator('#geo-license').fill('TEST');
+  await page.locator('#geo-credit').fill('Synthetische Orte');
+  const geo=['01234\tTestort','01235\tTestdorf'].map((v,i)=>'DE\t'+v+'\t\t\t\t\t\t\t51\t'+(10+i)+'\t4').join('\n');
+  await page.locator('#geo-file').setInputFiles({name:'DE.txt',mimeType:'text/plain',buffer:Buffer.from(geo)});
+  await click(page,'geo-check','Referenz geprüft');
+  assert.match(await page.locator('#geo-preview').innerText(),/2 DE-Punkte/);
+  await page.locator('#geo-confirm').check();
+  await click(page,'geo-save','GEO-Version aktiviert');
+  await page.locator('#geo-studio a[href="#catalog"]').click();
+  await page.locator('#catalog h1').waitFor();
+  await page.locator('#geo-base').selectOption({index:1});
+  await page.locator('#geo-min').fill('2');
+  await page.locator('#geo-policy').fill('TEST-2');
+  await page.locator('#lw-cohort-from').fill('2026-01-01');
+  await page.locator('#lw-cohort-to').fill('2026-12-31');
+  await page.locator('#geo-allow').check();
+}
 test('beta.3: publish approved aggregates, navigate seven boards, inspect and return, protect private data',async()=>{
  const env=await environment(),root='LwBoards';
  try{
@@ -656,41 +696,11 @@ test('beta.3: publish approved aggregates, navigate seven boards, inspect and re
   });
   await prepare(page,root,[...profileFiles,...deliveries,[p.exportName+'_BASE_2026-12-31.csv',csv],[stock.exportName+'_BASE_2026-12-31.csv',cases]]);
   await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');
-  await panel(page,'statusgruppen');
-  const header='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;Beschreibung';
- const first='101;SYN-A;Kurz;A;11;Test;10;Team;12;Tabelle;False;False;True;False;True;True;False;False;False;False;"A;B\nC"';
-
-  await page.locator('#psref-file').setInputFiles({name:'REF_001.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\r\n'+first)});
-  await click(page,'psref-preview','Referenz geprüft');
-  await click(page,'psref-save','Prozessstatus gespeichert');
+  await loadSyntheticRef(page);
   await panel(page,'wochenlauf');await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');
   await panel(page,'catalog');
   await click(page,'lw-settings-load','Regelstand gelesen');
-  await page.locator('#lw-editor-status-source').evaluate(e=>e.closest('details').open=true);
-  await page.locator('#lw-editor-status-source').selectOption('LW_002');
-  await page.locator('#lw-editor-status-field').selectOption('FXPROZESSSTATUSID');
-  await page.locator('#lw-editor-status-id').fill('101');
-  await page.locator('#lw-editor-status-class').selectOption('operative');
-  await click(page,'lw-editor-status-set');
-  await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
-  await page.locator('#lw-settings-confirm').check();
-  await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
-  await page.locator('#geo-form summary').click();
-  await page.locator('#geo-day').fill('2026-01-01');
-  await page.locator('#geo-license').fill('TEST');
-  await page.locator('#geo-credit').fill('Synthetische Orte');
-  const geo=['01234\tTestort','01235\tTestdorf'].map((v,i)=>'DE\t'+v+'\t\t\t\t\t\t\t51\t'+(10+i)+'\t4').join('\n');
-  await page.locator('#geo-file').setInputFiles({name:'DE.txt',mimeType:'text/plain',buffer:Buffer.from(geo)});
-  await click(page,'geo-check','Referenz geprüft');
-  assert.match(await page.locator('#geo-preview').innerText(),/2 DE-Punkte/);
-  await page.locator('#geo-confirm').check();
-  await click(page,'geo-save','GEO-Version aktiviert');
-  await page.locator('#geo-base').selectOption({index:1});
-  await page.locator('#geo-min').fill('2');
-  await page.locator('#geo-policy').fill('TEST-2');
-  await page.locator('#lw-cohort-from').fill('2026-01-01');
-  await page.locator('#lw-cohort-to').fill('2026-12-31');
-  await page.locator('#geo-allow').check();
+  await configureGeoTest(page);
   const ka=(await saved(page,root)).results;
   await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
   await click(page,'lw-share','ausdrücklich bestätigen');
@@ -848,5 +858,85 @@ test('beta.3: publish approved aggregates, navigate seven boards, inspect and re
    assert.equal(await plan.locator('tr').last().locator('td').nth(3).textContent(),String(months+1));
   }
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});
+
+const dumpTree=async(page,root)=>page.evaluate(async root=>{
+ const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root),out={};
+ async function walk(d,prefix=''){
+  for await(const [n,e] of d.entries()){
+   if(e.kind==='directory')await walk(e,prefix+n+'/');
+   else{
+    const b=new Uint8Array(await(await e.getFile()).arrayBuffer());
+    let t='';for(let i=0;i<b.length;i+=16000)t+=String.fromCharCode(...b.subarray(i,i+16000));
+    out[prefix+n]=btoa(t);
+   }
+  }
+ }
+ await walk(base);return out;
+},root);
+if(process.env.EWD_LW_UPGRADE)for(const [version,ref] of [['0.4.12','3c0f211'],['0.6.0-alpha.3','32c30f0']])test('Beta3 update '+version,async()=>{
+ const env=await environment(join(process.env.EWD_LW_UPGRADE,ref)),root='R'+ref;
+ try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0];
+  const connect=async()=>{await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');};
+  const go=async path=>{await page.goto(env.url(path+'01_ADMIN/Admin.html'));await connect();};
+  const pick=async(dir,id,msg)=>{await choose(page,dir);await click(page,id,msg);};
+  await page.goto(env.url('previous/01_ADMIN/Admin.html'));
+  await prepare(page,root,[...profileFiles,...(ref==='32c30f0'?entries(lwProfiles.map(p=>lwFixture(p))):[])]);
+  await connect();
+  await loadSyntheticRef(page);
+  await panel(page,'wochenlauf');
+  await click(page,'week-save-policy','Lieferregel gespeichert');
+  await page.locator('#archive-exclusive').check();
+  await click(page,'week-run','Version 1 automatisch veröffentlicht');
+  await panel(page,'data');
+  await pick(root+'/07_BACKUP/pre','system-backup','Sicherungsteile geprüft');
+  const before=await dumpTree(page,root),original=await saved(page,root);
+  assert.ok(original.results.some(([n])=>n.startsWith('ka-view-')));
+  assert.equal(normalized(original).length,ref==='32c30f0'?5:0);
+  assert.ok(Object.keys(before).some(n=>n.startsWith('06_ARCHIV/')));
+  if(process.env.EWD_LW_CAPTURE)for(const [name,b64] of Object.entries(before)){
+   const dir=join(process.env.EWD_LW_CAPTURE,ref)+'/';
+   assert.ok(!name.includes('..')&&!name.startsWith('/'));
+   await fs.mkdir(require('node:path').dirname(dir+name),{recursive:true});
+   await fs.writeFile(dir+name,Buffer.from(b64,'base64'),{flag:'wx'});
+  }
+  await go('');
+  await panel(page,'catalog');await click(page,'lw-settings-load','Regelstand gelesen');
+  if(ref==='32c30f0'){
+  await configureGeoTest(page);
+   await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
+   await page.locator('#lw-share-confirm').check();await click(page,'lw-share','LW-Aggregate veröffentlicht');
+  }
+  const upgraded=await dumpTree(page,root);
+  for(const [name,bytes] of Object.entries(before))assert.ok(upgraded[name]===bytes,name);
+  await panel(page,'data');
+  const backup=root+'/07_BACKUP/post';
+  await pick(backup,'system-backup','Sicherungsteile geprüft');
+  await pick(backup,'restore-source','Sicherung gewählt');
+  await pick(root+'Copy/03_DATA','restore-data','Leerer Datenordner gewählt');
+  await pick(root+'Copy/04_RELEASE','restore-results','Leerer Ergebnisordner gewählt');
+  page.once('dialog',d=>d.accept());
+  await click(page,'system-restore','Teile wiederhergestellt');
+  const restored=await dumpTree(page,root+'Copy');
+  assert.ok(Object.keys(restored).length>5);
+  for(const [name,bytes] of Object.entries(upgraded))if(/^(03_DATA|04_RELEASE)\/ka-/.test(name))assert.ok(restored[name]===bytes,'restore '+name);
+  const copy=root+'Prior';
+  await page.evaluate(async({copy,before})=>{
+   const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(copy,{create:true});
+   for(const dir of ['01_ADMIN','02_IMPORT','03_DATA','04_RELEASE','05_UPDATE','06_ARCHIV','07_BACKUP','08_DOKUMENTATION'])await base.getDirectoryHandle(dir,{create:true});
+   for(const [name,b64] of Object.entries(before)){
+    const parts=name.split('/'),file=parts.pop();let dir=base;
+    for(const part of parts)dir=await dir.getDirectoryHandle(part,{create:true});
+    const w=await(await dir.getFileHandle(file,{create:true})).createWritable();
+    await w.write(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)));await w.close();
+   }
+  },{copy,before});
+  await page.goto(env.url('previous/01_ADMIN/Admin.html'));await pick(copy,'dashboard-root','Stammordner verbunden');
+  const fallback=await dumpTree(page,copy);
+  for(const [name,bytes] of Object.entries(before))assert.ok(fallback[name]===bytes,'fallback '+name);
+  assert.deepEqual(env.external,[]);assert.deepEqual(env.errors,[]);
+  console.log({version,preserved:Object.keys(before).length,restore:Object.keys(restored).length,archive:Object.keys(before).filter(n=>n.startsWith('06_ARCHIV/')).length});
  }finally{await env.close();}
 });

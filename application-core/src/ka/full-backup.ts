@@ -1,3 +1,7 @@
+import {geoPattern,geoHistory} from './geo';
+import {lwPublicPattern,lwReleases} from './lw-release';
+import { confirmationPattern } from './lw-confirmation';
+import {lwSettingsPattern,readLwSettings} from './lw-settings';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
 import { roleFile, roleText } from '../files';
 import { KaLedger, seal, unseal } from './ledger';
@@ -11,6 +15,7 @@ import { archiveEvidencePattern } from './intake-archive';
 
 type Role = 'workspace' | 'results';
 type Member = { role: Role; file: string; sha256: string };
+const backupVersion=/^0\.\d+\.\d+(?:-(?:alpha|beta)\.\d+)?$/;
 const manifestFile = 'ewd-ka-vollsicherung.json';
 const roleFilePatterns: Record<Role, RegExp> = {
   workspace: /^ka-(?:performance-[a-f0-9]{32}-(?:start|end)|domain-047|profile|archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)|(?:ref001|map|finance|freeze|week-(?:policy|run|backup|review))-[0-9]{13}-[a-f0-9]{32}|index-[0-9]{7}-[a-f0-9]{32}|part-[a-f0-9]{64}|policy-[0-9]{7}-[a-f0-9]{32}|log-[a-f0-9]{32}|draft-[0-9]{13}-[a-f0-9]{32}|batch-[a-f0-9]{32}(?:-[a-z0-9-]+)?|design-[0-9]{13}-[a-f0-9]{32}|model-[0-9]{13}-[a-f0-9]{32})\.json$/,
@@ -18,9 +23,9 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name));
+const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='results'&&lwPublicPattern.test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name)||geoPattern.test(name)||confirmationPattern.test(name));
 async function managed(role:Role, folder:FileReader){
- const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&archiveEvidencePattern.test(name));
+ const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='results'&&lwPublicPattern.test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)||geoPattern.test(name)||confirmationPattern.test(name)));
  if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
  return files.sort();
 }
@@ -28,7 +33,7 @@ type Progress = (done: number, total: number) => void;
 
 function verifyMembers(value: unknown): { members: Member[]; version: string } {
   if (!isRecord(value) || !hasKeys(value, ['schema', 'version', 'members']) || value.schema !== 'ewd-ka-system-backup-1' ||
-      typeof value.version !== 'string' || !/^0\.\d+\.\d+(?:-alpha\.\d+)?$/.test(value.version) ||
+      typeof value.version !== 'string' || !backupVersion.test(value.version) ||
       !Array.isArray(value.members) || !value.members.length || value.members.length > memberLimit) {
     return fail('Es fehlt ein gültiges Inhaltsverzeichnis der vollständigen Sicherung.');
   }
@@ -48,12 +53,19 @@ async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folde
   const ledger = await new KaLedger(folder).open();
   ledger.assertReadableHistory();
   const lw=await lwBaseRegistry(folder),staged=lw.staged;
-  if (!ledger.entries.length && !staged.receipts.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
+  const geo=await geoHistory(folder);
+  if (!ledger.entries.length && !staged.receipts.length && !geo.entries.length) fail('Die vollständige Sicherung benötigt mindestens einen gespeicherten Import.');
   const activeIds=new Set(lw.entries.map(e=>e.receipt.id));
   for(const receipt of staged.receipts)if(!activeIds.has(receipt.id))await verifyLwStage(folder,receipt);
   for(const {receipt,manifest} of lw.entries)await verifyLwBase(folder,receipt,manifest,undefined,scratchOwner);
   await lwArchiveStates(folder,lw.entries);
   await readLwHistory(folder,lw);
+  await readLwSettings(folder);
+  for(const name of (await folder.names()).filter(n=>confirmationPattern.test(n))){
+    const text=await folder.read(name);
+    if(name!=='ka-lw-confirmation-'+await digest(text)+'.json')fail('LW-Bestätigungsbeleg stimmt nicht mit seinem Namen überein.');
+    await unseal(text);
+  }
   const checked = new Set<string>();
   for (const entry of ledger.entries) {
     if (!checked.has(entry.payloadHash)) await ledger.load(entry);
@@ -62,12 +74,14 @@ async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folde
   return ledger;
 }
 async function verifiedResults(folder: FileReader) {
+  await lwReleases(folder);
   const scan = await releases(folder);
   if (scan.rejected || scan.conflict) fail('Prüfen Sie die beschädigten oder widersprüchlichen Freigaben vor der vollständigen Sicherung.');
 }
 
 export async function fullBackup(workspace: FileWriter, results: FileReader | undefined, target: FileWriter,
   version: string, progress: Progress = () => {}) {
+  if (!backupVersion.test(version)) fail('Unbekannte Programmversion für die Sicherung.');
   if ((await target.names()).length) fail('Wählen Sie für die vollständige Sicherung einen neuen leeren Ordner.');
   const sources = [{ role: 'workspace' as const, folder: workspace }, ...(results ? [{ role: 'results' as const, folder: results }] : [])];
   const manifest: Member[] = [];

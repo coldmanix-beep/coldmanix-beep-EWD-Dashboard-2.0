@@ -141,3 +141,83 @@ Gemeinsames Import Center gemäß Anwenderbefund #43. Private Bereitstellung der
 
 ## P5A · Alpha.3 · GO 15.12.2026
 Alpha.2 fachlich abgenommen (Wiederöffnung, Data Manager, KA-Board), Basis 4380a09ac153e03a4838741cbcb047cfd8b0ba1d. Issue #47: LW003-Jahresdatei, bounded Schlüsselprüfung, historische Lieferbeobachtungen aller fünf Quellen, sichere Archivierung und Wiederöffnung. Arbeitsstand und Grenzen siehe P5A_ALPHA3.md. Native Vollprüfung und Paketierung erforderlich; erst danach Anwenderabnahme. Beta.1+ und P5B bleiben gesperrt.
+
+### P5A: zusammenhängender Entwicklungsauftrag bis 0.6.0-beta.3 (15.12.2026)
+Alpha.3 hat CI 49605477149 vollständig bestanden, einschließlich 2,2 Mio. synthetischer LW003-Zeilen. Technischer Zwischenstand, keine Anwenderabnahme. Matthias autorisiert Beta.1 bis Beta.3 sequenziell nach technischen Gates; keine Zwischenlieferungen an ihn, kein Merge, RC.1 / finale Version / P5B gesperrt. Beta.1-Arbeitsstand 01 siehe P5A_BETA1.md: Katalog, beobachtete erste Kennzahlen, Regelversionierung und Layoutgrundlage implementiert; noch kein vollständiges Beta.1-Gate.
+
+- P5A Beta.1 Arbeitsstand 02: private LW005-Kohorten-/Anmeldekennzahlen erweitert, drei neue Tests vorbereitet; native CI ausstehend. Keine Zwischenlieferung. #49, #51, #52, GO bis Beta.3.
+
+- P5A Beta.1 Arbeitsstand 03: grafische Regel-/Aliasentwürfe und LW-Rasterdesigner, Browserprüfung vorbereitet; keine Anwenderfreigabe, keine Beta.2-Fertigstellung. #49.
+
+
+- #49 · Arbeitsstand 04. Verbindlicher Umfang in P5A_LW_ABNAHME.md. Vorgezogene private Admin-Prüfung, keine Beta.1-Gesamtabnahme. Anlagezeit, Sparte und Wissensstand für fünf LW-Quellen. M012–014 und M023 ergänzt. Offene Punkte siehe Prüfumfang.
+
+- #49 · Schritte 1–2. Jahreslast mit EWD_LW_YEAR=1 EWD_LW3_SMOKE_ROWS=1060000 node scripts/benchmark-lw-integrated.cjs nach Build. Test auf Stand 04 gestartet. M008–010 nur mit bestätigtem Paar, M025 mit PI/Grund, M047 mit freigegebener Fehlerklasse, M048 und M051 ergänzt. M049/050/052/053 als zusätzliche Themen registriert. 53 gezielte lokale Kernprüfungen erfolgreich. Keine Gesamtfreigabe.
+
+## 16.12.2026 · P5A #49 · Erweiterung des Kennzahlenstudios
+Auf Basis von c54588b im bestehenden PR #50. Fehler in M025 behoben, Gesellschaft über aktivierte exakte Zielcodes, Tarif und bestätigte Snapshotpaare im Admin, getrennte M050-Mengen. Fortschritt und Abbruch der privaten Berechnung ergänzt. Import- und Speicherformate, KA und Viewer unverändert. Siehe P5A_LW_ABNAHME.md.
+
+Lokale synthetische Wiederholungsprüfung nach Ergänzung fehlender Repository-Testfixtures und Korrektur des leeren Regelfelds erfolgreich. TypeScript 5.9.3, Build mit esbuild 0.28.2, 175/175 Kernprüfungen (alle *.test.cjs außer Browser), 8/8 Browserprüfungen (lw-alpha2-browser und ref412-browser, Chromium im Loopback-Testmodus mit Playwright Core 1.66.0). Die Werkzeugversionen weichen teilweise vom Lockfile ab. Zielsystem, native CI, Jahreslast und vollständige Abnahmematrix offen. Kein Abschluss von Gate 1, keine Zwischenlieferung, kein Merge.
+
+## 16.12.2026 · #49 · Jahresregister und Nachprüfung
+Lokale Typprüfung und Build erfolgreich. Mit den zwei zusätzlichen Tests zu M013 und M040 nun 177/177 Kernprüfungen, 8/8 Browserprüfungen in der oben genannten Umgebung. M040 ergänzt die tatsächlichen Liefermengen. Der Belegstatus bleibt NOT_PROVEN.
+
+Jahreslauf unter Linux mit Node 24.24.0, EWD_LW_YEAR=1 EWD_LW3_SMOKE_ROWS=1060000 node scripts/benchmark-lw-integrated.cjs. Eine synthetische Datei mit 632.820.264 Byte. Soll und Ist 1.060.000 Zeilen und 1.011.819 eindeutige Schlüssel (Zeilen minus jede 22. Wiederholung). Vorschau 43.975 ms, Staging 67.805 ms, Aktivierung 74.271 ms mit 2.071 Teilen, Historie 15.260 ms, verifiziertes Archiv 126.967 ms, Wiederöffnung 36.104 ms, Folgeimport 13.923 ms. Eine Überschneidung und ein neuer Schlüssel. M011, M012 und M014 nach Stromfilter im Anlagejahr 2026 jeweils Soll und Ist 1.011.820 in zusammen 22.387 ms. Private Ablage 1.918.327.712 Byte, beobachtetes RSS-Maximum 368 MiB. Der Test begann mit 5da17f3 und lud das neu gebaute KPI-Modul nach der M040-Erweiterung. Kein isolierter Liefercommit-Test. Die Importmodule blieben unverändert.
+
+Offen bleiben insbesondere die integrierte Browser-Jahreslast, Filterwiederholungen, Messwerte für temporären Plattenbedarf und Speicher je Phase, M013 unter Jahreslast, Wiederanlauf unter Last und vollständige native CI. Gate 1 bleibt offen.
+
+## 18.12.2026 · #49 · M052 und LW003-Filterwechsel
+
+PR #50, Basis e32f008. M052 und die erweiterten M011–014-Prüfungen sind in [der Abnahmematrix](P5A_LW_ABNAHME.md) beschrieben. Linux, Node 24.22.3, npm ci, typecheck, build:ka und 178/178 Kerntests einschließlich REF und KA erfolgreich im separaten Testverzeichnis mit dem geänderten Quellstand. Integrierter Node-Test mit 2200 synthetischen Zeilen einschließlich Archiv, Wiederöffnung und Folgeimport bestanden. Auf der unveränderten Basis blockierte die verwaltete Chromium-Richtlinie file:// mit ERR_BLOCKED_BY_ADMINISTRATOR. Loopback getrennt bewerten. Vollständiges Gate einschließlich Browser-Jahreslauf, nativer CI und fachlicher Detailmatrix offen. Keine Anwenderlieferung.
+
+### #49 · Admin-Probe mit gemeinsamer LW003-Fixture
+
+Synthetische Browserprobe mit 2.200 Zeilen und überlappendem Folgeimport bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Der [native Lauf für 28e8e3a](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50222584850) hat REF- und LW-Browserregression bestanden. Der neue Admin-Lasttest ist separat zu bewerten. Kein Abschluss des Beta.1-Gates.
+
+### #49 · REF und Wiederanlauf auf Basis 5d05a31
+
+[Früherer Jahreslauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50223005756) getrennt von der erweiterten [Admin-Probe](P5A_LW_ABNAHME.md) bewerten. Kleine Probe mit 22 Zeilen bestanden, Typprüfung, KA-Build und 178 Kerntests bestanden. Direkter file://-Start in dieser Cloud per Chromium-Richtlinie gesperrt. Jahresprüfung der Erweiterung und Beta.1-Gate offen.
+
+### #49 · Designer und Offline-Testpfad
+
+W009-Browserprobe mit echten synthetischen Zählwerten und grafischer Bedienung bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Reservierte EBD-Einträge aus den sichtbaren Katalogen entfernt. EWD_TEST_PICKER=opfs simuliert für die Offline-Regression nur die Ordnerwahl. Ein erfolgreicher Loopback-Test belegt keinen file://-Start.
+
+### #49 · Private Bestätigungen und KA-Regression
+
+Typprüfung, Build und 179/179 Kerntests bestanden. M008–010 und M025 erhalten einen in der Vollsicherung enthaltenen Beleg, siehe [Matrix](P5A_LW_ABNAHME.md). Der erste [Offline-CI-Lauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313879199) scheiterte im Browserabschnitt. Lokale KA-Regression fand fehlenden Link zur historischen Anleitung und überholte Statusabfrage. Link ergänzt und Test an „KA-Freigabe“ angepasst. Im Wiederholungslauf bestanden Admin→Viewer, Korrektur/Rückfall und Update der per SHA-256 geprüften 0.4.9 mit Freeze und Erhalt der Altfreigaben. Kein Beta.3-Update-Nachweis.
+
+### #49 · Standardraster
+
+[Matrix](P5A_LW_ABNAHME.md) und Browserprobe für 57 Platzierungen bestanden. Zehn KA-Browserprüfungen einschließlich der geprüften Altversion 0.4.9 lokal im Loopback-Modus erfolgreich. Im [zusätzlichen file://-Versuch](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50314673815) schlugen die direkten Ordnersimulationen fehl. Offline-Dateistart und OPFS-Import über den lokalen Testserver separat verifizieren.
+
+### #49 · Folgeimport unter bestehender Historie
+
+Node-Jahresregister und erweiterte Browserprobe (2.200 Zeilen) bestanden. [Messwerte und Abgrenzung der Fixtures](P5A_LW_ABNAHME.md). Der Browser prüft zusätzlich Dublette und Konflikt der Folgequelle nach der Aktivierung sowie die sichtbaren Statuszahlen und beide Partnerrollen.
+
+### #49 · Quellübergreifende Prüfung und Sicherungsformat
+
+[Einzelstatus M001–053](P5A_KPI_PRUEFUNG.md). Typprüfung, Build und 182/182 Kerntests bestanden. Die Versionsprüfungen für KA-Freigaben und Vollsicherungen ließen bisher nur Alpha- und stabile Versionsnummern zu. Beta-Metadaten zugelassen und vor dem ersten Schreiben geprüft. Vollsicherung und Wiederherstellung mit 0.4.12, Alpha.3 und Beta.3 als Versionsangaben getestet. Das Programm selbst ist noch kein Beta.3-Paket. [CI 28dfdeb](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315159762) bestätigt den direkten Offline-Dateistart und getrennt die Importe im Testserver. Die Browser-Speicher-API hat unter file:// einen SecurityError gemeldet. Keine Aussage über native Windows-Ordnerdialoge.
+
+### #49 · M047 und Browserprüfung
+
+Zusätzlicher M047-Test zu gemischten Antworten und REF-Wechsel bestanden. [Offline- und KA-Regression ec91e4d](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315507933) erfolgreich. Sie enthält einen direkten Dateistart und OPFS-Import über Loopback mit getrenntem Zugriffstest.
+
+### #49 · Rollen und Tarifzuordnung
+
+Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konflikt bestanden. M013 führt W013 und W014 nach expliziter Rollenzuordnung. Kein Rückschluss aus Firmennamen. [Jahresprüfung ae0145e](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313225284) in verify und admin bestanden, getrennt von den späteren Änderungen.
+
+### #51 · Aggregate und Fachansichten
+
+[Prüfstand #49](P5A_LW003_JAHRESLAUF.md) und [Fachansichten](P5A_LW_ABNAHME.md). Freigabe mit expliziter Bestätigung, eigener Abschlussdatei und kontrollierten Aggregaten im vorhandenen 04_RELEASE. KA-Marker bleiben unverändert. 185 lokale Kerntests bestanden, darunter abgewiesene private Felder, unvollständiger Schreibvorgang, unveränderte Wiederholung, beschädigte Freigabe und vollständige Wiederherstellung. Sechs Ansichten und 52 Standardplätze mit synthetischen Daten im Browser geprüft. Kein Zwischenpaket.
+
+### #52 · Gemeinsamer Beta.3-Prüfstand
+
+[Native Regression #51](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50321795106) bestanden. [Prüfbereiche und Grenzen](P5A_BETA3.md), [Einzelbelege](P5A_PLAETZE.md). Lokal 188 Kernprüfungen, Typprüfung, Build und Browserfall über alle sieben Ansichten bestanden. Korrekturen an Sicherung, Kartenbeschriftung und Zeitvergleich. Die externe Quellenbelegung, Schutzregel und realer Firmenbetrieb sind nicht abgenommen. Abschließende CI und Paketprüfung separat nachweisen.
+
+### #52 · Navigations- und Updateprüfung
+
+[49647af](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50324832388) bestand die native Offline- und KA-Regression. Der frühere Hinweis unter Geodaten wurde durch den Referenzimport ersetzt. Die Auswahl bleibt im Kennzahlen-Studio. Technischer Zellschutz um kleine Differenzen zwischen bestätigten Lieferbeginnen und Aufträgen ergänzt. 189 lokale Kernprüfungen erfolgreich. [Wiederholbarer Updateversuch](P5A_BETA3.md) mit 0.4.12 und Alpha.3. Abschlussprüfungen auf geändertem Stand erneut erforderlich.
+
+### 18.12.2026 · #49 / #51 / #52 · 0.6.0-beta.3 zur Anwenderabnahme
+
+Geprüfter Programmstand [bb83377](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/commit/bb833773e89c65eddb728cf2b910b38ae6a68717). [Native Jahresprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326318646) und [Offline-, REF-, KA- und Updateprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326321946) erfolgreich. 189 Kerntests, sieben Ansichten, beide ZIPs geprüft. [Prüfbericht](P5A_BETA3_PRUEFBERICHT.txt), [Paketprüfung und Prüfsummen](P5A_BETA3_PAKETPRUEFUNG.md) und [Matrix](P5A_LW_ABNAHME.md). Vollpaket und Update liegen in application-core/delivery. Lokale GEO-Quellen, Lizenz- und Schutzregeln, Windows und S: sind extern zu prüfen. Stopp bei Beta.3 zur Anwenderabnahme. Kein Merge oder Produktiv-Go.

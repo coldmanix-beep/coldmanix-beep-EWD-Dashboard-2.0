@@ -164,3 +164,7 @@ export function checkedPublicCoverage(value: unknown, contract: ExportContract, 
     technicalExecutedAt: null, content: 'EMPTY', dates: value.dates, completeness: value.completeness }, contract, observed.at(-1)!);
   return value as PublicCoverage;
 }
+
+// Slots are stable. Format and field names must be selected for each local delivery.
+export const geoSlots=['GEO_001','GEO_002','GEO_003','GEO_004','GEO_005','GEO_006'] as const;
+export const geoFormats=['GeoNames DE','GISCO GeoJSON','BKG CSV','JSON-LD'] as const;

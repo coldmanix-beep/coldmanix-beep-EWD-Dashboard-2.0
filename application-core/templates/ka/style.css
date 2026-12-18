@@ -344,3 +344,13 @@ th[aria-sort="descending"] .table-sort::after { content: " ▼"; }
 @media(max-width:850px){#admin-nav{position:static}.admin-app .nav-links>strong{display:none}}
 
 #psref-grid{max-height:58vh;overflow:auto}#psref-grid th{position:sticky;top:0;background:#e6f0dc;color:#213b27;white-space:nowrap}#psref-grid td{min-width:9rem;max-width:22rem;overflow-wrap:anywhere;white-space:normal}#psref-grid td:nth-child(2){min-width:17rem}#psref-info{font-weight:600}
+
+.lw-boards{width:100%;min-width:0;grid-column:1/-1}
+.lw-boards .actions{display:flex;gap:.45rem;flex-wrap:wrap;margin:1rem 0}
+.lw-boards [aria-pressed=true]{color:white;background:#235c40}
+.lw-boards label,.lw-boards select{min-width:0;max-width:100%}
+.lw-view-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.8rem}
+.lw-view-grid .card{min-width:0;overflow-wrap:anywhere;margin:0}
+.lw-view-grid table{width:100%}
+.lw-view-grid svg{display:block;max-height:14rem}
+@media(max-width:950px){.lw-view-grid{display:flex;flex-direction:column}}

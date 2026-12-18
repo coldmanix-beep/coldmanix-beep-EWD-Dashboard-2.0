@@ -1,3 +1,4 @@
+declare const __KA_VERSION__: string;
 import { errorCatalogVersion } from './error-catalog';
 import { invoicePeriods, completedPeriod, periodEnd, latencyClasses, dimensionComparison, deltaColor, forecastFilter } from './operational';
 import { helpContext } from './help';
@@ -56,7 +57,7 @@ function valuesTable(title: string, rows: { label: string; values: Values; dims?
   if (allowExport) { const save = element('button', 'Angezeigte Werte speichern'); save.addEventListener('click', () => {
     const quote = (v: string) => '"' + (/^[=+@\-\t\r]/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
     const data = [['Gruppe', ...fields.map(f => fieldTitles[f] ?? f)], ...rows.map(row => [row.label, ...fields.map(field => format(field, val(row.values, field)))])];
-    download('EWD-KA-Auswahl-0.6.0-alpha.3.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+    download('EWD-KA-Auswahl-'+__KA_VERSION__+'.csv', '\uFEFF' + data.map(row => row.map(quote).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   }); box.append(save); }
   return box;
 }

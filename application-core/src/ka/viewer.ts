@@ -1,3 +1,5 @@
+import {displayLw} from './lw-board-view';
+import {lwReleases,type LwRelease} from './lw-release';
 import { errorCatalogVersion } from './error-catalog';
 import { helpContext } from './help';
 import './metric-fit';
@@ -22,6 +24,7 @@ import { calendarRange } from './calendar-filter';
 import { dateField } from './date-field';
 import { overview, preview, quality, tiles } from './visuals';
 
+let lwVersions:LwRelease[]=[];
 let reader: FileReader | undefined;
 let folderHandle: Directory | undefined;
 let readerPilot = false;
@@ -121,6 +124,7 @@ function render() {
   byId('output-granularity').hidden = section !== 'output';
   byId('category-filter').hidden = !section || !current?.kpi;
   byId('ka-calendar-filters').hidden = !section || !current?.kpi;
+  if(board.id==='wechsel'){displayLw(container,lwVersions);return;}
   if (!board.widgets.length) { container.replaceChildren(element('p', 'Dieses Fachboard ist für eine spätere Ausbaustufe vorgesehen.', 'card')); return; }
   if (!current) { container.replaceChildren(element('p', 'Nach dem Öffnen einer Freigabe erscheinen hier die geprüften Ergebnisse.', 'card')); return; }
   if (underKa && !requested.startsWith('registry-') && current.kpi?.cube && renderCube(current, code || 'overview', container)) return;
@@ -350,14 +354,16 @@ async function connectResults(directory: Directory) {
   const scan = await releases(folder);
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(scope))) return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   if (current && Boolean(current.pilot) !== Boolean(scope)) { current = undefined; byId('active').textContent = 'Noch keine Freigabe geöffnet.'; }
+  lwVersions=await lwReleases(folder);
   reader = folder;
   readerPilot = Boolean(scope);
   folderHandle = directory;
   if (!current && !scan.conflict && scan.versions[0]) show(scan.versions[0]);
-  fill(scan);
+  fill(scan);render();
   return (scan.versions.length ? 'Freigaben geprüft.' : 'Noch keine gültige KA-Freigabe gefunden.') + notices(scan);
 }
 function clearReader() {
+ lwVersions=[];
  current = undefined; reader = undefined; folderHandle = undefined; resetCubeState(); select.replaceChildren();
  byId('active').textContent = 'Noch keine Freigabe geöffnet.'; byId('view-sources').textContent = ''; byId('new-release').textContent = ''; render();
 }
@@ -379,6 +385,8 @@ bind('forget-view', async () => { await rememberFolders('viewer', null); return 
 bind('refresh', async () => {
   const scan = await releases(reader!);
   fill(scan);
+  lwVersions=await lwReleases(reader!);
+  if(location.hash==='#wechsel')render();
   const newest = scan.versions[0];
   return (newest && newest.id !== current?.id && !scan.conflict ?
     'Versionsliste aktualisiert. Neue Freigabe verfügbar. Wählen Sie Version ' + newest.generation + ', wenn Sie wechseln möchten.' :

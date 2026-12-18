@@ -1,0 +1,66 @@
+EWD Dashboard 0.6.0-beta.3
+Technischer Prüfbericht zur lokalen Anwenderabnahme
+18.12.2026 · ausschließlich synthetische Daten
+
+Programmstand
+bb833773e89c65eddb728cf2b910b38ae6a68717
+https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/commit/bb833773e89c65eddb728cf2b910b38ae6a68717
+Branch feature/p5-beta1-metrics-admin · Draft-PR #50 · Issues #49, #51 und #52
+
+Prüfergebnis
+Die dokumentierten technischen Prüfungen sind bestanden. Die abschließende Prüfung der ausgegebenen ZIP-Dateien ist separat protokolliert. Keine Produktivfreigabe. Für die Anwenderprüfung mit START_HIER.html beginnen und vor jeder Aktualisierung UPDATE.html lesen. Beide Archive enthalten die gleiche Programmversion.
+
+Prüfumgebung und Reichweite
+GitHub Actions auf Ubuntu mit Node.js 22.16.0 und Chromium. Lokaler Neuaufbau auf Linux mit Node.js 24.22.3 und Chromium 156.0.8078.79. npm ci aus dem Lockfile, Typprüfung, Build und 189 von 189 Kerntests bestanden. Beim isolierten Erstaufbau fehlte eine synthetische CSV im Testverzeichnis. Nach vollständigem Auschecken der Testdaten bestanden alle Prüfungen. Die Testdateien gehören nicht zum Programm.
+
+Direkter Offline-Start von Startseite, Admin und Viewer in der nativen CI bestanden. Der gesonderte OPFS-Zugriffsversuch unter file:// meldete SecurityError. Browserproben mit simuliertem Ordnerdialog liefen daher auf der lokalen Loopback-Adresse, mit aktiver Sandbox und gesperrten externen Anfragen. Ein Server ist auf dem Anwenderrechner nicht vorgesehen. Echte Datei- und Ordnerdialoge, Edge, Windows, Rechte auf S:, Netzwerkunterbrechung und gemeinsamer Betrieb bleiben offen.
+
+Nachweise
+https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326321946
+Offline-Start, Kern, REF_001, KA, Browser, historische Version 0.4.9 und Aktualisierung zweier neu gebauter Vorgänger.
+https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50326318646
+Jahresprüfung im Admin und mit Node, jeweils mit demselben unveränderten Programmstand.
+
+Funktionsprüfung
+Die sieben Ansichten enthalten 57 Standardplätze. Für alle Plätze wurden Kontrolltexte und erwartete Werte oder begründete Sperren geprüft. Planung mit 3, 6 und 12 Monaten. Detailansicht und Rückweg bei vorhandenen Detailaktionen. Filterwechsel im Admin und Vergleich ausdrücklich freigegebener Auswahlen im Viewer. Die Darstellung verwendet je nach Inhalt Zahlen, Tabellen, Diagramme und Karten. Die fünf BASE-Quellen verwenden das gemeinsame Import Center. Keine zusätzlichen SQL-Exporte.
+
+Die Dateien P5A_LW_ABNAHME.md, P5A_KPI_PRUEFUNG.md und P5A_PLAETZE.md belegen die 53 Kennzahlentscheidungen, 49 Widget-IDs und 57 Platzierungen. Reservierte oder fachlich gesperrte Werte sind keine berechneten Kennzahlen. M053 bleibt ohne bestätigte Risikoregel offen. Das separate Messblatt P5A_LW003_JAHRESLAUF.md beschreibt einen früheren Lauf. Für den Lieferstand gelten die folgenden Messungen.
+
+LW003 im Admin
+Ungeteilte Datei mit 632.820.264 Byte und 1.060.000 Zeilen. Eindeutige Vorgänge vor und nach Folgeimport 1.011.819 und 1.011.820. Abbruch und simulierter QuotaExceededError beim ersten Staging-Schreibstrom. Nach Wiederöffnung blieben KA-Freigabe, gültiger LW-Stand, Original und Archiv erhalten. Wiederanlauf genau einmal aktiv. Dublette und Korrekturkonflikt änderten den bestätigten Stand nicht.
+
+Strom, Anlagejahr 2026 / Februar / Anlagejahr erneut. M011, M012 und M014 jeweils 1.011.820 / 84.319 / 1.011.820. M013 ohne Regel „Keine Daten“, mit freigegebener Regel 505.908 / 84.318 / 505.908. Soll und sichtbares Ergebnis stimmen überein. Status 101, Prozess 11, Gruppe 10, unklarer Prozess und unbekannter Status getrennt.
+
+Phase | Dauer ms | größter Tickabstand ms | Chromium RSS KiB | zusätzlicher Platz Byte
+Abbruch | 56.716 | 149,7 | 3.143.100 | 113.225.728
+Schreibfehler | 55.993 | 143,0 | 2.678.464 | 110.055.424
+BASE und Archiv | 548.312 | 529,3 | 1.288.664 | 2.563.964.928
+Folgeimport | 39.099 | 127,8 | 1.772.372 | 92.086.272
+Dublette | 5.409 | 124,5 | 1.778.368 | 1.613.824
+Konflikt | 4.182 | 136,6 | 1.957.892 | 4.190.208
+Regelentwurf | 60.134 | 124,8 | 1.579.024 | 479.047.680
+Jahr | 60.618 | 120,8 | 1.587.440 | 472.141.824
+Februar | 58.554 | 129,7 | 1.533.528 | 469.872.640
+Jahr erneut | 61.714 | 132,7 | 1.552.908 | 473.239.552
+
+RSS ist die beobachtete Summe der Chromium-Prozesse auf dem Runner. Die Platzmessung erfasst die größte beobachtete Differenz des freien Plattenplatzes innerhalb der Phase. Beide sind Stichproben und keine Kapazitätsgarantie. Der Tickabstand bezieht sich auf ein 100-ms-Intervall im Browser.
+
+Node-Jahreslauf
+Vorschau / Staging / Aktivierung / Historie / Archiv / Wiederöffnung in ms
+46.083 / 66.916 / 78.724 / 14.345 / 137.938 / 41.175
+Filter Jahr / Februar / Jahr in ms
+24.682 / 21.931 / 25.070
+M013 im Node-Fall ergibt 505.909 / 84.318 / 505.909. Der zusätzliche Prozesskonflikt von Schlüssel 3 gehört nur zum Admin-Test.
+
+Datenerhalt und Rückfall
+0.4.12 aus 3c0f211 mit zehn Archivdateien. Alle 142 Bestandsdateien bytegleich erhalten. Vollständige Wiederherstellung von 67 verwalteten Dateien in leeren Testordnern.
+Alpha.3 aus 32c30f0 mit fünf LW-Quellen und 15 Archivdateien. Alle 217 Bestandsdateien bytegleich erhalten. 107 verwaltete Dateien wiederhergestellt, einschließlich neuer Regel- und GEO-Versionen und LW-Freigabe. Die ursprüngliche Ordnerkopie wurde in beiden Fällen erneut mit dem jeweiligen Vorgänger geöffnet. Das Roharchiv muss gesondert gesichert werden.
+
+Korrekturen und fachliche Grenzen
+Die Prüfungen umfassen unter anderem den Wiederanlauf, die reale Diagrammvorschau, Zellschutz, versionierte Korrektur, Wiederherstellung einer reinen GEO-Sicherung und die Navigation unter Geodaten. Kleine Restmengen aus der Differenz zwischen Aufträgen und bestätigten Lieferbeginnen sperren die entsprechende Ebene. Keine Adresspunkte oder externen Kartenaufrufe.
+
+Die GEO-Belegung, Lizenzen und Regelversionen sind synthetisch geprüft. Der vollständige externe Quellenvertrag und die fachlich freigegebene Mindestmenge lagen nicht vor. Die lokalen Formate und Grenzen beschreibt P5A_BETA3.md. GEO_005/006 und Flächendarstellung bleiben ohne geprüfte Polygone gesperrt. Keine Übernahme der Testschwellen in den realen Betrieb. Vor jeder Freigabe müssen Zuordnung, Lizenz und Schutz auch über mehrere Auswahlen hinweg fachlich belegt sein. Ohne diese Grundlage keine Kartenfreigabe. Das externe Originalverzeichnis der Prüfkennungen R01–R34 wurde nicht wortgleich verifiziert.
+
+SHA-256 der geprüften Programme aus lokaler und nativer Erstellung
+0c3d6ec6c5897fa7d33797a9d078628c6715c78dbe35afdf748e855861630f47  01_ADMIN/Admin.html
+fd3422be54bfcef8f59fb2a05eac66537041067abb83cda7d526c0f7b5325575  04_RELEASE/Dashboard.html

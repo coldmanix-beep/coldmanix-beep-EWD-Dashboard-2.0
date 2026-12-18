@@ -78,8 +78,10 @@ test('beta1 acquisition cohort, attempts and positive answers are independently 
  await ingest(s,make('LW_005',[{CRMAUFTRAGSID:'001',CRM_ANGELEGTAM:'01.10.2026 10:00:00',ANMELDUNG_ID:'101',ALTLIEFKUENDIGUNG:'-1'}],{day:'2026-12-08',base:false}));
  let v=await metricMap(s);
  for(const [id,n] of Object.entries({'LW-M015':3,'LW-M016':2,'LW-M017':3,'LW-M018':2,'LW-M020':1,'LW-M021':1,'LW-M027':1,'LW-M041':1,'LW-M042':1}))assert.equal(v[id].value,n,id);
+ assert.equal(v['LW-M052'].value,1);assert.deepEqual({...v['LW-M052'].groups},{31:1});
  assert.equal(v['LW-M019'].value,200/3);assert.equal(v['LW-M027'].groups['2026-11'],1);assert.equal(v['LW-M041'].groups['2026-10'],1);
  v=await metricMap(s,{from:'2026-11-01',to:'2026-11-30',sector:'Gas',knowledge:'2026-12-01'});
+ assert.equal(v['LW-M052'].value,null);
  assert.equal(v['LW-M015'].value,1);assert.equal(v['LW-M018'].value,1);assert.equal(v['LW-M019'].value,100);assert.equal(v['LW-M042'].value,1);
  v=await metricMap(s,{knowledge:'2026-11-30'});assert.ok(Object.values(v).every(x=>x.value===null));
  v=await metricMap(s,{from:'2026-01-01',to:'2026-01-31'});assert.equal(v['LW-M015'].value,0);assert.equal(v['LW-M019'].value,null);
@@ -212,4 +214,22 @@ test('M013 counts only approved errors in exact REF and excludes process conflic
  const d=await writeLwSettings(s,'','draft','',{...emptyLwSettings(),status:[{source:'LW_003',field:'FXPROZESSSTATUSID',id:'101',reference:rv,class:'operative',priority:'A',queue:'Test',errorClass:'Prüffall'}]});
  assert.equal((await read()).value,null);await writeLwSettings(s,d.latest,'approve',d.draft);
  const v=await read();assert.equal(v.value,1);assert.equal(v.groups['Prüffall'],1);assert.deepEqual(v.referenceVersions,[rv]);
+});
+
+test('M052 counts one elapsed calendar interval per order and excludes ambiguous or reversed pairs',async()=>{
+ const s=store();
+ const row=(order,id,start)=>({
+  CRMAUFTRAGSID:order,CRM_ANGELEGTAM:'28.03.2026 10:00:00',
+  ANMELDUNG_ID:id,ANMELDUNG_ANTWORT_ID:'2'+id,AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:start
+ });
+ await ingest(s,make('LW_005',[
+  row('01','11','30.03.2026'),row('01','12','30.03.2026'),
+  row('02','13','28.03.2026'),row('03','14','27.03.2026'),
+  row('04','15','01.04.2026'),row('04','16','02.04.2026'),
+  row('05','17',''),row('06','18','01.01.2027')
+ ]));
+ const m=(await metricMap(s))['LW-M052'];
+ assert.equal(m.value,2);
+ assert.deepEqual({...m.groups},{0:1,2:1});
+ assert.match(m.detail,/Ohne verwertbares Zeitpaar: 4/);
 });

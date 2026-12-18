@@ -578,7 +578,7 @@ export const lwMetricDefinitions:readonly LwMetricDefinition[] = [
     "id": "LW-M052",
     "title": "Laufzeitverteilung",
     "rule": "Nur explizit belegte Zeitpaare, keine Versand-SLA",
-    "implementation": "reserved",
+    "implementation": "observed",
     "version": 1,
     "sources": [
       "LW_005"

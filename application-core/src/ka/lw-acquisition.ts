@@ -53,7 +53,7 @@ function merge(old:State|undefined,v:Observation):State{
  s.cancel=s.cancel||v.cancel;
  return s;
 }
-export const acquisitionIds=['LW-M015','LW-M016','LW-M017','LW-M018','LW-M019','LW-M020','LW-M021','LW-M027','LW-M041','LW-M042','LW-M047','LW-M051'] as const;
+export const acquisitionIds=['LW-M015','LW-M016','LW-M017','LW-M018','LW-M019','LW-M020','LW-M021','LW-M027','LW-M041','LW-M042','LW-M047','LW-M051','LW-M052'] as const;
 export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScope={},signal?:AbortSignal,progress:Progress=()=>{},reg?:Awaited<ReturnType<typeof lwBaseRegistry>>):Promise<LwMetricValue[]>{
  checkedAcquisitionScope(scope);
  const registry=reg??await lwBaseRegistry(folder);
@@ -67,6 +67,8 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  const company=lwCompanyResolver(settings,'LW_005');
  const rules=settings.status.filter(r=>r.source==='LW_005'&&r.field==='AA_STATUS_ID'&&r.errorClass==='Anmeldung abgelehnt'&&!isPositive(r.id));
  const negativeRules=new Set(rules.map(r=>r.reference+'|'+r.id));
+ const durations=group();
+ let timedOrders=0;
  let rejected=0;
  const p=lwProfiles.find(p=>p.id==='LW_005')!;
  let count=0,withAttempt=0,attempts=0,positive=0,confirmed=0,future=0,cancelled=0,withheld=0,excluded=0,uncertain=0,done=0;
@@ -118,6 +120,12 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
    const dates=new Set(answers.map(a=>a.start));
    if(dates.size!==1||dates.has(null)||Object.values(s.answers).some(a=>a.conflict)){withheld++;return;}
    const d=answers[0].start!;
+   // Compare calendar dates only. Future commitments are reported separately by M042.
+   if(c && c<=d && d<=day){
+    const days=(Date.parse(d)-Date.parse(c))/86400000;
+    plus(durations,String(days));
+    timedOrders++;
+   }
    if(d<=day){confirmed++;plus(confirmedMonths,d.slice(0,7));plus(confirmedCohorts,month);}else{future++;plus(futureMonths,d.slice(0,7));}
   },(n,t)=>progress('LW005: eindeutige Schlüssel reduzieren',n,t));
  },total>=10000);
@@ -127,6 +135,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  return [
   {...value('LW-M015',uncertain&&!count?null:count,basis+'Eindeutige Aufträge nach Anlage.',months),dimensions:{regions,tariffs,partners,maturity},uncertain},
   value('LW-M047',entries.every(e=>rules.some(r=>r.reference===e.manifest.referenceVersion))&&rejected?rejected:null,basis+'Eindeutige Anmeldeversuche mit ausschließlich bestätigten Ablehnungen. Nur REF-gebundene Fehlerklasse „Anmeldung abgelehnt“. Ohne Nachweis offen.'),
+  value('LW-M052',timedOrders||null,basis+'Kalendertage von Anlage bis zum eindeutig gemeldeten Beginn aus positiver Antwort bis zum Wissensstichtag. Je Auftrag einmal. Ohne verwertbares Zeitpaar: '+(count-timedOrders)+'. Kein Ist-Nachweis und keine Versand-SLA.',durations),
   value('LW-M051',count,basis+'Aufträge nach Alter in Kalendertagen zum Wissensstand.',maturity),
   value('LW-M016',withAttempt,basis+'Aufträge mit mindestens einer beobachteten gültigen Anmelde-ID.'),
   value('LW-M017',attempts,basis+'Eindeutige beobachtete Anmelde-IDs; keine vollständige Versuchshistorie.'),

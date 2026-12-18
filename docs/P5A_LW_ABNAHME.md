@@ -133,3 +133,16 @@ M048 und M051 sind beobachtete Kennzahlen. M050 verwendet getrennte Rohbezeichnu
 ### Nachprüfung M013 und M040
 - M013 mit zwei Vorgängen desselben Rohstatus und einem Prozesskonflikt. Soll und Ist vor Freigabe nicht verfügbar, nach Freigabe genau ein zugeordneter Fehler. Test „M013 counts only approved errors“.
 - M040 weist Anzahl der bestätigten Lieferungen, letzte Zeilenmenge und letzte eindeutige Hauptschlüssel je Quelle zum Wissensstand aus. Soll und Ist bei zwei Zeilen für dieselbe ID sind 2 und 1. Nach leerer Folgebeobachtung sind zwei Lieferungen belegt und die letzte enthält 0 Zeilen. Eine fehlende Quelle bleibt ohne Zeilenzahl. Test „M040 distinguishes missing“. Der Manifestvertrag belegt keine lückenlose Zeitreihe.
+
+### #49 · Nachprüfung 18.12.2026 auf Basis e32f008
+
+M052 ergänzt den früheren offenen Stand. Technische Beobachtung gemäß Katalogversion 1, keine fachliche Freigabe. LW_005, je CRMAUFTRAGSID die Kalendertage zwischen CRM_ANGELEGTAM und AA_GEMELDETER_BEGINN der letzten widerspruchsfreien positiven Antworten (11003237/11000480). Gleiche Auswahl wie M015 einschließlich Gesellschaft, Tarif, Sparte, Anlageperiode und Wissensstand. REF-Versionen aus den gelesenen Lieferungen. Negative, fehlende, uneindeutige und zukünftige Intervalle bleiben ausgeschlossen. Ohne gültiges Paar ist der Wert nicht verfügbar. Kein Nachweis einer tatsächlichen Belieferung.
+
+| Nachweis in application-core | Soll | Ist |
+|---|---|---|
+| test/lw-beta1-foundation.test.cjs, M052, sechs Aufträge | je ein Paar mit 0 und 2 Tagen, vier ausgeschlossen | 0 Tage × 1, 2 Tage × 1, vier ausgeschlossen |
+| acquisition cohort, doppelte Antwort, danach Gasfilter | 31 Tage × 1, Gas ohne fälliges Paar | 31 Tage × 1, Gas nicht verfügbar |
+| scripts/benchmark-lw-integrated.cjs, EWD_LW3_SMOKE_ROWS=2200, LW_003 nach Überlappung, Strom, Anlagejahr 2026 → Februar → Jahr | M011/012/014 je 2101 → 176 → 2101, Sender und Empfänger separat | je 2101 → 176 → 2101 |
+| gleicher Lauf, M013, freigegebene synthetische REF-Zuordnung 101, Schlüssel 1 wechselt auf 102 | 1050 → 175 → 1050 | 1050 → 175 → 1050 |
+
+Die kleine Lastprobe ersetzt keine Browser-Jahresprüfung. M053 bleibt ohne bestätigte Risikoregel offen.

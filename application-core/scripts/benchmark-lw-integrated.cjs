@@ -47,9 +47,33 @@ async function readHash(file){const hash=createHash('sha256');for await(const ch
  const nextName=p.exportName+'_2027-01-07.csv',next=new File([Buffer.from(cols.join(';')+'\r\n'+row(1,'102')+row(generated.parents+1),'latin1')],nextName);t=performance.now();const nextPreview=await writer.withScratch(scratch=>previewLw(next,reference,progress,{scratch}));const second=await stageLw(writer,next,nextPreview);await activateLwBase(writer,second.receipt,undefined,progress);h=(await refreshLwHistory(writer,undefined,progress)).summaries.get(p.id);const followupMs=Math.round(performance.now()-t);assert.equal(h.currentParents,generated.parents+1);assert.equal(h.parentObservations,generated.parents+2);assert.equal(h.parentStatusChanges,1);assert.equal(h.baseDeliveries,1);assert.equal(h.regularDeliveries,1);assert.equal((await lwBaseRegistry(writer)).base.get(p.id).stageId,receipt.id);
  if(process.env.EWD_LW_YEAR==='1') assert.ok(generated.bytes>=600*mib);
  const {observedLwMetrics}=require('../dist/ka/test/lw-kpis.cjs');
- t=performance.now();
- const values=await observedLwMetrics(writer,undefined,progress,{sector:'Strom',from:'2026-01-01',to:'2026-12-31'});
- for(const id of ['LW-M011','LW-M012','LW-M014'])assert.equal(values.find(x=>x.id===id).value,generated.parents+1);
- console.log(JSON.stringify({phase:'filteredKPI',ms:Math.round(performance.now()-t),expected:generated.parents+1}));
+ const {emptyLwSettings,writeLwSettings}=require('../dist/ka/test/lw-settings.cjs');
+ const draft=await writeLwSettings(writer,'','draft','',{...emptyLwSettings(),status:[{
+  source:'LW_003',field:'FXPROZESSSTATUSID',id:'101',reference:reference.version,
+  class:'operative',priority:'A',queue:'Test',errorClass:'Prüffall'
+ }]});
+ await writeLwSettings(writer,draft.latest,'approve',draft.draft);
+ const total=generated.parents+1;
+ // Odd keys have status 101 except key 1, corrected to 102 in the follow-up.
+ for(const month of [null,2,null]){
+  let expected=0,errors=0;
+  for(let id=1;id<=total;id++){
+   if(month && 1+id%12!==month)continue;
+   expected++;
+   if(id!==1 && id%2)errors++;
+  }
+  t=performance.now();
+  const values=await observedLwMetrics(writer,undefined,progress,{
+   sector:'Strom',from:month?'2026-02-01':'2026-01-01',to:month?'2026-02-28':'2026-12-31'
+  });
+  const metric=id=>values.find(x=>x.id==='LW-M'+id);
+  for(const id of ['011','012','014'])assert.equal(metric(id).value,expected,id);
+  assert.equal(metric('013').value,errors||null);
+  if(errors)assert.equal(metric('013').groups['Prüffall'],errors);
+  for(const role of ['SENDER','EMPFAENGER']){
+   assert.equal(metric('014').groups[role+' · TEST-WERT-000000 · TEST-WERT-000000'],expected);
+  }
+  console.log(JSON.stringify({phase:'filteredKPI',month,ms:Math.round(performance.now()-t),expected,errors}));
+ }
  const storedBytes=(await Promise.all((await writer.names()).map(async n=>(await fs.promises.stat(path.join(work,n))).size))).reduce((a,b)=>a+b,0);sample();console.log(JSON.stringify({scope:smoke?'SYNTHETIC_SMOKE':'SYNTHETIC_FULL',bytes:generated.bytes,rows,parents:generated.parents,previewMs,stageMs,activateMs,historyMs,archiveMs,reopenMs,followupMs,privateStorageBytes:storedBytes,sampledPeakProcessRssMiB:Math.round(peak/mib),node:process.version,platform:process.platform,archiveVerified:true,overlapVerified:true,realData:false}));
  }finally{clearInterval(interval);fs.rmSync(root,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exitCode=1;});

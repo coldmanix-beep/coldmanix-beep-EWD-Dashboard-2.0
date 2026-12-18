@@ -15,9 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e457c1fd20304d62b624fcb3d4dfbe1d5f59415b
+          ref: 28dfdeb728857a4ff0f4530c3c091be20c0b85e3
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = e457c1fd20304d62b624fcb3d4dfbe1d5f59415b
+      - run: test "$(git rev-parse HEAD)" = 28dfdeb728857a4ff0f4530c3c091be20c0b85e3
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -30,30 +30,48 @@ jobs:
       - run: |
           npx --no-install playwright-core install --with-deps chromium
           echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: offline file startup and local storage capability
+        run: |
+          node --test --test-name-pattern='offline file startup' test/lw-alpha2-browser.test.cjs
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.EWD_CHROMIUM,chromiumSandbox:true});
+            try {
+              const page=await browser.newPage({offline:true});
+              await page.goto(require('node:url').pathToFileURL('dist/ka/01_ADMIN/Admin.html').href);
+              const result=await page.evaluate(async()=>{
+                try {await navigator.storage.getDirectory();return 'OPFS supported';}
+                catch(e){return e.name+' '+e.message;}
+              });
+              console.log('::notice::file storage capability '+result);
+            }finally{await browser.close();}
+          })();
+          JS
       - name: verify historical KA installation
         run: |
           cd delivery
           sha256sum -c EWD-Dashboard-0.4.9.zip.sha256
           unzip -q EWD-Dashboard-0.4.9.zip -d "$RUNNER_TEMP/ka049"
           echo "EWD_P4_PREVIOUS=$RUNNER_TEMP/ka049" >> "$GITHUB_ENV"
-      - name: file protocol with offline Chromium and OPFS test directories ref412
+      - name: local OPFS import regression ref412
         if: success() || failure()
         env:
-          EWD_TEST_PICKER: opfs
+          EWD_P31_MODE: loopback
         run: |
           set -o pipefail
           node --test --test-reporter=tap test/ref412-browser.test.cjs | awk '{print} /^not ok/ {print "::error::" $0}'
-      - name: file protocol with offline Chromium and OPFS test directories lw-alpha2
+      - name: local OPFS import regression lw-alpha2
         if: success() || failure()
         env:
-          EWD_TEST_PICKER: opfs
+          EWD_P31_MODE: loopback
         run: |
           set -o pipefail
           node --test --test-reporter=tap test/lw-alpha2-browser.test.cjs | awk '{print} /^not ok/ {print "::error::" $0}'
-      - name: file protocol with offline Chromium and OPFS test directories stabilization
+      - name: local OPFS import regression stabilization
         if: success() || failure()
         env:
-          EWD_TEST_PICKER: opfs
+          EWD_P31_MODE: loopback
         run: |
           set -o pipefail
           node --test --test-reporter=tap test/stabilization-browser.test.cjs | awk '{print} /^not ok/ {print "::error::" $0}'

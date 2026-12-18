@@ -15,9 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 49647afa340b683cf422fc517731062bd5592149
+          ref: bb833773e89c65eddb728cf2b910b38ae6a68717
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = 49647afa340b683cf422fc517731062bd5592149
+      - run: test "$(git rev-parse HEAD)" = bb833773e89c65eddb728cf2b910b38ae6a68717
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
@@ -75,3 +75,31 @@ jobs:
         run: |
           set -o pipefail
           node --test --test-reporter=tap test/stabilization-browser.test.cjs | awk '{print} /^not ok/ {print "::error::" $0}'
+      - uses: actions/checkout@v4
+        with:
+          ref: 3c0f211fc4f5ed886fa3ee0552decefbc8b38fe8
+          persist-credentials: false
+          path: old-3c0f211
+          sparse-checkout: |
+            application-core
+            docs
+      - uses: actions/checkout@v4
+        with:
+          ref: 32c30f021ab2cdde0d7f79f9374244ed51ebe650
+          persist-credentials: false
+          path: old-32c30f0
+          sparse-checkout: |
+            application-core
+            docs
+      - name: Rebuild predecessors and verify upgrade, restore and rollback
+        env:
+          EWD_P31_MODE: loopback
+        run: |
+          set -eo pipefail
+          export EWD_LW_UPGRADE="$RUNNER_TEMP/previous"
+          mkdir "$EWD_LW_UPGRADE"
+          for ref in 3c0f211 32c30f0; do
+            (cd "../old-$ref/application-core" && npm ci && npm run build:ka && ln -s "$PWD/dist/ka" "$EWD_LW_UPGRADE/$ref")
+          done
+          node --test --test-reporter=tap --test-name-pattern='Beta3 update' test/lw-alpha2-browser.test.cjs | awk '{print} /^not ok/ {print "::error::" $0} /preserved:/ {print "::notice::" $0}'
+          sha256sum dist/ka/01_ADMIN/Admin.html dist/ka/04_RELEASE/Dashboard.html | awk '{print "::notice::" $0}'

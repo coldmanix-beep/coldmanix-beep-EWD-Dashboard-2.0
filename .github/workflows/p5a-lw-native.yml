@@ -1,0 +1,39 @@
+name: P5A Beta.1 candidate regression
+on:
+  push:
+    branches: [ci/p5a-beta1]
+    paths: ['.github/workflows/p5a-lw-native.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: application-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 28e8e3a51fe8a2a5bf93cc1b7a3026c62a32a219
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = 28e8e3a51fe8a2a5bf93cc1b7a3026c62a32a219
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:ka
+      - run: |
+          mapfile -t tests < <(printf '%s\n' test/*.test.cjs | grep -v browser)
+          node --test --test-concurrency=2 "${tests[@]}"
+      - run: |
+          npx --no-install playwright-core install --with-deps chromium
+          echo "EWD_CHROMIUM=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: REF and LW browser regression
+        env:
+          EWD_P31_MODE: loopback
+        run: node --test --test-concurrency=1 test/ref412-browser.test.cjs test/lw-alpha2-browser.test.cjs
+      - name: Synthetic annual LW003 with filter changes
+        if: success() || failure()
+        run: EWD_LW_YEAR=1 EWD_LW3_SMOKE_ROWS=1060000 node scripts/benchmark-lw-integrated.cjs

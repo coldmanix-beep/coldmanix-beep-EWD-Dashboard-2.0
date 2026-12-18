@@ -166,3 +166,9 @@ Der Browser schreibt die gemeinsame synthetische Node-Fixture blockweise in gena
 | zurück zum Jahr | 2101 | 2101 | 2010 | 130 |
 
 M013 in der großen Browserprobe und Fehlerwiederanlauf bleiben gesondert nachzuweisen.
+
+### #49 · REF und Fehlerwiederanlauf im Admin
+
+`EWD_P31_MODE=loopback EWD_LW_ADMIN_ROWS=22 node --test --test-name-pattern='LW003 Admin' test/lw-alpha2-browser.test.cjs` nach Build in application-core. Gleiche synthetische Grundstruktur wie im Node-Test, im Browser gezielt anderer Prozess für ID 3 und nur Status 101 in REF_001. Status 102 bleibt unbekannt. Korrektur von ID 1 auf 102. Soll M013 nach Freigabe = ungerade Schlüssel ohne 1 und 3, im Februar nur Schlüssel 1 ausschließen. Entwurf ohne Wert. Soll/Ist bei 22 Zeilen und Überlappung für M011, M012 und M014 je 22 / 2 / 22, M013 9 / 1 / 9. Chromium unter Linux, Ordnerauswahl simuliert.
+
+Abbruch über die Schaltfläche beim Öffnen des ersten Staging-Teils und danach QuotaExceededError beim Öffnen des Schreibstroms. Nach beiden Fehlern Admin neu geöffnet, Original blockweise mit SHA-256 verglichen, vorherige LW-Belege, KA-Ausgabe und Archivliste unverändert. Wiederanlauf erfolgreich. Messung in ms für Abbruch 384, Schreibfehler 811, BASE 2.537, Folgeimport 1.335. RSS ist die stichprobenartige Summe aller Chromium-Prozesse auf dem Rechner einschließlich geteilter Seiten, Plattenbedarf der größte beobachtete Rückgang an freiem Platz auf dem temporären Dateisystem. Keine isolierten Heap-Messungen.

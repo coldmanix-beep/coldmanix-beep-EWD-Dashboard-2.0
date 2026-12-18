@@ -115,7 +115,7 @@ const panel = async (page, id) => {
 
 const status = async (page, value) => {
   try {
-    await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value, { timeout: 50000 });
+    await page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value, { timeout: process.env.EWD_LW_ADMIN_ROWS ? 3600000 : 50000 });
   } catch (error) {
     throw new Error(value + ' · Anzeige: ' + await page.locator('#status').textContent(), { cause: error });
   }
@@ -323,7 +323,35 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    await click(page,'dashboard-root','Stammordner verbunden');
   };
   await page.goto(env.url('01_ADMIN/Admin.html'));
-  await prepare(page,root,[]);
+  await prepare(page,root,[...profileFiles,...entries([lwFixture(lwProfiles.find(x=>x.id==='LW_002'))])]);
+  await open();
+  await panel(page,'wochenlauf');
+  await page.locator('#archive-exclusive').check();
+  await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');
+  assert.deepEqual(await intake(page,root),[]);
+  await panel(page,'statusgruppen');
+  const header='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;Beschreibung';
+ const first='101;SYN-A;Kurz;A;11;Test;10;Team;12;Tabelle;False;False;True;False;True;True;False;False;False;False;"A;B\nC"';
+
+  await page.locator('#psref-file').setInputFiles({name:'REF_001.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\r\n'+first)});
+  await click(page,'psref-preview','Referenz geprüft');
+  await click(page,'psref-save','Prozessstatus gespeichert');
+  // Compare only durable markers and KA output. Never materialize the yearly partitions in Playwright.
+  const snapshot=()=>page.evaluate(async root=>{
+   const base=await(await navigator.storage.getDirectory()).getDirectoryHandle(root);
+   async function read(dir,pattern){
+    const files=[];
+    for await(const [name,h] of (await base.getDirectoryHandle(dir)).entries()){
+     if(h.kind==='file'&&pattern.test(name))files.push([name,await(await h.getFile()).text()]);
+    }
+    return files.sort(([a],[b])=>a.localeCompare(b));
+   }
+   return {ka:await read('04_RELEASE',/^ka-/),lw:await read('03_DATA',/^ka-lw-(history-LW_|stage-receipt-|base-[a-f0-9]{32}\.json$)/)};
+  },root);
+  const prior=await snapshot();
+  assert.ok(prior.ka.some(([n])=>n.startsWith('ka-view-')));
+  assert.ok(prior.lw.length);
+  const archiveBefore=await archiveNames(page,root);
   const write=async(base)=>{
    const name=p.exportName+(base?'_BASE_2026-12-31':'_2027-01-07')+'.csv';
    const stream=await page.evaluateHandle(async({root,name})=>{
@@ -338,7 +366,9 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    let batch=p.revisions[0].columns.join(';')+'\r\n';
    if(base){
     for(let i=1;i<=rows;i++){
-     batch+=row(i-Math.floor(i/22));
+     const id=i-Math.floor(i/22);
+     // 102 has no REF row. Key 3 has a known status but a conflicting process.
+     batch+=row(id,undefined,id===3?'12':'11');
      if(i%2048===0){await flush(batch);batch='';}
     }
    }else batch+=row(1,'102')+row(parents+1);
@@ -348,7 +378,18 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    if(base&&rows===1060000)assert.equal(bytes,632820264);
    console.log({base,bytes,rows:base?rows:2});
   };
-  const measure=async(id,message)=>{
+  const measure=async(id,message,phase=id)=>{
+   const stat=()=>fs.statfs(os.tmpdir()).then(s=>s.bavail*s.bsize);
+   const free=await stat();
+   let peakDisk=0,peakRss=0;
+   const sample=async()=>{
+    peakDisk=Math.max(peakDisk,free-await stat());
+    const list=require('node:child_process').execFileSync('ps',['-e','-o','comm=,rss='],{encoding:'utf8'});
+    peakRss=Math.max(peakRss,list.split('\n').reduce((n,line)=>n+Number(line.match(/^chrom(?:ium|e)\s+(\d+)/)?.[1]??0),0));
+   };
+   await sample();
+   const timer=setInterval(sample,1000);
+   try{
    const start=Date.now();
    await page.evaluate(()=>{
     let last=performance.now();
@@ -358,7 +399,9 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    await click(page,id);
    await page.waitForFunction(text=>document.querySelector('#status').textContent.includes(text),message,{timeout:3600000});
    const maxTickMs=await page.evaluate(()=>{clearInterval(window.tick);return window.maxPause;});
-   console.log({id,ms:Date.now()-start,maxTickMs});
+   await sample();
+   console.log({phase,ms:Date.now()-start,maxTickMs,peakDisk,systemChromiumRssKiB:peakRss});
+   }finally{clearInterval(timer);}
   };
   const check=async expected=>{
    await panel(page,'data');
@@ -370,7 +413,50 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
    await open();
    await panel(page,'wochenlauf');
    await page.locator('#archive-exclusive').check();
-   await measure('week-run','Datenstände: 1 neu übernommen');
+   if(base){
+    const original=async()=>page.evaluate(async root=>{
+     const dir=await(await(await navigator.storage.getDirectory()).getDirectoryHandle(root)).getDirectoryHandle('02_IMPORT');
+     const files=[];
+     for await(const [name,h] of dir.entries()){
+      if(!name.endsWith('.csv'))continue;
+      const file=await h.getFile(),hashes=[];
+      for(let i=0;i<file.size;i+=8388608)
+       hashes.push([...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.slice(i,i+8388608).arrayBuffer()))]);
+      files.push({name,size:file.size,hashes});
+     }
+     return files;
+    },root);
+    const source=await original();
+    assert.equal(source.length,1);
+    for(const fault of ['cancel','quota']){
+     await page.evaluate(fault=>{
+      const proto=FileSystemFileHandle.prototype,create=proto.createWritable;
+      window.triggered=false;
+      proto.createWritable=async function(...args){
+       if(!this.name.startsWith('ka-lw-stage-part-'))return create.apply(this,args);
+       proto.createWritable=create;
+       window.triggered=true;
+       if(fault==='quota')throw new DOMException('Testquota','QuotaExceededError');
+       document.querySelector('#week-cancel').click();
+       return create.apply(this,args);
+      };
+     },fault);
+     await measure('week-run',fault==='cancel'?'Abbruch bestätigt':'1 zurückgestellt',fault);
+     assert.equal(await page.evaluate(()=>window.triggered),true);
+     await open();
+     assert.deepEqual(await snapshot(),prior);
+     assert.deepEqual(await original(),source);
+     assert.deepEqual(await archiveNames(page,root),archiveBefore);
+     await panel(page,'wochenlauf');
+     await page.locator('#archive-exclusive').check();
+    }
+   }
+   await measure('week-run','Datenstände: 1 neu übernommen',base?'BASE':'overlap');
+   const after=await snapshot();
+   assert.deepEqual(after.ka,prior.ka);
+   assert.equal(receipts({data:after.lw}).length,base?2:3);
+   assert.equal(normalized({data:after.lw}).length,base?2:3);
+   assert.deepEqual(await intake(page,root),[]);
    await status(page,'1 entfernt nach Prüfung');
    await check(base?parents:parents+1);
   }
@@ -378,11 +464,32 @@ if(process.env.EWD_LW_ADMIN_ROWS)test('LW003 Admin: one file, overlap, reopen an
   await check(parents+1);
   await panel(page,'catalog');
   await page.locator('#lw-cohort-sector').selectOption('Strom');
+  await click(page,'lw-settings-load','Regelstand gelesen');
+  await page.locator('#lw-editor-status-source').evaluate(e=>e.closest('details').open=true);
+  await page.locator('#lw-editor-status-source').selectOption('LW_003');
+  await page.locator('#lw-editor-status-field').selectOption('FXPROZESSSTATUSID');
+  await page.locator('#lw-editor-status-id').fill('101');
+  await page.locator('#lw-editor-status-class').selectOption('operative');
+  await page.locator('#lw-editor-status-priority').selectOption('A');
+  await page.locator('#lw-editor-status-queue').fill('Test');
+  await page.locator('#lw-editor-status-error').fill('Prüffall');
+  await click(page,'lw-editor-status-set');
+  await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
+  const m13=page.locator('#lw-kpi-result tbody tr').filter({hasText:'LW-M013'}).locator('td');
+  await measure('lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet','draft');
+  assert.equal(await m13.nth(3).textContent(),'Keine Daten');
+  await page.locator('#lw-settings-confirm').check();
+  await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
   for(const feb of [false,true,false]){
    await page.locator('#lw-cohort-from').fill(feb?'2026-02-01':'2026-01-01');
    await page.locator('#lw-cohort-to').fill(feb?'2026-02-28':'2026-12-31');
    await measure('lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
    const expected=feb?Math.floor(parents/12)+1:parents+1;
+   // All February IDs are odd. ID 1 was corrected to 102, ID 3 conflicts outside February.
+   const errors=feb?expected-1:Math.ceil((parents+1)/2)-2;
+   assert.equal(await m13.nth(3).textContent(),errors.toLocaleString('de-DE'));
+   assert.ok((await m13.nth(6).textContent()).includes('Prüffall: '+errors.toLocaleString('de-DE')));
+   console.log({feb,expected,errors});
    for(const id of ['LW-M011','LW-M012','LW-M014']){
     const cells=page.locator('#lw-kpi-result tbody tr').filter({hasText:id}).locator('td');
     assert.equal(await cells.nth(3).textContent(),expected.toLocaleString('de-DE'),id);

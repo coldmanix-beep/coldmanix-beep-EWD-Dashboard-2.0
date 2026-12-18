@@ -173,3 +173,7 @@ PR #50, Basis e32f008. M052 und die erweiterten M011–014-Prüfungen sind in [d
 ### #49 · Admin-Probe mit gemeinsamer LW003-Fixture
 
 Synthetische Browserprobe mit 2.200 Zeilen und überlappendem Folgeimport bestanden, siehe [Matrix](P5A_LW_ABNAHME.md). Der [native Lauf für 28e8e3a](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50222584850) hat REF- und LW-Browserregression bestanden. Der neue Admin-Lasttest ist separat zu bewerten. Kein Abschluss des Beta.1-Gates.
+
+### #49 · REF und Wiederanlauf auf Basis 5d05a31
+
+[Früherer Jahreslauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50223005756) getrennt von der erweiterten [Admin-Probe](P5A_LW_ABNAHME.md) bewerten. Kleine Probe mit 22 Zeilen bestanden, Typprüfung, KA-Build und 178 Kerntests bestanden. Direkter file://-Start in dieser Cloud per Chromium-Richtlinie gesperrt. Jahresprüfung der Erweiterung und Beta.1-Gate offen.

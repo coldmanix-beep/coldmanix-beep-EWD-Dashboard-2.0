@@ -15,9 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 28dfdeb728857a4ff0f4530c3c091be20c0b85e3
+          ref: ec91e4d47d4134c64dd9548d6ea219758e75f56a
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = 28dfdeb728857a4ff0f4530c3c091be20c0b85e3
+      - run: test "$(git rev-parse HEAD)" = ec91e4d47d4134c64dd9548d6ea219758e75f56a
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'

@@ -7,7 +7,7 @@ import { lwBaseRegistry, lwBaseRows } from './lw-base';
 import { readLwHistory } from './lw-history';
 import { inKeyScratch, KeyBuckets } from './lw-key-buckets';
 import { lwMetricDefinitions, type LwMetricId } from './lw-kpi-catalog';
-import {readLwSettings,resolveLwClass,lwCompanyResolver} from './lw-settings';
+import {readLwSettings,resolveLwClass,lwCompanyResolver,lwAliasIndex} from './lw-settings';
 import type { Progress } from './schema';
 import { checkedAcquisitionScope, acquisitionMetrics, type AcquisitionScope } from './lw-acquisition';
 export type LwMetricValue={confirmation?:string;dimensions?:Record<string,Record<string,number>>;uncertain?:number;sourceAsOf?:string|null;id:LwMetricId;value:number|null;source:string;asOf:string|null;state:'observed-incomplete'|'not-available';coverage:'NOT_PROVEN';detail:string;ruleVersion?:string;referenceVersions?:string[];groups?:Record<string,number>};
@@ -15,7 +15,7 @@ const result=(id:LwMetricId,source:string,asOf:string|null,value:number|null,det
 export function ageGroup(created:string|null,day:string):string{if(!created||!calendarDate(created.slice(0,10))||!calendarDate(day))return 'Unbekannt';const n=(Date.parse(day+'T00:00:00Z')-Date.parse(created.slice(0,10)+'T00:00:00Z'))/86400000;return n<0?'Nach Quelltag':n<=7?'0–7':n<=30?'8–30':n<=90?'31–90':n<=365?'91–365':'>365';}
 export function classifyLwStatus(id:string|null,approved:ReadonlyMap<string,'operative'|'technical'>=new Map()):'technical'|'operative'|'unclassified'{return id==='11002361'?'technical':id?(approved.get(id)??'unclassified'):'unclassified';}
 const add=(o:Record<string,number>,k:string)=>{o[k]=(o[k]??0)+1;};
-type Parent={companyCode:string|null;sender:string|null;tariff:string|null;region:string|null;pi:string|null;sector:string|null;reason:string|null;partners:string[];day:string;scope:string|null;status:string|null;statusState:string;reference:string|null;created:string|null;conflict:boolean};
+type Parent={companyCode:string|null;sender:string|null;tariff:string|null;region:string|null;pi:string|null;sector:string|null;reason:string|null;partners:[string,string|null,string|null][];day:string;scope:string|null;status:string|null;statusState:string;reference:string|null;created:string|null;conflict:boolean};
 function merge(old:Parent|undefined,v:Parent):Parent{if(!old)return v;if(v.day<old.day)fail('LW-KPI: falsche Beobachtungsreihenfolge.');if(v.day===old.day){if(v.scope!==old.scope||v.status!==old.status||v.created!==old.created)fail('LW-KPI: widersprüchlicher Kopf.');for(const k of ['companyCode','sender','tariff','region','pi'] as const)if(v[k]!==old[k])old[k]=null;if(v.reason!==old.reason)old.reason=null;if(v.sector!==old.sector)old.sector=null;if(JSON.stringify(v.partners)!==JSON.stringify(old.partners))old.partners=[];return old;}return {...v,conflict:old.conflict||Boolean(old.created&&v.created&&old.created!==v.created)};}
 /** Compute only explicitly implemented measures. Per-source latest observed register,
  * no cross-source additions. The data folder is private and scratch bounded. */
@@ -45,12 +45,14 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
     out.push(result(def.id,source,day,null,'Gewählter Filter für diese Quelle nicht eindeutig verfügbar.'));
    continue;
   }
+  const alias=lwAliasIndex(settings.settings,source);
   const company=lwCompanyResolver(settings.settings,source);
   const entries=source==='LW_002'?known.filter(e=>e.manifest.asOf===day):known;
   const refs=[...new Set(entries.map(e=>e.manifest.referenceVersion).filter((v):v is string=>!!v))];
   const total=entries.reduce((n,e)=>n+e.manifest.rows,0);
   let infos=0,incompleteInfo=0,done=0,all=0,count=0,mass=0,operative=0,unknown=0,errors=0;
   const dict=():Record<string,number>=>Object.create(null);
+  const byNetwork=dict(),bySupplier=dict(),unmappedRoles=dict(),mappedPartners=dict();
   const regions=dict(),byStatus=dict(),byDay=dict(),byPi=dict(),byReason=dict(),queues=dict(),groups=dict(),ages=dict(),classes=dict(),months=dict(),partners=dict(),faults=dict(),reasons=dict(),senders=dict();
   const rules=settings.settings.status.filter(r=>r.source===source&&r.field==='FXPROZESSSTATUSID');
   const bound=entries.every(e=>!!e.manifest.referenceVersion&&rules.some(r=>r.reference===e.manifest.referenceVersion&&r.class==='operative'));
@@ -68,7 +70,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
       companyCode:company(at),sender:source==='LW_007'?at('ABSENDER'):null,reference:m.referenceVersion,created:r.dates.created?.state==='valid'?r.dates.created.value:null,conflict:false,
       tariff:at('TARIF'),region:r.geo.state==='candidate'?JSON.stringify([r.geo.plz,r.geo.ort]):null,pi:(source==='LW_007'?at('PRUEFIDENT_EINGANG'):at('PRUEFIDENT'))?.toUpperCase()??null,
       sector:at('SPARTE'),reason:at(source==='LW_007'?'NATRANSAKTIONSGRUND':'CRM_GRUND')?.toUpperCase()??null,
-      partners:source==='LW_003'?['SENDER','EMPFAENGER'].map(k=>[k,at(k+'_ROLLE')||'Unbekannt',at(k)||'Unbekannt'].join(' · ')):[]});
+      partners:source==='LW_003'?['SENDER','EMPFAENGER'].map(k=>[k,at(k+'_ROLLE'),at(k)] as [string,string|null,string|null]):[]});
      if(pending)await pending;
      if(++done%512===0)progress('LW-Kennzahlen: bestätigte Lieferstände lesen',done,total);
     }
@@ -98,7 +100,16 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
      const rule=v.statusState==='zugeordnet'&&v.reference?rules.find(r=>r.reference===v.reference&&r.id===v.status):undefined;
      if(rule?.errorClass.trim()){errors++;add(byPi,v.pi||"Unbekannt");add(faults,rule.errorClass);}
      if(!v.partners.length)add(partners,'Mehrdeutig');
-     for(const label of v.partners)add(partners,label);
+     for(const [direction,role,raw] of v.partners){
+      add(partners,[direction,role||'Unbekannt',raw||'Unbekannt'].join(' · '));
+      const party=alias(direction,'partner',raw);
+      const kind=alias(direction+'_ROLLE','role',role)?.code;
+      if(party)add(mappedPartners,[direction,role||'Unbekannt',party.code,party.label].join(' · '));
+      if(!rule?.errorClass.trim())continue;
+      if(!kind){add(unmappedRoles,direction);continue;}
+      const label=direction+' · '+(party?party.code+' · '+party.label:'Rohwert · '+(raw||'Unbekannt'));
+      add(kind==='NB'?byNetwork:bySupplier,label);
+     }
     }else if(source==='LW_006'){
      add(groups,v.scope==='E02'?'E02':v.scope?'Andere':'Unbekannt');
      if(v.scope==='E02'){add(reasons,v.reason||'Unbekannt / mehrdeutig');add(regions,v.region||'Unbekannt');add(months,created?.slice(0,7)||'Unbekannt');}
@@ -111,7 +122,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   if(day===h.lastObservation&&all!==h.currentParents)fail('LW-KPI: Kontrollmenge der Historie stimmt nicht.');
   const emit=(id:LwMetricId,n:number|null,detail:string,g?:Record<string,number>)=>{
    const value=unknown&&count===0?null:n;
-   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?{byDay,byPi}:source==='LW_006'?{regions,months}:{byReason,senders}});
+   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?(id==='LW-M013'?{byPi,byNetwork,bySupplier,unmappedRoles}:id==='LW-M014'?{mappedPartners}:{byDay}):source==='LW_006'?{regions,months}:{byReason,senders}});
   };
   if(source==='LW_002'){
    const prior=known.filter(e=>e.manifest.asOf<day).at(-1)?.manifest.asOf;

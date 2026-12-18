@@ -9,6 +9,7 @@ const bindings: Record<string, [string,string]> = {
  'LW-W004':['groups','Alter'], 'LW-W005':['byStatus','Prozessstatus'],
  'LW-W009':['groups','Anlagemonat'], 'LW-W010':['byDay','Wochentag'],
  'LW-W011':['groups','Rohstatus'], 'LW-W012':['byPi','Prüfidentifikator'],
+ 'LW-W013':['byNetwork','Netzbetreiber nach Richtung'], 'LW-W014':['bySupplier','Lieferanten nach Richtung'],
  'LW-W018':['partners','Altlieferant'], 'LW-W019':['tariffs','Tarif'],
  'LW-W021':['months','Anlagemonat'], 'LW-W022':['groups','CRM-Grund'],
  'LW-W024':['byReason','Transaktionsgrund'], 'LW-W032':['Lieferungen','Lieferungen je Quelle'],
@@ -54,11 +55,11 @@ export function renderLwMetric(card:HTMLElement,p:LwPlacement,id:string,v?:LwMet
   card.append(element('p',title+' · '+(v?.detail??(def?.implementation==='unavailable'?def.rule:'Nicht berechnet oder nicht verfügbar.'))));
   return;
  }
- if(['LW-W013','LW-W014','LW-W034','LW-W048'].includes(p.widgetId)){
+ if(['LW-W034','LW-W048'].includes(p.widgetId)){
   card.append(element('p','Keine bestätigte Zuordnung für diese Auswertung.'));
   return;
  }
- if(p.renderer==='number'){
+ if(p.renderer==='number'&&!['LW-W013','LW-W014'].includes(p.widgetId)){
   card.append(element('p',title+' · '+number(v.value)+(id==='LW-M019'&&v.value!==null?' %':'')));
   return;
  }

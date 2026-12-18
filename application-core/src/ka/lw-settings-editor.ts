@@ -12,7 +12,7 @@ import type { LwMetricValue } from './lw-kpis';
 
 type Board=typeof lwBoards[number];
 const boardNames:Record<Board,string>={management:'Management',clarification:'Klärfälle',process:'Prozessmonitor',acquisition:'Neukunden und Tarife',cancellation:'Kündigungen und Wettbewerb',staffing:'Einsatzplanung',geo:'Versorgungskarte'};
-const dimensionNames:Record<LwAliasRule['dimension'],string>={product:'Produktfamilie',generation:'Generation',company:'Gesellschaft',partner:'Marktpartner'};
+const dimensionNames:Record<LwAliasRule['dimension'],string>={product:'Produktfamilie',generation:'Generation',company:'Gesellschaft',partner:'Marktpartner',role:'LW003-Rolle (Zielcode NB oder LF)'};
 const sourceOptions=lwProfiles.map(p=>[p.id,p.id] as [string,string]);
 const select=(id:string)=>byId<HTMLSelectElement>(id);
 const input=(id:string)=>byId<HTMLInputElement>(id);

@@ -395,3 +395,38 @@ test('M047 accepts only exclusively negative attempts in the approved REF revisi
  await refreshLwHistory(s);
  assert.equal((await read()).value,null);
 });
+
+test('approved role and party mappings preserve direction, raw names and unresolved cases',async()=>{
+ const s=store();
+ const ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};
+ await saveRef(s,[ref],'');
+ const reference=(await versions(s))[0];
+ const row={FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10',SENDER:'Alpha',EMPFAENGER:'Alpha',SENDER_ROLLE:'A',EMPFAENGER_ROLLE:'B'};
+ await ingest(s,make('LW_003',[row,{...row,SENDER_ROLLE:'B'},{...row,FXPROZESSID:'12'}]),{version:reference,rows:[ref]});
+ await ingest(s,make('LW_005',[{KATEGORIE_CODE:'E03',ALTLIEFCODE:'0001',TARIF:'Tarif A'}]));
+ await refreshLwHistory(s);
+ const aliases=[
+  ['LW_003','SENDER_ROLLE','role','A','NB','Netzbetreiber'],
+  ['LW_003','EMPFAENGER_ROLLE','role','B','LF','Lieferant'],
+  ['LW_003','SENDER','partner','Alpha','P1','Testnetz'],
+  ['LW_005','TARIF','product','Tarif A','T1','Testprodukt'],
+  ['LW_005','TARIF','generation','Tarif A','G1','Testgeneration'],
+  ['LW_005','ALTLIEFCODE','partner','0001','P2','Testlieferant']
+ ].map(([source,field,dimension,raw,code,label])=>({source,field,dimension,raw,code,label}));
+ const cfg={...emptyLwSettings(),aliases,status:[{source:'LW_003',field:'FXPROZESSSTATUSID',id:'101',reference,class:'operative',priority:'A',queue:'Test',errorClass:'Prüffall'}]};
+ assert.throws(()=>checkedLwSettings({...cfg,aliases:[{...aliases[0],code:'OTHER'}]}));
+ const draft=await writeLwSettings(s,'','draft','',cfg);
+ const read=async()=>Object.fromEntries((await observedLwMetrics(s)).map(m=>[m.id,m]));
+ assert.equal((await read())['LW-M015'].dimensions.products['Nicht zugeordnet'],1);
+ await writeLwSettings(s,draft.latest,'approve',draft.draft);
+ const v=await read(),errors=v['LW-M013'],orders=v['LW-M015'].dimensions;
+ assert.equal(errors.value,2);
+ assert.deepEqual({...errors.dimensions.byNetwork},{'SENDER · P1 · Testnetz':1});
+ assert.deepEqual({...errors.dimensions.bySupplier},{'EMPFAENGER · Rohwert · Alpha':2});
+ assert.deepEqual({...errors.dimensions.unmappedRoles},{SENDER:1});
+ assert.equal(v['LW-M014'].groups['EMPFAENGER · B · Alpha'],3);
+ assert.equal(orders.products['T1 · Testprodukt'],1);
+ assert.equal(orders.generations['G1 · Testgeneration'],1);
+ assert.equal(orders.mappedSuppliers['P2 · Testlieferant'],1);
+ assert.equal(orders.tariffs['Tarif A'],1);
+});

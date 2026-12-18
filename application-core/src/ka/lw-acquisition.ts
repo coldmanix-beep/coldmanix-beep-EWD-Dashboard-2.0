@@ -1,6 +1,6 @@
 /** Private acquisition cohort: one order, distinct attempts and latest known
  * answer observation per answer ID. Missing later rows never delete an edge. */
-import {readLwSettings,lwCompanyResolver} from './lw-settings';
+import {readLwSettings,lwCompanyResolver,lwAliasIndex} from './lw-settings';
 import { calendarDate, lwProfiles } from '../export-contract';
 import { fail, type FileWriter } from '../contracts';
 import { lwBaseRegistry, lwBaseRows } from './lw-base';
@@ -65,6 +65,8 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  if(!entries.length||!day)return acquisitionIds.map(id=>value(id,null,'Kein bestätigter Lieferstand zum Wissensstichtag.'));
  const settings=(await readLwSettings(folder)).settings;
  const company=lwCompanyResolver(settings,'LW_005');
+ const alias=lwAliasIndex(settings,'LW_005');
+ const products=group(),generations=group(),mappedSuppliers=group();
  const rules=settings.status.filter(r=>r.source==='LW_005'&&r.field==='AA_STATUS_ID'&&r.errorClass==='Anmeldung abgelehnt'&&!isPositive(r.id));
  const negativeRules=new Set(rules.map(r=>r.reference+'|'+r.id));
  const durations=group();
@@ -102,7 +104,15 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
    if((scope.from&&c&&c<scope.from)||(scope.to&&c&&c>scope.to)||(scope.sector&&sector&&sector.toLocaleLowerCase('de-DE')!==scope.sector.toLocaleLowerCase('de-DE'))){excluded++;return;}
    count++;
    plus(regions,s.region||'Unbekannt');plus(tariffs,s.tariff||'Unbekannt');
-   if(!s.categoryConflict&&s.category==='E03')plus(partners,s.partner||'Unbekannt');
+   for(const [key,output] of [['product',products],['generation',generations]] as const){
+    const rule=alias('TARIF',key,s.tariff);
+    plus(output,rule?rule.code+' · '+rule.label:'Nicht zugeordnet');
+   }
+   if(!s.categoryConflict&&s.category==='E03'){
+    plus(partners,s.partner||'Unbekannt');
+    const rule=alias('ALTLIEFCODE','partner',s.partner);
+    plus(mappedSuppliers,rule?rule.code+' · '+rule.label:'Nicht zugeordnet');
+   }
    plus(maturity,c&&c<=day?String(Math.floor((Date.parse(day)-Date.parse(c))/86400000)):c?'Nach Wissensstichtag':'Unbekannt');
    const month=c?.slice(0,7)??'Unbekannt';plus(months,month);
    const n=Object.keys(s.attempts).length;attempts+=n;if(n)withAttempt++;
@@ -133,7 +143,7 @@ export async function acquisitionMetrics(folder:FileWriter,scope:AcquisitionScop
  const basis='Ausgeschlossen durch Filter: '+excluded+'; nicht zuordenbar zum Filter: '+uncertain+'. ';
  const dateNote=' Eindeutiger gültiger gemeldeter Termin aus positiver Antwort; '+withheld+' positive Aufträge ohne eindeutig belegten Termin. Kein unabhängiger Ist-Nachweis.';
  return [
-  {...value('LW-M015',uncertain&&!count?null:count,basis+'Eindeutige Aufträge nach Anlage.',months),dimensions:{regions,tariffs,partners,maturity},uncertain},
+  {...value('LW-M015',uncertain&&!count?null:count,basis+'Eindeutige Aufträge nach Anlage.',months),dimensions:{regions,tariffs,partners,maturity,products,generations,mappedSuppliers},uncertain},
   value('LW-M047',entries.every(e=>rules.some(r=>r.reference===e.manifest.referenceVersion))&&rejected?rejected:null,basis+'Eindeutige Anmeldeversuche mit ausschließlich bestätigten Ablehnungen. Nur REF-gebundene Fehlerklasse „Anmeldung abgelehnt“. Ohne Nachweis offen.'),
   value('LW-M052',timedOrders||null,basis+'Kalendertage von Anlage bis zum eindeutig gemeldeten Beginn aus positiver Antwort bis zum Wissensstichtag. Je Auftrag einmal. Ohne verwertbares Zeitpaar: '+(count-timedOrders)+'. Kein Ist-Nachweis und keine Versand-SLA.',durations),
   value('LW-M051',count,basis+'Aufträge nach Alter in Kalendertagen zum Wissensstand.',maturity),

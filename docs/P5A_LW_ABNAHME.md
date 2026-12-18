@@ -194,3 +194,7 @@ Erweiterte Browserprobe mit 2.200 Zeilen und Folgeimport einschließlich Abbruch
 ### #49 · [Einzelvergleich aller 53 M-IDs](P5A_KPI_PRUEFUNG.md)
 
 Der gemeinsame Fünfquellentest prüft auch den getrennten Ausweis der beiden Geschäftsvorfälle E03 mit gesetztem Flag und Kündigungs-ID sowie E01 mit Flag 0 ohne ID. M023 enthält ausschließlich Z01 aus dem E02-Auftrag. Für gesperrte Werte ist nur die Nichtberechnung belegt.
+
+### #49 · W013/014 und freigegebene Zuordnungen
+
+„approved role and party mappings“ prüft zwei bestätigte Fehler und einen Prozesskonflikt. Die Absenderrolle A ist ausdrücklich als NB, die Empfängerrolle B als LF freigegeben. B als Absender bleibt offen. Bei identischem Rohwert auf beiden Seiten entstehen daher ein zugeordneter NB-Sender, zwei LF-Empfänger mit Rohbezeichnung und eine nicht zugeordnete Senderrolle. Die Richtungen werden nicht addiert. Der unabhängige Nenner M014 enthält weiterhin drei Vorgänge. Produkt, Generation und Altlieferant werden nach Freigabe zusätzlich zum Rohwert ausgewiesen. Test und kleine Admin-Wiederholung bestanden.

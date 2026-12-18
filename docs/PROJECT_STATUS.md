@@ -201,3 +201,7 @@ Node-Jahresregister und erweiterte Browserprobe (2.200 Zeilen) bestanden. [Messw
 ### #49 · M047 und Browserprüfung
 
 Zusätzlicher M047-Test zu gemischten Antworten und REF-Wechsel bestanden. [Offline- und KA-Regression ec91e4d](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315507933) erfolgreich. Sie enthält einen direkten Dateistart und OPFS-Import über Loopback mit getrenntem Zugriffstest.
+
+### #49 · Rollen und Tarifzuordnung
+
+Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konflikt bestanden. M013 führt W013 und W014 nach expliziter Rollenzuordnung. Kein Rückschluss aus Firmennamen. [Jahresprüfung ae0145e](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313225284) in verify und admin bestanden, getrennt von den späteren Änderungen.

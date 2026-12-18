@@ -205,3 +205,7 @@ Zusätzlicher M047-Test zu gemischten Antworten und REF-Wechsel bestanden. [Offl
 ### #49 · Rollen und Tarifzuordnung
 
 Typprüfung, Build, 184 Kerntests und 22-Zeilen-Adminprobe mit Dublette und Konflikt bestanden. M013 führt W013 und W014 nach expliziter Rollenzuordnung. Kein Rückschluss aus Firmennamen. [Jahresprüfung ae0145e](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313225284) in verify und admin bestanden, getrennt von den späteren Änderungen.
+
+### #51 · Aggregate und Fachansichten
+
+[Prüfstand #49](P5A_LW003_JAHRESLAUF.md) und [Fachansichten](P5A_LW_ABNAHME.md). Freigabe mit expliziter Bestätigung, eigener Abschlussdatei und kontrollierten Aggregaten im vorhandenen 04_RELEASE. KA-Marker bleiben unverändert. 185 lokale Kerntests bestanden, darunter abgewiesene private Felder, unvollständiger Schreibvorgang, unveränderte Wiederholung, beschädigte Freigabe und vollständige Wiederherstellung. Sechs Ansichten und 52 Standardplätze mit synthetischen Daten im Browser geprüft. Kein Zwischenpaket.

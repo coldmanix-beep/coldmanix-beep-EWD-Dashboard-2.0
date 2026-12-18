@@ -430,3 +430,35 @@ test('approved role and party mappings preserve direction, raw names and unresol
  assert.equal(orders.mappedSuppliers['P2 · Testlieferant'],1);
  assert.equal(orders.tariffs['Tarif A'],1);
 });
+
+test('LW viewer checks aggregates before commit, rejects private fields, restores exact releases',async()=>{
+ const {publicLwMetrics,checkedLwRelease,publishLw,lwReleases}=require('../dist/ka/test/lw-release.cjs');
+ const s=store(),out=store();
+ await ingest(s,make('LW_003',[{SENDER:'Geheimer Rohwert',EMPFAENGER:'Privat',SENDER_ROLLE:'Privat',FXPROZESSSTATUSID:'101'}]));
+ await refreshLwHistory(s);
+ const v=publicLwMetrics(await observedLwMetrics(s),{},emptyLwSettings(),0,false);
+ assert.doesNotMatch(JSON.stringify(v),/Geheimer|Privat|ka-lw-|GPKUWECHSELID/);
+ assert.equal(v.metrics.find(m=>m.id==='LW-M012').groups['101'],1);
+ assert.equal(v.metrics.find(m=>m.id==='LW-M014').dimensions.roles['SENDER · Unbekannt'],1);
+ for(const mutate of [
+  r=>r.private='x',r=>r.metrics[0].raw='secret',r=>r.metrics[0].dimensions.raw={x:1},
+  r=>r.metrics[0].groups.customer=1,r=>r.metrics[0].id='LW-M046',r=>r.metrics[0].value=-1,
+  r=>r.filters.company='private raw name',r=>r.metrics.pop(),
+  r=>r.boards.management=[{...placement,instanceId:'raw'}],
+  r=>r.metrics.find(m=>m.id==='LW-M019').value=50
+ ]){
+  const copy=structuredClone(v);mutate(copy);assert.throws(()=>checkedLwRelease(copy));
+ }
+ await assert.rejects(publishLw(out,{...v,pilot:true}));
+ const failed=store(),create=failed.create;
+ failed.create=async(n,t)=>{if(n.endsWith('.ok.json'))throw Error('quota');await create(n,t);};
+ await assert.rejects(publishLw(failed,v),/quota/);
+ assert.deepEqual(await lwReleases(failed),[]);
+ assert.equal(await publishLw(out,v),true);
+ assert.equal(await publishLw(out,v),false);
+ const b=store(),restored=store();
+ await fullBackup(s,out,b,'0.6.0-beta.3');await fullRestore(b,store(),restored);
+ assert.equal(JSON.stringify(await lwReleases(restored)),JSON.stringify([v]));
+ out.files.set([...out.files.keys()].find(n=>!n.endsWith('.ok.json')),'{}');
+ await assert.rejects(lwReleases(out),/beschädigt/);
+});

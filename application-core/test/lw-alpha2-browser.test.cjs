@@ -631,3 +631,101 @@ test('beta.1: load all 57 default slots once, preserve draft and private setting
   assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
  }finally{await env.close();}
 });
+
+test('beta.2: publish approved aggregates, navigate six boards, inspect and return, protect private data',async()=>{
+ const env=await environment(),root='LwBoards';
+ try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0];
+  const p=lwProfiles.find(x=>x.id==='LW_003'),row=require('../scripts/lw003-fixture.cjs')(p);
+  const csv=p.revisions[0].columns.join(';')+'\r\n'+row(1)+row(12)+row(13);
+  await page.goto(env.url('01_ADMIN/Admin.html'));
+  const stock=lwProfiles.find(x=>x.id==='LW_002');
+  const cols=stock.revisions[0].columns;
+  const entry=(id,status)=>cols.map(c=>({GPKUWECHSELID:id,FXPROZESSSTATUSID:status,FXPROZESSID:'11',FXPROZESSGRUPPENID:'10',TAG:'2026-01-01',SPARTE:'Strom'})[c]??'').join(';');
+  const cases=[cols.join(';'),entry('1','101'),entry('2','11002361')].join('\r\n')+'\r\n';
+  await prepare(page,root,[...profileFiles,[p.exportName+'_BASE_2026-12-31.csv',csv],[stock.exportName+'_BASE_2026-12-31.csv',cases]]);
+  await choose(page,root);await click(page,'dashboard-root','Stammordner verbunden');
+  await panel(page,'statusgruppen');
+  const header='ProzessStatus_ID;Prozess-Status_FS;Kurzbezeichnung;Identkey;Prozess_ID;Prozess;ProzessGruppen_ID;Prozess-Gruppe;Tabellen-ID;Tabelle;Anfangsstatus;freigegeben;wartet_auf_extern;wartet_auf_intern;kritisch;Klärfall;verworfen;beendet_positiv;beendet_negativ;beendet;Beschreibung';
+ const first='101;SYN-A;Kurz;A;11;Test;10;Team;12;Tabelle;False;False;True;False;True;True;False;False;False;False;"A;B\nC"';
+
+  await page.locator('#psref-file').setInputFiles({name:'REF_001.csv',mimeType:'text/csv',buffer:Buffer.from(header+'\r\n'+first)});
+  await click(page,'psref-preview','Referenz geprüft');
+  await click(page,'psref-save','Prozessstatus gespeichert');
+  await panel(page,'wochenlauf');await click(page,'week-run','KA-Version 1 automatisch veröffentlicht');
+  await panel(page,'catalog');
+  await click(page,'lw-settings-load','Regelstand gelesen');
+  await page.locator('#lw-editor-status-source').evaluate(e=>e.closest('details').open=true);
+  await page.locator('#lw-editor-status-source').selectOption('LW_002');
+  await page.locator('#lw-editor-status-field').selectOption('FXPROZESSSTATUSID');
+  await page.locator('#lw-editor-status-id').fill('101');
+  await page.locator('#lw-editor-status-class').selectOption('operative');
+  await click(page,'lw-editor-status-set');
+  await click(page,'lw-editor-save','Grafischer LW-Entwurf gespeichert');
+  await page.locator('#lw-settings-confirm').check();
+  await click(page,'lw-settings-approve','Geprüfter privater LW-Regelstand aktiv');
+  const ka=(await saved(page,root)).results;
+  await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
+  await click(page,'lw-share','ausdrücklich bestätigen');
+  assert.deepEqual((await saved(page,root)).results,ka);
+  const share=async()=>{
+   await page.locator('#lw-share-confirm').check();
+   await click(page,'lw-share','LW-Aggregate veröffentlicht');
+  };
+  await share();
+  await page.locator('#lw-cohort-from').fill('2026-02-01');
+  await page.locator('#lw-cohort-from').press('Tab');
+  await click(page,'lw-kpi-calculate','LW-Kennzahlen aus bestätigten Beobachtungen berechnet');
+  await share();
+  const out=(await saved(page,root)).results;
+  assert.deepEqual(out.filter(([n])=>!n.startsWith('ka-lw-view-')),ka);
+  const publicFiles=out.filter(([n])=>n.startsWith('ka-lw-view-'));
+  assert.equal(publicFiles.length,4);
+  assert.doesNotMatch(JSON.stringify(publicFiles),/TEST-WERT|000000000001|ka-lw-settings-|FXPROZESS|EBD/);
+  const viewer=await ctx.newPage();
+  await viewer.goto(env.url('04_RELEASE/Dashboard.html#wechsel'));
+  await choose(viewer,root);await click(viewer,'dashboard-root-read','Freigaben geprüft');
+  const chart=viewer.locator('#board [data-widget="LW-W009"]');
+  await chart.waitFor();
+  assert.deepEqual(await chart.locator('td').allTextContents(),['2']);
+  await viewer.locator('#lw-view-selection').selectOption('1');
+  assert.deepEqual(await chart.locator('td').allTextContents(),['1','2']);
+  await viewer.locator('#lw-view-compare').selectOption('0');
+  assert.match(await chart.innerText(),/Vergleich: 2 · Differenz: 1/);
+  await chart.getByRole('button',{name:'Details'}).click();
+  assert.match(await chart.innerText(),/LW-M011/);
+  await viewer.getByRole('button',{name:'Zurück zur Übersicht'}).click();
+  for(const [key,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,staffing:6})){
+   await viewer.locator('[data-lw-board="'+key+'"]').click();
+   assert.equal(await viewer.locator('#board [data-widget]').count(),n);
+   const instances=await viewer.locator('#board [data-slot]').evaluateAll(nodes=>nodes.map(e=>e.dataset.slot));
+   for(const slot of instances){
+    const detail=viewer.locator('[data-slot="'+slot+'"]').getByRole('button',{name:'Details'});
+    if(!await detail.count())continue;
+    await detail.click();
+    assert.equal(await viewer.locator('#board [data-widget]').count(),1);
+    await viewer.getByRole('button',{name:'Zurück zur Übersicht'}).click();
+    assert.equal(await viewer.locator('#board [data-widget]').count(),n);
+   }
+   for(const width of [1366,740]){
+    await viewer.setViewportSize({width,height:900});
+    assert.ok(await viewer.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),key);
+   }
+   if(snapshots&&key==='process'){
+    await fs.mkdir(snapshots,{recursive:true});
+    await viewer.setViewportSize({width:1366,height:900});
+    await viewer.locator('.lw-boards').screenshot({path:join(snapshots,'lw-process.png')});
+   }
+  }
+  const plan=viewer.locator('[data-widget="LW-W030"]');
+  assert.match(await plan.innerText(),/Operative Fälle: 1/);
+  await plan.getByLabel('Zufluss pro Monat').fill('241');
+  await plan.getByLabel('Zielabbau insgesamt').fill('1');
+  for(const months of [3,6,12]){
+   await viewer.locator('#lw-months').selectOption(String(months));
+   assert.equal(await plan.locator('tr').count(),months+1);
+   assert.equal(await plan.locator('tr').last().locator('td').nth(3).textContent(),String(months+1));
+  }
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});

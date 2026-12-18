@@ -52,7 +52,7 @@ export function renderLwMetric(card:HTMLElement,p:LwPlacement,id:string,v?:LwMet
  const def=lwMetricDefinitions.find(d=>d.id===id);
  const title=def?.title??id;
  if(!v||v.state==='not-available'){
-  card.append(element('p',title+' · '+(v?.detail??(def?.implementation==='unavailable'?def.rule:'Nicht berechnet oder nicht verfügbar.'))));
+  card.append(element('p',title+' · '+(v?.detail?'Nicht verfügbar. '+v.detail:(def?.implementation==='unavailable'?def.rule:'Nicht berechnet oder nicht verfügbar.'))));
   return;
  }
  if(['LW-W034','LW-W048'].includes(p.widgetId)){

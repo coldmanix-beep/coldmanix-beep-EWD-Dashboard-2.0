@@ -1,3 +1,4 @@
+import {lwPublicPattern,lwReleases} from './lw-release';
 import { confirmationPattern } from './lw-confirmation';
 import {lwSettingsPattern,readLwSettings} from './lw-settings';
 import { digest, fail, hasKeys, isHash, isRecord, type FileReader, type FileWriter } from '../contracts';
@@ -21,9 +22,9 @@ const roleFilePatterns: Record<Role, RegExp> = {
 };
 const segment = (role: Role, name: string) => role + '--' + name;
 const memberLimit = 200_000;
-const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name));
+const allowed = (role: Role, name:string) => roleFilePatterns[role].test(name) || role==='results'&&lwPublicPattern.test(name) || role==='workspace' && (stageReceiptPattern.test(name)||stagePartPattern.test(name)||lwBaseManifestPattern.test(name)||lwBasePartPattern.test(name)||archiveEvidencePattern.test(name)||historySummaryPattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name));
 async function managed(role:Role, folder:FileReader){
- const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name)));
+ const files=(await folder.names()).filter(name=>roleFilePatterns[role].test(name)||role==='results'&&lwPublicPattern.test(name)||role==='workspace'&&(archiveEvidencePattern.test(name)||lwSettingsPattern.test(name)||confirmationPattern.test(name)));
  if(role==='workspace'){const lw=await lwBaseRegistry(folder);files.push(...lw.staged.files,...lw.files,...(await readLwHistory(folder,lw)).files);}
  return files.sort();
 }
@@ -71,6 +72,7 @@ async function verifiedHistory(folder: FileWriter,scratchOwner:ScratchHost=folde
   return ledger;
 }
 async function verifiedResults(folder: FileReader) {
+  await lwReleases(folder);
   const scan = await releases(folder);
   if (scan.rejected || scan.conflict) fail('Prüfen Sie die beschädigten oder widersprüchlichen Freigaben vor der vollständigen Sicherung.');
 }

@@ -1,6 +1,8 @@
 import { lwSettingsEditor } from './lw-settings-editor';
 import {checkedLwSettings,emptyLwSettings,readLwSettings,writeLwSettings} from './lw-settings';
 import { checkLwCatalog, lwMetricDefinitions, lwWidgetReservations } from './lw-kpi-catalog';
+import { publicLwMetrics,publishLw,type LwRelease } from './lw-release';
+import type { AcquisitionScope } from './lw-acquisition';
 import { observedLwMetrics } from './lw-kpis';
 import { readRef, versions as referenceVersions } from './ref001';
 import type { LwPreview, LwReference } from './lw-preview';
@@ -133,10 +135,13 @@ checkLwCatalog([...Object.keys(kpis),...Object.keys(registry)].filter((id,i,all)
 table(byId('lw-kpi-registry'),['Kennzahl','Bezeichnung','Umsetzung','Fachregel'],lwMetricDefinitions.filter(d=>d.implementation!=='disabled').map(d=>[d.id,d.title,d.implementation==='observed'?'Beobachtete Daten':d.implementation==='scenario'?'Szenario':d.implementation==='disabled'?'Gesperrt':d.implementation==='unavailable'?'Nicht verfügbar':'Reserviert',d.rule]),'Keine Definitionen.');
 table(byId('lw-widget-registry'),['Widget','Bezeichnung','Kennzahlen','Status'],lwWidgetReservations.filter(w=>!w.disabled).map(w=>[w.id,w.title,w.metrics.join(', '),w.disabled?'Gesperrt':'Reserviert']), 'Keine Widgetreservierungen.');
 const lwEditor=lwSettingsEditor();
+let lwCandidate:LwRelease|undefined;
+let lwBasis='';
+const lwFingerprint=async(folder:FileWriter)=>json((await folder.names()).filter(n=>/^ka-lw-(base-[a-f0-9]{32}\.json$|history-|settings-)/.test(n)).sort());
 let lwKpiAbort:AbortController|undefined;
 const lwFilterIds=['lw-cohort-knowledge','lw-cohort-from','lw-cohort-to','lw-cohort-sector','lw-cohort-company','lw-cohort-tariff','lw-snapshot-from','lw-snapshot-to','lw-snapshot-confirm','lw-info-pairs','lw-info-confirm'];
 for(const id of lwFilterIds)byId(id).addEventListener('change',()=>{
- lwKpiAbort?.abort();
+ lwKpiAbort?.abort();lwCandidate=undefined;input('lw-share-confirm').checked=false;
  if(id.startsWith('lw-cohort-')){input('lw-snapshot-confirm').checked=false;input('lw-info-confirm').checked=false;}
  if(id==='lw-snapshot-from'||id==='lw-snapshot-to')input('lw-snapshot-confirm').checked=false;
  if(id==='lw-info-pairs')input('lw-info-confirm').checked=false;
@@ -152,11 +157,20 @@ action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
  if(input('lw-info-confirm').checked&&!pairs)return fail('Mindestens eine PI-/Grund-Kombination angeben.');
  progress.textContent='Berechnung läuft.';lwKpiAbort=new AbortController();cancel.disabled=false;let lastPaint=0;
  try{
+  lwCandidate=undefined;input('lw-share-confirm').checked=false;
+  const query:AcquisitionScope={knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|'',companyCode:input('lw-cohort-company').value.trim(),tariff:input('lw-cohort-tariff').value.trim(),snapshotPair:input('lw-snapshot-confirm').checked?from+'/'+to:'',infoPairs:input('lw-info-confirm').checked?pairs:''};
+  lwBasis=await lwFingerprint(privateFolder);
   const r=await observedLwMetrics(privateFolder,lwKpiAbort.signal,(phase,done,total)=>{
    if(performance.now()-lastPaint>150||done===total){progress.textContent=phase+' · '+number(done)+' / '+number(total);lastPaint=performance.now();}
-  },{knowledge:input('lw-cohort-knowledge').value,from:input('lw-cohort-from').value,to:input('lw-cohort-to').value,sector:select('lw-cohort-sector').value as 'Strom'|'Gas'|'',companyCode:input('lw-cohort-company').value.trim(),tariff:input('lw-cohort-tariff').value.trim(),snapshotPair:input('lw-snapshot-confirm').checked?from+'/'+to:'',infoPairs:input('lw-info-confirm').checked?pairs:''});
+  },query);
   if(lwKpiAbort.signal.aborted)throw new DOMException('Abgebrochen','AbortError');
+  if(lwBasis!==await lwFingerprint(privateFolder))return fail('LW-Datenstand während der Berechnung geändert. Neu berechnen.');
   lwEditor.setValues(r);
+  const state=await readLwSettings(privateFolder);
+  if(r.every(m=>m.ruleVersion===(state.active||'builtin-1'))&&r.some(m=>m.value!==null&&m.asOf)){
+   try{lwCandidate=publicLwMetrics(r,query,state.settings,state.names.indexOf(state.active)+1,!!pilotScope);}
+   catch(e){byId('lw-share-note').textContent=userError(e);}
+  }
   const summarize=(groups:Record<string,number>)=>{const values=Object.entries(groups);return values.slice(0,20).map(([k,n])=>k+': '+number(n)).join(' · ')+(values.length>20?' · '+number(values.length-20)+' weitere Gruppen (Prüfkurzansicht)':'');};
   table(host,['Kennzahl','Quelle','Quelltag','Wert','Abdeckung / Einschränkung','Regelversion','Verteilung (Kurzansicht)'],r.map(v=>[v.id,v.source,date(v.sourceAsOf??v.asOf),number(v.value)+(v.id==='LW-M019'&&v.value!==null?' %':''),v.detail,[v.ruleVersion??'—',v.confirmation].filter(Boolean).join(' · '),[summarize(v.groups??{}),...Object.entries(v.dimensions??{}).map(([key,value])=>key+': '+summarize(value))].filter(Boolean).join(' | ')]),'Keine Ergebnisse.');
   progress.textContent='Berechnung abgeschlossen. Keine Freigabe.';
@@ -166,7 +180,20 @@ action('lw-kpi-calculate','LW-Kennzahlen prüfen',async()=>{
 },'click',false);
 
 let lwSettingsView: Awaited<ReturnType<typeof readLwSettings>>|undefined;
+action('lw-share','LW-Aggregate freigeben',async()=>{
+ if(!privateFolder||!releaseFolder||!lwCandidate||!input('lw-share-confirm').checked)
+  return fail('Ergebnis berechnen, prüfen, Ergebnisordner verbinden und ausdrücklich bestätigen.');
+ await checkScope(privateFolder,pilotScope);
+ await checkScope(releaseFolder,pilotScope);
+ const state=await readLwSettings(privateFolder);
+ if(lwBasis!==await lwFingerprint(privateFolder)||state.names.indexOf(state.active)+1!==lwCandidate.rule) return fail('Regelstand geändert. Neu berechnen.');
+ const saved=await publishLw(releaseFolder,lwCandidate);
+ input('lw-share-confirm').checked=false;
+ return saved?'LW-Aggregate veröffentlicht. KA-Freigabe unverändert.':'Identischer LW-Stand bereits veröffentlicht.';
+},'click',false);
 function resetLwApproval(){
+ lwCandidate=undefined;
+ input('lw-share-confirm').checked=false;
  input('lw-snapshot-confirm').checked=false;
  input('lw-info-confirm').checked=false;
  lwEditor.setValues([]);
@@ -323,7 +350,7 @@ function render() {
 }
 
 type EventLog = Omit<Log, 'id' | 'time'>;
-const lockedActions = new Set(['lw-editor-save','lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
+const lockedActions = new Set(['lw-share','lw-editor-save','lw-settings-draft','lw-settings-approve','lw-settings-rollback','lw-kpi-calculate','psref-save','source-folder', 'run', 'refresh-source', 'confirm-conflict', 'restore', 'publish', 'simulate',
   'rollback', 'layout-save', 'designer-save', 'staff-save', 'mapping-save', 'finance-draft', 'finance-approve', 'finance-withdraw', 'freeze-projection', 'week-save-policy', 'policy-save', 'system-backup']);
 const writerLock = () => 'ewd-ka-write:' + (pilotScope?.id ?? privateHandle?.name ?? 'temporary');
 
@@ -485,7 +512,7 @@ async function openResults(folder: FolderWriter, provision: boolean) {
   if (scan.versions.some(version => Boolean(version.pilot) !== Boolean(pilotScope))) {
     return fail('Der Ergebnisordner enthält Freigaben eines anderen Betriebsprofils.');
   }
-  releaseFolder = selected;
+  resetLwApproval();releaseFolder = selected;
   rootHandle = archiveHandle = undefined;
   foundVersions = scan;
 }

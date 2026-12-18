@@ -52,7 +52,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   const total=entries.reduce((n,e)=>n+e.manifest.rows,0);
   let infos=0,incompleteInfo=0,done=0,all=0,count=0,mass=0,operative=0,unknown=0,errors=0;
   const dict=():Record<string,number>=>Object.create(null);
-  const byNetwork=dict(),bySupplier=dict(),unmappedRoles=dict(),mappedPartners=dict();
+  const roles=dict(),byNetwork=dict(),bySupplier=dict(),unmappedRoles=dict(),mappedPartners=dict();
   const regions=dict(),byStatus=dict(),byDay=dict(),byPi=dict(),byReason=dict(),queues=dict(),groups=dict(),ages=dict(),classes=dict(),months=dict(),partners=dict(),faults=dict(),reasons=dict(),senders=dict();
   const rules=settings.settings.status.filter(r=>r.source===source&&r.field==='FXPROZESSSTATUSID');
   const bound=entries.every(e=>!!e.manifest.referenceVersion&&rules.some(r=>r.reference===e.manifest.referenceVersion&&r.class==='operative'));
@@ -104,6 +104,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
       add(partners,[direction,role||'Unbekannt',raw||'Unbekannt'].join(' · '));
       const party=alias(direction,'partner',raw);
       const kind=alias(direction+'_ROLLE','role',role)?.code;
+      add(roles,direction+' · '+(kind||'Unbekannt'));
       if(party)add(mappedPartners,[direction,role||'Unbekannt',party.code,party.label].join(' · '));
       if(!rule?.errorClass.trim())continue;
       if(!kind){add(unmappedRoles,direction);continue;}
@@ -122,7 +123,7 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
   if(day===h.lastObservation&&all!==h.currentParents)fail('LW-KPI: Kontrollmenge der Historie stimmt nicht.');
   const emit=(id:LwMetricId,n:number|null,detail:string,g?:Record<string,number>)=>{
    const value=unknown&&count===0?null:n;
-   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?(id==='LW-M013'?{byPi,byNetwork,bySupplier,unmappedRoles}:id==='LW-M014'?{mappedPartners}:{byDay}):source==='LW_006'?{regions,months}:{byReason,senders}});
+   out.push({...result(id,source,day,value,detail+' Filter nicht zuordenbar: '+unknown+'. Abdeckung nicht nachgewiesen.',g),referenceVersions:refs,uncertain:unknown,dimensions:source==='LW_002'?{byStatus,queues}:source==='LW_003'?(id==='LW-M013'?{byPi,byNetwork,bySupplier,unmappedRoles}:id==='LW-M014'?{mappedPartners,roles}:{byDay}):source==='LW_006'?{regions,months}:{byReason,senders}});
   };
   if(source==='LW_002'){
    const prior=known.filter(e=>e.manifest.asOf<day).at(-1)?.manifest.asOf;
@@ -189,7 +190,4 @@ export async function observedLwMetrics(folder:FileWriter,signal?:AbortSignal,pr
  const seen=new Set(out.map(x=>x.id));for(const d of lwMetricDefinitions){if(d.implementation==='observed'&&!seen.has(d.id))out.push(result(d.id,d.sources.join(', '),null,null,'Kein bestätigter Historienbeleg vorhanden.'));}
  return out.map(v=>({...v,ruleVersion:settings.active||'builtin-1',referenceVersions:v.referenceVersions??[...new Set(eligible.filter(e=>lwMetricDefinitions.find(d=>d.id===v.id)?.sources.includes(e.manifest.source)||v.source==='alle LW-Quellen').map(e=>e.manifest.referenceVersion).filter((r):r is string=>Boolean(r)))].sort()})).sort((a,b)=>a.id.localeCompare(b.id));
 }
-export type LwScenario={fte:number;days:number;productiveShare:number;hoursPerDay:number;casesPerProductiveDay:number;minutesPerCase:number;stock:number;inflow:number;months:3|6|12};
-export function lwScenario(v:LwScenario){const numbers=[v.fte,v.days,v.hoursPerDay,v.casesPerProductiveDay,v.minutesPerCase,v.stock,v.inflow];if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||!Number.isFinite(v.productiveShare)||v.productiveShare<0||v.productiveShare>1||v.hoursPerDay>24||![3,6,12].includes(v.months)||!Number.isSafeInteger(v.stock)||!Number.isSafeInteger(v.inflow))return fail('Ungültige Szenarioannahmen.');
- const productiveHours=v.fte*v.days*v.hoursPerDay*v.productiveShare,capacity=Math.floor(v.fte*v.days*v.productiveShare*v.casesPerProductiveDay);let stock=v.stock;const periods=[];for(let i=1;i<=v.months;i++){const available=stock+v.inflow,completed=Math.min(available,capacity);stock=available-completed;const requiredHours=available*v.minutesPerCase/60;const perFte=v.days*v.hoursPerDay*v.productiveShare;periods.push({month:i,available,completed,stock,requiredHours,requiredFte:perFte?requiredHours/perFte:null});}return {kind:'SCENARIO' as const,productiveHours,capacity,periods};}
-
+export { lwScenario, type LwScenario } from './lw-scenario';

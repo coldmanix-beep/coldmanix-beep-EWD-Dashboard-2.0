@@ -198,3 +198,21 @@ Der gemeinsame Fünfquellentest prüft auch den getrennten Ausweis der beiden Ge
 ### #49 · W013/014 und freigegebene Zuordnungen
 
 „approved role and party mappings“ prüft zwei bestätigte Fehler und einen Prozesskonflikt. Die Absenderrolle A ist ausdrücklich als NB, die Empfängerrolle B als LF freigegeben. B als Absender bleibt offen. Bei identischem Rohwert auf beiden Seiten entstehen daher ein zugeordneter NB-Sender, zwei LF-Empfänger mit Rohbezeichnung und eine nicht zugeordnete Senderrolle. Die Richtungen werden nicht addiert. Der unabhängige Nenner M014 enthält weiterhin drei Vorgänge. Produkt, Generation und Altlieferant werden nach Freigabe zusätzlich zum Rohwert ausgewiesen. Test und kleine Admin-Wiederholung bestanden.
+
+### #51 · Sechs integrierte Ansichten
+
+[Messprotokoll des Admin-Jahreslaufs](P5A_LW003_JAHRESLAUF.md). Auf 37acddc bestanden [Jahresprüfung](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50317253637) und [Offline-/KA-Regression](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50317258986).
+
+Prüfbereich R20–R26 gemäß #51. Die folgende Tabelle ordnet die lokalen Prüfungen nach Ansicht. Test „publish approved aggregates“ in test/lw-alpha2-browser.test.cjs. Ein direkter Endanwender-Dateidialog wurde nicht getestet.
+
+| Ansicht | Standardplätze Soll / Ist | Geprüft |
+|---|---|---|
+| Management Cockpit | 12 / 12 | Auswahl Januar und Februar mit 3 Vorgängen gegen Februar mit 2, Differenz 1 |
+| Klärfallmanagement | 9 / 9 | 2 Vorgänge, davon einer operativ und einer technisch |
+| [Prozessmonitor](P5A_PROZESSMONITOR.png) | 9 / 9 | Monatswerte 1 und 2, Detail und Rückweg |
+| Neukundengewinnung und Tarife | 8 / 8 | Fehlende Quelle, Rückweg und kein erfundener Bestand |
+| Kündigungen und Wettbewerb | 8 / 8 | Fehlende Quelle, getrennte Kennzahlen und Rückweg |
+| Einsatzplanung | 6 / 6 | 3, 6 und 12 Monate, technischer Fall ausgeschlossen, Zufluss 241 und Kapazität 240 ergeben Rest 4, 7 und 13 |
+| Gemeinsame Prüfung | 52 / 52 | Keine Seitenüberbreite bei 740 und 1.366 Pixeln. Detail und Rückweg für alle Schaltflächen, Planung direkt bedienbar |
+
+Die private Berechnung erfolgt im Admin. Der Viewer wechselt zwischen ausdrücklich freigegebenen Auswahlen. Für den Vergleich werden dieselbe Regelversion, Gesellschaft und Sparte verlangt. Tarifgefilterte Auswahlen sind vom Vergleich ausgeschlossen, da Tariftexte nicht im Viewer vorliegen. Eine eigene Abfrage privater Daten aus dem Viewer ist ausgeschlossen. Die Prüfungen zu fehlenden Quellen belegen keinen vollständigen Positivtest aller Diagrammarten. Nicht verfügbare Regeln bleiben offen.

@@ -180,3 +180,7 @@ Abbruch über die Schaltfläche beim Öffnen des ersten Staging-Teils und danach
 ### #49 · Bestätigungen und Rücksicherung
 
 M008–010 und M025 dokumentieren eine erfolgreiche ausdrückliche Bestätigung in einem versiegelten privaten Beleg. Darin stehen Filter, Regelversion, exaktes Snapshotpaar bzw. PI-/Grund-Menge und die zugehörigen Quellstände mit Hash und Referenzversion. Der Admin zeigt den Belegnamen an. Er ist kein automatisches Einverständnis für einen weiteren Abruf. Der Test „private LW confirmation evidence“ prüft wechselnde Kombinationen und Filter, kanonische Schreibweise, Wiederherstellung, fehlende erneute Bestätigung und einen beschädigten Beleg. Die Browserprobe „confirmed LW007“ prüft zwei Belege und das Zurücksetzen der Bestätigung. Beide bestanden.
+
+### #49 · Revision 8 im Designer
+
+Der Test „Revision 8 matrix“ liest die obige Tabelle unabhängig vom Layoutcode. Alle 49 Widget-IDs mit Kennzahlbindung, die Sperre W031 und 57 eindeutige Platzierungen passen einschließlich Koordinaten, Größen und Kollisionsprüfung. „load all 57 default slots“ prüft im Admin das Laden der sieben Raster (12, 9, 9, 8, 8, 6, 5), identische Instanzen beim abgewiesenen zweiten Ladeversuch und unveränderte gespeicherte Dateien. Beide Tests bestanden. Das sind Layoutprüfungen. Weder vollständige fachliche Renderer noch fertige Viewer-Boards sind damit nachgewiesen.

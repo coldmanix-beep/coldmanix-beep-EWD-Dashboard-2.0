@@ -185,3 +185,7 @@ W009-Browserprobe mit echten synthetischen Zählwerten und grafischer Bedienung 
 ### #49 · Private Bestätigungen und KA-Regression
 
 Typprüfung, Build und 179/179 Kerntests bestanden. M008–010 und M025 erhalten einen in der Vollsicherung enthaltenen Beleg, siehe [Matrix](P5A_LW_ABNAHME.md). Der erste [Offline-CI-Lauf](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50313879199) scheiterte im Browserabschnitt. Lokale KA-Regression fand fehlenden Link zur historischen Anleitung und überholte Statusabfrage. Link ergänzt und Test an „KA-Freigabe“ angepasst. Im Wiederholungslauf bestanden Admin→Viewer, Korrektur/Rückfall und Update der per SHA-256 geprüften 0.4.9 mit Freeze und Erhalt der Altfreigaben. Kein Beta.3-Update-Nachweis.
+
+### #49 · Standardraster
+
+[Matrix](P5A_LW_ABNAHME.md) und Browserprobe für 57 Platzierungen bestanden. Zehn KA-Browserprüfungen einschließlich der geprüften Altversion 0.4.9 lokal im Loopback-Modus erfolgreich. Im [zusätzlichen file://-Versuch](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50314673815) schlugen die direkten Ordnersimulationen fehl. Offline-Dateistart und OPFS-Import über den lokalen Testserver separat verifizieren.

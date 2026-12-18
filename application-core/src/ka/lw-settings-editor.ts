@@ -4,6 +4,7 @@ import { fail, newId } from '../contracts';
 import { lwProfiles } from '../export-contract';
 import { byId, element, options, userError } from '../ui';
 import { number } from '../locale';
+import { defaultLwLayout } from './lw-layouts';
 import { minimum, renderLwMetric } from './lw-renderer';
 import { lwWidgetReservations } from './lw-kpi-catalog';
 import { checkedLwSettings, checkedLwLayout, emptyLwSettings, lwBoards, lwAliasFields, type LwSettings, type LwStatusRule, type LwAliasRule, type LwPlacement } from './lw-settings';
@@ -124,6 +125,10 @@ export function lwSettingsEditor(){
  on('lw-editor-status-set',()=>replaceRules('status'));on('lw-editor-status-remove',()=>replaceRules('status',true));
  on('lw-editor-alias-set',()=>replaceRules('alias'));on('lw-editor-alias-remove',()=>replaceRules('alias',true));
  on('lw-editor-board',()=>{selected='';showGrid();},'change');on('lw-editor-instance',()=>{selected=select('lw-editor-instance').value;showGrid();},'change');
+ on('lw-editor-default',()=>{
+  if(items().length)fail('Standardraster nur auf einem leeren Board laden. Vorhandene Instanzen bleiben erhalten.');
+  changeLayout(defaultLwLayout(board()));
+ });
  on('lw-editor-add',()=>appendWidget());on('lw-editor-duplicate',()=>{const p=items().find(p=>p.instanceId===selected);if(!p)fail('Kein Widget ausgewählt.');appendWidget(p);});
  on('lw-editor-remove',()=>{if(!selected)fail('Kein Widget ausgewählt.');changeLayout(items().filter(p=>p.instanceId!==selected));});
  on('lw-editor-position',()=>{const numberField=(k:string)=>{const v=input('lw-editor-'+k).value;if(v==='')fail('Rasterwert fehlt.');return Number(v);};adjust({x:numberField('x'),y:numberField('y'),w:numberField('w'),h:numberField('h'),renderer:select('lw-editor-renderer').value as LwPlacement['renderer']});});

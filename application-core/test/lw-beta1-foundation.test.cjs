@@ -253,3 +253,31 @@ test('private LW confirmation evidence binds exact selection and input, survives
  s.files.set(proof,'{}');
  await assert.rejects(read(s,q),/Bestätigung/);
 });
+
+test('Revision 8 matrix matches all 49 widgets, metric bindings and 57 collision-free placements',()=>{
+ const {defaultLwLayout}=require('../dist/ka/test/lw-layouts.cjs');
+ const {lwWidgetReservations}=require('../dist/ka/test/lw-kpi-catalog.cjs');
+ const matrix=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../docs/P5A_LW_ABNAHME.md'),'utf8');
+ const lines=matrix.split('\n').filter(line=>line.startsWith('| LW-W'));
+ const boards={'Management Cockpit':'management','Klärfallmanagement':'clarification',Prozessmonitor:'process',Neukundengewinnung:'acquisition',Kundenabwanderung:'cancellation',Einsatzplanung:'staffing',Versorgungskarte:'geo'};
+ const layouts=Object.fromEntries(Object.values(boards).map(b=>[b,defaultLwLayout(b)]));
+ assert.equal(lines.length,49);
+ assert.equal(Object.values(layouts).flat().length,57);
+ const seen=new Set();
+ for(const line of lines){
+  const [,id,,metrics,,size,slots]=line.split('|').map(v=>v.trim());
+  const widget=lwWidgetReservations.find(w=>w.id===id);
+  assert.deepEqual(widget.metrics,metrics.split(', '),id);
+  assert.equal(widget.disabled,id==='LW-W031');
+  if(widget.disabled)continue;
+  const [minW,minH]=size.split('×').map(Number);
+  for(const slot of slots.split(', ')){
+   const [,name,x,y,w,h]=slot.match(/^(.+) (\d+)\/(\d+)\/(\d+)\/(\d+)$/);
+   const p=layouts[boards[name]].find(item=>item.widgetId===id);
+   assert.deepEqual([p.x,p.y,p.w,p.h],[x,y,w,h].map(Number),id);
+   assert.ok(p.w>=minW&&p.h>=minH,id);
+   seen.add(p.instanceId);
+  }
+ }
+ assert.equal(seen.size,57);
+});

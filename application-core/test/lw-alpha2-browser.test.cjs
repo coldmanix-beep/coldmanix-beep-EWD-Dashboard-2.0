@@ -584,3 +584,30 @@ test('beta.1: process chart, keyboard minimum, filter invalidation and layout ro
   assert.deepEqual(env.external,[]);
  }finally{await env.close();}
 });
+
+test('beta.1: load all 57 default slots once, preserve draft and private settings',async()=>{
+ const env=await environment();
+ try{
+  const ctx=await env.launch('de-DE'),page=ctx.pages()[0],root='LwLayouts';
+  await page.goto(env.url('01_ADMIN/Admin.html'));
+  await prepare(page,root,[]);await choose(page,root);
+  await click(page,'dashboard-root','Stammordner verbunden');
+  await panel(page,'catalog');
+  await click(page,'lw-settings-load','Regelstand gelesen');
+  await page.locator('#lw-editor-board').evaluate(e=>e.closest('details').open=true);
+  const initial=await saved(page,root);
+  for(const [board,n] of Object.entries({management:12,clarification:9,process:9,acquisition:8,cancellation:8,staffing:6,geo:5})){
+   await page.locator('#lw-editor-board').selectOption(board);
+   await click(page,'lw-editor-default');
+   const tiles=page.locator('#lw-editor-grid [data-instance]');
+   assert.equal(await tiles.count(),n,board);
+   assert.equal(await page.locator('#lw-editor-preview [data-widget]').count(),n);
+   const ids=await tiles.evaluateAll(nodes=>nodes.map(e=>e.dataset.instance));
+   await click(page,'lw-editor-default');
+   assert.match(await page.locator('#lw-editor-notice').innerText(),/bleiben erhalten/);
+   assert.deepEqual(await tiles.evaluateAll(nodes=>nodes.map(e=>e.dataset.instance)),ids);
+  }
+  assert.deepEqual(await saved(page,root),initial);
+  assert.deepEqual(env.errors,[]);assert.deepEqual(env.external,[]);
+ }finally{await env.close();}
+});

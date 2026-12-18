@@ -15,6 +15,8 @@ const bindings: Record<string, [string,string]> = {
  'LW-W043':['groups','Kündigungsmerkmal'], 'LW-W044':['groups','Rolle und Richtung'],
  'LW-W046':['groups','Lieferbeginn']
 };
+// Only widgets whose definition is the metric itself may use its scalar total.
+const scalarSets=new Set(['LW-W003','LW-W008','LW-W016','LW-W023','LW-W033','LW-W042','LW-W049']);
 const compact=new Set([1,6,7,15,17,26,37,38,45]);
 export function minimum(widgetId:string,renderer:LwPlacement['renderer']){
  return renderer==='number'&&compact.has(Number(widgetId.slice(-3)))?{w:3,h:2}:{w:6,h:4};
@@ -49,11 +51,22 @@ export function renderLwMetric(card:HTMLElement,p:LwPlacement,id:string,v?:LwMet
  const def=lwMetricDefinitions.find(d=>d.id===id);
  const title=def?.title??id;
  if(!v||v.state==='not-available'){
-  card.append(element('p',title+' · '+(v?.detail??'Nicht berechnet oder nicht verfügbar.')));
+  card.append(element('p',title+' · '+(v?.detail??(def?.implementation==='unavailable'?def.rule:'Nicht berechnet oder nicht verfügbar.'))));
+  return;
+ }
+ if(['LW-W013','LW-W014','LW-W034','LW-W048'].includes(p.widgetId)){
+  card.append(element('p','Keine bestätigte Zuordnung für diese Auswertung.'));
   return;
  }
  if(p.renderer==='number'){
   card.append(element('p',title+' · '+number(v.value)+(id==='LW-M019'&&v.value!==null?' %':'')));
+  return;
+ }
+ if(scalarSets.has(p.widgetId)){
+  const table=element('table'),row=element('tr'),heading=element('th',title);
+  heading.scope='row';
+  row.append(heading,element('td',number(v.value)));
+  table.append(row);card.append(table);
   return;
  }
  const binding=bindings[p.widgetId];

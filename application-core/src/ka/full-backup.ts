@@ -13,6 +13,7 @@ import { archiveEvidencePattern } from './intake-archive';
 
 type Role = 'workspace' | 'results';
 type Member = { role: Role; file: string; sha256: string };
+const backupVersion=/^0\.\d+\.\d+(?:-(?:alpha|beta)\.\d+)?$/;
 const manifestFile = 'ewd-ka-vollsicherung.json';
 const roleFilePatterns: Record<Role, RegExp> = {
   workspace: /^ka-(?:performance-[a-f0-9]{32}-(?:start|end)|domain-047|profile|archive-[0-9]{13}-[a-f0-9]{32}-(?:prepared|removed)|(?:ref001|map|finance|freeze|week-(?:policy|run|backup|review))-[0-9]{13}-[a-f0-9]{32}|index-[0-9]{7}-[a-f0-9]{32}|part-[a-f0-9]{64}|policy-[0-9]{7}-[a-f0-9]{32}|log-[a-f0-9]{32}|draft-[0-9]{13}-[a-f0-9]{32}|batch-[a-f0-9]{32}(?:-[a-z0-9-]+)?|design-[0-9]{13}-[a-f0-9]{32}|model-[0-9]{13}-[a-f0-9]{32})\.json$/,
@@ -30,7 +31,7 @@ type Progress = (done: number, total: number) => void;
 
 function verifyMembers(value: unknown): { members: Member[]; version: string } {
   if (!isRecord(value) || !hasKeys(value, ['schema', 'version', 'members']) || value.schema !== 'ewd-ka-system-backup-1' ||
-      typeof value.version !== 'string' || !/^0\.\d+\.\d+(?:-alpha\.\d+)?$/.test(value.version) ||
+      typeof value.version !== 'string' || !backupVersion.test(value.version) ||
       !Array.isArray(value.members) || !value.members.length || value.members.length > memberLimit) {
     return fail('Es fehlt ein gültiges Inhaltsverzeichnis der vollständigen Sicherung.');
   }
@@ -76,6 +77,7 @@ async function verifiedResults(folder: FileReader) {
 
 export async function fullBackup(workspace: FileWriter, results: FileReader | undefined, target: FileWriter,
   version: string, progress: Progress = () => {}) {
+  if (!backupVersion.test(version)) fail('Unbekannte Programmversion für die Sicherung.');
   if ((await target.names()).length) fail('Wählen Sie für die vollständige Sicherung einen neuen leeren Ordner.');
   const sources = [{ role: 'workspace' as const, folder: workspace }, ...(results ? [{ role: 'results' as const, folder: results }] : [])];
   const manifest: Member[] = [];

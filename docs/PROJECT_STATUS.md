@@ -193,3 +193,7 @@ Typprüfung, Build und 179/179 Kerntests bestanden. M008–010 und M025 erhalten
 ### #49 · Folgeimport unter bestehender Historie
 
 Node-Jahresregister und erweiterte Browserprobe (2.200 Zeilen) bestanden. [Messwerte und Abgrenzung der Fixtures](P5A_LW_ABNAHME.md). Der Browser prüft zusätzlich Dublette und Konflikt der Folgequelle nach der Aktivierung sowie die sichtbaren Statuszahlen und beide Partnerrollen.
+
+### #49 · Quellübergreifende Prüfung und Sicherungsformat
+
+[Einzelstatus M001–053](P5A_KPI_PRUEFUNG.md). Typprüfung, Build und 182/182 Kerntests bestanden. Die Versionsprüfungen für KA-Freigaben und Vollsicherungen ließen bisher nur Alpha- und stabile Versionsnummern zu. Beta-Metadaten zugelassen und vor dem ersten Schreiben geprüft. Vollsicherung und Wiederherstellung mit 0.4.12, Alpha.3 und Beta.3 als Versionsangaben getestet. Das Programm selbst ist noch kein Beta.3-Paket. [CI 28dfdeb](https://github.com/coldmanix-beep/coldmanix-beep-EWD-Dashboard-2.0/actions/runs/50315159762) bestätigt den direkten Offline-Dateistart und getrennt die Importe im Testserver. Die Browser-Speicher-API hat unter file:// einen SecurityError gemeldet. Keine Aussage über native Windows-Ordnerdialoge.

@@ -281,3 +281,89 @@ test('Revision 8 matrix matches all 49 widgets, metric bindings and 57 collision
  }
  assert.equal(seen.size,57);
 });
+
+test('Revision 8: cross-check each of the 53 metric decisions with one five-source cohort',async()=>{
+ const s=store(),day='2026-12-08';
+ const ref={id:'101',name:'Test',short:'Test',key:'A',processId:'11',process:'Test',groupId:'10',group:'Test',tableId:'12',table:'Test',flags:[]};
+ await saveRef(s,[ref],'');
+ const reference=(await versions(s))[0],index={version:reference,rows:[ref]};
+ const match={FXPROZESSSTATUSID:'101',FXPROZESSID:'11',FXPROZESSGRUPPENID:'10'};
+ await ingest(s,make('LW_002',[{GPKUWECHSELID:'01'},{GPKUWECHSELID:'02'}]),index);
+ await ingest(s,make('LW_002',[{...match,GPKUWECHSELID:'02'},{GPKUWECHSELID:'03',FXPROZESSSTATUSID:'11002361'}],{day,base:false}),index);
+ await ingest(s,make('LW_003',[{...match,PRUEFIDENT:'12345',SENDER_ROLLE:'LF',EMPFAENGER_ROLLE:'NB'},{}],{day}),index);
+ await ingest(s,make('LW_005',[
+  {CRMAUFTRAGSID:'01',KATEGORIE_CODE:'E03',ALTLIEFCODE:'0001',ALTLIEFKUENDIGUNG:'-1',KUENDIGUNG_ID:'301',ANMELDUNG_ID:'101',ANMELDUNG_ANTWORT_ID:'201',AA_STATUS_ID:'11003237',AA_GEMELDETER_BEGINN:'02.01.2026'},
+  {CRMAUFTRAGSID:'02',KATEGORIE_CODE:'E01',ALTLIEFKUENDIGUNG:'0'}
+ ],{day}));
+ await ingest(s,make('LW_006',[{CRM_KATEGORIE:'E02',CRM_GRUND:'Z01'},{CRM_KATEGORIE:'E01',CRM_GRUND:'Z02'}],{day}));
+ await ingest(s,make('LW_007',[{PRUEFIDENT_EINGANG:'12345',NATRANSAKTIONSGRUND:'Z01',ABSENDER:'Test LF'}],{day}));
+ await refreshLwHistory(s);
+ const draft=await writeLwSettings(s,'','draft','',{...emptyLwSettings(),status:['LW_002','LW_003'].map(source=>({
+  source,field:'FXPROZESSSTATUSID',id:'101',reference,class:'operative',priority:'A',queue:'Test',errorClass:'Prüffall'
+ }))});
+ const active=await writeLwSettings(s,draft.latest,'approve',draft.draft);
+ const query={from:'2026-01-01',to:day,knowledge:day,sector:'Strom',snapshotPair:'2026-12-01/'+day,infoPairs:'12345:Z01'};
+ const values=await observedLwMetrics(s,undefined,undefined,query);
+ const byId=new Map(values.map(v=>[v.id,v]));
+ assert.equal(values.length,byId.size);
+ const expected={
+  1:2,2:1,3:1,4:1,5:'unavailable',6:2,7:'unavailable',8:1,9:1,10:1,
+  11:2,12:2,13:1,14:2,15:2,16:1,17:1,18:1,19:50,20:1,
+  21:1,22:1,23:1,24:1,25:1,26:'unavailable',27:1,28:'unavailable',29:'unavailable',30:'unavailable',
+  31:'unavailable',32:'unavailable',33:'unavailable',34:'unavailable',35:'scenario',36:'scenario',37:'scenario',38:'scenario',39:'reserved',40:null,
+  41:1,42:0,43:'unavailable',44:'unavailable',45:'scenario',46:'disabled',47:null,48:1,49:'reserved',50:null,
+  51:2,52:1,53:'reserved'
+ };
+ const report=[];
+ for(let i=1;i<=53;i++){
+  const id='LW-M'+String(i).padStart(3,'0'),d=lwMetricDefinitions.find(x=>x.id===id),v=byId.get(id),target=expected[i];
+  if(typeof target==='string'){
+   assert.equal(d.implementation,target,id);
+   assert.equal(v,undefined,id);
+   assert.ok(d.rule.length,id);
+  }else{
+   assert.equal(d.implementation,'observed',id);
+   assert.equal(v.value,target,id);
+   assert.equal(v.ruleVersion,active.active,id);
+   assert.equal(v.coverage,'NOT_PROVEN',id);
+   if([4,13].includes(i))assert.deepEqual(v.referenceVersions,[reference]);
+   if([8,9,10,25].includes(i))assert.match(v.confirmation,/^ka-lw-confirmation-/);
+  }
+  report.push([id,d.sources.join(', ')||'—',d.grain,d.timeBasis,target===null?'kein Gesamtwert':target,v?(v.value??'kein Gesamtwert'):d.implementation]);
+ }
+ const m=id=>byId.get('LW-M'+String(id).padStart(3,'0'));
+ assert.equal(m(21).groups['E03 / Flag 1 / ID beobachtet'],1);
+ assert.equal(m(21).groups['E01 / Flag 0 / keine ID beobachtet'],1);
+ assert.deepEqual({...m(23).groups},{Z01:1});
+ assert.equal(m(40).dimensions.Lieferungen.LW_002,2);
+ assert.equal(m(47).state,'not-available');
+ assert.equal(m(50).dimensions.Altlieferant['0001'],1);
+ assert.equal(m(50).dimensions.Absender['Test LF'],1);
+ assert.equal(m(52).groups['1'],1);
+ for(const months of [3,6,12]){
+  const plan=lwScenario({months,stock:m(4).value,fte:1,days:10,hoursPerDay:8,productiveShare:.5,casesPerProductiveDay:2,minutesPerCase:60,inflow:11});
+  assert.equal(plan.capacity,10);
+  assert.equal(plan.productiveHours,40);
+  assert.equal(plan.periods.length,months);
+  assert.equal(plan.periods[0].requiredHours,12);
+  assert.equal(plan.periods[0].requiredFte,0.3);
+  assert.equal(plan.periods.at(-1).stock,months+1);
+ }
+ if(process.env.EWD_LW_MATRIX)require('node:fs').writeFileSync(process.env.EWD_LW_MATRIX,report.map(row=>'| '+row.join(' | ')+' |').join('\n')+'\n',{flag:'wx'});
+});
+
+test('LW full backup accepts beta version metadata and rejects malformed versions before writing',async()=>{
+ const source=store();
+ await source.create('ewd-p2-ordner.json',JSON.stringify({format:'ewd-p2-folder-1',role:'workspace'}));
+ await ingest(source,make('LW_003'));
+ await refreshLwHistory(source);
+ for(const version of ['0.6.0-alpha.3','0.6.0-beta.3','0.4.12']){
+  const backup=store(),restored=store();
+  await fullBackup(source,undefined,backup,version);
+  await fullRestore(backup,restored);
+  assert.deepEqual(restored.files,source.files);
+ }
+ const rejected=store();
+ await assert.rejects(fullBackup(source,undefined,rejected,'0.6.0-beta.3/invalid'),/Programmversion/);
+ assert.equal(rejected.files.size,0);
+});
